@@ -1,0 +1,27 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+/artifacts/
+*.binlog
+
+# Visual Studio local settings and cache
+.vs/
+*.user
+*.suo
+*.rsuser
+*.userosscache
+*.sln.docstates
+
+# NuGet package outputs
+*.nupkg
+*.snupkg
+
+# Test results and code coverage
+[Tt]est[Rr]esults/
+*.trx
+*.coverage
+*.coveragexml
+
+# Windows generated files
+Thumbs.db
+Desktop.ini
