@@ -13,3 +13,8 @@ Le cœur de l’application définit un modèle commun de schéma et les cas d�
 ## Premier parcours envisagé
 
 Charger la structure d’une base SQL Server, explorer ses tables et leurs relations dans l’interface, puis exporter le même schéma au format Draw.io.
+
+## Tests
+
+- [Structure et nommage des projets de tests](Tests.md)
+- [Règles vérifiées par les tests d’architecture](Architecture.md)

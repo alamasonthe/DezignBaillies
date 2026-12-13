@@ -2,7 +2,7 @@ namespace DezignBaillies.Contracts.Interfaces;
 
 public interface IColumn
 {
-    string Name { get; set; }
-    string DataType { get; set; }
-    bool IsNullable { get; set; }
+    public string Name { get; set; }
+    public string DataType { get; set; }
+    public bool IsNullable { get; set; }
 }

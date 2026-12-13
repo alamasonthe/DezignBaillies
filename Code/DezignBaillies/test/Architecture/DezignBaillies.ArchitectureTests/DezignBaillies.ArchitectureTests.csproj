@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
+    <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" Version="0.13.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/**/*.csproj" Exclude="../../../src/**/obj/**;../../../src/**/bin/**" />
+  </ItemGroup>
+
+  <Target Name="WriteArchitectureProjects" AfterTargets="Build">
+    <MSBuild Projects="@(ProjectReference)" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="ArchitectureOutput" />
+    </MSBuild>
+    <WriteLinesToFile File="$(TargetDir)Architecture.projects"
+                      Lines="@(ArchitectureOutput->'%(MSBuildSourceProjectFile)|%(Filename)')"
+                      Overwrite="true" />
+  </Target>
+</Project>

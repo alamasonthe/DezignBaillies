@@ -2,6 +2,7 @@ namespace DezignBaillies.Contracts.Interfaces;
 
 public interface IDatabaseSchema
 {
-    string Name { get; set; }
-    IList<ITable> Tables { get; set; }
+    public int? Id { get; set; }
+    public string Name { get; set; }
+    public IList<ITable> Tables { get; set; }
 }

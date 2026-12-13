@@ -1,14 +1,34 @@
-﻿using System.Configuration;
-using System.Data;
-using System.Windows;
+﻿using System.Windows;
+using Microsoft.Extensions.DependencyInjection;
+using Bootstrap;
 
 namespace DezignBaillies
 {
-    /// <summary>
-    /// Interaction logic for App.xaml
-    /// </summary>
-    public partial class App : Application
+    public partial class App : System.Windows.Application
     {
-    }
+        private IDisposable? _serviceProvider;
 
+        protected override async void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            var services = new ServiceCollection();
+            await services.Initialize();
+            services.AddSingleton<MainWindow>();
+
+            ServiceProvider serviceProvider = services.BuildServiceProvider();
+            _serviceProvider = serviceProvider;
+
+            var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
+            mainWindow.Show();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            _serviceProvider?.Dispose();
+
+            base.OnExit(e);
+        }
+
+    }
 }

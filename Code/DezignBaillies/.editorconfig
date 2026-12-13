@@ -1,0 +1,11 @@
+root = true
+
+[*.cs]
+# Complexité cognitive excessive
+dotnet_diagnostic.S3776.severity = warning
+
+# Code commenté
+dotnet_diagnostic.S125.severity = warning
+
+# Blocs de code vides
+dotnet_diagnostic.S108.severity = warning
