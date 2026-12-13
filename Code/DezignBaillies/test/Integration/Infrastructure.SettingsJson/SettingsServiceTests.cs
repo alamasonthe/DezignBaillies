@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SettingsJson;
+using Bootstrap;
+using CrossCutting = DezignBaillies.Contracts.CrossCutting;
+using DezignBaillies.Contracts.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Integration;
@@ -20,6 +24,41 @@ public sealed class SettingsServiceTests : IDisposable
     public SettingsServiceTests()
     {
         Assert.False(File.Exists(DefaultPath), "The test output directory already contains settings.json.");
+    }
+
+    [Fact]
+    public async Task ApplicationSettingsService_SavesAndReadsApplicationModuleAndSection()
+    {
+        var services = new ServiceCollection();
+        await services.Initialize();
+        services.AddSingleton<CrossCutting.ISettingsService>(new SettingsService(CustomPath));
+        using var provider = services.BuildServiceProvider();
+        var service = provider.GetRequiredService<ISettingsService>();
+
+        Assert.True(await service.SaveSetting("theme", "dark"));
+        Assert.True(await service.SaveSetting("Editor", "theme", "light"));
+        Assert.True(await service.SaveJsonSectionSettings("Layout", """{"size":12}"""));
+
+        Assert.Equal("dark", await service.GetSetting("theme"));
+        Assert.Equal("light", await service.GetSetting("Editor", "theme"));
+        Assert.Null(await service.GetSetting("Editor", "missing"));
+        var section = await service.GetJsonSectionSettings("Layout");
+        Assert.NotNull(section);
+        Assert.Equal(12, JsonNode.Parse(section)?["size"]?.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task DatabasePath_ExpandsEnvironmentVariablesAfterUserOverride()
+    {
+        WriteDefaults("""{"Example":{"DatabasePath":"%TEMP%/default.db"}}""");
+        var service = new DezignBaillies.Application.Services.SettingsService(new SettingsService(CustomPath));
+        var temp = Environment.GetEnvironmentVariable("TEMP") ?? "%TEMP%";
+
+        Assert.Equal($"{temp}/default.db", await service.GetSetting("Example", "DatabasePath"));
+        Assert.True(await service.SaveSetting("Example", "DatabasePath", "%TEMP%/custom.db"));
+        Assert.Equal($"{temp}/custom.db", await service.GetSetting("Example", "DatabasePath"));
+        Assert.True(await service.SaveSetting("DatabasePath", "%TEMP%/app.db"));
+        Assert.Equal($"{temp}/app.db", await service.GetSetting("DatabasePath"));
     }
 
     #region GetJsonSectionSettings

@@ -1,0 +1,70 @@
+# Structure et nommage des projets de tests
+
+Pour les tests unitaires et d’intégration, **le dossier indique la nature du test et le nom du projet réunit la couche et le projet testé**. Ainsi, `Unit → Infrastructure.SettingsJson` désigne les tests unitaires de `SettingsJson` dans la couche `Infrastructure`. Le point fait partie du nom et les deux éléments forment un seul nœud dans Visual Studio.
+
+## Explorateur de solutions et arborescence physique
+
+Sous `Code/DezignBaillies/test`, chaque projet se trouve directement dans le dossier de sa nature. Reproduire ce classement dans `DezignBaillies.slnx`. Les feuilles du schéma représentent les projets existants et leurs répertoires sur disque.
+
+```text
+test
+├── Architecture
+│   └── DezignBaillies.ArchitectureTests
+├── Integration
+│   └── Infrastructure.SettingsJson
+└── Unit
+    ├── Domain.DezignBaillies.Application
+    ├── Infrastructure.SettingsJson
+    └── Interface.Theming
+```
+
+Le projet transversal `DezignBaillies.ArchitectureTests` conserve son nom. Il vérifie les [règles d’architecture](Architecture.md) de l’ensemble de la solution.
+
+## Créer un projet de tests unitaires ou d’intégration
+
+1. Choisir `Unit` pour le comportement d’une unité isolée ou `Integration` pour les interactions entre composants ou avec une dépendance réelle. Créer un seul projet par couple **nature et projet testé**, dès le premier test.
+2. Former le nom `<Couche>.<Projet>` à partir du dossier de couche sous `src` et du nom complet du fichier de production sans `.csproj`. Par exemple, `src/Domain/DezignBaillies.Application` donne `Domain.DezignBaillies.Application`. Ne pas ajouter de suffixe de test ni de dossier intermédiaire de couche.
+3. Utiliser le même nom pour le répertoire, le fichier projet sans extension, le projet affiché et l’assembly. Laisser le SDK déduire `AssemblyName` du nom du fichier projet.
+4. Définir `RootNamespace` dans le fichier projet et le `namespace` des classes de tests sur `Unit` ou `Integration`. Conserver cette valeur dans les sous-dossiers. Utiliser la même nature pour le trait xUnit, par exemple `[Trait("Nature", "Unit")]`.
+5. Reproduire à l’intérieur du projet les sous-dossiers du code testé. Les tests d’une classe située à la racine restent à la racine. Adapter les chemins des `ProjectReference` et, si nécessaire, les déclarations `InternalsVisibleTo` au nom de l’assembly.
+
+### Exemple pour SettingsJson
+
+Les deux projets portent volontairement le même nom. Leurs chemins depuis la racine de la solution les distinguent.
+
+```text
+test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj
+test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj
+```
+
+Chacun produit `Infrastructure.SettingsJson.dll` dans son propre répertoire de sortie. Conserver les sorties séparées lors de la collecte des assemblies. Pour lancer une seule suite, cibler le chemin de son fichier `.csproj`.
+
+## Explorateur de tests
+
+Dans **Group By** (Regrouper par), sélectionner **Namespace → Project → Class**, dans cet ordre. Ce réglage est local à Visual Studio. Le namespace fournit la nature, le projet fournit le nom complet et la classe regroupe les méthodes. Réserver les traits au filtrage pour éviter les libellés tels que `Nature [Unit]`.
+
+La vue attendue jusqu’aux classes est la suivante. Les méthodes apparaissent sous leur classe.
+
+```text
+Architecture
+└── DezignBaillies.ArchitectureTests
+    ├── BootstrapTests
+    ├── DomainTests
+    ├── InfrastructureTests
+    └── InterfaceTests
+Integration
+└── Infrastructure.SettingsJson
+    └── SettingsServiceTests
+Unit
+├── Infrastructure.SettingsJson
+│   └── SettingsJsonProcessorTests
+└── Interface.Theming
+    └── ThemingTests
+```
+
+## Vérification après une création ou un renommage
+
+1. Dans l’Explorateur de solutions, développer `test` et comparer les projets au premier schéma et aux chemins sur disque. Vérifier que les anciens dossiers ont disparu.
+2. Restaurer les dépendances et vérifier que l’onglet **Installed** du gestionnaire NuGet charge les paquets de chaque projet concerné.
+3. Dans l’Explorateur de tests, attendre la fin de la découverte, effacer les filtres et comparer chaque branche au second schéma jusqu’aux méthodes. Vérifier notamment que `SettingsJsonProcessorTests` apparaît sous `Unit` et `SettingsServiceTests` sous `Integration`, chacun sous son nœud `Infrastructure.SettingsJson`.
+4. Exécuter la solution et vérifier les résultats de chaque suite par chemin. Consigner séparément les contrôles des deux vues, de NuGet et de l’exécution. Signaler toute vérification restée en attente.

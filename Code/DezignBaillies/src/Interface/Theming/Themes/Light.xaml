@@ -15,6 +15,7 @@
     <Color x:Key="App.Color.StatusSuccess">#2E7D32</Color>
     <Color x:Key="App.Color.StatusWarning">#ED6C02</Color>
 
+    <SolidColorBrush x:Key="App.ModalOverlay" Color="Black" Opacity="0.35" />
     <SolidColorBrush x:Key="App.Background" Color="{StaticResource App.Color.Background}" />
     <SolidColorBrush x:Key="App.Surface" Color="{StaticResource App.Color.Surface}" />
     <SolidColorBrush x:Key="App.Border" Color="{StaticResource App.Color.Border}" />

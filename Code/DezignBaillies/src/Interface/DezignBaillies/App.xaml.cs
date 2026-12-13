@@ -20,6 +20,7 @@ namespace DezignBaillies
             _serviceProvider = serviceProvider;
 
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
+            await mainWindow.LoadThemeAsync();
             mainWindow.Show();
         }
 

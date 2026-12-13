@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><title>Désign’Baillies · Maquette interactive</title>
+<style>
+*{box-sizing:border-box}
+body{--paper:white;--bg:#f6f8fb;--line:#dfe4ec;--ink:#17243a;--sub:#62718a;--blue:#4156cf;--tint:#edf0ff;--dot:#d5dce7;margin:0;color:var(--ink);background:var(--paper);font:14px "Segoe UI",sans-serif}
+body.dark{--paper:#1c2535;--bg:#131c2a;--line:#323e52;--ink:#edf2ff;--sub:#a7b6ce;--blue:#a5b2ff;--tint:#303b61;--dot:#344054;color-scheme:dark}
+header,nav,footer,.row,button,label{display:flex;align-items:center;gap:9px}
+header{height:60px;background:#152039;color:white;padding:0 20px;gap:16px}
+strong{font-size:17px;letter-spacing:-.4px}
+.logo{background:#6778fa;padding:7px;border-radius:9px;display:flex}
+svg{display:block;flex:none}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;background:var(--paper);padding:8px 11px;min-width:0}
+button,label,select{cursor:pointer}
+button{border-color:transparent;background:transparent;white-space:nowrap;justify-content:center}
+button:hover,.on{background:var(--tint);color:var(--blue)}
+header button{border-color:#445069}
+.primary{background:#495ee0;color:white}
+.space{flex:1}
+main{display:flex;height:calc(100vh - 90px);min-height:510px}
+aside{width:242px;overflow:auto;padding:20px 14px;border-right:1px solid var(--line)}
+#info{border-left:1px solid var(--line);border-right:0;width:263px}
+section{flex:1;min-width:360px;display:flex;flex-direction:column}
+nav,footer{background:var(--bg);border-bottom:1px solid var(--line);padding:0 10px;height:46px;gap:3px;overflow:auto}
+nav button{height:100%;border-radius:0;font-size:13px}
+nav .on{background:var(--paper);box-shadow:inset 0 3px var(--blue);font-weight:600}
+.bar{padding:9px 14px;border-bottom:1px solid var(--line)}
+small,p,footer,.muted{color:var(--sub);font-size:12px}
+h4{letter-spacing:1.3px;font-size:11px;color:var(--sub);margin:0 0 16px}
+h2{font-size:21px;margin:10px 0}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+aside button,input[type=search],select{width:100%;justify-content:start}
+input[type=checkbox]{accent-color:#485edf;width:15px;height:15px;cursor:pointer}
+.tree{margin:4px 0}
+.tree button{padding:9px 6px}
+.tree:hover{background:var(--bg)}
+.badge{color:var(--blue);background:var(--tint);padding:4px 8px;border-radius:5px;font-size:12px}
+#boards{display:flex;flex:1;min-height:0}
+.pane{display:flex;flex-direction:column;flex:1;min-width:0;border-right:1px solid var(--line)}
+.canvas{flex:1;overflow:auto;background:radial-gradient(var(--dot) .85px,transparent 1px) center/18px 18px,var(--bg);display:grid;place-items:safe center}
+.canvas svg{font:15px "Segoe UI",sans-serif;user-select:none}
+g[onclick]{cursor:pointer}
+g[onclick]:hover>rect:first-child{stroke:var(--blue)}
+label{padding:7px 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:13px;font-size:13px}
+dt{color:var(--sub)}dd{text-align:right;margin:0}
+footer{height:30px;border-top:1px solid var(--line);padding:0 18px;gap:16px}
+dialog{background:var(--paper);color:inherit;border:1px solid var(--line);border-radius:14px;width:390px;padding:24px}
+dialog::backdrop{background:#0b153768}
+@media(max-width:1100px){aside,#info{width:210px;padding:14px 9px}header{gap:7px}.bar{padding:6px;gap:2px}}
+</style>
+<header><span class="logo" data-i="graph"></span><strong>Désign’Baillies</strong><span class="space"></span><button onclick="settings(true)"><span data-i="plus"></span>Connexion</button><button onclick="settings(false)"><span data-i="gear"></span>Paramètres</button></header>
+<main><aside id="left"><h4>EXPLORATEUR</h4><div id="sources"></div><hr><input type="search" placeholder="Rechercher une table" oninput="filter=this.value;tree()"><div id="tables"></div></aside>
+<section><nav id="tabs"></nav><div class="row bar" id="bar"></div><div id="boards"></div></section>
+<aside id="info"></aside></main><footer id="status"></footer><dialog id="modal"></dialog>
+<script>
+let el=id=>document.getElementById(id)
+let paths={graph:'M3 3h7v7H3z M14 14h7v7h-7z M10 6h8v8 M6 10v8h8',plus:'M4 12h16M12 4v16',gear:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',db:'M3 6a9 3 0 1 0 18 0a9 3 0 1 0-18 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',table:'M3 4h18v16H3zM3 10h18M9 10v10',split:'M2 4h20v16H2zM12 4v16',copy:'M8 8h13v13H8zM4 16H3V3h13v1',side:'M2 4h20v16H2zM8 4v16'}
+let icon=k=>'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-i]').forEach(x=>x.innerHTML=icon(x.dataset.i))
+let names=['Boutique','Archives'], tables=['Clients','Commandes','Produits','Lignes','Paiements']
+let fields=['id:int nom:varchar email:varchar ville:varchar','id:int client_id:int date:date statut:varchar total:decimal','id:int libellé:varchar prix:decimal stock:int','id:int commande_id:int produit_id:int quantité:int','id:int commande_id:int montant:decimal'].map(s=>s.split(' ').map(f=>f.split(':')))
+let links=[[0,1,1],[1,3,1],[2,3,2],[1,4,1]]
+let create=(db,title,show)=>({db,title,show,hidden:[],selected:1,field:-1,zoom:1,keys:false})
+let views=[create(0,'Ventes',[0,1,2,3]),create(0,'Facturation',[0,1,4]),create(1,'Historique',[0,1])],a=0,b=-1,filter='',v
+let checked=x=>x?'checked':'',on=x=>x?'on':''
+function activate(i){if(i===b)b=a;a=i;render()}
+function pick(i,f=-1){v.selected=i;v.field=f;render()}
+function toggle(list,key){if(list.includes(key))list.splice(list.indexOf(key),1);else list.push(key);render()}
+function duplicate(){views.push({...structuredClone(v),title:'Vue '+(views.length+1)});b=a;a=views.length-1;render()}
+function tree(){
+el('tables').innerHTML='<p>dbo　·　'+v.show.length+' / '+tables.length+' tables visibles</p>'+tables.map((t,i)=>t.toLowerCase().includes(filter.toLowerCase())?
+`<div class="row tree"><input type="checkbox" aria-label="Afficher ${t}" ${checked(v.show.includes(i))} onchange="toggle(v.show,${i})"><button class="${on(i===v.selected)}" onclick="pick(${i})">${icon('table')}${t}<span class="space"></span><small>${fields[i].length}</small></button></div>`:'').join('')}
+function inspect(){
+let i=v.selected,f=v.field
+let content='<h4>PROPRIÉTÉS</h4>'
+if(i<0)return content+'<span class="badge">Base de données</span><h2>'+names[v.db]+'</h2><dl><dt>Schéma</dt><dd>dbo</dd><dt>Tables</dt><dd>5</dd><dt>Relations</dt><dd>4</dd></dl>'
+content+=`<span class="badge">${f<0?'Table':'Champ'}</span><h2>${f<0?tables[i]:fields[i][f][0]}</h2><small>${names[v.db]} / dbo${f<0?'':' / '+tables[i]}</small>`
+if(f>=0)return content+`<dl><dt>Type</dt><dd>${fields[i][f][1]}</dd><dt>Clé</dt><dd>${key(i,f)||'Aucune'}</dd></dl><button class="on" onclick="pick(${i})">← Voir la table</button>`
+let related=links.filter(([x,y])=>x===i||y===i).map(([x,y])=>x===i?y:x)
+return content+`<dl><dt>Champs</dt><dd>${fields[i].length}</dd><dt>Relations</dt><dd>${related.length}</dd></dl><hr><h4>CHAMPS DE LA VUE</h4>`+fields[i].map(([n,t],j)=>`<div class="row"><input aria-label="Afficher ${n}" type="checkbox" ${checked(!v.hidden.includes(i+'-'+j))} ${v.keys&&!key(i,j)?'disabled':''} onchange="toggle(v.hidden,'${i}-${j}')"><button style="padding:8px 2px" onclick="pick(${i},${j})">${n}<span class="space"></span><small>${t}</small></button></div>`).join('')+'<hr><h4>TABLES LIÉES</h4>'+related.map(j=>`<button onclick="pick(${j})">${icon('table')}${tables[j]}<span class="space"></span>→</button>`).join('')+'<button class="on" onclick="v.show=[...new Set([...v.show,v.selected,'+related.join(',')+'])];render()">＋ Ajouter avec les voisines</button>'}
+function key(i,j){return j===0?'PK':fields[i][j][0].endsWith('_id')?'FK':''}
+function diagram(w,index){
+let visible=i=>w.show.includes(i),coords=[[32,40],[408,40],[32,350],[408,350],[784,40]]
+let rows=i=>fields[i].map((_,j)=>j).filter(j=>(!w.keys||key(i,j))&&!w.hidden.includes(i+'-'+j))
+let width=visible(4)?1080:704,height=visible(2)||visible(3)?600:300
+let svg=`<svg width="${w.zoom*96}%" viewBox="0 0 ${width} ${height}" style="min-width:${w.zoom*480}px" fill="var(--ink)">`
+for(let [x,y,j] of links)if(visible(x)&&visible(y)){
+let [l,t]=coords[x],[r,u]=coords[y],p=t+59+32*Math.max(0,rows(x).indexOf(0)),q=u+59+32*Math.max(0,rows(y).indexOf(j)),vertical=l===r
+let path=vertical?`M${l+132} ${t+50+32*rows(x).length}V${u}`:`M${l+264} ${p}H${l+320}V${q}H${r}`
+svg+=`<path d="${path}" fill="none" stroke="#8595b4" stroke-width="2"/><g fill="var(--sub)" font-size="13"><text x="${vertical?l+142:l+273}" y="${vertical?t+68+32*rows(x).length:p-7}">1</text><text x="${vertical?r+142:r-22}" y="${u+(vertical?-10:q-u-7)}">N</text></g>`}
+for(let i of w.show){
+let [x,y]=coords[i],color=['#16998e','#6274eb','#ce8240','#9566cf','#478abe'][i]
+let action=j=>`if(a!==${index})activate(${index});pick(${i},${j})`
+svg+=`<g transform="translate(${x} ${y})" onclick="${action(-1)}"><rect width="264" height="${50+32*rows(i).length}" rx="11" fill="var(--paper)" stroke="${w.selected===i?'var(--blue)':'var(--dot)'}" stroke-width="${w.selected===i?2.5:1.3}"/><rect x="15" y="13" width="6" height="17" rx="3" fill="${color}"/><text x="32" y="28" font-size="17" font-weight="650">${tables[i]}</text><path d="M1 42H263" stroke="var(--line)"/>`
+rows(i).forEach((j,k)=>{let [n,t]=fields[i][j]
+svg+=`<g transform="translate(0 ${44+32*k})" onclick="event.stopPropagation();${action(j)}"><rect x="4" width="256" height="31" rx="4" fill="${w.selected===i&&w.field===j?'var(--tint)':'transparent'}"/><text x="14" y="21" font-size="11" font-weight="700" fill="${j?'var(--blue)':'#c8861b'}">${key(i,j)}</text><text x="46" y="21">${n}</text><text x="248" text-anchor="end" y="21" fill="var(--sub)" font-size="13">${t}</text></g>`})
+svg+='</g>'}
+return w.show.length?svg+'</svg>':'Cochez une table dans l’explorateur.'}
+function render(){
+v=views[a]
+el('sources').innerHTML=names.map((n,d)=>`<button class="${on(d===v.db)}" onclick="if(v.db!==${d})activate(views.findIndex(w=>w.db===${d}));pick(-1)">${icon('db')}${n}</button>`).join('')
+tree()
+el('tabs').innerHTML=views.map((w,i)=>`<button class="${on(a===i)}" onclick="activate(${i})">${names[w.db]} · ${w.title}</button>`).join('')+'<button title="Dupliquer la vue côte à côte" onclick="duplicate()">'+icon('copy')+'</button>'
+el('bar').innerHTML=`<button title="Explorateur" onclick="el('left').hidden=!el('left').hidden">${icon('side')}</button><label><input type="checkbox" ${checked(v.keys)} onchange="v.keys=this.checked;render()">Clés seules</label><span class="space"></span><button class="${on(b>=0)}" onclick="b=b<0?(a+1)%views.length:-1;render()">${icon('split')}${b<0?'Comparer':'Vue unique'}</button><button onclick="v.zoom=Math.max(.6,v.zoom-.2);render()">−</button><button onclick="v.zoom=1;render()">${Math.round(v.zoom*100)} %</button><button onclick="v.zoom=Math.min(3,v.zoom+.2);render()">＋</button><button title="Propriétés" style="transform:scaleX(-1)" onclick="el('info').hidden=!el('info').hidden">${icon('side')}</button>`
+el('boards').innerHTML=[...new Set([a,b])].filter(i=>i>=0).sort((x,y)=>x-y).map(i=>`<div class="pane">${b<0?'':`<button class="${on(i===a)}" onclick="activate(${i})">${names[views[i].db]} · ${views[i].title}</button>`}<div class="canvas">${diagram(views[i],i)}</div></div>`).join('')
+el('info').innerHTML=inspect()
+el('status').innerHTML=`<span>●　${names[v.db]} / dbo</span><span>${v.show.length} tables</span><span>${links.filter(([x,y])=>v.show.includes(x)&&v.show.includes(y)).length} relations</span><span class="space"></span>Maquette · Données fictives`}
+function settings(connection){
+el('modal').innerHTML='<button style="float:right" onclick="el(\'modal\').close()">✕</button>'+(connection?`<h2>Nouvelle connexion</h2><p>Simulation locale avec le schéma de démonstration.</p><button class="primary" onclick="names.push('Démo '+(names.length+1));views.push(create(names.length-1,'Schéma',[0,1]));b=-1;activate(views.length-1);el('modal').close()">Ouvrir une base de démonstration</button>`:`<h2>Paramètres</h2><label><input type="checkbox" ${checked(document.body.classList.contains('dark'))} onchange="document.body.classList.toggle('dark')">Thème sombre</label><p>Les réglages de la maquette durent jusqu’au rechargement.</p>`)
+el('modal').showModal()}
+render()
+</script></html>

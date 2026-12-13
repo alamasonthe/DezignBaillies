@@ -27,14 +27,17 @@ namespace Theming.Services
                 ?? throw new InvalidOperationException("Le mapping Fluent Icons est vide ou invalide.");
         }
 
+        public static string? FindFluentGlyph(string? iconName)
+        {
+            return iconName is not null && FluentIconMap.TryGetValue(iconName, out int codePoint)
+                ? char.ConvertFromUtf32(codePoint)
+                : null;
+        }
+
         public static string FluentGlyph(string iconName)
         {
-            if (!FluentIconMap.TryGetValue(iconName, out int codePoint))
-            {
-                throw new KeyNotFoundException($"Icône Fluent introuvable : {iconName}");
-            }
-
-            return char.ConvertFromUtf32(codePoint);
+            return FindFluentGlyph(iconName)
+                ?? throw new KeyNotFoundException($"Unknown Fluent icon '{iconName}'.");
         }
     }
 }

@@ -6,6 +6,7 @@
         <ResourceDictionary Source="Grid.xaml" />        
         <ResourceDictionary Source="Border.xaml" />
         <ResourceDictionary Source="Button.xaml" />
+        <ResourceDictionary Source="FlatMenu.xaml" />
         <ResourceDictionary Source="ListBox.xaml" />
         <ResourceDictionary Source="TextBlock.xaml" />
 

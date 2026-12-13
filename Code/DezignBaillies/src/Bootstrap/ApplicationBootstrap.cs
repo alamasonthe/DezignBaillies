@@ -1,7 +1,8 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using DezignBaillies.Contracts.Interfaces;
-using DezignBaillies.Contracts.CrossCutting;
+using CrossCutting = DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Application.Entities;
+using DezignBaillies.Application.Services;
 
 namespace Bootstrap
 {
@@ -11,8 +12,8 @@ namespace Bootstrap
         {
             services.AddSingleton<IEntityFactory, EntityFactory>();
 
-            ISettingsService settingsService = new SettingsJson.SettingsService();
-            services.AddSingleton(settingsService);
+            services.AddSingleton<CrossCutting.ISettingsService, SettingsJson.SettingsService>();
+            services.AddSingleton<ISettingsService, SettingsService>();
 
             return Task.FromResult(services);
         }

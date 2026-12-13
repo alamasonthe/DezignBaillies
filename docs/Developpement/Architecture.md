@@ -1,5 +1,15 @@
 # Architecture hexagonale de Désign’Baillies
 
+## Modèle commun et modules envisagés
+
+Le cœur de l’application définit un modèle commun de schéma et les cas d’usage qui l’exploitent. Il communique avec les modules par des ports, c’est-à-dire des interfaces qui permettent de brancher différents adaptateurs sans modifier le modèle commun.
+
+- **Modules de lecture des bases de données.** Chaque module lit les métadonnées d’un moteur et les convertit vers le modèle commun. SQL Server est un premier candidat.
+- **Modules de génération de schémas.** Chaque module transforme le modèle commun en un format de sortie. Le fichier Draw.io (`.drawio`) est un premier candidat.
+- **Interface de navigation.** Elle s’appuie sur les cas d’usage de l’application pour afficher le schéma et permettre d’explorer les relations entre les tables.
+
+## Règles d’architecture
+
 Ce document constitue le cahier des charges des tests d’architecture.
 
 > **Toute dépendance est interdite sauf si ce document l’autorise explicitement.**
@@ -20,13 +30,13 @@ Les projets de test, les packages NuGet et le framework .NET sont hors périmèt
 La ligne indique le projet source. La colonne indique la destination.
 Chaque case concerne deux projets distincts.
 
-| Source                  | Domain · Contracts | Domain · autres projets | Interface | Infrastructure | Bootstrap |
-| ----------------------- |:------------------:|:-----------------------:|:---------:|:--------------:|:---------:|
-| Domain · Contracts      | —                  | Non                     | Non       | Non            | Non       |
-| Domain · autres projets | Oui                | Oui                     | Non       | Non            | Non       |
+| Source                  | Domain · Contracts | Domain · autres projets | Interface         | Infrastructure | Bootstrap |
+| ----------------------- |:------------------:|:-----------------------:|:-----------------:|:--------------:|:---------:|
+| Domain · Contracts      | —                  | Non                     | Non               | Non            | Non       |
+| Domain · autres projets | Oui                | Oui                     | Non               | Non            | Non       |
 | Interface               | Oui                | Non                     | Exception INT-001 | Non            | Oui       |
-| Infrastructure          | Oui                | Non                     | Non       | Non            | Non       |
-| Bootstrap               | Oui                | Oui                     | Non       | Oui            | —         |
+| Infrastructure          | Oui                | Non                     | Non               | Non            | Non       |
+| Bootstrap               | Oui                | Oui                     | Non               | Oui            | —         |
 
 Une flèche va du projet qui utilise une dépendance vers la destination autorisée.
 Le schéma regroupe les projets par catégorie. Les liens internes à Domain sont
@@ -35,7 +45,6 @@ détaillés dans la matrice.
 ```mermaid
 flowchart TB
     UI["Projets d'Interface"] --> B["Bootstrap"]
-    App["DezignBaillies"] --> Theming["Theming"]
     B --> I["Projets d'Infrastructure"]
     subgraph D["Domain"]
         C["Contracts"]
@@ -77,8 +86,9 @@ Le projet qui contient l’implémentation détermine qui doit l’associer à s
 | CMP-002 | Domain                          | Bootstrap                                               |
 | CMP-003 | Infrastructure                  | Bootstrap                                               |
 
-Par exemple, `ISettingsService` est déclaré dans Contracts et `SettingsService`
-est implémenté dans Infrastructure par le projet `SettingsJson`. Bootstrap
-enregistre cette association. L’interface WPF peut appeler l’initialisation de
-Bootstrap, utiliser `ISettingsService` et enregistrer sa propre fenêtre
-`MainWindow`. Elle ne peut ni instancier ni enregistrer `SettingsService`.
+Pour lire et enregistrer les paramètres, les classes consommatrices demandent `DezignBaillies.Contracts.Interfaces.ISettingsService`
+dans leur constructeur. Bootstrap associe ce contrat à
+`DezignBaillies.Application.Services.SettingsService`. Ce service délègue
+les six opérations à `DezignBaillies.Contracts.CrossCutting.ISettingsService`, que Bootstrap associe à `SettingsJson.SettingsService`.
+L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
+ni instancier ni enregistrer les services de paramètres.

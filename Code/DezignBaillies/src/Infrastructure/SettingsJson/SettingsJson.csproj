@@ -11,7 +11,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="SettingsJson.UnitTests" />
+    <InternalsVisibleTo Include="Infrastructure.SettingsJson" />
     <ProjectReference Include="..\..\Domain\DezignBaillies.Contracts\DezignBaillies.Contracts.csproj" />
   </ItemGroup>
 

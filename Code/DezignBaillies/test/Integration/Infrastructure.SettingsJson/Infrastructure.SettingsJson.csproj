@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Integration</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -16,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../src/Infrastructure/SettingsJson/SettingsJson.csproj" />
+    <ProjectReference Include="../../../src/Infrastructure/SettingsJson/SettingsJson.csproj" />
+    <ProjectReference Include="../../../src/Bootstrap/Bootstrap.csproj" />
   </ItemGroup>
 </Project>
