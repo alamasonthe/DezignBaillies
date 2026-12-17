@@ -8,8 +8,8 @@ public static class DialogService
     public static void ShowMessage(Window owner, string title, string message,
         string? iconName = null, string? titleBrushKey = null)
     {
-        var page = new MessagePage(message, iconName);
-        var dialog = new ModalDialog(title, page, page.Actions, page.IconName, titleBrushKey)
+        var page = new MessagePage(message);
+        var dialog = new ModalDialog(title, page, iconName, titleBrushKey)
         {
             Owner = owner,
             Width = 440,

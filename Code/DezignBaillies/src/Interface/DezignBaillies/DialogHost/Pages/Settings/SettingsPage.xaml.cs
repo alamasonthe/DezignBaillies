@@ -13,13 +13,13 @@ public partial class SettingsPage : UserControl
     private ISettingsService _settingsService;
     private IList<Setting> _settings;
 
-    public FrameworkElement Actions { get; set; }
+    private FrameworkElement Actions { get; set; }
 
     public SettingsPage(ISettingsService settingsService)
     {
         _settingsService = settingsService;
         InitializeComponent();
-        Actions = (FrameworkElement)Resources["SettingsActions"];
+        Actions = (FrameworkElement)Resources["DialogActions"];
         _settings =
         [
             new Setting

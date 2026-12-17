@@ -4,6 +4,7 @@
         xmlns:pages="clr-namespace:DezignBaillies.PageHost"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Background="{DynamicResource App.Background}"
+        Icon="DezignBaillies.ico"
         Title="Dézign’Baillies" Height="450" Width="800">
 
     <shell:WindowChrome.WindowChrome>
@@ -73,7 +74,7 @@
 
             <ContentControl x:Name="PageHost" Grid.Row="1"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                <pages:WorkspacePage />
+                <pages:WelcomePage />
             </ContentControl>
 
             <Border x:Name="StatusBar" Grid.Row="2" Style="{StaticResource App.StatusBar}"

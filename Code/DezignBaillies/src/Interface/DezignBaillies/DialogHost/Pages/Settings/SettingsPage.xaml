@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource App.Background}">
     <UserControl.Resources>
-        <StackPanel x:Key="SettingsActions" Orientation="Horizontal" HorizontalAlignment="Right">
+        <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Style="{StaticResource App.FluentButton}" Width="88" IsCancel="True" Margin="0,0,8,0">
                 <TextBlock Text="Cancel" Style="{StaticResource App.StandardSubtitleTextBlock}"
                            FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />

@@ -9,6 +9,7 @@
 
 - [Consignes de développement](Developpement/Consignes.md)
 - [Architecture hexagonale et dépendances autorisées](Developpement/Architecture.md)
+- [Description et chargement des modules](Developpement/Modules.md)
 - [Proposition d’implémentation de l’interface WPF](Developpement/Interface.md)
 - [Structure et nommage des projets de tests](Developpement/Tests.md)
 

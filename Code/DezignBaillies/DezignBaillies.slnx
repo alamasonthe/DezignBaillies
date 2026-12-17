@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/modules/SQLite/">
+    <Project Path="modules/SQLite/SQLite/SQLite.csproj" />
+    <Project Path="modules/SQLite/SQLiteWPF/SQLiteWPF.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Bootstrap/Bootstrap.csproj" Id="3b71c1aa-1c9a-4311-a605-cf0045758ecf" />
   </Folder>

@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <ModuleDirectory>$([System.IO.Path]::GetDirectoryName('$(MSBuildProjectDirectory)'))</ModuleDirectory>
+    <ModuleName>$([System.IO.Path]::GetFileName('$(ModuleDirectory)'))</ModuleName>
+    <ModuleOutputDirectory Condition="'$(ModuleOutputDirectory)' == ''">$(MSBuildThisFileDirectory)..\src\Interface\DezignBaillies\bin\$(Configuration)\net10.0-windows\modules</ModuleOutputDirectory>
+  </PropertyGroup>
+
+  <Target Name="CopyModuleToHost" AfterTargets="Build"
+          Condition="'$(DesignTimeBuild)' != 'true' and Exists('$(ModuleDirectory)/module.json')">
+    <ItemGroup>
+      <ModuleFile Include="$(TargetDir)**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModuleFile)" SkipUnchangedFiles="true"
+          DestinationFolder="$(ModuleOutputDirectory)/$(ModuleName)/%(RecursiveDir)" />
+    <Copy SourceFiles="$(ModuleDirectory)/module.json" SkipUnchangedFiles="true"
+          DestinationFolder="$(ModuleOutputDirectory)/$(ModuleName)" />
+  </Target>
+</Project>

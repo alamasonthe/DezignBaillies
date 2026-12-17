@@ -8,7 +8,7 @@ namespace DezignBaillies.DialogHost;
 
 public partial class ModalDialog : Window
 {
-    public ModalDialog(string title, FrameworkElement content, FrameworkElement? actions = null,
+    public ModalDialog(string title, FrameworkElement page,
         string? iconName = null, string? titleBrushKey = null)
     {
         InitializeComponent();
@@ -21,8 +21,8 @@ public partial class ModalDialog : Window
             TitleIcon.Text = glyph;
             TitleIcon.Visibility = Visibility.Visible;
         }
-        ContentHost.Content = content;
-        ActionHost.Content = actions;
+        ContentHost.Content = page;
+        ActionHost.Content = page.Resources["DialogActions"];
     }
 
     protected override void OnSourceInitialized(EventArgs e)

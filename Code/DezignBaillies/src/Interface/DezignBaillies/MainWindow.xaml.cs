@@ -88,7 +88,7 @@ namespace DezignBaillies
         private void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
             var page = new SettingsPage(_settingsService);
-            var dialog = new ModalDialog("Settings", page, page.Actions, "ic_fluent_settings_24_regular")
+            var dialog = new ModalDialog("Settings", page, "ic_fluent_settings_24_regular")
             {
                 Owner = this,
                 Width = 720,

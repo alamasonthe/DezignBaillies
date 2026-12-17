@@ -1,0 +1,25 @@
+{
+  "name": "SQLite 3.x",
+  "version": "1.0.0",
+  "author": "Alamasonthe",
+  "description": "Extracts database schemas from SQLite.",
+  "filePath": "module.json",
+  "assembly": "SQLite.dll",
+  "contributions": [
+    {
+      "interfaceType": "IDatabaseSchemaExtractor",
+      "label": "SQLite",
+      "description": "Reads tables, columns, primary keys and foreign keys.",
+      "className": "SQLite.SchemaExtractor",
+      "active": true
+    },
+    {
+      "interfaceType": "IWpfConnection",
+      "label": "SQLite connection",
+      "description": "Selects an existing SQLite database file.",
+      "assembly": "SQLiteWPF.dll",
+      "className": "SQLiteWPF.Connection",
+      "active": true
+    }
+  ]
+}
