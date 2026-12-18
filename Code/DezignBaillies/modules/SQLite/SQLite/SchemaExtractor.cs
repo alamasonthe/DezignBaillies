@@ -1,7 +1,7 @@
 using System.Text.Json;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Contributions.Type;
-using DezignBaillies.Contracts.Interfaces;
+using DezignBaillies.Contracts.DbSchema;
 using Microsoft.Data.Sqlite;
 
 namespace SQLite;

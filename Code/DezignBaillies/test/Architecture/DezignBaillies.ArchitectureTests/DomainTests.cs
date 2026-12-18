@@ -1,4 +1,5 @@
 using DezignBaillies.ArchitectureTests.Common;
+using DezignBaillies.Contracts.Catalog;
 using Xunit;
 
 namespace Architecture;
@@ -18,5 +19,13 @@ public class DomainTests
     {
         var model = new ArchitectureModel();
         model.Dependencies.MayOnlyReference(model.OtherDomainProjects, model.Domain);
+    }
+
+    [Fact]
+    public void DOM_003_Contracts_MustNotDeclareClasses()
+    {
+        var types = typeof(IModuleCatalog).Assembly.GetTypes();
+        Assert.DoesNotContain(types, type => type.IsClass &&
+            !type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false));
     }
 }

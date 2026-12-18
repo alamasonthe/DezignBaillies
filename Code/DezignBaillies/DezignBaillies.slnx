@@ -1,7 +1,12 @@
 <Solution>
+  <Folder Name="/modules/" />
   <Folder Name="/modules/SQLite/">
+    <File Path="modules/SQLite/module.json" />
     <Project Path="modules/SQLite/SQLite/SQLite.csproj" />
     <Project Path="modules/SQLite/SQLiteWPF/SQLiteWPF.csproj" />
+    <Properties Name="FolderGlobals">
+      <Property Name="C_5_4data_4DezignBaillies_4Code_4DezignBaillies_4modules_4SQLite_4module_1json__JsonSchema" />
+    </Properties>
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Bootstrap/Bootstrap.csproj" Id="3b71c1aa-1c9a-4311-a605-cf0045758ecf" />
@@ -17,6 +22,7 @@
     <Project Path="src/Interface/Theming/Theming.csproj" />
     <Project Path="src/Interface/DezignBaillies/DezignBaillies.csproj" />
   </Folder>
+  <Folder Name="/test/" />
   <Folder Name="/test/Architecture/">
     <Project Path="test/Architecture/DezignBaillies.ArchitectureTests/DezignBaillies.ArchitectureTests.csproj" />
   </Folder>

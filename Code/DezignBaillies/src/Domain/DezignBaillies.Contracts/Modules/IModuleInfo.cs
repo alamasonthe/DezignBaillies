@@ -1,3 +1,5 @@
+using DezignBaillies.Contracts.Contributions;
+
 namespace DezignBaillies.Contracts.Modules;
 
 public interface IModuleInfo
@@ -9,4 +11,5 @@ public interface IModuleInfo
     string Description { get; set; }
     string FilePath { get; set; }
     string Assembly { get; set; }
+    IList<IContributionInfo> Contributions { get; set; }
 }

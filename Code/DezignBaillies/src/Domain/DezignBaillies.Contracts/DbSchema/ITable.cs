@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Interfaces;
+namespace DezignBaillies.Contracts.DbSchema;
 
 public interface ITable
 {

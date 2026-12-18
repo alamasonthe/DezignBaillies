@@ -1,9 +1,8 @@
-using DezignBaillies.Contracts.Interfaces;
+using DezignBaillies.Contracts.DbSchema;
 
 namespace DezignBaillies.Contracts.Contributions.Type;
 
-public interface IDiagramBuilder
+public interface IDiagramBuilder : IContribution
 {
-    IContributionInfo Info { get; set; }
     Task<string> BuildAsync(IDatabaseSchema schema);
 }

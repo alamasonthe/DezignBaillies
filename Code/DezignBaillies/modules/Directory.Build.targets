@@ -2,8 +2,14 @@
   <PropertyGroup>
     <ModuleDirectory>$([System.IO.Path]::GetDirectoryName('$(MSBuildProjectDirectory)'))</ModuleDirectory>
     <ModuleName>$([System.IO.Path]::GetFileName('$(ModuleDirectory)'))</ModuleName>
-    <ModuleOutputDirectory Condition="'$(ModuleOutputDirectory)' == ''">$(MSBuildThisFileDirectory)..\src\Interface\DezignBaillies\bin\$(Configuration)\net10.0-windows\modules</ModuleOutputDirectory>
+    <ModuleOutputDirectory Condition="'$(ModuleOutputDirectory)' == ''">$(MSBuildThisFileDirectory)..\src\Interface\DezignBaillies\bin\$(Configuration)\net10.0-windows\Modules</ModuleOutputDirectory>
+    <HostModuleDirectory>$(ModuleOutputDirectory)\$(ModuleName)</HostModuleDirectory>
   </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(ModuleDirectory)/module.json')">
+    <UpToDateCheckBuilt Include="$(HostModuleDirectory)\module.json" Original="$(ModuleDirectory)\module.json" />
+    <UpToDateCheckBuilt Include="$(HostModuleDirectory)\$(TargetName)$(TargetExt)" Original="$(TargetPath)" />
+  </ItemGroup>
 
   <Target Name="CopyModuleToHost" AfterTargets="Build"
           Condition="'$(DesignTimeBuild)' != 'true' and Exists('$(ModuleDirectory)/module.json')">
@@ -11,8 +17,8 @@
       <ModuleFile Include="$(TargetDir)**/*" />
     </ItemGroup>
     <Copy SourceFiles="@(ModuleFile)" SkipUnchangedFiles="true"
-          DestinationFolder="$(ModuleOutputDirectory)/$(ModuleName)/%(RecursiveDir)" />
+          DestinationFolder="$(HostModuleDirectory)/%(RecursiveDir)" />
     <Copy SourceFiles="$(ModuleDirectory)/module.json" SkipUnchangedFiles="true"
-          DestinationFolder="$(ModuleOutputDirectory)/$(ModuleName)" />
+          DestinationFolder="$(HostModuleDirectory)" />
   </Target>
 </Project>

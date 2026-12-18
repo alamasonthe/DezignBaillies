@@ -31,7 +31,7 @@
     <MSBuild Projects="@(ModuleProject)" Targets="Restore"
              Condition="!Exists('%(ModuleProject.RootDir)%(ModuleProject.Directory)obj/project.assets.json')" />
     <MSBuild Projects="@(ModuleProject)" Targets="Build" BuildInParallel="true"
-             Properties="Configuration=$(Configuration);ModuleOutputDirectory=$(TargetDir)modules" />
+             Properties="Configuration=$(Configuration);ModuleOutputDirectory=$(TargetDir)Modules" />
   </Target>
 
 </Project>

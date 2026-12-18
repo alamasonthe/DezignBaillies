@@ -1,5 +1,6 @@
 {
   "name": "SQLite 3.x",
+  "type": "DbProvider",
   "version": "1.0.0",
   "author": "Alamasonthe",
   "description": "Extracts database schemas from SQLite.",
@@ -14,7 +15,7 @@
       "active": true
     },
     {
-      "interfaceType": "IWpfConnection",
+      "interfaceType": "IConnectionPage",
       "label": "SQLite connection",
       "description": "Selects an existing SQLite database file.",
       "assembly": "SQLiteWPF.dll",

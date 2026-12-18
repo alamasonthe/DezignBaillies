@@ -21,4 +21,10 @@
     <ProjectReference Include="../../../src/Interface/Theming/Theming.csproj" />
     <ProjectReference Include="../../../src/Interface/DezignBaillies/DezignBaillies.csproj" />
   </ItemGroup>
+  <Target Name="CopySQLiteModuleForTests" AfterTargets="Build">
+    <ItemGroup>
+      <SQLiteFile Include="../../../src/Interface/DezignBaillies/bin/$(Configuration)/$(TargetFramework)/Modules/SQLite/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SQLiteFile)" DestinationFolder="$(TargetDir)Modules/SQLite/%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

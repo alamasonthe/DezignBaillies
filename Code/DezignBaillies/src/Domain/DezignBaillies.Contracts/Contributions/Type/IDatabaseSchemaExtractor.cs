@@ -1,9 +1,8 @@
-using DezignBaillies.Contracts.Interfaces;
+using DezignBaillies.Contracts.DbSchema;
 
 namespace DezignBaillies.Contracts.Contributions.Type;
 
-public interface IDatabaseSchemaExtractor
+public interface IDatabaseSchemaExtractor : IContribution
 {
-    IContributionInfo Info { get; set; }
     Task<IDatabaseSchema> ExtractAsync(string connectionSettingsJson);
 }

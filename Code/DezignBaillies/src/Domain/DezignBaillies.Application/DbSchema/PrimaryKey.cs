@@ -1,6 +1,6 @@
-using DezignBaillies.Contracts.Interfaces;
+using DezignBaillies.Contracts.DbSchema;
 
-namespace DezignBaillies.Application.Entities;
+namespace DezignBaillies.Application.DbSchema;
 
 public class PrimaryKey : IPrimaryKey
 {
