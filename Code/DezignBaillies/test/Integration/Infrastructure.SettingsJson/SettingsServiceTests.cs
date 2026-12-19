@@ -2,8 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using SettingsJson;
 using Bootstrap;
-using CrossCutting = DezignBaillies.Contracts.CrossCutting;
-using DezignBaillies.Contracts.Interfaces;
+using DezignBaillies.Contracts.CrossCutting;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -27,11 +26,11 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ApplicationSettingsService_SavesAndReadsApplicationModuleAndSection()
+    public async Task SettingsService_SavesAndReadsApplicationModuleAndSection()
     {
         var services = new ServiceCollection();
-        await services.Initialize();
-        services.AddSingleton<CrossCutting.ISettingsService>(new SettingsService(CustomPath));
+        services.Initialize();
+        services.AddSingleton<ISettingsService>(new SettingsService(CustomPath));
         using var provider = services.BuildServiceProvider();
         var service = provider.GetRequiredService<ISettingsService>();
 

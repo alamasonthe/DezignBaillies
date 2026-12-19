@@ -1,5 +1,9 @@
 using System.IO;
-using DezignBaillies.Application.Catalog;
+using System.Text.Json.Nodes;
+using Bootstrap;
+using DezignBaillies.Application.Modules;
+using DezignBaillies.Contracts.Modules;
+using Microsoft.Extensions.DependencyInjection;
 using ModuleProvider;
 using Xunit;
 
@@ -8,45 +12,64 @@ namespace Integration;
 [Trait("Nature", "Integration")]
 public class ModuleTests
 {
-    [Fact]
-    public async Task DiscoverySkipsBrokenManifestsAndDoesNotLoadInactiveContributions()
+    [Theory]
+    [InlineData("inactive")]
+    [InlineData("missing")]
+    [InlineData("invalid")]
+    public async Task BrokenModuleLeavesNoEntriesAndDiscoveryContinues(string failure)
     {
         var root = Directory.CreateTempSubdirectory();
         try
         {
-            var service = new FileModuleProvider(root.FullName);
-            var builder = new CatalogService(service);
-            var folder = Path.Combine(root.FullName, "nested");
-            var nestedCatalog = new CatalogService(new FileModuleProvider(folder));
-            Assert.Empty((await nestedCatalog.BuildAsync()).Modules);
-            Directory.CreateDirectory(folder);
-            await File.WriteAllTextAsync(Path.Combine(root.FullName, "module.json"), "{", TestContext.Current.CancellationToken);
-            var path = Path.Combine(folder, "module.json");
-            var module = new ModuleInfo
+            var original = Path.Combine(AppContext.BaseDirectory, "Modules", "SQLite");
+            var token = TestContext.Current.CancellationToken;
+            var manifestPath = Path.Combine(original, "module.json");
+            var template = await File.ReadAllTextAsync(manifestPath, token);
+            foreach (var name in new[] { "A", "B" })
             {
-                Name = "Example",
-                Assembly = "Missing.dll",
-                Contributions = [new ContributionInfo { ClassName = "Example.Extractor", InterfaceType = "IDatabaseSchemaExtractor" }]
-            };
-            await service.SaveModuleInfoAsync(module, path);
-            var catalog = await builder.BuildAsync();
-            Assert.Single(catalog.Errors);
-            Assert.Empty(catalog.Entries);
-            Assert.Empty(catalog.Modules);
-            var discovered = Assert.Single(await service.GetModulesAsync([]));
-            Assert.Equal(path, discovered.FilePath);
-            Assert.False(Assert.Single(discovered.Contributions).Active);
-
-            discovered.Contributions[0].Active = true;
-            await service.SaveModuleInfoAsync(discovered, path);
-            var updated = await nestedCatalog.BuildAsync();
-            Assert.Empty(updated.Modules);
-            Assert.Empty(updated.Entries);
-            Assert.Contains("Missing.dll", Assert.Single(updated.Errors));
+                var folder = root.CreateSubdirectory(name);
+                var json = JsonNode.Parse(template)!;
+                json["name"] = name;
+                if (name == "A")
+                {
+                    var page = json["contributions"]![1]!;
+                    switch (failure)
+                    {
+                        case "inactive": page["active"] = false; break;
+                        case "missing": page["assembly"] = "Missing.dll"; break;
+                        case "invalid": page["className"] = "Missing.Page"; break;
+                    }
+                }
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, "module.json"), json.ToJsonString(), token);
+            }
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "module.json"), "{", token);
+            var services = new ServiceCollection().Initialize();
+            services.AddSingleton<IModuleProvider>(new FixtureProvider(manifestPath, new FileModuleProvider(root.FullName,
+                (type, info, implementation) => new Contribution
+                {
+                    Type = type, Info = info, ImplementationType = implementation,
+                    Factory = _ => throw new InvalidOperationException("Unexpected activation.")
+                })));
+            using var provider = services.BuildServiceProvider();
+            var catalog = await provider.InitializeModulesAsync();
+            Assert.Equal("B", Assert.Single(catalog.Modules).Info.Name);
         }
         finally
         {
             root.Delete(true);
+        }
+    }
+
+    // Use the deployed binaries so loaded DLLs never lock the temporary manifests.
+    private class FixtureProvider(string manifestPath, IModuleProvider files) : IModuleProvider
+    {
+        public async Task<IList<IModuleSource>> GetModulesAsync()
+        {
+            var sources = await files.GetModulesAsync();
+            Assert.Equal(2, sources.Count);
+            foreach (var source in sources)
+                source.Info.FilePath = manifestPath;
+            return sources;
         }
     }
 }

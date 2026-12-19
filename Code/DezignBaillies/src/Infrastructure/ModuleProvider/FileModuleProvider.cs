@@ -1,77 +1,79 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
 
 namespace ModuleProvider;
 
-public class FileModuleProvider(string root) : IModuleProvider
+public class FileModuleProvider(
+    string root,
+    Func<ContributionTypeEnum, IContributionInfo, Type, IContribution> createContribution) : IModuleProvider
 {
     private JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
     {
-        WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Converters = { new JsonStringEnumConverter<ModuleTypeEnum>(allowIntegerValues: false) },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver
+        Converters =
         {
-            Modifiers =
-            {
-                info =>
-                {
-                    if (info.Type == typeof(IContributionInfo))
-                        info.CreateObject = () => new ContributionInfo();
-                }
-            }
+            new JsonStringEnumConverter<ModuleTypeEnum>(allowIntegerValues: false),
+            new JsonStringEnumConverter<ContributionTypeEnum>(allowIntegerValues: false)
         }
     };
 
-    public async Task<IList<IModuleSource>> GetModulesAsync(IList<string> errors)
+    public async Task<IList<IModuleSource>> GetModulesAsync()
     {
         var modules = new List<IModuleSource>();
-        foreach (var path in GetModuleInfoPaths(root))
+        if (!Directory.Exists(root))
+            return modules;
+
+        var paths = DiscoverManifests(Path.GetFullPath(root));
+        foreach (var path in paths.Order(StringComparer.Ordinal))
         {
             try
             {
-                modules.Add(await LoadModuleInfoAsync(path));
+                await using var stream = File.OpenRead(path);
+                var manifest = await JsonSerializer.DeserializeAsync<ModuleManifest>(stream, _options);
+                if (manifest == null || string.IsNullOrWhiteSpace(manifest.Name) ||
+                    string.IsNullOrWhiteSpace(manifest.Assembly) || manifest.Contributions == null ||
+                    manifest.Contributions.Any(item => item == null || string.IsNullOrWhiteSpace(item.ClassName)))
+                    throw new InvalidDataException("Invalid module manifest.");
+
+                manifest.FilePath = path;
+                modules.Add(new FileModuleSource(manifest, createContribution));
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
             {
-                errors.Add($"{path}: {error.Message}");
+                // TODO: module loading failed -> log
+                continue;
             }
         }
         return modules;
     }
 
-    private static IList<string> GetModuleInfoPaths(string directory)
+    private static IEnumerable<string> DiscoverManifests(string rootPath)
     {
-        if (!Directory.Exists(directory))
-            return [];
-
-        return Directory.EnumerateFiles(Path.GetFullPath(directory), "module.json", new EnumerationOptions
+        var pending = new Stack<string>();
+        pending.Push(rootPath);
+        var options = new EnumerationOptions
         {
-            RecurseSubdirectories = true,
-            AttributesToSkip = FileAttributes.ReparsePoint
-        }).Order(StringComparer.Ordinal).ToList();
-    }
+            AttributesToSkip = FileAttributes.ReparsePoint,
+            IgnoreInaccessible = false
+        };
+        while (pending.TryPop(out var directory))
+        {
+            string[] manifests;
+            try
+            {
+                manifests = Directory.GetFiles(directory, "module.json", options);
+                foreach (var child in Directory.GetDirectories(directory, "*", options))
+                    pending.Push(child);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                // TODO: module loading failed -> log
+                continue;
+            }
 
-    private async Task<IModuleSource> LoadModuleInfoAsync(string path)
-    {
-        await using var stream = File.OpenRead(path);
-        var module = await JsonSerializer.DeserializeAsync<ModuleInfo>(stream, _options);
-        if (module == null || string.IsNullOrWhiteSpace(module.Name) ||
-            string.IsNullOrWhiteSpace(module.Assembly) || module.Contributions == null ||
-            module.Contributions.Any(item => item == null))
-            throw new InvalidDataException("Invalid module manifest.");
-
-        module.FilePath = Path.GetFullPath(path);
-        return module;
-    }
-
-    public async Task SaveModuleInfoAsync(IModuleInfo module, string path)
-    {
-        var document = JsonSerializer.SerializeToNode(module, _options)!;
-        document["filePath"] = Path.GetFileName(path);
-        await File.WriteAllTextAsync(path, document.ToJsonString(_options));
+            foreach (var path in manifests)
+                yield return path;
+        }
     }
 }

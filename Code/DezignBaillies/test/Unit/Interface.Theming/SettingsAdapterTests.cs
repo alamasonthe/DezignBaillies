@@ -1,5 +1,5 @@
 using DezignBaillies.Adapters;
-using DezignBaillies.Contracts.Interfaces;
+using DezignBaillies.Contracts.CrossCutting;
 using Xunit;
 
 namespace Unit;

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Contributions.Type;
 using DezignBaillies.Contracts.DbSchema;
 using Microsoft.Data.Sqlite;
@@ -8,8 +7,6 @@ namespace SQLite;
 
 public class SchemaExtractor(IEntityFactory factory) : IDatabaseSchemaExtractor
 {
-    public IContributionInfo Info { get; set; } = null!;
-
     public async Task<IDatabaseSchema> ExtractAsync(string connectionSettingsJson)
     {
         var settings = JsonSerializer.Deserialize<ConnectionSettings>(connectionSettingsJson);

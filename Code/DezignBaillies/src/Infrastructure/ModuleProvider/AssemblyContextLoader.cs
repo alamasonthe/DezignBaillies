@@ -4,9 +4,12 @@ using DezignBaillies.Contracts.Modules;
 
 namespace ModuleProvider;
 
-internal class AssemblyContextLoader(string assemblyPath) : AssemblyLoadContext(isCollectible: true)
+internal class AssemblyContextLoader(IEnumerable<string> assemblyPaths) : AssemblyLoadContext(isCollectible: true)
 {
-    private AssemblyDependencyResolver _resolver = new(assemblyPath);
+    private IList<AssemblyDependencyResolver> _resolvers = assemblyPaths
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Select(path => new AssemblyDependencyResolver(path))
+        .ToList();
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
@@ -14,13 +17,23 @@ internal class AssemblyContextLoader(string assemblyPath) : AssemblyLoadContext(
         if (AssemblyName.ReferenceMatchesDefinition(assemblyName, contracts.GetName()))
             return contracts;
 
-        var path = _resolver.ResolveAssemblyToPath(assemblyName);
-        return path == null ? null : LoadFromAssemblyPath(path);
+        foreach (var resolver in _resolvers)
+        {
+            var path = resolver.ResolveAssemblyToPath(assemblyName);
+            if (path != null)
+                return LoadFromAssemblyPath(path);
+        }
+        return null;
     }
 
     protected override IntPtr LoadUnmanagedDll(string unmanagedDllName)
     {
-        var path = _resolver.ResolveUnmanagedDllToPath(unmanagedDllName);
-        return path == null ? IntPtr.Zero : LoadUnmanagedDllFromPath(path);
+        foreach (var resolver in _resolvers)
+        {
+            var path = resolver.ResolveUnmanagedDllToPath(unmanagedDllName);
+            if (path != null)
+                return LoadUnmanagedDllFromPath(path);
+        }
+        return IntPtr.Zero;
     }
 }

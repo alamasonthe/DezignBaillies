@@ -1,60 +1,62 @@
+using DezignBaillies.Application.Modules;
 using DezignBaillies.Contracts.Catalog;
-using DezignBaillies.Contracts.Contributions.Type;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
 
 namespace DezignBaillies.Application.Catalog;
 
-public class CatalogService(IModuleProvider modules) : ICatalogService
+public class CatalogService(
+    IModuleCatalog catalog,
+    IModuleProvider modules,
+    IModuleDefinitionProvider definitions,
+    ContributionContractProvider contracts,
+    IModuleValidator validator) : ICatalogService
 {
-    public async Task<IModuleCatalog> BuildAsync()
+    public IList<IContribution> GetContributions<TContract>() where TContract : class
     {
-        var catalog = new ModuleCatalog();
-        foreach (var module in await modules.GetModulesAsync(catalog.Errors))
-        {
-            try
-            {
-                var previousCount = catalog.Entries.Count;
-                LoadContributions(module, catalog);
-                if (catalog.Entries.Count > previousCount)
-                    catalog.Modules.Add(module);
-            }
-            catch (Exception error)
-            {
-                catalog.Errors.Add($"{module.Name}: {error.Message}");
-            }
-        }
-        return catalog;
+        return catalog.Modules
+            .SelectMany(module => module.Contributions)
+            .Where(item => contracts.GetContract(item.Type) == typeof(TContract))
+            .ToList();
     }
 
-    private static void LoadContributions(IModuleSource module, ModuleCatalog catalog)
+    public async Task<IModuleCatalog> BuildAsync()
     {
-        Type[] contracts = module.Type switch
-        {
-            ModuleTypeEnum.DbProvider => [typeof(IDatabaseSchemaExtractor), typeof(IConnectionPage)],
-            ModuleTypeEnum.SchemaProvider => [typeof(IDiagramBuilder), typeof(IViewerPage)],
-            _ => throw new InvalidOperationException("Unknown module type.")
-        };
+        var validatedModules = new List<IModule>();
 
-        foreach (var item in module.Contributions.Where(item => item.Active))
+        foreach (var source in await modules.GetModulesAsync())
         {
             try
             {
-                var contract = contracts.SingleOrDefault(type => type.Name == item.InterfaceType)
-                    ?? throw new InvalidOperationException($"Unsupported contract '{item.InterfaceType}'.");
-                var type = module.LoadContribution(item);
-                if (!type.IsVisible || type.IsAbstract || type.ContainsGenericParameters ||
-                    !contract.IsAssignableFrom(type) || type.GetConstructors().Length == 0)
-                    throw new InvalidOperationException($"Expected a public implementation of {contract.Name}.");
-
-                catalog.Entries.Add(new CatalogEntry
+                if (definitions.GetDefinition(source.Type) is null)
                 {
-                    Module = module, Contribution = item, Contract = contract, Implementation = type
-                });
+                    // TODO: module loading failed -> log
+                    continue;
+                }
+
+                var module = new Module
+                {
+                    Type = source.Type,
+                    Info = source.Info,
+                    Contributions = source.LoadContributions()
+                };
+
+                if (!validator.IsValid(module))
+                {
+                    // TODO: module loading failed -> log
+                    continue;
+                }
+
+                validatedModules.Add(module);
             }
-            catch (Exception error)
+            catch (Exception error) when (error is not OperationCanceledException)
             {
-                catalog.Errors.Add($"{module.Name} ({item.ClassName}): {error.Message}");
+                // TODO: module loading failed -> log
+                continue;
             }
         }
+
+        catalog.Modules = validatedModules;
+        return catalog;
     }
 }

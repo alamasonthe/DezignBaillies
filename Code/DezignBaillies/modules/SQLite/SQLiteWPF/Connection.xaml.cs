@@ -15,7 +15,6 @@ public partial class Connection : UserControl, IConnectionPage
         InitializeComponent();
     }
 
-    public IContributionInfo Info { get; set; } = null!;
     public InterfaceTypeEnum InterfaceType { get; set; } = InterfaceTypeEnum.Wpf;
     public string? ConnectionSettingsJson { get; set; }
 

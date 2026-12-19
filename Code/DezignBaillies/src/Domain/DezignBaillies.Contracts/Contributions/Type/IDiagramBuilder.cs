@@ -2,7 +2,7 @@ using DezignBaillies.Contracts.DbSchema;
 
 namespace DezignBaillies.Contracts.Contributions.Type;
 
-public interface IDiagramBuilder : IContribution
+public interface IDiagramBuilder
 {
     Task<string> BuildAsync(IDatabaseSchema schema);
 }

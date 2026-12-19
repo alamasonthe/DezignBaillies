@@ -1,4 +1,4 @@
-﻿namespace DezignBaillies.Contracts.Contributions.Type
+﻿namespace DezignBaillies.Contracts.Contributions
 {
     public enum InterfaceTypeEnum
     {

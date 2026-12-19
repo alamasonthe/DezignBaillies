@@ -1,5 +1,5 @@
 using DesignSystem.Themes;
-using DezignBaillies.Contracts.Interfaces;
+using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Dtos;
 using DezignBaillies.Theming.Services;
 

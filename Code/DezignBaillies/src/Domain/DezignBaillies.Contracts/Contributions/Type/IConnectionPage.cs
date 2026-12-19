@@ -1,6 +1,6 @@
 namespace DezignBaillies.Contracts.Contributions.Type;
 
-public interface IConnectionPage : IContribution
+public interface IConnectionPage
 {
     InterfaceTypeEnum InterfaceType { get; set; }
     string? ConnectionSettingsJson { get; set; }

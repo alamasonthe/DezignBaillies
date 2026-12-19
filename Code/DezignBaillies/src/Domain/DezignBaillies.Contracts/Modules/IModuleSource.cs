@@ -2,7 +2,11 @@ using DezignBaillies.Contracts.Contributions;
 
 namespace DezignBaillies.Contracts.Modules;
 
-public interface IModuleSource : IModuleInfo
+public interface IModuleSource
 {
-    System.Type LoadContribution(IContributionInfo contribution);
+    ModuleTypeEnum Type { get; set; }
+    IModuleInfo Info { get; set; }
+
+    /// <summary>Loads all active contributions or throws if any cannot be loaded.</summary>
+    IList<IContribution> LoadContributions();
 }

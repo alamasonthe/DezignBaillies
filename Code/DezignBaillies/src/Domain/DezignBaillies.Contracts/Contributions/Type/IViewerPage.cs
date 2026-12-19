@@ -1,6 +1,6 @@
 namespace DezignBaillies.Contracts.Contributions.Type;
 
-public interface IViewerPage : IContribution
+public interface IViewerPage
 {
     InterfaceTypeEnum InterfaceType { get; set; }
     Task<object?> GetViewerAsync(object diagram);
