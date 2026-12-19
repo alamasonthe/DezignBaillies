@@ -24,25 +24,6 @@ internal class DependencyAssertions(IList<Project> projects)
         CheckCompiledDependencies(sources, projects.Except(allowed).ToList());
     }
 
-    public void MustNotReferenceEachOther(IList<Project> group)
-    {
-        MustNotReference(group, group);
-    }
-
-    public void MustNotReference(IList<Project> sources, IList<Project> forbidden)
-    {
-        foreach (var source in sources)
-        {
-            foreach (var target in forbidden.Except([source]))
-            {
-                Assert.False(source.References.Contains(target.FilePath, StringComparer.OrdinalIgnoreCase),
-                    $"Référence interdite : {source.FilePath} -> {target.FilePath}");
-            }
-        }
-
-        CheckCompiledDependencies(sources, forbidden);
-    }
-
     private void CheckCompiledDependencies(IList<Project> sources, IList<Project> forbidden)
     {
         var architecture = new ArchLoader()

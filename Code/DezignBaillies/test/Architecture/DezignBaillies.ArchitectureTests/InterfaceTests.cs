@@ -7,13 +7,14 @@ namespace Architecture;
 public class InterfaceTests
 {
     [Fact]
-    public void INT_001_OnlyMainAppMayAlsoReferenceTheming()
+    public void INT_001_InterfaceApplications_MayOnlyReferenceBootstrapContractsAndDesignSystem()
     {
         var model = new ArchitectureModel();
-        var app = model.Interface.Single(project => Path.GetFileName(project.FilePath) == "DezignBaillies.csproj");
-        var theming = model.Interface.Single(project => Path.GetFileName(project.FilePath) == "Theming.csproj");
-        var appDependencies = model.Contracts.Append(theming).ToList();
-        model.Dependencies.MayOnlyReference([app], model.Bootstrap, appDependencies);
-        model.Dependencies.MayOnlyReference(model.Interface.Except([app]).ToList(), model.Bootstrap, model.Contracts);
+        var designSystem = model.Interface.Where(project => Path.GetFileName(project.FilePath) == "DesignSystem.csproj").ToList();
+        Assert.Single(designSystem);
+
+        var interfaces = model.Interface.Except(designSystem).ToList();
+        model.Dependencies.MayOnlyReference(interfaces, model.Bootstrap, model.Contracts, designSystem);
+        model.Dependencies.MayOnlyReference(designSystem);
     }
 }

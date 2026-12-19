@@ -1,6 +1,8 @@
 ﻿using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Bootstrap;
+using DezignBaillies.Adapters;
+using DezignBaillies.Views;
 
 namespace DezignBaillies
 {
@@ -14,6 +16,7 @@ namespace DezignBaillies
 
             var services = new ServiceCollection();
             await services.Initialize();
+            services.AddSingleton<SettingsAdapter>();
             services.AddSingleton<MainWindow>();
 
             ServiceProvider serviceProvider = services.BuildServiceProvider();

@@ -1,13 +1,12 @@
 <Application x:Class="DezignBaillies.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:DezignBaillies">
+             xmlns:theming="clr-namespace:DezignBaillies.Theming">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="pack://application:,,,/Theming;component/Themes/Dark.xaml" />
-                <ResourceDictionary Source="pack://application:,,,/Theming;component/Styles/Styles.xaml" />
-                <ResourceDictionary Source="pack://application:,,,/Theming;component/Fonts/Fonts.xaml" />
+                <theming:ThemeResources />
+                <ResourceDictionary Source="/DezignBaillies;component/Theming/Styles/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Application.Resources>

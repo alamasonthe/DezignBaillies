@@ -12,11 +12,4 @@ public class InfrastructureTests
         var model = new ArchitectureModel();
         model.Dependencies.MayOnlyReference(model.Infrastructure, model.Contracts);
     }
-
-    [Fact]
-    public void INF_002_InfrastructureProjects_MustNotReferenceEachOther()
-    {
-        var model = new ArchitectureModel();
-        model.Dependencies.MustNotReferenceEachOther(model.Infrastructure);
-    }
 }

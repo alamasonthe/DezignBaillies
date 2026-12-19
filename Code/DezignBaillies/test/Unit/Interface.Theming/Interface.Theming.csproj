@@ -18,7 +18,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../src/Interface/Theming/Theming.csproj" />
     <ProjectReference Include="../../../src/Interface/DezignBaillies/DezignBaillies.csproj" />
   </ItemGroup>
   <Target Name="CopySQLiteModuleForTests" AfterTargets="Build">

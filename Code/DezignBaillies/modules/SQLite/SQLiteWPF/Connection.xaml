@@ -22,7 +22,7 @@
         <Label Target="{Binding ElementName=FilePath}" Padding="0,0,0,6" Foreground="{DynamicResource App.Text}"
                Content="_Database file" />
         <DockPanel>
-            <Button DockPanel.Dock="Right" Style="{DynamicResource App.FluentButton}" Content="&#62511;"
+            <Button DockPanel.Dock="Right" Style="{DynamicResource App.IconButton}" Content="ic_fluent_folder_open_24_regular"
                     AutomationProperties.Name="Browse" ToolTip="Browse" Margin="6,0,0,0" Click="Browse" />
             <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
                 <TextBox x:Name="FilePath" Style="{DynamicResource App.StandardTextBox}"

@@ -12,21 +12,14 @@ public class SettingsService : ISettingsService
         Settings = settings;
     }
 
-    public async Task<string?> GetSetting(string key)
+    public Task<string?> GetSetting(string key)
     {
-        return ResolveValue(key, await Settings.GetSetting(key));
+        return Settings.GetSetting(key);
     }
 
-    public async Task<string?> GetSetting(string moduleName, string key)
+    public Task<string?> GetSetting(string moduleName, string key)
     {
-        return ResolveValue(key, await Settings.GetSetting(moduleName, key));
-    }
-
-    private static string? ResolveValue(string key, string? value)
-    {
-        return key == "DatabasePath" && value is not null
-            ? Environment.ExpandEnvironmentVariables(value)
-            : value;
+        return Settings.GetSetting(moduleName, key);
     }
 
     public Task<bool> SaveSetting(string key, string value)

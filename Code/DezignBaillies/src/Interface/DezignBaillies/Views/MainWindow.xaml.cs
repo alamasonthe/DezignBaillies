@@ -1,0 +1,108 @@
+using System.Windows;
+using DezignBaillies.Contracts.Catalog;
+using DezignBaillies.Adapters;
+using DezignBaillies.Views.DialogHost;
+using DezignBaillies.Views.DialogHost.Pages.Settings;
+using DesignSystem.Themes;
+using DezignBaillies.Theming.Services;
+
+namespace DezignBaillies.Views
+{
+    public partial class MainWindow : Window
+    {
+        private SettingsAdapter _settings;
+
+        public MainWindow(SettingsAdapter settings, IModuleCatalog catalog)
+        {
+            _settings = settings;
+            InitializeComponent();
+            Welcome.Catalog = catalog;
+            ThemeService.ThemeChanged += UpdateThemeButton;
+            Closed += (_, _) => ThemeService.ThemeChanged -= UpdateThemeButton;
+        }
+
+        internal void SetModalBackground(bool visible)
+        {
+            ModalBackground.SetVisible(MainContent, ModalOverlay, visible);
+        }
+
+        internal async Task LoadThemeAsync()
+        {
+            var theme = ThemeCatalog.DefaultName;
+            try
+            {
+                theme = (await _settings.LoadThemeAsync()).Value;
+            }
+            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            {
+                // Keep the default theme if the settings file is inaccessible.
+            }
+            ThemeService.ApplyTheme(theme);
+        }
+
+        private void UpdateThemeButton(string theme)
+        {
+            ThemeButton.Content = ThemeCatalog.Next(theme).IconName;
+        }
+
+        private async void ThemeButton_Click(object sender, RoutedEventArgs e)
+        {
+            var nextTheme = ThemeCatalog.Next(ThemeService.CurrentTheme).Name;
+
+            ThemeService.ApplyTheme(nextTheme);
+            ThemeButton.IsEnabled = false;
+            bool saved;
+            try
+            {
+                saved = await _settings.SaveThemeAsync(nextTheme);
+            }
+            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            {
+                saved = false;
+            }
+            finally
+            {
+                ThemeButton.IsEnabled = true;
+            }
+
+            if (!saved && IsVisible)
+                DialogService.ShowMessage(this, "Theme", "The theme preference could not be saved.",
+                    "ic_fluent_error_circle_24_regular", "App.Danger");
+        }
+
+        private void MenuButton_Click(object sender, RoutedEventArgs e)
+        {
+            MenuButton.ContextMenu.PlacementTarget = MenuButton;
+            MenuButton.ContextMenu.IsOpen = true;
+        }
+
+        private void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var page = new SettingsPage(_settings);
+            var dialog = new ModalDialog("Settings", page, "ic_fluent_settings_24_regular")
+            {
+                Owner = this,
+                Width = 720,
+                Height = 360
+            };
+            dialog.ShowDialog();
+        }
+
+        private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState.Minimized;
+        }
+
+        private void MaximizeButton_Click(object sender, RoutedEventArgs e)
+        {
+            WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Normal
+                : WindowState.Maximized;
+        }
+
+        private void CloseButton_Click(object sender, RoutedEventArgs e)
+        {
+            Close();
+        }
+    }
+}

@@ -1,0 +1,217 @@
+<UserControl x:Class="DezignBaillies.Views.PageHost.WorkspacePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:icons="clr-namespace:DezignBaillies.Theming"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="380"
+             Background="{DynamicResource App.Background}">
+    <UserControl.Resources>
+        <XmlDataProvider x:Key="SampleSchema" XPath="/Schema" IsAsynchronous="False">
+            <x:XData>
+                <Schema xmlns="">
+                    <Table Name="Customers" Visible="true">
+                        <Field Name="id" Type="int" Key="PK" />
+                        <Field Name="name" Type="varchar" />
+                        <Field Name="email" Type="varchar" />
+                        <Field Name="city" Type="varchar" />
+                    </Table>
+                    <Table Name="Orders" Visible="true" Selected="true">
+                        <Field Name="id" Type="int" Key="PK" />
+                        <Field Name="customer_id" Type="int" Key="FK" />
+                        <Field Name="order_date" Type="date" />
+                        <Field Name="status" Type="varchar" />
+                        <Field Name="total" Type="decimal" />
+                    </Table>
+                    <Table Name="Products" Visible="true">
+                        <Field Name="id" Type="int" Key="PK" />
+                        <Field Name="name" Type="varchar" />
+                        <Field Name="price" Type="decimal" />
+                        <Field Name="stock" Type="int" />
+                    </Table>
+                    <Table Name="OrderItems" Visible="true">
+                        <Field Name="id" Type="int" Key="PK" />
+                        <Field Name="order_id" Type="int" Key="FK" />
+                        <Field Name="product_id" Type="int" Key="FK" />
+                        <Field Name="quantity" Type="int" />
+                    </Table>
+                    <Table Name="Payments" Visible="false" />
+                </Schema>
+            </x:XData>
+        </XmlDataProvider>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+            <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource App.TextMuted}" />
+        </Style>
+        <Style x:Key="Panel" TargetType="Border" BasedOn="{StaticResource App.SectionBorder}">
+            <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+            <Setter Property="Padding" Value="12,14" />
+        </Style>
+        <Style x:Key="Relation" TargetType="Path">
+            <Setter Property="Stroke" Value="{DynamicResource App.TextMuted}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+        </Style>
+
+        <DataTemplate x:Key="TableCard">
+            <Border Width="198" CornerRadius="7">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource App.SectionBorder}">
+                        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+                        <Setter Property="BorderThickness" Value="1" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding XPath=@Selected}" Value="true">
+                                <Setter Property="BorderBrush" Value="{DynamicResource App.Accent}" />
+                                <Setter Property="BorderThickness" Value="2" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="10,0" Height="30">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:FluentIcon IconName="ic_fluent_table_20_regular" Style="{StaticResource App.FluentIcon}" Foreground="{DynamicResource App.Accent}" />
+                            <TextBlock Text="{Binding XPath=@Name}" Style="{StaticResource App.StandardSubtitleTextBlock}" />
+                        </StackPanel>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding XPath=Field}" Margin="9,3">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Height="21">
+                                    <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="{Binding XPath=@Key}" Width="25" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource App.Accent}" />
+                                    <TextBlock Text="{Binding XPath=@Type}" DockPanel.Dock="Right"
+                                               Style="{StaticResource App.MutedTextBlock}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="{Binding XPath=@Name}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid DataContext="{Binding Source={StaticResource SampleSchema}, Path=/}"
+          IsHitTestVisible="False" KeyboardNavigation.TabNavigation="None">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="22*" MinWidth="152" MaxWidth="260" />
+            <ColumnDefinition Width="54*" />
+            <ColumnDefinition Width="24*" MinWidth="166" MaxWidth="280" />
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="TableExplorer" Style="{StaticResource Panel}" BorderThickness="0,0,1,0">
+            <StackPanel>
+                <TextBlock Text="EXPLORER" Style="{StaticResource App.MutedSubtitleTextBlock}" Margin="0,0,0,10" />
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,14">
+                    <icons:FluentIcon IconName="ic_fluent_database_20_regular" Style="{StaticResource App.FluentIcon}" Foreground="{DynamicResource App.Accent}" />
+                    <TextBlock Text="Commercial" Style="{StaticResource App.StandardSubtitleTextBlock}" />
+                </StackPanel>
+                <Border Background="{DynamicResource App.Background}" CornerRadius="5" Padding="7,8">
+                    <StackPanel Orientation="Horizontal">
+                        <icons:FluentIcon IconName="ic_fluent_search_20_regular" Style="{StaticResource App.FluentIcon}" Foreground="{DynamicResource App.TextMuted}" />
+                        <TextBlock Text="Search tables..." Style="{StaticResource App.MutedTextBlock}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="dbo  ·  4 of 5 tables" Style="{StaticResource App.MutedSubtitleTextBlock}" Margin="0,16,0,7" />
+                <ItemsControl ItemsSource="{Binding XPath=Table}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border CornerRadius="5" Padding="6,8">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding XPath=@Selected}" Value="true">
+                                                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox IsChecked="{Binding XPath=@Visible, Mode=OneWay}" Margin="0,0,8,0" />
+                                    <icons:FluentIcon IconName="ic_fluent_table_20_regular" Style="{StaticResource App.FluentIcon}" Foreground="{DynamicResource App.TextMuted}" />
+                                    <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="{Binding XPath=@Name}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Grid x:Name="SchemaWorkspace" Grid.Column="1" ClipToBounds="True">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="32" />
+                <RowDefinition Height="36" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal">
+                <Border Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Accent}"
+                        BorderThickness="0,2,0,0" Padding="12,0">
+                    <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="Commercial · Sales" FontWeight="SemiBold" />
+                </Border>
+                <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="Commercial · Billing" Margin="12,0" />
+                <icons:FluentIcon IconName="ic_fluent_copy_20_regular" Style="{StaticResource App.FluentIcon}" Foreground="{DynamicResource App.TextMuted}" />
+            </StackPanel>
+            <Border x:Name="SchemaToolbar" Grid.Row="1" Style="{StaticResource Panel}"
+                    Padding="8,0" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <icons:FluentIcon IconName="ic_fluent_panel_left_20_regular" Style="{StaticResource App.FluentIcon}" Foreground="{DynamicResource App.TextMuted}" />
+                    <CheckBox>
+                        <TextBlock Text="Keys only" Style="{StaticResource App.StandardTextBlock}" />
+                    </CheckBox>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <icons:FluentIcon IconName="ic_fluent_layout_column_two_20_regular" Style="{StaticResource App.FluentIcon}" Foreground="{DynamicResource App.TextMuted}" />
+                        <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="Compare" />
+                        <icons:FluentIcon IconName="ic_fluent_subtract_20_regular" Style="{StaticResource App.FluentIcon}" Margin="14,0,6,0" Foreground="{DynamicResource App.TextMuted}" />
+                        <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="100%" />
+                        <icons:FluentIcon IconName="ic_fluent_add_20_regular" Style="{StaticResource App.FluentIcon}" Margin="6,0,14,0" Foreground="{DynamicResource App.TextMuted}" />
+                        <icons:FluentIcon IconName="ic_fluent_panel_right_20_regular" Style="{StaticResource App.FluentIcon}" Margin="0" Foreground="{DynamicResource App.TextMuted}" />
+                    </StackPanel>
+                    <Grid />
+                </DockPanel>
+            </Border>
+
+            <Viewbox Grid.Row="2" Margin="10" MaxWidth="760">
+                <Canvas Width="462" Height="304">
+                    <Path Style="{StaticResource Relation}" Data="M198,44 H230 V66 H264 M204,38 V50 M254,60 L264,66 254,72" />
+                    <Path Style="{StaticResource Relation}" Data="M198,226 H230 V268 H264 M204,220 V232 M254,262 L264,268 254,274" />
+                    <Path Style="{StaticResource Relation}" Data="M363,145 V182 M357,151 H369 M357,172 L363,182 369,172" />
+                    <ContentControl Content="{Binding XPath=Table[1]}" ContentTemplate="{StaticResource TableCard}" />
+                    <ContentControl Canvas.Left="264" Content="{Binding XPath=Table[2]}" ContentTemplate="{StaticResource TableCard}" />
+                    <ContentControl Canvas.Top="182" Content="{Binding XPath=Table[3]}" ContentTemplate="{StaticResource TableCard}" />
+                    <ContentControl Canvas.Left="264" Canvas.Top="182" Content="{Binding XPath=Table[4]}" ContentTemplate="{StaticResource TableCard}" />
+                </Canvas>
+            </Viewbox>
+        </Grid>
+
+        <Border x:Name="PropertiesPanel" Grid.Column="2" Style="{StaticResource Panel}" BorderThickness="1,0,0,0">
+            <StackPanel>
+                <TextBlock Text="PROPERTIES" Style="{StaticResource App.MutedSubtitleTextBlock}" Margin="0,0,0,10" />
+                <TextBlock Text="Orders" Style="{StaticResource App.StandardTitleTextBlock}" />
+                <TextBlock Text="Commercial / dbo" Style="{StaticResource App.MutedTextBlock}" Margin="0,2,0,6" />
+                <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="5 fields  ·  3 relations" />
+                <TextBlock Text="VISIBLE FIELDS" Style="{StaticResource App.MutedSubtitleTextBlock}" Margin="0,18,0,5" />
+                <ItemsControl ItemsSource="{Binding XPath=Table[@Selected]/Field}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Height="24">
+                                <CheckBox IsChecked="True" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding XPath=@Type}" DockPanel.Dock="Right"
+                                           Style="{StaticResource App.MutedTextBlock}" VerticalAlignment="Center" />
+                                <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="{Binding XPath=@Name}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Text="RELATED TABLES" Style="{StaticResource App.MutedSubtitleTextBlock}" Margin="0,14,0,5" />
+                <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="Customers" Margin="0,2" />
+                <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="OrderItems" Margin="0,2" />
+                <TextBlock Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Text="Payments" Margin="0,2" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

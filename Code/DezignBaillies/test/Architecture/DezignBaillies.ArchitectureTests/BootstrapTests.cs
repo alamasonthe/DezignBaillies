@@ -12,11 +12,4 @@ public class BootstrapTests
         var model = new ArchitectureModel();
         model.Dependencies.MayOnlyReference(model.Bootstrap, model.Domain, model.Infrastructure);
     }
-
-    [Fact]
-    public void BST_002_Bootstrap_MustNotReferenceInterface()
-    {
-        var model = new ArchitectureModel();
-        model.Dependencies.MustNotReference(model.Bootstrap, model.Interface);
-    }
 }

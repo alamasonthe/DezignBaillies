@@ -39,7 +39,10 @@ public class SettingsService : ISettingsService
     {
         var defaults = await SettingsFileStorage.ReadDefaultsAsync();
         var custom = await Storage.ReadCustomAsync();
-        return SettingsJsonProcessor.GetSetting(defaults, custom, moduleName, key);
+        var value = SettingsJsonProcessor.GetSetting(defaults, custom, moduleName, key);
+        return key == "DatabasePath" && value is not null
+            ? Environment.ExpandEnvironmentVariables(value)
+            : value;
     }
 
     public Task<string?> GetSetting(string key)

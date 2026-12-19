@@ -51,7 +51,7 @@ public sealed class SettingsServiceTests : IDisposable
     public async Task DatabasePath_ExpandsEnvironmentVariablesAfterUserOverride()
     {
         WriteDefaults("""{"Example":{"DatabasePath":"%TEMP%/default.db"}}""");
-        var service = new DezignBaillies.Application.Services.SettingsService(new SettingsService(CustomPath));
+        var service = new SettingsService(CustomPath);
         var temp = Environment.GetEnvironmentVariable("TEMP") ?? "%TEMP%";
 
         Assert.Equal($"{temp}/default.db", await service.GetSetting("Example", "DatabasePath"));
@@ -59,6 +59,9 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal($"{temp}/custom.db", await service.GetSetting("Example", "DatabasePath"));
         Assert.True(await service.SaveSetting("DatabasePath", "%TEMP%/app.db"));
         Assert.Equal($"{temp}/app.db", await service.GetSetting("DatabasePath"));
+        Assert.True(await service.SaveSetting("Label", "%TEMP%"));
+        Assert.Equal("%TEMP%", await service.GetSetting("Label"));
+        Assert.Contains("%TEMP%/app.db", await File.ReadAllTextAsync(CustomPath, TestContext.Current.CancellationToken));
     }
 
     #region GetJsonSectionSettings

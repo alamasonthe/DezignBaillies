@@ -20,7 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Bootstrap\Bootstrap.csproj" />
-    <ProjectReference Include="..\Theming\Theming.csproj" />
+    <ProjectReference Include="../DesignSystem/DesignSystem.csproj" />
   </ItemGroup>
 
   <Target Name="BuildAndDeployModules" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
