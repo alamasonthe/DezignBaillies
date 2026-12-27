@@ -20,12 +20,12 @@ internal class TestContributionInfo : IContributionInfo
     public ContributionTypeEnum? Type { get; set; }
     public string Label { get; set; } = "Example";
     public string Description { get; set; } = "Example contribution.";
-    public IList<InterfaceTypeEnum> SupportedInterfaceTypes { get; set; } = [InterfaceTypeEnum.Wpf];
 }
 
 internal class TestContributionResult : IContributionLoadResult
 {
     public IContributionInfo ContributionInfo { get; set; } = new TestContributionInfo();
+    public LoadStatusEnum Status { get; set; }
     public object? Instance { get; set; }
     public string? ErrorMessage { get; set; }
 }
@@ -33,6 +33,7 @@ internal class TestContributionResult : IContributionLoadResult
 internal class TestModuleResult : IModuleLoadResult
 {
     public IModuleInfo ModuleInfo { get; set; } = new TestModuleInfo();
+    public LoadStatusEnum Status { get; set; }
     public IList<IContributionLoadResult> Contributions { get; set; } = [];
     public string? ErrorMessage { get; set; }
 }
@@ -79,9 +80,9 @@ internal class TestDatabaseAnalysis : IDatabaseAnalysis
         return Task.FromResult<(bool, string?)>((true, null));
     }
 
-    public IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson) => Page;
+    public IConnectionPage? GetConnectionPage(string connectionSettingsJson) => Page;
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) => Task.FromResult(Structure!);
-    public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
+    public object? GetSettingsPage(string settingsJson) => null;
 }
 
 internal class TestDiagramGeneration : IDiagramGeneration
@@ -94,7 +95,7 @@ internal class TestDiagramGeneration : IDiagramGeneration
         return Task.FromResult("diagram");
     }
 
-    public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
+    public object? GetSettingsPage(string settingsJson) => null;
 }
 
 internal class TestDiagramVisualization : IDiagramVisualization
@@ -102,11 +103,11 @@ internal class TestDiagramVisualization : IDiagramVisualization
     public object View { get; set; } = new();
     public string? ReceivedDiagram { get; set; }
 
-    public Task<object?> GetViewerAsync(string diagram, InterfaceTypeEnum interfaceType)
+    public Task<object?> GetViewerAsync(string diagram)
     {
         ReceivedDiagram = diagram;
         return Task.FromResult<object?>(View);
     }
 
-    public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
+    public object? GetSettingsPage(string settingsJson) => null;
 }

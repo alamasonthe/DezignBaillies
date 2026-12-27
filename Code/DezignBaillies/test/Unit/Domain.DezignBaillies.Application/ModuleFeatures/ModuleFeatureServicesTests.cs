@@ -4,7 +4,6 @@ using DezignBaillies.Application.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Application.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Application.ModuleFeatures.DiagramVisualization;
 using DezignBaillies.Contracts.Catalog;
-using DezignBaillies.Contracts.Contributions;
 using Xunit;
 
 namespace Unit;
@@ -29,7 +28,7 @@ public class ModuleFeatureServicesTests
         Assert.Equal("{}", settings.ConnectionSettingsJson);
         Assert.True((await service.TryConnectionAsync(settings)).Success);
         Assert.Equal("{}", selected.ReceivedSettings);
-        Assert.Same(selected.Page, service.GetConnectionPage(settings, InterfaceTypeEnum.Wpf));
+        Assert.Same(selected.Page, service.GetConnectionPage(settings));
         Assert.Same(selected.Structure, await service.ExtractStructureAsync(settings));
     }
 
@@ -40,7 +39,7 @@ public class ModuleFeatureServicesTests
         var settings = new ConnectionSettings { ContributionId = "missing", ConnectionSettingsJson = "{}" };
 
         Assert.Throws<InvalidOperationException>(() => service.CreateConnectionSettings("missing"));
-        Assert.Null(service.GetConnectionPage(settings, InterfaceTypeEnum.Wpf));
+        Assert.Null(service.GetConnectionPage(settings));
         var result = await service.TryConnectionAsync(settings);
         Assert.False(result.Success);
         Assert.Contains("missing", result.ErrorMessage);
@@ -65,16 +64,14 @@ public class ModuleFeatureServicesTests
     }
 
     [Fact]
-    public async Task DiagramVisualizationServiceUsesTheSelectedContributionAndInterface()
+    public async Task DiagramVisualizationServiceUsesTheSelectedContribution()
     {
         var viewer = new TestDiagramVisualization();
         Add(Catalog.DiagramViewers, "viewer", viewer);
         var service = new DiagramVisualizationService(Catalog);
 
-        Assert.Null(await service.GetViewerAsync("missing", "diagram", InterfaceTypeEnum.Wpf));
-        Assert.Null(await service.GetViewerAsync("viewer", "diagram", (InterfaceTypeEnum)999));
-        Assert.Null(viewer.ReceivedDiagram);
-        Assert.Same(viewer.View, await service.GetViewerAsync("viewer", "diagram", InterfaceTypeEnum.Wpf));
+        Assert.Null(await service.GetViewerAsync("missing", "diagram"));
+        Assert.Same(viewer.View, await service.GetViewerAsync("viewer", "diagram"));
         Assert.Equal("diagram", viewer.ReceivedDiagram);
     }
 

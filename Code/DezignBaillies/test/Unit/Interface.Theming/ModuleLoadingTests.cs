@@ -26,13 +26,13 @@ public class ModuleLoadingTests
     [Fact]
     public async Task ModuleServicesHandleMissingContributions()
     {
-        using var provider = new ServiceCollection().Initialize().BuildServiceProvider();
+        using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
         await provider.InitializeModulesAsync();
         var generation = provider.GetRequiredService<IDiagramGenerationService>();
         var visualization = provider.GetRequiredService<IDiagramVisualizationService>();
         var factory = provider.GetRequiredService<IEntityFactory>();
 
-        Assert.Null(await visualization.GetViewerAsync(SQLiteId, "diagram", InterfaceTypeEnum.Wpf));
+        Assert.Null(await visualization.GetViewerAsync(SQLiteId, "diagram"));
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
             await generation.GenerateDiagramAsync(SQLiteId, factory.CreateDatabaseStructure([])));
     }
@@ -40,7 +40,7 @@ public class ModuleLoadingTests
     [Fact]
     public async Task SQLiteLoadsItsContributionAndCreatesPagesOnDemand()
     {
-        using var provider = new ServiceCollection().Initialize().BuildServiceProvider();
+        using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
         await provider.InitializeModulesAsync();
         var entry = provider.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses[SQLiteId];
         Assert.Equal("SQLite 3.x", entry.ModuleInfo.Name);
@@ -67,23 +67,22 @@ public class ModuleLoadingTests
         Assert.False(string.IsNullOrWhiteSpace(failed.ErrorMessage));
 
         settings.ConnectionSettingsJson = """{"DatabaseFilePath":"existing.db"}""";
-        Assert.Null(service.GetConnectionPage(settings, (InterfaceTypeEnum)999));
         await RunOnUiThreadAsync(() =>
         {
-            var first = Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings, InterfaceTypeEnum.Wpf));
+            var first = Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings));
             Assert.Same(context, AssemblyLoadContext.GetLoadContext(first.GetType().Assembly));
             var path = Assert.IsType<TextBox>(first.FindName("FilePath"));
             // WPF applies bindings through the dispatcher queue.
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
             Assert.Equal("existing.db", path.Text);
-            Assert.NotSame(first, service.GetConnectionPage(settings, InterfaceTypeEnum.Wpf));
+            Assert.NotSame(first, service.GetConnectionPage(settings));
         });
     }
 
     [Fact]
     public async Task ConnectionPageStillOpensAfterMemoryIsCollected()
     {
-        using var provider = new ServiceCollection().Initialize().BuildServiceProvider();
+        using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
         await provider.InitializeModulesAsync();
 
         // The page assembly is loaded on first use, long after startup.
@@ -96,7 +95,7 @@ public class ModuleLoadingTests
         var service = provider.GetRequiredService<IDatabaseAnalysisService>();
         var settings = service.CreateConnectionSettings(SQLiteId);
         await RunOnUiThreadAsync(() =>
-            Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings, InterfaceTypeEnum.Wpf)));
+            Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings)));
     }
 
     private static Task RunOnUiThreadAsync(Action action)

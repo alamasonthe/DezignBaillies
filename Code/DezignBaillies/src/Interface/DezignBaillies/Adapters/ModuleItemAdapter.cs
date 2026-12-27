@@ -1,3 +1,5 @@
+using DezignBaillies.Contracts.Modules;
+
 namespace DezignBaillies.Adapters;
 
 public class ModuleItemAdapter
@@ -9,6 +11,6 @@ public class ModuleItemAdapter
     public string Description { get; set; } = "";
     public string ErrorMessage { get; set; } = "";
     public string ContributionSummary { get; set; } = "";
-    public bool IsLoaded { get; set; }
+    public LoadStatusEnum Status { get; set; }
     public IList<ContributionItemAdapter> Contributions { get; set; } = [];
 }

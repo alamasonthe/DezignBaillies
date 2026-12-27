@@ -41,11 +41,12 @@ public class CatalogService
 
     private void RegisterModule(IModuleLoadResult module)
     {
-        if (module.ErrorMessage is not null)
+        if (module.Status != LoadStatusEnum.Loaded)
             return;
 
         if (!IsComplete(module.ModuleInfo))
         {
+            module.Status = LoadStatusEnum.NotLoaded;
             module.ErrorMessage = "The module name or version is missing.";
             foreach (var contribution in module.Contributions)
                 Reject(contribution, "The module was rejected.");
@@ -55,13 +56,28 @@ public class CatalogService
         foreach (var contribution in module.Contributions)
             RegisterContribution(module.ModuleInfo, contribution);
 
-        if (module.Contributions.All(contribution => contribution.ErrorMessage is not null))
-            module.ErrorMessage = "The module has no working contribution.";
+        SetModuleStatus(module);
+    }
+
+    private static void SetModuleStatus(IModuleLoadResult module)
+    {
+        var statuses = module.Contributions.Select(contribution => contribution.Status).ToList();
+        if (statuses.Contains(LoadStatusEnum.Loaded))
+            return;
+
+        if (statuses.Count > 0 && statuses.All(status => status == LoadStatusEnum.NotCompatible))
+        {
+            module.Status = LoadStatusEnum.NotCompatible;
+            return;
+        }
+
+        module.Status = LoadStatusEnum.NotLoaded;
+        module.ErrorMessage = "The module has no working contribution.";
     }
 
     private void RegisterContribution(IModuleInfo module, IContributionLoadResult contribution)
     {
-        if (contribution.ErrorMessage is not null)
+        if (contribution.Status != LoadStatusEnum.Loaded)
             return;
 
         var info = contribution.ContributionInfo;
@@ -134,6 +150,7 @@ public class CatalogService
     private static void Reject(IContributionLoadResult contribution, string reason)
     {
         contribution.Instance = null;
+        contribution.Status = LoadStatusEnum.NotLoaded;
         contribution.ErrorMessage = reason;
     }
 
@@ -141,11 +158,11 @@ public class CatalogService
     {
         var path = module.ModuleInfo.FilePath;
 
-        foreach (var contribution in module.Contributions.Where(item => item.ErrorMessage is not null))
+        foreach (var contribution in module.Contributions.Where(item => item.Status == LoadStatusEnum.NotLoaded))
             _logger.Log(LogLevelEnum.Warning,
                 $"Contribution '{contribution.ContributionInfo.Id}' not loaded from '{path}': {contribution.ErrorMessage}");
 
-        if (module.ErrorMessage is not null)
+        if (module.Status == LoadStatusEnum.NotLoaded)
             _logger.Log(LogLevelEnum.Error, $"Module not loaded from '{path}': {module.ErrorMessage}");
     }
 }

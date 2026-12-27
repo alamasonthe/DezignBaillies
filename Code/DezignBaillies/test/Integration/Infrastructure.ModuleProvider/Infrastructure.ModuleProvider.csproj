@@ -19,7 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="../../../src/Infrastructure/ModuleProvider/ModuleProvider.csproj" />
     <ProjectReference Include="../../../src/Bootstrap/Bootstrap.csproj" />
-    <ProjectReference Include="../../../modules/SQLite/SQLite/SQLite.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../modules/SQLite/SQLiteWPF/SQLiteWPF.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,12 +29,15 @@
   <!-- The test modules use the classes of this test assembly. SQLite is the real module. -->
   <Target Name="CopyModulesForTests" AfterTargets="Build">
     <ItemGroup>
-      <SQLiteFile Include="../../../modules/SQLite/SQLite/bin/$(Configuration)/$(TargetFramework)/**/*" />
+      <SQLiteFile Include="../../../modules/SQLite/SQLiteWPF/bin/$(Configuration)/$(TargetFramework)/**/*" />
+      <SQLiteCoreFile Include="../../../modules/SQLite/SQLite/bin/$(Configuration)/net10.0/**/*" />
       <SQLiteManifest Include="../../../modules/SQLite/module.json" />
     </ItemGroup>
     <Copy SourceFiles="@(SQLiteFile)" DestinationFolder="$(TargetDir)Modules/SQLite/%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SQLiteCoreFile)" DestinationFolder="$(TargetDir)TestModules/SQLiteCore/%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(SQLiteManifest)" DestinationFolder="$(TargetDir)Modules/SQLite" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TargetDir)TestModules/AllTypes" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TargetDir)TestModules/EntryPoints" SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(TargetDir)TestModules/Partial" SkipUnchangedFiles="true" />
   </Target>
 </Project>

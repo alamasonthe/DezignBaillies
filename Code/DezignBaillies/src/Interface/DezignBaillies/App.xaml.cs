@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Bootstrap;
 using DezignBaillies.Adapters;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Views;
 
 namespace DezignBaillies
@@ -15,7 +16,7 @@ namespace DezignBaillies
             base.OnStartup(e);
 
             var services = new ServiceCollection();
-            services.Initialize();
+            services.Initialize(InterfaceTypeEnum.Wpf);
             services.AddSingleton<SettingsAdapter>();
             services.AddSingleton<ModulesAdapter>();
             services.AddSingleton<ConnectionsAdapter>();

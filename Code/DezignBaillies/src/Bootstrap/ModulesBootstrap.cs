@@ -4,6 +4,7 @@ using DezignBaillies.Application.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Application.ModuleFeatures.DiagramVisualization;
 using DezignBaillies.Application.Modules;
 using DezignBaillies.Contracts.Catalog;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
@@ -15,11 +16,14 @@ namespace Bootstrap;
 
 public static class ModulesBootstrap
 {
-    internal static void RegisterModules(this IServiceCollection services)
+    internal static void RegisterModules(this IServiceCollection services, InterfaceTypeEnum interfaceType)
     {
+        services.AddSingleton<IInterfaceContext>(new InterfaceContext { InterfaceType = interfaceType });
+
         var modulesPath = Path.Combine(AppContext.BaseDirectory, "Modules");
         services.AddSingleton<IModuleProvider>(provider => new FileModuleProvider(
-            modulesPath, type => ActivatorUtilities.CreateInstance(provider, type)));
+            modulesPath, provider.GetRequiredService<IInterfaceContext>(),
+            type => ActivatorUtilities.CreateInstance(provider, type)));
 
         services.AddSingleton<IFeatureCatalog, FeatureCatalog>();
         services.AddSingleton<IModuleLoadReport, ModuleLoadReport>();

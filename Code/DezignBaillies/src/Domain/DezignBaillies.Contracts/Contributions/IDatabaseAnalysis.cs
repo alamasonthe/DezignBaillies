@@ -8,7 +8,7 @@ public interface IDatabaseAnalysis : IContributionSettings
 
     Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson);
 
-    IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson);
+    IConnectionPage? GetConnectionPage(string connectionSettingsJson);
 
     Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson);
 }

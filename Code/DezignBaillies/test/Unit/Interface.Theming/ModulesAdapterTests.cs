@@ -23,20 +23,37 @@ public class ModulesAdapterTests
         var items = new ModulesAdapter(report).GetModules();
 
         Assert.Equal(["Broken", "SQLite"], items.Select(item => item.Name));
-        Assert.False(items[0].IsLoaded);
+        Assert.Equal(LoadStatusEnum.NotLoaded, items[0].Status);
         Assert.Equal("Unreadable manifest.", items[0].ErrorMessage);
         Assert.Empty(items[0].Contributions);
-        Assert.True(items[1].IsLoaded);
+        Assert.Equal(LoadStatusEnum.Loaded, items[1].Status);
         Assert.Equal("1 of 2 loaded", items[1].ContributionSummary);
         var reader = items[1].Contributions[0];
-        Assert.True(reader.IsLoaded);
+        Assert.Equal(LoadStatusEnum.Loaded, reader.Status);
         Assert.Equal("Reader", reader.Label);
         Assert.Equal("Database analysis", reader.Type);
         var unknown = items[1].Contributions[1];
-        Assert.False(unknown.IsLoaded);
+        Assert.Equal(LoadStatusEnum.NotLoaded, unknown.Status);
         Assert.Equal("Unnamed contribution", unknown.Label);
         Assert.Equal("Unknown type", unknown.Type);
         Assert.Equal("Unknown type.", unknown.ErrorMessage);
+    }
+
+    [Fact]
+    public void IncompatibleItemsAreNotShownAsErrors()
+    {
+        var module = CreateModule("Web only", null);
+        module.Status = LoadStatusEnum.NotCompatible;
+        var contribution = CreateContribution("Viewer", ContributionTypeEnum.DiagramVisualization, null);
+        contribution.Status = LoadStatusEnum.NotCompatible;
+        module.Contributions.Add(contribution);
+
+        var item = Assert.Single(new ModulesAdapter(new ModuleLoadReport { Modules = [module] }).GetModules());
+
+        Assert.Equal(LoadStatusEnum.NotCompatible, item.Status);
+        Assert.Empty(item.ErrorMessage);
+        Assert.Equal("0 of 1 loaded", item.ContributionSummary);
+        Assert.Equal(LoadStatusEnum.NotCompatible, Assert.Single(item.Contributions).Status);
     }
 
     [Fact]
@@ -47,7 +64,7 @@ public class ModulesAdapterTests
 
     private static ModuleResult CreateModule(string name, string? errorMessage)
     {
-        return new ModuleResult { ModuleInfo = new Metadata { Name = name }, ErrorMessage = errorMessage };
+        return new ModuleResult { ModuleInfo = new Metadata { Name = name }, ErrorMessage = errorMessage, Status = GetStatus(errorMessage) };
     }
 
     private static ContributionResult CreateContribution(string label, ContributionTypeEnum? type, string? errorMessage)
@@ -55,14 +72,19 @@ public class ModulesAdapterTests
         return new ContributionResult
         {
             ContributionInfo = new Metadata { Label = label, Type = type },
-            ErrorMessage = errorMessage
+            ErrorMessage = errorMessage,
+            Status = GetStatus(errorMessage)
         };
     }
+
+    private static LoadStatusEnum GetStatus(string? errorMessage) =>
+        errorMessage is null ? LoadStatusEnum.Loaded : LoadStatusEnum.NotLoaded;
 
     private class ModuleResult : IModuleLoadResult
     {
         public required IModuleInfo ModuleInfo { get; set; }
         public IList<IContributionLoadResult> Contributions { get; set; } = [];
+        public LoadStatusEnum Status { get; set; }
         public string? ErrorMessage { get; set; }
     }
 
@@ -70,6 +92,7 @@ public class ModulesAdapterTests
     {
         public required IContributionInfo ContributionInfo { get; set; }
         public object? Instance { get; set; }
+        public LoadStatusEnum Status { get; set; }
         public string? ErrorMessage { get; set; }
     }
 
@@ -83,6 +106,5 @@ public class ModulesAdapterTests
         public string Id { get; set; } = "";
         public ContributionTypeEnum? Type { get; set; }
         public string Label { get; set; } = "";
-        public IList<InterfaceTypeEnum> SupportedInterfaceTypes { get; set; } = [];
     }
 }

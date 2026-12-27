@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using DezignBaillies.Adapters;
+using DezignBaillies.Contracts.Modules;
 
 namespace DezignBaillies.Views.DialogHost.Pages.Modules;
 
@@ -20,7 +21,7 @@ public partial class ModulesPage : UserControl
             return;
         }
 
-        var loadedCount = modules.Count(item => item.IsLoaded);
+        var loadedCount = modules.Count(item => item.Status == LoadStatusEnum.Loaded);
         Summary.Text = $"{loadedCount} of {modules.Count} loaded";
         ModuleList.SelectedIndex = 0;
     }

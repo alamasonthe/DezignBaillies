@@ -1,6 +1,7 @@
 <UserControl x:Class="DezignBaillies.Views.DialogHost.Pages.Modules.ModulesPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:modules="clr-namespace:DezignBaillies.Contracts.Modules;assembly=DezignBaillies.Contracts"
              Background="{DynamicResource App.Background}">
     <UserControl.Resources>
         <DataTemplate x:Key="LoadStatus">
@@ -10,8 +11,11 @@
                         <Style TargetType="Ellipse">
                             <Setter Property="Fill" Value="{DynamicResource App.StatusError}"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsLoaded}" Value="True">
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Static modules:LoadStatusEnum.Loaded}">
                                     <Setter Property="Fill" Value="{DynamicResource App.StatusSuccess}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Static modules:LoadStatusEnum.NotCompatible}">
+                                    <Setter Property="Fill" Value="{DynamicResource App.TextMuted}"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -22,8 +26,11 @@
                         <Style TargetType="TextBlock">
                             <Setter Property="Text" Value="Not loaded"/>
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsLoaded}" Value="True">
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Static modules:LoadStatusEnum.Loaded}">
                                     <Setter Property="Text" Value="Loaded"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="{x:Static modules:LoadStatusEnum.NotCompatible}">
+                                    <Setter Property="Text" Value="Not compatible"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -61,7 +68,7 @@
                   AutomationProperties.Name="Installed modules" IsReadOnly="True"
                   AutoGenerateColumns="False" RowHeight="36" CanUserReorderColumns="False">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Status" Width="128" SortMemberPath="IsLoaded"
+                <DataGridTemplateColumn Header="Status" Width="128" SortMemberPath="Status"
                                         CellTemplate="{StaticResource LoadStatus}"/>
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="140"/>
                 <DataGridTextColumn Header="Contributions" Binding="{Binding ContributionSummary}" Width="160"/>

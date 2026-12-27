@@ -15,15 +15,14 @@ public class ConnectionsAdapterTests
     private FeatureCatalog Catalog { get; set; } = new();
 
     [Fact]
-    public void OnlyDatabaseAnalysesWithAWpfPageAreListedByLabel()
+    public void OnlyDatabaseAnalysesAreListedByLabel()
     {
-        AddAnalysis("second", "SQLite", InterfaceTypeEnum.Wpf);
-        AddAnalysis("first", "Oracle", InterfaceTypeEnum.Wpf);
-        AddAnalysis("hidden", "Without WPF");
+        AddAnalysis("second", "SQLite");
+        AddAnalysis("first", "Oracle");
         Catalog.DiagramGenerators.Add("generator", new CatalogEntry<IDiagramGeneration>
         {
             ModuleInfo = new Metadata(),
-            ContributionInfo = new Metadata { Label = "Generator", SupportedInterfaceTypes = [InterfaceTypeEnum.Wpf] },
+            ContributionInfo = new Metadata { Label = "Generator" },
             Instance = null!
         });
 
@@ -43,8 +42,8 @@ public class ConnectionsAdapterTests
     [Fact]
     public void ConnectReturnsTheSettingsEnteredInThePageOfTheSelectedAnalysis()
     {
-        AddAnalysis("other", "Other", InterfaceTypeEnum.Wpf);
-        var selected = AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf);
+        AddAnalysis("other", "Other");
+        var selected = AddAnalysis("selected", "Selected");
         var settings = CreateKnownSettings();
 
         var result = CreateAdapter().Connect(settings, page =>
@@ -62,7 +61,7 @@ public class ConnectionsAdapterTests
     [Fact]
     public void CancelReturnsNothingAndLeavesTheSettingsUnchanged()
     {
-        AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf);
+        AddAnalysis("selected", "Selected");
         var settings = CreateKnownSettings();
 
         Assert.Null(CreateAdapter().Connect(settings, _ => false));
@@ -74,7 +73,7 @@ public class ConnectionsAdapterTests
     [Fact]
     public void ConnectRequiresAPage()
     {
-        AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf).Page = null;
+        AddAnalysis("selected", "Selected").Page = null;
 
         Assert.Throws<InvalidOperationException>(() => CreateAdapter().Connect(CreateKnownSettings(), _ => true));
     }
@@ -82,7 +81,7 @@ public class ConnectionsAdapterTests
     [Fact]
     public void NewConnectionHasNoIdAndNoName()
     {
-        AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf);
+        AddAnalysis("selected", "Selected");
 
         var settings = CreateAdapter().CreateConnectionSettings("selected");
 
@@ -103,13 +102,13 @@ public class ConnectionsAdapterTests
 
     private ConnectionsAdapter CreateAdapter() => new(Catalog, new DatabaseAnalysisService(Catalog));
 
-    private AnalysisStub AddAnalysis(string id, string label, params InterfaceTypeEnum[] interfaceTypes)
+    private AnalysisStub AddAnalysis(string id, string label)
     {
         var analysis = new AnalysisStub();
         Catalog.DatabaseAnalyses.Add(id, new CatalogEntry<IDatabaseAnalysis>
         {
             ModuleInfo = new Metadata(),
-            ContributionInfo = new Metadata { Id = id, Label = label, SupportedInterfaceTypes = interfaceTypes.ToList() },
+            ContributionInfo = new Metadata { Id = id, Label = label },
             Instance = analysis
         });
         return analysis;
@@ -126,13 +125,13 @@ public class ConnectionsAdapterTests
         public IConnectionPage? Page { get; set; } = new PageStub();
 
         public string CreateConnectionSettings() => "{}";
-        public IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson)
+        public IConnectionPage? GetConnectionPage(string connectionSettingsJson)
         {
             ReceivedSettings = connectionSettingsJson;
             return Page;
         }
 
-        public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
+        public object? GetSettingsPage(string settingsJson) => null;
 
         public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
             throw new NotSupportedException();
@@ -151,6 +150,5 @@ public class ConnectionsAdapterTests
         public string Id { get; set; } = "";
         public ContributionTypeEnum? Type { get; set; }
         public string Label { get; set; } = "";
-        public IList<InterfaceTypeEnum> SupportedInterfaceTypes { get; set; } = [];
     }
 }

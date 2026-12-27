@@ -1,5 +1,6 @@
 using System.Runtime.Loader;
 using Bootstrap;
+using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
@@ -26,7 +27,7 @@ public class FileModuleProviderTests
         Assert.Equal("SQLite 3.x", module.ModuleInfo.Name);
 
         var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["sqlite.database-analysis"];
-        Assert.Equal([InterfaceTypeEnum.Wpf], entry.ContributionInfo.SupportedInterfaceTypes);
+        Assert.Equal("SQLiteWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
         var context = AssemblyLoadContext.GetLoadContext(entry.Instance.GetType().Assembly);
         Assert.NotSame(AssemblyLoadContext.Default, context);
 
@@ -50,7 +51,7 @@ public class FileModuleProviderTests
         Assert.NotEmpty(services.GetRequiredService<IDatabaseAnalysisService>()
             .CreateConnectionSettings("all.analysis").ConnectionSettingsJson);
         var diagram = await generation.GenerateDiagramAsync("all.generation", structure);
-        Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram, InterfaceTypeEnum.Wpf));
+        Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));
     }
 
     [Fact]
@@ -83,27 +84,82 @@ public class FileModuleProviderTests
         await services.InitializeModulesAsync();
 
         var modules = services.GetRequiredService<IModuleLoadReport>().Modules;
-        Assert.Equal(["AllTypes", "Partial", "Unreadable", "WithoutContributions"],
+        Assert.Equal(["AllTypes", "EntryPoints", "Partial", "SQLiteCore", "Unreadable", "WithoutContributions"],
             modules.Select(module => Directory.GetParent(module.ModuleInfo.FilePath)!.Name));
-        Assert.Null(modules[0].ErrorMessage);
-        Assert.Null(modules[1].ErrorMessage);
-        Assert.Contains("could not be read", modules[2].ErrorMessage);
-        Assert.Contains("list of contributions is missing", modules[3].ErrorMessage);
+        Assert.All(modules.Take(4), module => Assert.Equal(LoadStatusEnum.Loaded, module.Status));
+        Assert.All(modules.Skip(4), module => Assert.Equal(LoadStatusEnum.NotLoaded, module.Status));
+        Assert.Contains("could not be read", modules[4].ErrorMessage);
+        Assert.Contains("list of contributions is missing", modules[5].ErrorMessage);
+    }
+
+    [Fact]
+    public async Task EntryPointOfTheCurrentInterfaceIsPreferred()
+    {
+        using var services = CreateServices("TestModules/EntryPoints");
+        await services.InitializeModulesAsync();
+
+        var generators = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators;
+        Assert.Equal(["entry.both", "entry.generic"], generators.Keys.Order());
+        Assert.Equal("Integration.WpfDiagramGeneration", generators["entry.both"].Instance.GetType().FullName);
+        Assert.Equal("Integration.TestDiagramGeneration", generators["entry.generic"].Instance.GetType().FullName);
+
+        var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
+        CheckError(module, "entry.unknown", "Unknown interface type 'Unknown'");
+        CheckError(module, "entry.duplicate", "Several entry points use the same interface type");
+        CheckError(module, "entry.empty", "list of entry points is missing");
+        CheckError(module, "entry.wpf", "'Missing.dll' was not found");
+    }
+
+    [Fact]
+    public async Task OtherInterfacesOnlyUseEntryPointsWithoutInterface()
+    {
+        using var services = CreateServices("TestModules/EntryPoints", (InterfaceTypeEnum)999);
+        await services.InitializeModulesAsync();
+
+        var generators = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators;
+        Assert.Equal(["entry.both", "entry.generic"], generators.Keys.Order());
+        Assert.All(generators.Values, entry =>
+            Assert.Equal("Integration.TestDiagramGeneration", entry.Instance.GetType().FullName));
+
+        // Its assembly does not exist: no error proves that the application did not try to open it.
+        var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
+        var incompatible = Assert.Single(module.Contributions, item => item.ContributionInfo.Id == "entry.wpf");
+        Assert.Equal(LoadStatusEnum.NotCompatible, incompatible.Status);
+        Assert.Null(incompatible.ErrorMessage);
+        Assert.Null(incompatible.Instance);
+    }
+
+    [Fact]
+    public async Task SQLiteAnalysisWorksWithoutItsWpfProject()
+    {
+        Assert.False(File.Exists(GetPath("TestModules/SQLiteCore/SQLiteWPF.dll")));
+        using var services = CreateServices("TestModules/SQLiteCore", (InterfaceTypeEnum)999);
+        await services.InitializeModulesAsync();
+
+        var analysis = services.GetRequiredService<IDatabaseAnalysisService>();
+        var settings = analysis.CreateConnectionSettings("core.analysis");
+        settings.ConnectionSettingsJson = """{"DatabaseFilePath":":memory:"}""";
+
+        Assert.True((await analysis.TryConnectionAsync(settings)).Success);
+        Assert.Equal("main", Assert.Single((await analysis.ExtractStructureAsync(settings)).Schemas).Name);
+        Assert.Null(analysis.GetConnectionPage(settings));
     }
 
     [Fact]
     public async Task MissingFolderGivesAnEmptyList()
     {
-        var provider = new FileModuleProvider(GetPath("MissingFolder"), _ => new object());
+        var provider = new FileModuleProvider(GetPath("MissingFolder"),
+            new InterfaceContext { InterfaceType = InterfaceTypeEnum.Wpf }, _ => new object());
 
         Assert.Empty(await provider.LoadModulesAsync());
     }
 
-    private static ServiceProvider CreateServices(string folder)
+    private static ServiceProvider CreateServices(string folder,
+        InterfaceTypeEnum interfaceType = InterfaceTypeEnum.Wpf)
     {
-        var services = new ServiceCollection().Initialize();
+        var services = new ServiceCollection().Initialize(interfaceType);
         services.AddSingleton<IModuleProvider>(provider => new FileModuleProvider(
-            GetPath(folder), type => ActivatorUtilities.CreateInstance(provider, type)));
+            GetPath(folder), provider.GetRequiredService<IInterfaceContext>(), type => ActivatorUtilities.CreateInstance(provider, type)));
         return services.BuildServiceProvider();
     }
 
@@ -112,6 +168,7 @@ public class FileModuleProviderTests
     private static void CheckError(IModuleLoadResult module, string contributionId, string expected)
     {
         var contribution = Assert.Single(module.Contributions, item => item.ContributionInfo.Id == contributionId);
+        Assert.Equal(LoadStatusEnum.NotLoaded, contribution.Status);
         Assert.Null(contribution.Instance);
         Assert.Contains(expected, contribution.ErrorMessage);
     }

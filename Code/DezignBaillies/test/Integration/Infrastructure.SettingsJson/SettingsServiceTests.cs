@@ -1,3 +1,4 @@
+using DezignBaillies.Contracts.Contributions;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SettingsJson;
@@ -29,7 +30,7 @@ public sealed class SettingsServiceTests : IDisposable
     public async Task SettingsService_SavesAndReadsApplicationModuleAndSection()
     {
         var services = new ServiceCollection();
-        services.Initialize();
+        services.Initialize(InterfaceTypeEnum.Wpf);
         services.AddSingleton<ISettingsService>(new SettingsService(CustomPath));
         using var provider = services.BuildServiceProvider();
         var service = provider.GetRequiredService<ISettingsService>();

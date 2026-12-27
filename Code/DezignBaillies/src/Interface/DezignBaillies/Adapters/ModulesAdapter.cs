@@ -18,7 +18,7 @@ public class ModulesAdapter(IModuleLoadReport report)
     {
         var info = module.ModuleInfo;
         var contributions = module.Contributions.Select(CreateContributionItem).ToList();
-        var loadedCount = contributions.Count(item => item.IsLoaded);
+        var loadedCount = contributions.Count(item => item.Status == LoadStatusEnum.Loaded);
 
         return new ModuleItemAdapter
         {
@@ -29,7 +29,7 @@ public class ModulesAdapter(IModuleLoadReport report)
             Description = info.Description,
             ErrorMessage = module.ErrorMessage ?? "",
             ContributionSummary = $"{loadedCount} of {contributions.Count} loaded",
-            IsLoaded = module.ErrorMessage is null,
+            Status = module.Status,
             Contributions = contributions
         };
     }
@@ -43,7 +43,7 @@ public class ModulesAdapter(IModuleLoadReport report)
             Label = string.IsNullOrWhiteSpace(info.Label) ? "Unnamed contribution" : info.Label,
             Type = GetTypeName(info.Type),
             ErrorMessage = contribution.ErrorMessage ?? "",
-            IsLoaded = contribution.ErrorMessage is null
+            Status = contribution.Status
         };
     }
 

@@ -10,7 +10,6 @@ public class ConnectionsAdapter(IFeatureCatalog catalog, IDatabaseAnalysisServic
     public IList<DatabaseAnalysisItemAdapter> GetDatabaseAnalyses()
     {
         return catalog.DatabaseAnalyses.Values
-            .Where(entry => entry.ContributionInfo.SupportedInterfaceTypes.Contains(InterfaceTypeEnum.Wpf))
             .Select(entry => new DatabaseAnalysisItemAdapter
             {
                 ContributionId = entry.ContributionInfo.Id,
@@ -31,7 +30,7 @@ public class ConnectionsAdapter(IFeatureCatalog catalog, IDatabaseAnalysisServic
     /// <returns>The working settings, or null when the user cancels.</returns>
     public IConnectionSettings? Connect(IConnectionSettings settings, Func<IConnectionPage, bool> showPage)
     {
-        var page = databaseAnalysis.GetConnectionPage(settings, InterfaceTypeEnum.Wpf)
+        var page = databaseAnalysis.GetConnectionPage(settings)
             ?? throw new InvalidOperationException("The module does not provide a connection page.");
 
         if (!showPage(page))

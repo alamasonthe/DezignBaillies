@@ -9,9 +9,13 @@
       "type": "DatabaseAnalysis",
       "label": "SQLite",
       "description": "Reads tables, columns, primary keys and foreign keys.",
-      "supportedInterfaceTypes": [ "Wpf" ],
-      "assembly": "SQLite.dll",
-      "className": "SQLite.DatabaseAnalysis",
+      "entryPoints": [
+        {
+          "interface": "Wpf",
+          "assembly": "SQLiteWPF.dll",
+          "className": "SQLiteWPF.DatabaseAnalysis"
+        }
+      ],
       "active": true
     }
   ]

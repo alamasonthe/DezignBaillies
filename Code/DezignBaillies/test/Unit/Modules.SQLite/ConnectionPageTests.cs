@@ -90,9 +90,9 @@ public class ConnectionPageTests
     private async Task<Connection> CreatePageAsync()
     {
         var settings = new ConnectionSettings { DatabaseFilePath = "known.db" };
-        var page = new Connection(settings, settings.ToJson, () =>
+        var page = new Connection(settings, json =>
         {
-            TestedSettings = settings.ToJson();
+            TestedSettings = json;
             return Test.Task;
         });
         await WaitForUiAsync();

@@ -1,0 +1,56 @@
+{
+  "name": "Entry points",
+  "version": "1.0.0",
+  "author": "Tests",
+  "description": "Test module.",
+  "contributions": [
+    {
+      "id": "entry.both",
+      "type": "DiagramGeneration",
+      "label": "entry.both",
+      "description": "Test contribution.",
+      "entryPoints": [ { "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" }, { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.WpfDiagramGeneration" } ],
+      "active": true
+    },
+    {
+      "id": "entry.generic",
+      "type": "DiagramGeneration",
+      "label": "entry.generic",
+      "description": "Test contribution.",
+      "entryPoints": [ { "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
+      "active": true
+    },
+    {
+      "id": "entry.wpf",
+      "type": "DiagramGeneration",
+      "label": "entry.wpf",
+      "description": "Test contribution.",
+      "entryPoints": [ { "interface": "Wpf", "assembly": "Missing.dll", "className": "Missing" } ],
+      "active": true
+    },
+    {
+      "id": "entry.unknown",
+      "type": "DiagramGeneration",
+      "label": "entry.unknown",
+      "description": "Test contribution.",
+      "entryPoints": [ { "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" }, { "interface": "Unknown", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
+      "active": true
+    },
+    {
+      "id": "entry.duplicate",
+      "type": "DiagramGeneration",
+      "label": "entry.duplicate",
+      "description": "Test contribution.",
+      "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.WpfDiagramGeneration" }, { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.WpfDiagramGeneration" } ],
+      "active": true
+    },
+    {
+      "id": "entry.empty",
+      "type": "DiagramGeneration",
+      "label": "entry.empty",
+      "description": "Test contribution.",
+      "entryPoints": [],
+      "active": true
+    }
+  ]
+}

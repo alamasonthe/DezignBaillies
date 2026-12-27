@@ -8,4 +8,10 @@ public static class ConnectionSettingsExtensions
     {
         return JsonSerializer.Serialize(settings);
     }
+
+    public static ConnectionSettings ToConnectionSettings(this string json)
+    {
+        return JsonSerializer.Deserialize<ConnectionSettings>(json)
+            ?? throw new JsonException("Invalid SQLite connection settings.");
+    }
 }

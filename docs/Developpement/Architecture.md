@@ -85,6 +85,7 @@ flowchart TB
 ### Modules
 
 - Un projet sous `modules/` peut uniquement référencer Contracts et les autres projets de son propre module.
+- Un projet de module sans interface ne référence aucun projet WPF du module. Un projet WPF se reconnaît à la propriété `UseWPF`. C’est donc le projet WPF qui référence l’analyse, jamais l’inverse.
 - Un projet WPF d’un module ne définit pas les paramètres de connexion et ne les convertit pas en JSON. Leur format appartient au projet d’analyse, qui peut servir à une interface sans WPF.
 
 ### Solution

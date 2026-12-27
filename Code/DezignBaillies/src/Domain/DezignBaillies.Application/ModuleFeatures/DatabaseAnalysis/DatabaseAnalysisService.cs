@@ -36,10 +36,10 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
         return await analysis.TryConnectionAsync(settings.ConnectionSettingsJson);
     }
 
-    public IConnectionPage? GetConnectionPage(IConnectionSettings settings, InterfaceTypeEnum interfaceType)
+    public IConnectionPage? GetConnectionPage(IConnectionSettings settings)
     {
         return FindAnalysis(settings.ContributionId)
-            ?.GetConnectionPage(interfaceType, settings.ConnectionSettingsJson);
+            ?.GetConnectionPage(settings.ConnectionSettingsJson);
     }
 
     public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)

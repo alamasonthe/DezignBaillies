@@ -9,6 +9,7 @@ using Bootstrap;
 using Microsoft.Extensions.DependencyInjection;
 using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DezignBaillies.Contracts.Catalog;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views;
@@ -55,7 +56,7 @@ public class ThemingTests
                 {
                     app.InitializeComponent();
                     var settings = new SettingsAdapter(new SettingsAdapterTests.SettingsStub());
-                    using var provider = new ServiceCollection().Initialize().BuildServiceProvider();
+                    using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
                     var modules = new ModulesAdapter(provider.GetRequiredService<IModuleLoadReport>());
                     var connections = new ConnectionsAdapter(provider.GetRequiredService<IFeatureCatalog>(),
                         provider.GetRequiredService<IDatabaseAnalysisService>());
@@ -76,8 +77,9 @@ public class ThemingTests
                     foreach (string theme in new[] { "Light", "HighContrast", "Dark" })
                     {
                         ThemeService.ApplyTheme(theme);
-                        CheckStatus(status, true, "Loaded", "App.StatusSuccess");
-                        CheckStatus(status, false, "Not loaded", "App.StatusError");
+                        CheckStatus(status, LoadStatusEnum.Loaded, "Loaded", "App.StatusSuccess");
+                        CheckStatus(status, LoadStatusEnum.NotLoaded, "Not loaded", "App.StatusError");
+                        CheckStatus(status, LoadStatusEnum.NotCompatible, "Not compatible", "App.TextMuted");
                         Assert.Equal(theme, ThemeService.CurrentTheme);
                         var definition = ThemeCatalog.Resolve(theme);
                         var icon = icons.GetIcon(definition.IconName);
@@ -153,12 +155,12 @@ public class ThemingTests
     }
 
     private static void CheckStatus(System.Windows.Controls.DataGridTemplateColumn column,
-        bool loaded, string text, string resource)
+        LoadStatusEnum loadStatus, string text, string resource)
     {
         var presenter = new System.Windows.Controls.ContentPresenter
         {
             ContentTemplate = column.CellTemplate,
-            Content = new ModuleItemAdapter { Name = "Example", FilePath = "module.json", IsLoaded = loaded }
+            Content = new ModuleItemAdapter { Name = "Example", FilePath = "module.json", Status = loadStatus }
         };
         presenter.Measure(new System.Windows.Size(128, 36));
         presenter.Arrange(new System.Windows.Rect(0, 0, 128, 36));

@@ -4,7 +4,8 @@ using DezignBaillies.Contracts.Modules;
 
 namespace ModuleProvider;
 
-public class FileModuleProvider(string rootPath, Func<Type, object> createInstance) : IModuleProvider
+public class FileModuleProvider(string rootPath, IInterfaceContext interfaceContext,
+    Func<Type, object> createInstance) : IModuleProvider
 {
     private JsonSerializerOptions _jsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
@@ -54,6 +55,7 @@ public class FileModuleProvider(string rootPath, Func<Type, object> createInstan
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
+            module.Status = LoadStatusEnum.NotLoaded;
             module.ErrorMessage = $"The module manifest could not be read: {error.Message}";
         }
 
@@ -86,17 +88,36 @@ public class FileModuleProvider(string rootPath, Func<Type, object> createInstan
         try
         {
             info.Type = ParseName<ContributionTypeEnum>(manifest.Type, "contribution type");
-            foreach (var interfaceType in manifest.SupportedInterfaceTypes ?? [])
-                info.SupportedInterfaceTypes.Add(ParseName<InterfaceTypeEnum>(interfaceType, "interface type"));
 
-            contribution.Instance = createInstance(FindImplementation(manifest, directory, context));
+            var entryPoint = SelectEntryPoint(manifest.EntryPoints);
+            if (entryPoint is null)
+                contribution.Status = LoadStatusEnum.NotCompatible;
+            else
+                contribution.Instance = createInstance(FindImplementation(entryPoint, directory, context));
         }
         catch (Exception error)
         {
+            contribution.Status = LoadStatusEnum.NotLoaded;
             contribution.ErrorMessage = error.Message;
         }
 
         return contribution;
+    }
+
+    private EntryPointManifest? SelectEntryPoint(IList<EntryPointManifest>? entryPoints)
+    {
+        if (entryPoints is null || entryPoints.Count == 0 || entryPoints.Any(item => item is null))
+            throw new InvalidDataException("The list of entry points is missing or incomplete.");
+
+        foreach (var item in entryPoints.Where(item => item.Interface is not null))
+            ParseName<InterfaceTypeEnum>(item.Interface, "interface type");
+
+        if (entryPoints.DistinctBy(item => item.Interface).Count() != entryPoints.Count)
+            throw new InvalidDataException("Several entry points use the same interface type.");
+
+        var current = interfaceContext.InterfaceType.ToString();
+        return entryPoints.FirstOrDefault(item => item.Interface == current)
+            ?? entryPoints.FirstOrDefault(item => item.Interface is null);
     }
 
     private static T ParseName<T>(string? name, string description) where T : struct, Enum
@@ -109,9 +130,9 @@ public class FileModuleProvider(string rootPath, Func<Type, object> createInstan
     }
 
     private static Type FindImplementation(
-        ContributionManifest manifest, string directory, AssemblyContextLoader context)
+        EntryPointManifest entryPoint, string directory, AssemblyContextLoader context)
     {
-        var fileName = manifest.Assembly;
+        var fileName = entryPoint.Assembly;
         if (string.IsNullOrWhiteSpace(fileName) || Path.GetFileName(fileName) != fileName)
             throw new InvalidDataException($"Invalid assembly name '{fileName}'.");
 
@@ -119,10 +140,10 @@ public class FileModuleProvider(string rootPath, Func<Type, object> createInstan
         if (!File.Exists(path))
             throw new FileNotFoundException($"Assembly '{fileName}' was not found.");
 
-        if (string.IsNullOrWhiteSpace(manifest.ClassName))
+        if (string.IsNullOrWhiteSpace(entryPoint.ClassName))
             throw new InvalidDataException("The class name is missing.");
 
-        return context.LoadModuleAssembly(path).GetType(manifest.ClassName)
-            ?? throw new InvalidDataException($"Class '{manifest.ClassName}' was not found in '{fileName}'.");
+        return context.LoadModuleAssembly(path).GetType(entryPoint.ClassName)
+            ?? throw new InvalidDataException($"Class '{entryPoint.ClassName}' was not found in '{fileName}'.");
     }
 }

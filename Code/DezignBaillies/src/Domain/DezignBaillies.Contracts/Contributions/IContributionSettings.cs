@@ -2,5 +2,5 @@ namespace DezignBaillies.Contracts.Contributions;
 
 public interface IContributionSettings
 {
-    object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson);
+    object? GetSettingsPage(string settingsJson);
 }

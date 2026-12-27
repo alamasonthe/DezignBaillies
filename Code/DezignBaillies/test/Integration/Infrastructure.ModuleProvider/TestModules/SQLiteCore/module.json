@@ -1,0 +1,16 @@
+{
+  "name": "SQLite without interface",
+  "version": "1.0.0",
+  "author": "Tests",
+  "description": "Uses the analysis project of the SQLite module directly.",
+  "contributions": [
+    {
+      "id": "core.analysis",
+      "type": "DatabaseAnalysis",
+      "label": "core.analysis",
+      "description": "Test contribution.",
+      "entryPoints": [ { "assembly": "SQLite.dll", "className": "SQLite.DatabaseAnalysis" } ],
+      "active": true
+    }
+  ]
+}

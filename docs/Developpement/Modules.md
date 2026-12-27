@@ -30,9 +30,13 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
       "type": "DatabaseAnalysis",
       "label": "SQLite",
       "description": "Reads tables, columns, primary keys and foreign keys.",
-      "supportedInterfaceTypes": [ "Wpf" ],
-      "assembly": "SQLite.dll",
-      "className": "SQLite.DatabaseAnalysis",
+      "entryPoints": [
+        {
+          "interface": "Wpf",
+          "assembly": "SQLiteWPF.dll",
+          "className": "SQLiteWPF.DatabaseAnalysis"
+        }
+      ],
       "active": true
     }
   ]
@@ -44,12 +48,42 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
 | `id` | Oui | Unique dans toute l’application. Il sert de clé dans le catalogue. |
 | `type` | Oui | Nom exact d’une valeur de `ContributionTypeEnum`. |
 | `label`, `description` | Oui | Textes en anglais, affichés dans l’application. |
-| `supportedInterfaceTypes` | Non | Noms exacts de valeurs de `InterfaceTypeEnum`. |
-| `assembly` | Oui | Nom de la DLL, sans chemin. |
-| `className` | Oui | Nom complet de la classe, qui implémente le contrat du type déclaré. |
+| `entryPoints` | Oui | Un point d’entrée par type d’interface pris en charge. |
 | `active` | Non | Seules les contributions dont la valeur est `true` sont chargées. |
 
 Le module doit indiquer `name`, `version` et `contributions`. Les champs `author` et `description` sont facultatifs.
+
+| Champ d’un point d’entrée | Obligatoire | Règle |
+|---|---|---|
+| `interface` | Non | Nom exact d’une valeur de `InterfaceTypeEnum`. Sans ce champ, le point d’entrée n’a pas d’interface et convient à toutes les applications. |
+| `assembly` | Oui | Nom de la DLL, sans chemin. |
+| `className` | Oui | Nom complet de la classe, qui implémente le contrat du type de la contribution. |
+
+## Point d’entrée et type d’interface
+
+L’application déclare une seule fois son type d’interface, au démarrage : `services.Initialize(InterfaceTypeEnum.Wpf)`. Il est porté par le singleton `IInterfaceContext`.
+
+Au chargement, chaque contribution est créée avec un seul point d’entrée, choisi dans cet ordre :
+
+1. Le point d’entrée du type d’interface de l’application.
+2. Sinon, le point d’entrée sans interface.
+3. Sinon, la contribution est **incompatible**. Ce n’est pas une erreur : ses DLL ne sont pas ouvertes, elle n’entre pas dans le catalogue et la page **Modules** affiche « Not compatible ».
+
+Le point d’entrée organise librement l’intérieur du module : analyse, pages, autres projets. L’application ne voit que le contrat de la contribution, par exemple `IDatabaseAnalysis`.
+
+### Organisation des projets d’un module
+
+| Projet | Contenu | Références |
+|---|---|---|
+| `SQLite` | Analyse et format des paramètres, sans interface. | Contracts |
+| `SQLiteWPF` | Pages WPF et point d’entrée WPF. | Contracts, `SQLite` |
+
+Le point d’entrée se trouve hors du projet d’analyse pour deux raisons :
+
+- L’analyse peut servir à une application sans WPF. Elle implémente elle aussi `IDatabaseAnalysis`, avec `null` à la place des pages.
+- Un seul projet ne peut pas référencer des technologies de plateformes incompatibles, par exemple WPF et Android.
+
+`SQLiteWPF.DatabaseAnalysis` crée l’analyse, lui transmet les appels sans interface et ajoute les pages. Pour prendre en charge une autre technologie, il faut une valeur dans `InterfaceTypeEnum`, un projet avec son point d’entrée et une ligne dans `module.json`. L’analyse et l’identifiant de la contribution ne changent pas.
 
 ## Chargement au démarrage
 
@@ -57,10 +91,11 @@ Le chargement est identique pour les trois types de contributions.
 
 ```mermaid
 flowchart TB
-    A["FileModuleProvider lit les fichiers module.json"] --> B["Il charge les DLL et crée les contributions actives"]
+    A["FileModuleProvider lit les fichiers module.json"] --> B["Il choisit le point d’entrée et crée les contributions actives"]
     B --> C["CatalogService vérifie chaque contribution"]
     C -->|Fonctionnelle| D["IFeatureCatalog"]
     C -->|En erreur| E["Contribution écartée avec sa raison"]
+    B -->|Incompatible| F
     D --> F["IModuleLoadReport"]
     E --> F
     F --> G["Page Modules"]
@@ -75,6 +110,7 @@ flowchart TB
 Une contribution en erreur est écartée seule. Les autres contributions du module restent disponibles. Elle est écartée dans les cas suivants :
 
 - Son type ou un type d’interface est inconnu.
+- La liste de ses points d’entrée est vide, ou contient deux fois le même type d’interface.
 - Son identifiant, son libellé ou sa description manque.
 - Sa DLL ou sa classe est introuvable, ou sa création échoue.
 - Sa classe n’implémente pas le contrat de son type.
@@ -84,7 +120,7 @@ Le module entier est écarté dans les cas suivants :
 
 - Son fichier `module.json` est illisible, ou la liste `contributions` est absente.
 - Son nom ou sa version manque.
-- Aucune de ses contributions n’est fonctionnelle.
+- Aucune de ses contributions n’est fonctionnelle. S’il n’a que des contributions incompatibles, il est affiché « Not compatible » et non en erreur.
 
 Les autres modules continuent de se charger. Chaque rejet est écrit dans le journal et affiché dans la page **Modules**.
 
@@ -96,7 +132,7 @@ L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDat
 
 ## Page de connexion
 
-Le bouton **New connection** de la page d’accueil liste les contributions `DatabaseAnalysis` compatibles avec WPF. Le choix d’une contribution ouvre la page renvoyée par `GetConnectionPage`.
+Le bouton **New connection** de la page d’accueil liste les contributions `DatabaseAnalysis` du catalogue, donc compatibles avec l’application. Le choix d’une contribution ouvre la page renvoyée par `GetConnectionPage`.
 
 La page appartient entièrement au module :
 
@@ -104,7 +140,7 @@ La page appartient entièrement au module :
 - Sa ressource `DialogActions` fournit les boutons du bas de la fenêtre.
 - **Connect** reste désactivé tant que les valeurs saisies n’ont pas été testées avec succès.
 - Elle implémente `IConnectionPage`, dont `GetConnectionSettingsJson` renvoie les paramètres saisis.
-- Elle ne connaît pas le format des paramètres. Celui-ci appartient au projet d’analyse du module (`SQLite`), jamais à son projet d’interface (`SQLiteWPF`).
+- Elle ne définit pas le format des paramètres et ne les convertit pas elle-même en JSON. Ce format appartient au projet d’analyse du module (`SQLite`), jamais à son projet d’interface (`SQLiteWPF`).
 
 À l’ouverture, la page reçoit les paramètres de la connexion, vides pour une nouvelle connexion. À la sortie par **Connect**, l’application copie ces paramètres dans ses `IConnectionSettings`. **Cancel**, la croix et un clic en dehors de la fenêtre n’y changent rien.
 

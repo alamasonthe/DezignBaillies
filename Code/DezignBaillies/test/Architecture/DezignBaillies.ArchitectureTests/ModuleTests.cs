@@ -29,12 +29,29 @@ public class ModuleTests
     }
 
     [Fact]
+    public void ProjectsWithoutInterfaceDoNotReferenceWpfProjects()
+    {
+        var contracts = Assert.Single(new ArchitectureModel().Contracts).FilePath;
+        var root = Path.GetFullPath("../../../modules", Path.GetDirectoryName(contracts)!);
+        var projects = FindFiles(root, "*.csproj").Where(path => !UsesWpf(path)).ToList();
+        Assert.NotEmpty(projects);
+        foreach (var project in projects)
+        {
+            foreach (var reference in XDocument.Load(project).Descendants("ProjectReference").Attributes("Include"))
+            {
+                var target = Path.GetFullPath(reference.Value, Path.GetDirectoryName(project)!);
+                Assert.False(UsesWpf(target), $"The analysis must stay independent of WPF: {project} -> {target}");
+            }
+        }
+    }
+
+    [Fact]
     public void WpfProjectsOfModulesDoNotDefineOrSerializeSettings()
     {
         var contracts = Assert.Single(new ArchitectureModel().Contracts).FilePath;
         var root = Path.GetFullPath("../../../modules", Path.GetDirectoryName(contracts)!);
         var projects = FindFiles(root, "*.csproj")
-            .Where(path => XDocument.Load(path).Descendants("UseWPF").Any(element => element.Value == "true"))
+            .Where(UsesWpf)
             .ToList();
         Assert.NotEmpty(projects);
         foreach (var file in projects.SelectMany(project => FindFiles(Path.GetDirectoryName(project)!, "*.cs")))
@@ -42,6 +59,11 @@ public class ModuleTests
             Assert.False(file.EndsWith("Settings.cs"), $"Settings belong to the analysis project: {file}");
             Assert.DoesNotContain("System.Text.Json", File.ReadAllText(file));
         }
+    }
+
+    private static bool UsesWpf(string project)
+    {
+        return XDocument.Load(project).Descendants("UseWPF").Any(element => element.Value == "true");
     }
 
     private static IList<string> FindFiles(string root, string pattern)

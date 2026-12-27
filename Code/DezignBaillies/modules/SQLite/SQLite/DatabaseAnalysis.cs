@@ -15,28 +15,10 @@ namespace SQLite
             _factory = factory;
         }
 
-        public IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson)
-        {
-            if (interfaceType != InterfaceTypeEnum.Wpf)
-                return null;
+        // The pages belong to the entry point of each interface technology.
+        public IConnectionPage? GetConnectionPage(string connectionSettingsJson) => null;
 
-            var settings = JsonSerializer.Deserialize<ConnectionSettings>(connectionSettingsJson)
-                ?? throw new JsonException("Invalid SQLite connection settings.");
-
-            return new SQLiteWPF.Connection(settings, settings.ToJson, () => TestSettingsAsync(settings));
-        }
-
-        private Task<(bool Success, string? ErrorMessage)> TestSettingsAsync(ConnectionSettings settings)
-        {
-            var json = settings.ToJson();
-            // SQLite opens files synchronously, so a slow drive would freeze the page.
-            return Task.Run(() => TryConnectionAsync(json));
-        }
-
-        public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson)
-        {
-            return null;
-        }
+        public object? GetSettingsPage(string settingsJson) => null;
 
         public async Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson)
         {
