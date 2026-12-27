@@ -85,6 +85,7 @@ flowchart TB
 ### Modules
 
 - Un projet sous `modules/` peut uniquement référencer Contracts et les autres projets de son propre module.
+- Un projet WPF d’un module ne définit pas les paramètres de connexion et ne les convertit pas en JSON. Leur format appartient au projet d’analyse, qui peut servir à une interface sans WPF.
 
 ### Solution
 

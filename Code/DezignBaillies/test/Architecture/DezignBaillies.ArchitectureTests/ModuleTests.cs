@@ -13,10 +13,7 @@ public class ModuleTests
         var model = new ArchitectureModel();
         var contracts = Assert.Single(model.Contracts).FilePath;
         var root = Path.GetFullPath("../../../modules", Path.GetDirectoryName(contracts)!);
-        var projects = Directory.EnumerateFiles(root, "*.csproj", SearchOption.AllDirectories)
-            .Where(path => !Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar)
-                .Any(part => part is "bin" or "obj"))
-            .ToList();
+        var projects = FindFiles(root, "*.csproj");
         Assert.NotEmpty(projects);
         foreach (var project in projects)
         {
@@ -29,5 +26,29 @@ public class ModuleTests
                     $"Unexpected module reference: {project} -> {target}");
             }
         }
+    }
+
+    [Fact]
+    public void WpfProjectsOfModulesDoNotDefineOrSerializeSettings()
+    {
+        var contracts = Assert.Single(new ArchitectureModel().Contracts).FilePath;
+        var root = Path.GetFullPath("../../../modules", Path.GetDirectoryName(contracts)!);
+        var projects = FindFiles(root, "*.csproj")
+            .Where(path => XDocument.Load(path).Descendants("UseWPF").Any(element => element.Value == "true"))
+            .ToList();
+        Assert.NotEmpty(projects);
+        foreach (var file in projects.SelectMany(project => FindFiles(Path.GetDirectoryName(project)!, "*.cs")))
+        {
+            Assert.False(file.EndsWith("Settings.cs"), $"Settings belong to the analysis project: {file}");
+            Assert.DoesNotContain("System.Text.Json", File.ReadAllText(file));
+        }
+    }
+
+    private static IList<string> FindFiles(string root, string pattern)
+    {
+        return Directory.EnumerateFiles(root, pattern, SearchOption.AllDirectories)
+            .Where(path => !Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar)
+                .Any(part => part is "bin" or "obj"))
+            .ToList();
     }
 }

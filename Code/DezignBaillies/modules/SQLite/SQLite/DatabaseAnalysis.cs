@@ -15,7 +15,7 @@ namespace SQLite
             _factory = factory;
         }
 
-        public object? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson)
+        public IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson)
         {
             if (interfaceType != InterfaceTypeEnum.Wpf)
                 return null;
@@ -23,7 +23,7 @@ namespace SQLite
             var settings = JsonSerializer.Deserialize<ConnectionSettings>(connectionSettingsJson)
                 ?? throw new JsonException("Invalid SQLite connection settings.");
 
-            return new SQLiteWPF.Connection(settings, () => TestSettingsAsync(settings));
+            return new SQLiteWPF.Connection(settings, settings.ToJson, () => TestSettingsAsync(settings));
         }
 
         private Task<(bool Success, string? ErrorMessage)> TestSettingsAsync(ConnectionSettings settings)

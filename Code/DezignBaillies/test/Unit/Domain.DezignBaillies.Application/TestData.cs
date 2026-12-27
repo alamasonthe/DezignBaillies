@@ -60,9 +60,14 @@ internal class TestLogger : ILogger
     }
 }
 
+internal class TestConnectionPage : IConnectionPage
+{
+    public string GetConnectionSettingsJson() => "entered";
+}
+
 internal class TestDatabaseAnalysis : IDatabaseAnalysis
 {
-    public object Page { get; set; } = new();
+    public IConnectionPage Page { get; set; } = new TestConnectionPage();
     public IDatabaseStructure? Structure { get; set; }
     public string? ReceivedSettings { get; set; }
 
@@ -74,7 +79,7 @@ internal class TestDatabaseAnalysis : IDatabaseAnalysis
         return Task.FromResult<(bool, string?)>((true, null));
     }
 
-    public object? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson) => Page;
+    public IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson) => Page;
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) => Task.FromResult(Structure!);
     public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
 }

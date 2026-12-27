@@ -24,6 +24,8 @@ public class ModuleFeatureServicesTests
 
         var settings = service.CreateConnectionSettings("selected");
         Assert.Equal("selected", settings.ContributionId);
+        Assert.Null(settings.Id);
+        Assert.Empty(settings.Name);
         Assert.Equal("{}", settings.ConnectionSettingsJson);
         Assert.True((await service.TryConnectionAsync(settings)).Success);
         Assert.Equal("{}", selected.ReceivedSettings);

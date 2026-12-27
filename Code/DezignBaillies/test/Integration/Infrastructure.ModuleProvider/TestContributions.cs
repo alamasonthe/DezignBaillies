@@ -12,7 +12,7 @@ public class TestDatabaseAnalysis(IEntityFactory factory) : IDatabaseAnalysis
     public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
         Task.FromResult<(bool, string?)>((true, null));
 
-    public object? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson) => null;
+    public IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson) => null;
 
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) =>
         Task.FromResult(factory.CreateDatabaseStructure([]));

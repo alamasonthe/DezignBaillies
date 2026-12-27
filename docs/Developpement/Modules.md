@@ -103,5 +103,12 @@ La page appartient entièrement au module :
 - Elle contient la saisie des paramètres et le bouton de test.
 - Sa ressource `DialogActions` fournit les boutons du bas de la fenêtre.
 - **Connect** reste désactivé tant que les valeurs saisies n’ont pas été testées avec succès.
+- Elle implémente `IConnectionPage`, dont `GetConnectionSettingsJson` renvoie les paramètres saisis.
+- Elle ne connaît pas le format des paramètres. Celui-ci appartient au projet d’analyse du module (`SQLite`), jamais à son projet d’interface (`SQLiteWPF`).
 
-La récupération des paramètres saisis par l’application reste à définir.
+À l’ouverture, la page reçoit les paramètres de la connexion, vides pour une nouvelle connexion. À la sortie par **Connect**, l’application copie ces paramètres dans ses `IConnectionSettings`. **Cancel**, la croix et un clic en dehors de la fenêtre n’y changent rien.
+
+`IConnectionSettings` contient aussi :
+
+- `Id` : l’identifiant dans la base de l’application, `null` tant que la connexion n’est pas enregistrée.
+- `Name` : le nom affiché à l’utilisateur. Il est vide pour une nouvelle connexion. Le nom par défaut et le contrôle d’unicité viendront avec l’enregistrement.

@@ -7,7 +7,8 @@ public interface IEntityFactory
     public IDatabase CreateDatabase(int? id, string name, string? description,
         IConnectionSettings? connectionSettings, IDatabaseStructure structure);
 
-    public IConnectionSettings CreateConnectionSettings(string contributionId, string connectionSettingsJson);
+    public IConnectionSettings CreateConnectionSettings(int? id, string name,
+        string contributionId, string connectionSettingsJson);
 
     public IDatabaseStructure CreateDatabaseStructure(IList<ISchema> schemas);
 

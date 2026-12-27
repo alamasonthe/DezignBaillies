@@ -36,7 +36,7 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
         return await analysis.TryConnectionAsync(settings.ConnectionSettingsJson);
     }
 
-    public object? GetConnectionPage(IConnectionSettings settings, InterfaceTypeEnum interfaceType)
+    public IConnectionPage? GetConnectionPage(IConnectionSettings settings, InterfaceTypeEnum interfaceType)
     {
         return FindAnalysis(settings.ContributionId)
             ?.GetConnectionPage(interfaceType, settings.ConnectionSettingsJson);

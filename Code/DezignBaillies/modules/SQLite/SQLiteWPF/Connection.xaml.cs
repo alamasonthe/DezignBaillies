@@ -1,22 +1,28 @@
 using System.Windows;
 using System.Windows.Controls;
+using DezignBaillies.Contracts.Contributions;
 using Microsoft.Win32;
 
 namespace SQLiteWPF;
 
-public partial class Connection : UserControl
+public partial class Connection : UserControl, IConnectionPage
 {
+    private Func<string> _getSettingsJson;
     private Func<Task<(bool Success, string? ErrorMessage)>> _testConnection;
 
     private Button ConnectButton { get; set; }
 
-    public Connection(object settings, Func<Task<(bool Success, string? ErrorMessage)>> testConnection)
+    public Connection(object settings, Func<string> getSettingsJson,
+        Func<Task<(bool Success, string? ErrorMessage)>> testConnection)
     {
+        _getSettingsJson = getSettingsJson;
         _testConnection = testConnection;
         InitializeComponent();
         ConnectButton = (Button)Resources["ConnectButton"];
         DataContext = settings;
     }
+
+    public string GetConnectionSettingsJson() => _getSettingsJson();
 
     private void Browse(object sender, RoutedEventArgs e)
     {

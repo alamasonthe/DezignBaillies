@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using DezignBaillies.Adapters;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
@@ -42,34 +43,30 @@ public partial class WelcomePage : UserControl
     private void OpenConnectionPage(DatabaseAnalysisItemAdapter item)
     {
         var owner = Window.GetWindow(this);
-        ModalDialog dialog;
         try
         {
-            dialog = CreateConnectionDialog(item);
+            var settings = Connections.CreateConnectionSettings(item.ContributionId);
+            Connections.Connect(settings, page => ShowConnectionPage(item, page, owner));
         }
         catch (Exception error)
         {
             // The page comes from a module, so any exception is possible.
             DialogService.ShowMessage(owner, "New connection",
-                $"The connection page of '{item.Label}' could not be opened: {error.Message}",
+                $"The connection '{item.Label}' could not be created: {error.Message}",
                 "ic_fluent_error_circle_24_regular", "App.Danger");
-            return;
         }
-
-        dialog.Owner = owner;
-        dialog.ShowDialog();
     }
 
-    private ModalDialog CreateConnectionDialog(DatabaseAnalysisItemAdapter item)
+    // Cancel, Close and a click outside the dialog all return false.
+    private static bool ShowConnectionPage(DatabaseAnalysisItemAdapter item, IConnectionPage page, Window owner)
     {
-        var page = Connections.CreateConnectionPage(item.ContributionId) as FrameworkElement
-            ?? throw new InvalidOperationException("The module does not provide a connection page.");
-
-        return new ModalDialog($"New connection - {item.Label}", page, "ic_fluent_database_24_regular")
+        var dialog = new ModalDialog($"New connection - {item.Label}", (FrameworkElement)page, "ic_fluent_database_24_regular")
         {
+            Owner = owner,
             Width = 560,
             SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize
         };
+        return dialog.ShowDialog() == true;
     }
 }

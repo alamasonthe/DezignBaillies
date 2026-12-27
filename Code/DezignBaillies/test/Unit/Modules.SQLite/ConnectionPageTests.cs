@@ -11,7 +11,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class ConnectionPageTests
 {
-    private ConnectionSettings Settings { get; set; } = new();
+    private string? TestedSettings { get; set; }
     private TaskCompletionSource<(bool Success, string? ErrorMessage)> Test { get; set; } = new();
 
     [Fact]
@@ -21,10 +21,12 @@ public class ConnectionPageTests
         {
             var page = await CreatePageAsync();
             Assert.False(GetConnectButton(page).IsEnabled);
+            Assert.Equal("known.db", GetPath(page).Text);
 
             GetPath(page).Text = "first.db";
-            Assert.Equal("first.db", Settings.DatabaseFilePath);
             Click(page);
+            Assert.Equal("""{"DatabaseFilePath":"first.db"}""", TestedSettings);
+            Assert.Equal(TestedSettings, page.GetConnectionSettingsJson());
             Assert.False(GetTestButton(page).IsEnabled);
             Assert.False(GetConnectButton(page).IsEnabled);
 
@@ -87,7 +89,12 @@ public class ConnectionPageTests
 
     private async Task<Connection> CreatePageAsync()
     {
-        var page = new Connection(Settings, () => Test.Task);
+        var settings = new ConnectionSettings { DatabaseFilePath = "known.db" };
+        var page = new Connection(settings, settings.ToJson, () =>
+        {
+            TestedSettings = settings.ToJson();
+            return Test.Task;
+        });
         await WaitForUiAsync();
         return page;
     }

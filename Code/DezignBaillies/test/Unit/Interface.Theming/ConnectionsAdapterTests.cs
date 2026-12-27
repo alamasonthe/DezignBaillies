@@ -1,4 +1,5 @@
 using DezignBaillies.Adapters;
+using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.Contributions;
@@ -40,12 +41,64 @@ public class ConnectionsAdapterTests
     }
 
     [Fact]
-    public void ConnectionPageComesFromTheSelectedAnalysis()
+    public void ConnectReturnsTheSettingsEnteredInThePageOfTheSelectedAnalysis()
     {
         AddAnalysis("other", "Other", InterfaceTypeEnum.Wpf);
         var selected = AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf);
+        var settings = CreateKnownSettings();
 
-        Assert.Same(selected.Page, CreateAdapter().CreateConnectionPage("selected"));
+        var result = CreateAdapter().Connect(settings, page =>
+        {
+            Assert.Same(selected.Page, page);
+            Assert.Equal("known", selected.ReceivedSettings);
+            return true;
+        });
+
+        Assert.Same(settings, result);
+        Assert.Equal("entered", settings.ConnectionSettingsJson);
+        CheckIdentity(settings);
+    }
+
+    [Fact]
+    public void CancelReturnsNothingAndLeavesTheSettingsUnchanged()
+    {
+        AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf);
+        var settings = CreateKnownSettings();
+
+        Assert.Null(CreateAdapter().Connect(settings, _ => false));
+
+        Assert.Equal("known", settings.ConnectionSettingsJson);
+        CheckIdentity(settings);
+    }
+
+    [Fact]
+    public void ConnectRequiresAPage()
+    {
+        AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf).Page = null;
+
+        Assert.Throws<InvalidOperationException>(() => CreateAdapter().Connect(CreateKnownSettings(), _ => true));
+    }
+
+    [Fact]
+    public void NewConnectionHasNoIdAndNoName()
+    {
+        AddAnalysis("selected", "Selected", InterfaceTypeEnum.Wpf);
+
+        var settings = CreateAdapter().CreateConnectionSettings("selected");
+
+        Assert.Null(settings.Id);
+        Assert.Empty(settings.Name);
+        Assert.Equal("selected", settings.ContributionId);
+    }
+
+    private static IConnectionSettings CreateKnownSettings() =>
+        new EntityFactory().CreateConnectionSettings(42, "My database", "selected", "known");
+
+    private static void CheckIdentity(IConnectionSettings settings)
+    {
+        Assert.Equal(42, settings.Id);
+        Assert.Equal("My database", settings.Name);
+        Assert.Equal("selected", settings.ContributionId);
     }
 
     private ConnectionsAdapter CreateAdapter() => new(Catalog, new DatabaseAnalysisService(Catalog));
@@ -62,12 +115,23 @@ public class ConnectionsAdapterTests
         return analysis;
     }
 
+    private class PageStub : IConnectionPage
+    {
+        public string GetConnectionSettingsJson() => "entered";
+    }
+
     private class AnalysisStub : IDatabaseAnalysis
     {
-        public object Page { get; set; } = new();
+        public string? ReceivedSettings { get; set; }
+        public IConnectionPage? Page { get; set; } = new PageStub();
 
         public string CreateConnectionSettings() => "{}";
-        public object? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson) => Page;
+        public IConnectionPage? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson)
+        {
+            ReceivedSettings = connectionSettingsJson;
+            return Page;
+        }
+
         public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
 
         public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
