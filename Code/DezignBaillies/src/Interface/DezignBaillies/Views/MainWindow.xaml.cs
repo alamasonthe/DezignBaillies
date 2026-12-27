@@ -14,12 +14,14 @@ namespace DezignBaillies.Views
 
         private ModulesAdapter _modules;
 
-        public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, ModulesAdapter modules)
+        public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
+            ModulesAdapter modules)
         {
             _modules = modules;
             _settings = settings;
             InitializeComponent();
             Welcome.Connections = connections;
+            Welcome.Databases = databases;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closed += (_, _) => ThemeService.ThemeChanged -= UpdateThemeButton;
         }
@@ -42,6 +44,8 @@ namespace DezignBaillies.Views
             }
             ThemeService.ApplyTheme(theme);
         }
+
+        internal Task LoadDatabasesAsync() => Welcome.LoadAsync();
 
         private void UpdateThemeButton(string theme)
         {
@@ -90,7 +94,7 @@ namespace DezignBaillies.Views
             dialog.ShowDialog();
         }
 
-        private void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
+        private async void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
             var page = new SettingsPage(_settings);
             var dialog = new ModalDialog("Settings", page, "ic_fluent_settings_24_regular")
@@ -100,6 +104,9 @@ namespace DezignBaillies.Views
                 Height = 360
             };
             dialog.ShowDialog();
+
+            // The database location may have changed.
+            await LoadDatabasesAsync();
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)

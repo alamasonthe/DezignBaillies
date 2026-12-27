@@ -25,6 +25,8 @@ public class ConnectionsAdapter(IFeatureCatalog catalog, IDatabaseAnalysisServic
         return databaseAnalysis.CreateConnectionSettings(contributionId);
     }
 
+    public string ProposeName(IConnectionSettings settings) => databaseAnalysis.ProposeName(settings);
+
     /// <summary>Lets the user complete the settings in the page of the module.</summary>
     /// <param name="showPage">Shows the page and returns true when the user connects, false when the user cancels.</param>
     /// <returns>The working settings, or null when the user cancels.</returns>

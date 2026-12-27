@@ -1,0 +1,75 @@
+# Base de données de l’application
+
+L’application enregistre ses données dans un fichier SQLite, avec Entity Framework Core. Tout le code se trouve dans le projet `Infrastructure/PersistenceSqlite`, dont le nom indique la technologie. Seul Bootstrap référence ce projet. Les autres ne connaissent que ses contrats, dans `DezignBaillies.Contracts/Persistence` :
+
+- `IApplicationStorage` prépare la base.
+- `IDatabaseRepository` lit et enregistre les bases analysées et leur connexion.
+
+Le chemin du fichier est le paramètre `DatabasePath`.
+
+## Organisation du projet
+
+| Emplacement | Contenu |
+|---|---|
+| Racine | Les classes qui implémentent les contrats : `ApplicationStorage` et `DatabaseRepository`. |
+| `Dtos` | Les classes enregistrées, une par table. Leur nom se termine par `Dto`. |
+| `Adapters` | La conversion entre les DTO et le domaine. |
+| `EF` | La création et la mise à jour de la base : `ApplicationDbContext`, `DatabaseUpdater` et `DesignTimeDbContextFactory`. |
+| `EF/Migrations` | L’historique du modèle, une migration par changement. |
+
+## Changer de technologie
+
+1. Créer un projet à côté de `PersistenceSqlite`, nommé selon sa technologie, par exemple `PersistencePostgreSql`.
+2. Y implémenter `IApplicationStorage` et `IDatabaseRepository`.
+3. Dans Bootstrap, remplacer la référence du projet et les enregistrements de `InfrastructureBootstrap`.
+
+Le domaine, l’interface et les modules ne changent pas. Les données existantes ne sont pas reprises automatiquement. Le paramètre `DatabasePath` désigne un fichier : une technologie sans fichier demande aussi d’adapter **Settings**.
+
+## Préparation au démarrage
+
+`ApplicationStorage.PrepareAsync` est appelé au démarrage, puis à chaque fermeture de **Settings**, car l’emplacement peut avoir changé.
+
+| État du fichier | Résultat |
+|---|---|
+| Absent | Le dossier et la base sont créés. |
+| À jour | Rien n’est modifié. |
+| Plus ancien | La base est copiée à côté du fichier, puis les migrations manquantes sont appliquées. |
+| Créé par une version plus récente | Refusé, sans modification. |
+| Base d’une autre application | Refusé, sans modification. |
+| Verrouillé par une autre mise à jour | Refusé après 15 secondes. Le verrou n’est jamais supprimé automatiquement. |
+
+Si la base ne peut pas être utilisée, la page d’accueil affiche la raison et ne propose plus **New connection**. L’application reste ouverte pour que l’emplacement puisse être changé dans **Settings**.
+
+Changer d’emplacement ouvre ou crée la base au nouvel endroit. L’ancien fichier n’est ni déplacé ni supprimé.
+
+## Table `Databases`
+
+| Colonne | Règle |
+|---|---|
+| `Id` | Identifiant de la base. |
+| `Name` | Obligatoire et unique, sans tenir compte des majuscules. |
+| `Description` | Facultative. |
+| `ContributionId` | Contribution qui sait lire les paramètres de connexion. |
+| `ConnectionSettingsJson` | Paramètres de connexion, enregistrés sans être interprétés. |
+
+Seul le module connaît le format de `ConnectionSettingsJson`. Les migrations n’y touchent pas : un module qui change son format doit continuer à lire l’ancien.
+
+SQLite ignore la casse des lettres sans accent seulement. `DatabaseService` compare donc aussi les noms, accents compris, avant l’enregistrement.
+
+`DatabaseDto` représente une ligne de la table. `DatabaseAdapter` la convertit en `IDatabase` avec `IEntityFactory`. Le domaine ne dépend donc pas d’Entity Framework.
+
+## Modifier le modèle
+
+Chaque changement d’une classe enregistrée demande une migration. Depuis `Code/DezignBaillies` :
+
+```powershell
+dotnet tool restore
+```
+
+```powershell
+dotnet ef migrations add NameOfTheChange --project src/Infrastructure/PersistenceSqlite
+```
+
+Relire ensuite le fichier créé dans `EF/Migrations`. Une migration déjà livrée ne doit plus être modifiée.
+
+Le test `EveryModelChangeHasItsMigration` échoue si une migration manque.

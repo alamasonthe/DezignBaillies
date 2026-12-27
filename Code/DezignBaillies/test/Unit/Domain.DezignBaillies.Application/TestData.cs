@@ -81,6 +81,7 @@ internal class TestDatabaseAnalysis : IDatabaseAnalysis
     }
 
     public IConnectionPage? GetConnectionPage(string connectionSettingsJson) => Page;
+    public string ProposeName(string connectionSettingsJson) => "Proposed name";
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) => Task.FromResult(Structure!);
     public object? GetSettingsPage(string settingsJson) => null;
 }

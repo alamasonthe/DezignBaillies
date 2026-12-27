@@ -20,6 +20,8 @@ public class DatabaseAnalysis : IDatabaseAnalysis
     public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
         _analysis.TryConnectionAsync(connectionSettingsJson);
 
+    public string ProposeName(string connectionSettingsJson) => _analysis.ProposeName(connectionSettingsJson);
+
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) =>
         _analysis.ExtractStructureAsync(connectionSettingsJson);
 

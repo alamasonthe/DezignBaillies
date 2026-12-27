@@ -11,6 +11,20 @@ Dans la session Windows de la personne concernée, saisissez `%AppData%\DezignBa
 
 L’absence du fichier utilisateur avant la première sauvegarde est normale. Le paramètre `DatabasePath` contient le chemin de la base. Les données restent dans un fichier distinct.
 
+## La page d’accueil affiche « Databases unavailable »
+
+La raison est affichée sous ce titre et écrite dans le journal. Corrigez-la ou choisissez un autre emplacement dans **Settings**. L’application réessaie à la fermeture de cette fenêtre.
+
+- **« created by a newer version »** : installez la version la plus récente de l’application.
+- **« not a database of this application »** : le fichier appartient à un autre logiciel. Choisissez un autre emplacement.
+- **« locked by another update »** : fermez toutes les instances de l’application, puis relancez-la. Si le message revient, une mise à jour a été interrompue. Gardez une copie du fichier, puis supprimez la ligne de la table `__EFMigrationsLock` avec un outil SQLite. L’application ne le fait jamais elle-même.
+
+## Revenir à la base d’avant une mise à jour
+
+Avant de mettre à jour une base existante, l’application en crée une copie à côté du fichier, par exemple `DezignBaillies.db.20261227-214500.bak`. Pour la reprendre, fermez l’application, mettez de côté le fichier actuel, puis donnez son nom à la copie. Utilisez ensuite la version précédente de l’application, sinon la mise à jour sera refaite.
+
+L’application ne supprime pas ces copies.
+
 ## Les paramètres ne se chargent pas
 
 Si le message « The settings could not be loaded. » apparaît, vérifiez que le compte peut lire chaque fichier présent et que son contenu est du JSON valide.

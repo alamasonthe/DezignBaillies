@@ -20,6 +20,9 @@ namespace SQLite
 
         public object? GetSettingsPage(string settingsJson) => null;
 
+        public string ProposeName(string connectionSettingsJson) =>
+            Path.GetFileNameWithoutExtension(connectionSettingsJson.ToConnectionSettings().DatabaseFilePath);
+
         public async Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson)
         {
             ConnectionSettings? settings;

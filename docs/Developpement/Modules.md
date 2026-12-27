@@ -144,7 +144,4 @@ La page appartient entièrement au module :
 
 À l’ouverture, la page reçoit les paramètres de la connexion, vides pour une nouvelle connexion. À la sortie par **Connect**, l’application copie ces paramètres dans ses `IConnectionSettings`. **Cancel**, la croix et un clic en dehors de la fenêtre n’y changent rien.
 
-`IConnectionSettings` contient aussi :
-
-- `Id` : l’identifiant dans la base de l’application, `null` tant que la connexion n’est pas enregistrée.
-- `Name` : le nom affiché à l’utilisateur. Il est vide pour une nouvelle connexion. Le nom par défaut et le contrôle d’unicité viendront avec l’enregistrement.
+Une fois la connexion validée, l’application demande un nom pour la base. Ce nom est prérempli par `ProposeName`, car seul le module sait lire ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. Le nom doit être unique. La base et sa connexion sont ensuite enregistrées dans la [base de données de l’application](Persistance.md).

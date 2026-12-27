@@ -23,12 +23,11 @@ public class ModuleFeatureServicesTests
 
         var settings = service.CreateConnectionSettings("selected");
         Assert.Equal("selected", settings.ContributionId);
-        Assert.Null(settings.Id);
-        Assert.Empty(settings.Name);
         Assert.Equal("{}", settings.ConnectionSettingsJson);
         Assert.True((await service.TryConnectionAsync(settings)).Success);
         Assert.Equal("{}", selected.ReceivedSettings);
         Assert.Same(selected.Page, service.GetConnectionPage(settings));
+        Assert.Equal("Proposed name", service.ProposeName(settings));
         Assert.Same(selected.Structure, await service.ExtractStructureAsync(settings));
     }
 
@@ -39,6 +38,7 @@ public class ModuleFeatureServicesTests
         var settings = new ConnectionSettings { ContributionId = "missing", ConnectionSettingsJson = "{}" };
 
         Assert.Throws<InvalidOperationException>(() => service.CreateConnectionSettings("missing"));
+        Assert.Throws<InvalidOperationException>(() => service.ProposeName(settings));
         Assert.Null(service.GetConnectionPage(settings));
         var result = await service.TryConnectionAsync(settings);
         Assert.False(result.Success);

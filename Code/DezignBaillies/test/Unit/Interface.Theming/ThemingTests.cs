@@ -10,7 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views;
 using DezignBaillies.Views.DialogHost;
@@ -60,8 +62,12 @@ public class ThemingTests
                     var modules = new ModulesAdapter(provider.GetRequiredService<IModuleLoadReport>());
                     var connections = new ConnectionsAdapter(provider.GetRequiredService<IFeatureCatalog>(),
                         provider.GetRequiredService<IDatabaseAnalysisService>());
-                    var main = new MainWindow(settings, connections, modules);
+                    var databases = new DatabasesAdapter(provider.GetRequiredService<IApplicationStorage>(),
+                        provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IFeatureCatalog>());
+                    var main = new MainWindow(settings, connections, databases, modules);
                     CheckEmptyConnectionMenu(connections);
+                    DatabasePagesChecks.Run(DatabasePagesChecks.CheckWelcomePageAsync);
+                    DatabasePagesChecks.Run(DatabasePagesChecks.CheckNamePageAsync);
                     var modulesPage = new ModulesPage(modules);
                     var modulesDialog = new ModalDialog("Modules", modulesPage, "ic_fluent_puzzle_piece_24_regular");
                     var grid = Assert.IsType<System.Windows.Controls.DataGrid>(modulesPage.FindName("ModuleList"));

@@ -71,11 +71,13 @@ flowchart TB
 ### Interface
 
 - **INT-001** — Un projet d’Interface peut uniquement référencer Bootstrap et Contracts. Seule l’application WPF `DezignBaillies` peut également référencer `DesignSystem` pour charger les thèmes et les icônes.
+- **INT-002** — Un projet d’Interface n’utilise ni Entity Framework ni SQLite.
 
 ### Infrastructure
 
 - **INF-001** — Un projet d’Infrastructure peut uniquement référencer Contracts.
 - **INF-002** — Deux projets d’Infrastructure ne peuvent pas se référencer.
+- **INF-003** — La racine de `PersistenceSqlite` contient uniquement les classes qui implémentent un contrat.
 
 ### Bootstrap
 
@@ -106,5 +108,7 @@ Pour lire et enregistrer les paramètres, les classes consommatrices demandent `
 dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.SettingsService`.
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
+
+Bootstrap associe `IApplicationStorage` et `IDatabaseRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md). L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

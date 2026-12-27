@@ -15,6 +15,14 @@ public class DatabaseAnalysisConnectionTests
         Assert.Equal(string.Empty, document.RootElement.GetProperty("DatabaseFilePath").GetString());
     }
 
+    [Fact]
+    public void ProposedNameIsTheFileNameWithoutItsExtension()
+    {
+        var json = new ConnectionSettings { DatabaseFilePath = @"C:\Data\Sales.2026.db" }.ToJson();
+        Assert.Equal("Sales.2026", new DatabaseAnalysis(null!).ProposeName(json));
+        Assert.Equal("Sales.2026", new SQLiteWPF.DatabaseAnalysis(null!).ProposeName(json));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("  ")]

@@ -19,13 +19,10 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IConnectionSettings CreateConnectionSettings(int? id, string name,
-        string contributionId, string connectionSettingsJson)
+    public IConnectionSettings CreateConnectionSettings(string contributionId, string connectionSettingsJson)
     {
         return new ConnectionSettings
         {
-            Id = id,
-            Name = name,
             ContributionId = contributionId,
             ConnectionSettingsJson = connectionSettingsJson
         };

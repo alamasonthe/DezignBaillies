@@ -10,5 +10,8 @@ public interface IDatabaseAnalysis : IContributionSettings
 
     IConnectionPage? GetConnectionPage(string connectionSettingsJson);
 
+    /// <summary>Proposes a name for the database that these settings open.</summary>
+    string ProposeName(string connectionSettingsJson);
+
     Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson);
 }

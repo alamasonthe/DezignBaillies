@@ -17,4 +17,14 @@ public class InterfaceTests
         model.Dependencies.MayOnlyReference(interfaces, model.Bootstrap, model.Contracts, designSystem);
         model.Dependencies.MayOnlyReference(designSystem);
     }
+
+    [Fact]
+    public void INT_002_Interface_MustNotUseEntityFrameworkOrSQLite()
+    {
+        var violations = new ArchitectureModel().Interface
+            .SelectMany(project => project.Assembly.GetReferencedAssemblies())
+            .Where(reference => reference.Name!.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal) ||
+                reference.Name.Contains("Sqlite", StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(violations);
+    }
 }

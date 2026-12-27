@@ -55,7 +55,7 @@ public class ConnectionsAdapterTests
 
         Assert.Same(settings, result);
         Assert.Equal("entered", settings.ConnectionSettingsJson);
-        CheckIdentity(settings);
+        Assert.Equal("selected", settings.ContributionId);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class ConnectionsAdapterTests
         Assert.Null(CreateAdapter().Connect(settings, _ => false));
 
         Assert.Equal("known", settings.ConnectionSettingsJson);
-        CheckIdentity(settings);
+        Assert.Equal("selected", settings.ContributionId);
     }
 
     [Fact]
@@ -79,26 +79,19 @@ public class ConnectionsAdapterTests
     }
 
     [Fact]
-    public void NewConnectionHasNoIdAndNoName()
+    public void NewConnectionUsesTheSelectedAnalysisAndItsProposedName()
     {
         AddAnalysis("selected", "Selected");
 
-        var settings = CreateAdapter().CreateConnectionSettings("selected");
+        var adapter = CreateAdapter();
+        var settings = adapter.CreateConnectionSettings("selected");
 
-        Assert.Null(settings.Id);
-        Assert.Empty(settings.Name);
         Assert.Equal("selected", settings.ContributionId);
+        Assert.Equal("Name of {}", adapter.ProposeName(settings));
     }
 
     private static IConnectionSettings CreateKnownSettings() =>
-        new EntityFactory().CreateConnectionSettings(42, "My database", "selected", "known");
-
-    private static void CheckIdentity(IConnectionSettings settings)
-    {
-        Assert.Equal(42, settings.Id);
-        Assert.Equal("My database", settings.Name);
-        Assert.Equal("selected", settings.ContributionId);
-    }
+        new EntityFactory().CreateConnectionSettings("selected", "known");
 
     private ConnectionsAdapter CreateAdapter() => new(Catalog, new DatabaseAnalysisService(Catalog));
 
@@ -131,6 +124,8 @@ public class ConnectionsAdapterTests
             return Page;
         }
 
+        public string ProposeName(string connectionSettingsJson) => $"Name of {connectionSettingsJson}";
+
         public object? GetSettingsPage(string settingsJson) => null;
 
         public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
@@ -140,7 +135,7 @@ public class ConnectionsAdapterTests
             throw new NotSupportedException();
     }
 
-    private class Metadata : IModuleInfo, IContributionInfo
+    internal class Metadata : IModuleInfo, IContributionInfo
     {
         public string Name { get; set; } = "Example module";
         public string Version { get; set; } = "1.0.0";

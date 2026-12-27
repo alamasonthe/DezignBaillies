@@ -17,13 +17,10 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
 
     public IConnectionSettings CreateConnectionSettings(string contributionId)
     {
-        var analysis = FindAnalysis(contributionId)
-            ?? throw new InvalidOperationException($"Database analysis '{contributionId}' is unavailable.");
-
         return new ConnectionSettings
         {
             ContributionId = contributionId,
-            ConnectionSettingsJson = analysis.CreateConnectionSettings()
+            ConnectionSettingsJson = GetAnalysis(contributionId).CreateConnectionSettings()
         };
     }
 
@@ -42,12 +39,20 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
             ?.GetConnectionPage(settings.ConnectionSettingsJson);
     }
 
+    public string ProposeName(IConnectionSettings settings)
+    {
+        return GetAnalysis(settings.ContributionId).ProposeName(settings.ConnectionSettingsJson);
+    }
+
     public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)
     {
-        var analysis = FindAnalysis(settings.ContributionId)
-            ?? throw new InvalidOperationException($"Database analysis '{settings.ContributionId}' is unavailable.");
+        return GetAnalysis(settings.ContributionId).ExtractStructureAsync(settings.ConnectionSettingsJson);
+    }
 
-        return analysis.ExtractStructureAsync(settings.ConnectionSettingsJson);
+    private IDatabaseAnalysis GetAnalysis(string contributionId)
+    {
+        return FindAnalysis(contributionId)
+            ?? throw new InvalidOperationException($"Database analysis '{contributionId}' is unavailable.");
     }
 
     private IDatabaseAnalysis? FindAnalysis(string contributionId)

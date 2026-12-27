@@ -1,5 +1,7 @@
 using DezignBaillies.Application;
+using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts;
+using DezignBaillies.Contracts.Databases;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bootstrap;
@@ -9,5 +11,6 @@ internal static class ApplicationBootstrap
     internal static void InitializeApplication(this IServiceCollection services)
     {
         services.AddSingleton<IEntityFactory, EntityFactory>();
+        services.AddSingleton<IDatabaseService, DatabaseService>();
     }
 }

@@ -18,6 +18,7 @@
   <Folder Name="/src/Infrastructure/">
     <Project Path="src/Infrastructure/MiniFileLogger/MiniFileLogger.csproj" />
     <Project Path="src/Infrastructure/ModuleProvider/ModuleProvider.csproj" />
+    <Project Path="src/Infrastructure/PersistenceSqlite/PersistenceSqlite.csproj" />
     <Project Path="src/Infrastructure/SettingsJson/SettingsJson.csproj" />
   </Folder>
   <Folder Name="/src/Interface/">
@@ -36,6 +37,7 @@
   </Folder>
   <Folder Name="/test/Integration/">
     <Project Path="test/Integration/Infrastructure.ModuleProvider/Infrastructure.ModuleProvider.csproj" />
+    <Project Path="test/Integration/Infrastructure.PersistenceSqlite/Infrastructure.PersistenceSqlite.csproj" />
     <Project Path="test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
   </Folder>
 </Solution>

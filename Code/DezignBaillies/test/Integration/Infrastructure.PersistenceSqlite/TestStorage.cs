@@ -1,0 +1,56 @@
+using DezignBaillies.Contracts.CrossCutting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using PersistenceSqlite;
+using PersistenceSqlite.EF;
+using PersistenceSqlite.EF.Migrations;
+
+namespace Integration;
+
+internal class TestSettings : ISettingsService
+{
+    public string? DatabasePath { get; set; }
+
+    public Task<string?> GetSetting(string key) => Task.FromResult(key == "DatabasePath" ? DatabasePath : null);
+    public Task<string?> GetSetting(string moduleName, string key) => throw new NotSupportedException();
+    public Task<bool> SaveSetting(string key, string value) => throw new NotSupportedException();
+    public Task<bool> SaveSetting(string moduleName, string key, string value) => throw new NotSupportedException();
+    public Task<string?> GetJsonSectionSettings(string sectionName) => throw new NotSupportedException();
+    public Task<bool> SaveJsonSectionSettings(string sectionName, string jsonPayload) => throw new NotSupportedException();
+}
+
+internal class TestLogger : ILogger
+{
+    public event Action<string>? LineLogged;
+    public void Log(LogLevelEnum logLevel, string message) => LineLogged?.Invoke(message);
+}
+
+// Behaves like the next version of the application, which adds a column.
+internal class NextVersionStorage(ISettingsService settings) : ApplicationStorage(settings, new TestLogger())
+{
+    protected override ApplicationDbContext CreateContext(string path)
+    {
+        return new NextVersionDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(path))
+            .ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.PendingModelChangesWarning))
+            .Options);
+    }
+}
+
+internal class NextVersionDbContext(DbContextOptions options) : ApplicationDbContext(options);
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261227204954_InitialCreate")]
+internal class CurrentVersionMigration : InitialCreate;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("29990101000000_AddNotes")]
+internal class NextVersionMigration : Migration
+{
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.AddColumn<string>("Notes", "Databases", "TEXT", nullable: true);
+    }
+}

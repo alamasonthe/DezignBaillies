@@ -14,6 +14,8 @@ public class TestDatabaseAnalysis(IEntityFactory factory) : IDatabaseAnalysis
 
     public IConnectionPage? GetConnectionPage(string connectionSettingsJson) => null;
 
+    public string ProposeName(string connectionSettingsJson) => "Test";
+
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) =>
         Task.FromResult(factory.CreateDatabaseStructure([]));
 

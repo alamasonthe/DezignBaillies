@@ -1,5 +1,7 @@
 using DezignBaillies.Contracts.CrossCutting;
+using DezignBaillies.Contracts.Persistence;
 using Microsoft.Extensions.DependencyInjection;
+using PersistenceSqlite;
 
 namespace Bootstrap;
 
@@ -9,5 +11,9 @@ internal static class InfrastructureBootstrap
     {
         services.AddSingleton<ISettingsService, SettingsJson.SettingsService>();
         services.AddSingleton<ILogger, MiniFileLogger.Logger>();
+
+        services.AddSingleton<ApplicationStorage>();
+        services.AddSingleton<IApplicationStorage>(provider => provider.GetRequiredService<ApplicationStorage>());
+        services.AddSingleton<IDatabaseRepository, DatabaseRepository>();
     }
 }

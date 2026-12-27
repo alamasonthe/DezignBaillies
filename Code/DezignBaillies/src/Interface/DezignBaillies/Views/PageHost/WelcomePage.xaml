@@ -4,16 +4,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource App.Background}">
     <UserControl.Resources>
-        <XmlDataProvider x:Key="SampleDatabases" XPath="/Databases/Database" IsAsynchronous="False">
-            <x:XData>
-                <Databases xmlns="">
-                    <Database Name="Commercial" Source="SQL Server · SRV-PROD" Tables="128 tables" Imported="Dec 12, 2026" />
-                    <Database Name="Archives" Source="SQLite · D:\Data\Archives.db" Tables="42 tables" Imported="Dec 8, 2026" Favorite="true" />
-                    <Database Name="Development" Source="PostgreSQL · localhost" Tables="86 tables" Imported="Dec 5, 2026" />
-                </Databases>
-            </x:XData>
-        </XmlDataProvider>
-
         <Style x:Key="NewConnectionStyle" TargetType="Button" BasedOn="{StaticResource App.FluentButton}">
             <Setter Property="Width" Value="Auto" />
             <Setter Property="Height" Value="34" />
@@ -34,47 +24,15 @@
             </Setter>
         </Style>
 
-        <ContextMenu x:Key="DatabaseMenu" Background="{DynamicResource App.Surface}"
-                     Foreground="{DynamicResource App.Text}" BorderBrush="{DynamicResource App.Border}">
-            <MenuItem Header="Open" />
-            <MenuItem Header="Open in new tab" />
-            <Separator />
-            <MenuItem Header="Edit connection" />
-            <MenuItem Header="Refresh schema" />
-            <Separator />
-            <MenuItem Header="Remove from repository" Foreground="{DynamicResource App.Danger}" />
-        </ContextMenu>
-
         <DataTemplate x:Key="DatabaseRow">
-            <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="16,8,10,8"
-                    ContextMenu="{StaticResource DatabaseMenu}">
+            <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="16,8,10,8">
                 <DockPanel>
                     <icons:FluentIcon Style="{StaticResource App.FluentIcon}" IconName="ic_fluent_database_24_regular"
                                FontSize="26" Foreground="{DynamicResource App.Accent}" Margin="0,0,14,0" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource App.IconButton}"
-                            Content="ic_fluent_more_horizontal_20_regular" AutomationProperties.Name="Database options"
-                            ContextMenu="{StaticResource DatabaseMenu}" />
-                    <Button DockPanel.Dock="Right" AutomationProperties.Name="Favorite">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource App.IconButton}">
-                                <Setter Property="Content" Value="ic_fluent_star_20_regular" />
-                                <Setter Property="Foreground" Value="{DynamicResource App.TextMuted}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding XPath=@Favorite}" Value="true">
-                                        <Setter Property="Content" Value="ic_fluent_star_20_filled" />
-                                        <Setter Property="Foreground" Value="{DynamicResource App.StatusWarning}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
                     <StackPanel>
-                        <TextBlock Text="{Binding XPath=@Name}" Style="{StaticResource App.StandardSubtitleTextBlock}" />
-                        <TextBlock Text="{Binding XPath=@Source}" Style="{StaticResource App.StandardTextBlock}"
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource App.StandardSubtitleTextBlock}" />
+                        <TextBlock Text="{Binding Source}" Style="{StaticResource App.MutedTextBlock}"
                                    TextTrimming="CharacterEllipsis" Margin="0,2" />
-                        <TextBlock Style="{StaticResource App.MutedTextBlock}" TextWrapping="Wrap">
-                            <Run Text="{Binding XPath=@Tables, Mode=OneWay}" /><Run Text="  ·  Last import: " /><Run Text="{Binding XPath=@Imported, Mode=OneWay}" />
-                        </TextBlock>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -86,16 +44,7 @@
             <TextBlock Text="Explore your database schemas" HorizontalAlignment="Center"
                        Margin="0,3,0,16" Style="{StaticResource App.MutedSubtitleTextBlock}" />
 
-            <StackPanel>
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasItems, ElementName=DatabaseList}" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
+            <StackPanel x:Name="ListPanel" Visibility="Collapsed">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource NewConnectionStyle}"
                             Click="NewConnection_Click" />
@@ -108,7 +57,8 @@
                                    Foreground="{DynamicResource App.TextMuted}" />
                         <Grid>
                             <TextBox x:Name="SearchBox" Style="{StaticResource App.StandardTextBox}"
-                                     AutomationProperties.Name="Search databases" />
+                                     AutomationProperties.Name="Search databases"
+                                     TextChanged="SearchBox_TextChanged" />
                             <TextBlock Text="Search databases..." IsHitTestVisible="False"
                                        Margin="6,0" VerticalAlignment="Center">
                                 <TextBlock.Style>
@@ -126,21 +76,13 @@
                     </DockPanel>
                 </Border>
                 <Border Style="{StaticResource App.SectionBorder}" CornerRadius="8">
-                    <ItemsControl x:Name="DatabaseList" ItemsSource="{Binding Source={StaticResource SampleDatabases}}"
-                                  ItemTemplate="{StaticResource DatabaseRow}" />
+                    <ItemsControl x:Name="DatabaseList" ItemTemplate="{StaticResource DatabaseRow}" />
                 </Border>
+                <TextBlock x:Name="NoMatch" Text="No databases match your search." HorizontalAlignment="Center"
+                           Margin="0,12" Style="{StaticResource App.MutedTextBlock}" />
             </StackPanel>
 
-            <StackPanel HorizontalAlignment="Center" Margin="0,22,0,0">
-                <StackPanel.Style>
-                    <Style TargetType="StackPanel">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasItems, ElementName=DatabaseList}" Value="True">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </StackPanel.Style>
+            <StackPanel x:Name="EmptyPanel" HorizontalAlignment="Center" Margin="0,22,0,0" Visibility="Collapsed">
                 <icons:FluentIcon Style="{StaticResource App.FluentIcon}" IconName="ic_fluent_database_24_regular" FontSize="42"
                            Foreground="{DynamicResource App.Accent}" HorizontalAlignment="Center" Margin="0,0,0,12" />
                 <TextBlock Text="No databases yet" Style="{StaticResource App.StandardSubtitleTextBlock}"
@@ -150,6 +92,17 @@
                            Style="{StaticResource App.MutedTextBlock}" />
                 <Button Style="{StaticResource NewConnectionStyle}" HorizontalAlignment="Center"
                         Click="NewConnection_Click" />
+            </StackPanel>
+
+            <StackPanel x:Name="ErrorPanel" HorizontalAlignment="Center" Margin="0,22,0,0" Visibility="Collapsed">
+                <icons:FluentIcon Style="{StaticResource App.FluentIcon}" IconName="ic_fluent_error_circle_24_regular" FontSize="42"
+                           Foreground="{DynamicResource App.Danger}" HorizontalAlignment="Center" Margin="0,0,0,12" />
+                <TextBlock Text="Databases unavailable" Style="{StaticResource App.StandardSubtitleTextBlock}"
+                           HorizontalAlignment="Center" />
+                <TextBlock x:Name="StorageError" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6"
+                           Style="{StaticResource App.StandardTextBlock}" />
+                <TextBlock Text="Check the database location in Settings, then save to try again."
+                           TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource App.MutedTextBlock}" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

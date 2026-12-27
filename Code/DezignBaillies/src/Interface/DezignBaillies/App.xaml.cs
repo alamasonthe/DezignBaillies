@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Bootstrap;
 using DezignBaillies.Adapters;
@@ -20,6 +20,7 @@ namespace DezignBaillies
             services.AddSingleton<SettingsAdapter>();
             services.AddSingleton<ModulesAdapter>();
             services.AddSingleton<ConnectionsAdapter>();
+            services.AddSingleton<DatabasesAdapter>();
             services.AddSingleton<MainWindow>();
 
             ServiceProvider serviceProvider = services.BuildServiceProvider();
@@ -31,6 +32,7 @@ namespace DezignBaillies
 
             await mainWindow.LoadThemeAsync();
             mainWindow.Show();
+            await mainWindow.LoadDatabasesAsync();
         }
 
         protected override void OnExit(ExitEventArgs e)
