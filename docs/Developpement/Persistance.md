@@ -3,7 +3,7 @@
 L’application enregistre ses données dans un fichier SQLite, avec Entity Framework Core. Tout le code se trouve dans le projet `Infrastructure/PersistenceSqlite`, dont le nom indique la technologie. Seul Bootstrap référence ce projet. Les autres ne connaissent que ses contrats, dans `DezignBaillies.Contracts/Persistence` :
 
 - `IApplicationStorage` prépare la base.
-- `IDatabaseRepository` lit et enregistre les bases analysées et leur connexion.
+- `IDatabaseRepository` lit et enregistre les bases analysées, leur connexion et leur structure.
 
 Le chemin du fichier est le paramètre `DatabasePath`.
 
@@ -51,12 +51,29 @@ Changer d’emplacement ouvre ou crée la base au nouvel endroit. L’ancien fic
 | `Description` | Facultative. |
 | `ContributionId` | Contribution qui sait lire les paramètres de connexion. |
 | `ConnectionSettingsJson` | Paramètres de connexion, enregistrés sans être interprétés. |
+| `IsAnalyzed` | Vrai lorsque la structure est enregistrée. Distingue une base sans table d’une base jamais analysée. |
 
 Seul le module connaît le format de `ConnectionSettingsJson`. Les migrations n’y touchent pas : un module qui change son format doit continuer à lire l’ancien.
 
 SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compare donc aussi les noms, accents compris, pour la proposition et avant l’enregistrement.
 
 `DatabaseDto` représente une ligne de la table. `DatabaseAdapter` la convertit en `IDatabase` avec `IEntityFactory`. Le domaine ne dépend donc pas d’Entity Framework.
+
+## Structure des bases
+
+| Table | Contenu | Unicité |
+|---|---|---|
+| `Schemas` | Les schémas d’une base. | Nom dans la base |
+| `Tables` | Les tables d’un schéma et le nom de leur clé primaire. | Nom dans le schéma |
+| `Columns` | Les colonnes d’une table : type, valeur nulle acceptée et rang dans la clé primaire. | Nom dans la table |
+| `ForeignKeys` | Les clés étrangères d’une table et la table référencée. | Nom dans la table |
+| `ForeignKeyColumns` | Les paires de colonnes d’une clé étrangère. | Rang dans la clé |
+
+La colonne `Position` conserve l’ordre reçu du module. Supprimer une base supprime toute sa structure.
+
+`SaveStructureAsync` enregistre la structure en une seule transaction : elle est complète ou absente. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
+
+`GetTableCountsAsync` compte les tables sans charger les structures.
 
 ## Modifier le modèle
 

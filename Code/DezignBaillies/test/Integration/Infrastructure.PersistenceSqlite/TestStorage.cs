@@ -43,7 +43,11 @@ internal class NextVersionDbContext(DbContextOptions options) : ApplicationDbCon
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261227204954_InitialCreate")]
-internal class CurrentVersionMigration : InitialCreate;
+internal class FirstVersionMigration : InitialCreate;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261227224128_AddStructure")]
+internal class CurrentVersionMigration : AddStructure;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

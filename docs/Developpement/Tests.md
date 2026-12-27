@@ -69,7 +69,8 @@ Integration
 ├── Infrastructure.ModuleProvider
 │   └── FileModuleProviderTests
 ├── Infrastructure.PersistenceSqlite
-│   └── ApplicationStorageTests
+│   ├── ApplicationStorageTests
+│   └── DatabaseStructureTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsServiceTests
 └── Interface.Theming
@@ -79,10 +80,12 @@ Unit
 │   ├── CatalogServiceTests
 │   ├── DatabaseNamingTests
 │   ├── DatabaseServiceTests
+│   ├── DatabaseStructureServiceTests
 │   └── ModuleFeatureServicesTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
 ├── Interface.Theming
+│   ├── AnalysisAdapterTests
 │   ├── ConnectionsAdapterTests
 │   ├── DatabasesAdapterTests
 │   ├── ModulesAdapterTests
@@ -90,7 +93,8 @@ Unit
 │   └── ThemingTests
 └── Modules.SQLite
     ├── ConnectionPageTests
-    └── DatabaseAnalysisConnectionTests
+    ├── DatabaseAnalysisConnectionTests
+    └── DatabaseAnalysisStructureTests
 ```
 
 ## Vérification après une création ou un renommage

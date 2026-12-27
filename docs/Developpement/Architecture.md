@@ -111,4 +111,13 @@ ni instancier ni enregistrer les services de paramètres.
 
 Bootstrap associe `IApplicationStorage` et `IDatabaseRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md). L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
+## Analyse d’une base
+
+Après l’enregistrement d’une nouvelle base, l’interface appelle `IDatabaseStructureService.AnalyzeAsync` :
+
+- La lecture par le module et l’enregistrement se font en arrière-plan. Un module peut donc travailler de façon synchrone sans bloquer l’interface.
+- Les analyses s’exécutent une par une, dans l’ordre des ajouts. L’échec de l’une n’empêche pas la suivante.
+- `AnalysisAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison et la base reste dans la liste.
+- La fermeture de l’application arrête l’analyse. Aucune structure partielle n’est enregistrée.
+
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

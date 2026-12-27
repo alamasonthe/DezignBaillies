@@ -15,13 +15,15 @@ namespace DezignBaillies.Views
         private ModulesAdapter _modules;
 
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
-            ModulesAdapter modules)
+            AnalysisAdapter analysis, ModulesAdapter modules)
         {
             _modules = modules;
             _settings = settings;
             InitializeComponent();
             Welcome.Connections = connections;
             Welcome.Databases = databases;
+            Welcome.Analysis = analysis;
+            analysis.StatusChanged += status => StatusText.Text = status;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closed += (_, _) => ThemeService.ThemeChanged -= UpdateThemeButton;
         }

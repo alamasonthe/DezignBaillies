@@ -17,23 +17,25 @@ public class DatabaseService : IDatabaseService
 
     public Task<IList<IDatabase>> GetAllAsync() => _repository.GetAllAsync();
 
+    public Task<IDictionary<int, int>> GetTableCountsAsync() => _repository.GetTableCountsAsync();
+
     public async Task<IDatabaseNaming> GetNamingAsync()
     {
         var databases = await _repository.GetAllAsync();
         return new DatabaseNaming(databases.Select(database => database.Name).ToList());
     }
 
-    public async Task<string?> AddAsync(string name, IConnectionSettings connectionSettings)
+    public async Task<(IDatabase? Database, string? ErrorMessage)> AddAsync(string name, IConnectionSettings connectionSettings)
     {
         var error = (await GetNamingAsync()).GetError(name);
         if (error is not null)
-            return error;
+            return (null, error);
 
         var database = _factory.CreateDatabase(null, name.Trim(), null, connectionSettings,
             _factory.CreateDatabaseStructure([]));
 
         return await _repository.AddAsync(database)
-            ? null
-            : $"The name '{database.Name}' has just been used by another instance of the application.";
+            ? (database, null)
+            : (null, $"The name '{database.Name}' has just been used by another instance of the application.");
     }
 }

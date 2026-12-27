@@ -1,0 +1,47 @@
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.Persistence;
+
+namespace DezignBaillies.Application.Databases;
+
+public class DatabaseStructureService : IDatabaseStructureService
+{
+    private IDatabaseAnalysisService _analysis;
+    private IDatabaseRepository _repository;
+    private Task _previous = Task.CompletedTask;
+
+    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseRepository repository)
+    {
+        _analysis = analysis;
+        _repository = repository;
+    }
+
+    public Task<int> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
+    {
+        var analysis = RunAfterAsync(_previous, database, started, cancellationToken);
+        _previous = analysis;
+        return analysis;
+    }
+
+    private async Task<int> RunAfterAsync(Task previous, IDatabase database, Action started,
+        CancellationToken cancellationToken)
+    {
+        // The failure of one analysis does not prevent the next one.
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        cancellationToken.ThrowIfCancellationRequested();
+        started();
+
+        // Modules and persistence may work synchronously, so everything runs in the background.
+        return await Task.Run(() => ExtractAndSaveAsync(database, cancellationToken), cancellationToken);
+    }
+
+    private async Task<int> ExtractAndSaveAsync(IDatabase database, CancellationToken cancellationToken)
+    {
+        var settings = database.ConnectionSettings
+            ?? throw new InvalidOperationException("The database has no connection settings.");
+
+        var structure = await _analysis.ExtractStructureAsync(settings);
+        await _repository.SaveStructureAsync(database, structure, cancellationToken);
+        return structure.Schemas.Sum(schema => schema.Tables.Count);
+    }
+}

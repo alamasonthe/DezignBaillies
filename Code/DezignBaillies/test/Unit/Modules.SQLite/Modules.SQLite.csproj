@@ -19,5 +19,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../modules/SQLite/SQLiteWPF/SQLiteWPF.csproj" />
+    <ProjectReference Include="../../../src/Domain/DezignBaillies.Application/DezignBaillies.Application.csproj" />
   </ItemGroup>
 </Project>

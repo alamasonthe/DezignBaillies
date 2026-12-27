@@ -1,5 +1,6 @@
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using SQLite;
 
@@ -10,9 +11,9 @@ public class DatabaseAnalysis : IDatabaseAnalysis
 {
     private IDatabaseAnalysis _analysis;
 
-    public DatabaseAnalysis(IEntityFactory factory)
+    public DatabaseAnalysis(IEntityFactory factory, ILogger logger)
     {
-        _analysis = new SQLite.DatabaseAnalysis(factory);
+        _analysis = new SQLite.DatabaseAnalysis(factory, logger);
     }
 
     public string CreateConnectionSettings() => _analysis.CreateConnectionSettings();

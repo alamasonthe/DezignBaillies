@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using Microsoft.Data.Sqlite;
 
@@ -9,10 +10,12 @@ namespace SQLite
     public class DatabaseAnalysis : IDatabaseAnalysis
     {
         private IEntityFactory _factory;
+        private ILogger _logger;
 
-        public DatabaseAnalysis(IEntityFactory factory)
+        public DatabaseAnalysis(IEntityFactory factory, ILogger logger)
         {
             _factory = factory;
+            _logger = logger;
         }
 
         // The pages belong to the entry point of each interface technology.
@@ -74,7 +77,8 @@ namespace SQLite
             var builder = new SqliteConnectionStringBuilder
             {
                 DataSource = settings.DatabaseFilePath,
-                Mode = SqliteOpenMode.ReadOnly
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false
             };
 
             using var connection = new SqliteConnection(builder.ConnectionString);
@@ -140,27 +144,48 @@ namespace SQLite
                 SELECT id, seq, "table", "from", "to"
                 FROM pragma_foreign_key_list($name, 'main') ORDER BY id, seq
                 """;
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
+            var rows = new List<(int Id, string Table, string Source, string? Target)>();
+            using (var reader = command.ExecuteReader())
             {
-                var position = reader.GetInt32(1);
-                var target = tables[reader.GetString(2)];
-                if (position == 0)
-                {
-                    // SQLite exposes a constraint number, not its declared name.
-                    var name = $"FK_{table.Name}_{reader.GetInt32(0)}";
-                    table.ForeignKeys.Add(_factory.CreateForeignKey(name, target, []));
-                }
-                var sourceColumn = FindColumn(table, reader.GetString(3));
-                var targetColumn = reader.IsDBNull(4)
-                    ? target.PrimaryKey?.Columns[position]
-                        ?? throw new InvalidDataException($"Missing primary key on '{target.Name}'.")
-                    : FindColumn(target, reader.GetString(4));
-                table.ForeignKeys[^1].ColumnPairs.Add((sourceColumn, targetColumn));
+                while (reader.Read())
+                    rows.Add((reader.GetInt32(0), reader.GetString(2), reader.GetString(3),
+                        reader.IsDBNull(4) ? null : reader.GetString(4)));
+            }
+
+            foreach (var foreignKey in rows.GroupBy(row => row.Id))
+            {
+                // SQLite exposes a constraint number, not its declared name.
+                var name = $"FK_{table.Name}_{foreignKey.Key}";
+                var targetName = foreignKey.First().Table;
+                var links = foreignKey.Select(row => (row.Source, row.Target)).ToList();
+                if (tables.TryGetValue(targetName, out var target) && GetColumnPairs(table, target, links) is { } pairs)
+                    table.ForeignKeys.Add(_factory.CreateForeignKey(name, target, pairs));
+                else
+                    _logger.Log(LogLevelEnum.Warning,
+                        $"Foreign key {foreignKey.Key} of table '{table.Name}' ignored: table '{targetName}' or its key does not exist.");
             }
         }
 
-        private static IColumn FindColumn(ITable table, string name) =>
-            table.Columns.Single(column => string.Equals(column.Name, name, StringComparison.OrdinalIgnoreCase));
+        // Returns null when a column does not exist, because SQLite does not check the foreign keys that it stores.
+        private static IList<(IColumn, IColumn)>? GetColumnPairs(ITable table, ITable target,
+            IList<(string Source, string? Target)> links)
+        {
+            var pairs = new List<(IColumn, IColumn)>();
+            foreach (var (position, link) in links.Index())
+            {
+                var source = FindColumn(table, link.Source);
+                var referenced = link.Target is null
+                    ? target.PrimaryKey?.Columns.ElementAtOrDefault(position)
+                    : FindColumn(target, link.Target);
+                if (source is null || referenced is null)
+                    return null;
+
+                pairs.Add((source, referenced));
+            }
+            return pairs;
+        }
+
+        private static IColumn? FindColumn(ITable table, string name) =>
+            table.Columns.SingleOrDefault(column => string.Equals(column.Name, name, StringComparison.OrdinalIgnoreCase));
     }
 }

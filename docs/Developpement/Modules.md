@@ -154,3 +154,9 @@ La page reçoit aussi `IDatabaseNaming`, qui contient les règles communes à to
 Le module choisit seulement le nom de départ, car lui seul comprend ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. La proposition suit le fichier choisi tant que l’utilisateur n’a pas saisi son propre nom.
 
 Après **Connect**, l’application vérifie encore le nom, puis enregistre la base et sa connexion dans la [base de données de l’application](Persistance.md).
+
+## Extraction de la structure
+
+L’application appelle ensuite `ExtractStructureAsync` en arrière-plan, hors du thread de l’interface. Le module ne doit donc y manipuler aucune page.
+
+Une exception fait échouer l’analyse et son message est affiché à l’utilisateur. Un détail inutilisable ne doit pas faire perdre le reste : le module l’ignore et l’écrit dans le journal avec `ILogger`, reçu dans le constructeur de son point d’entrée. SQLite accepte par exemple une clé étrangère vers une table absente ; le module SQLite ignore ce lien et conserve la table.

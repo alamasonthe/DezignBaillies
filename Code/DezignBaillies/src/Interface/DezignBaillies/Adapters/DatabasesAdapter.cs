@@ -15,11 +15,15 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
 
     public async Task<IList<DatabaseItemAdapter>> GetDatabasesAsync()
     {
+        var tableCounts = await databases.GetTableCountsAsync();
         return (await databases.GetAllAsync())
             .Select(database => new DatabaseItemAdapter
             {
                 Name = database.Name,
-                Source = GetSource(database.ConnectionSettings)
+                Source = GetSource(database.ConnectionSettings),
+                Analysis = database.Id is { } id && tableCounts.TryGetValue(id, out var count)
+                    ? AnalysisAdapter.GetCountText(count)
+                    : "Not analyzed"
             })
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -27,7 +31,11 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
 
     public Task<IDatabaseNaming> GetNamingAsync() => databases.GetNamingAsync();
 
-    public Task<string?> AddAsync(string name, IConnectionSettings settings) => databases.AddAsync(name, settings);
+    public Task<(IDatabase? Database, string? ErrorMessage)> AddAsync(string name, IConnectionSettings settings)
+    {
+        // SQLite waits synchronously while the structure of another database is being saved.
+        return Task.Run(() => databases.AddAsync(name, settings));
+    }
 
     private string GetSource(IConnectionSettings? settings)
     {

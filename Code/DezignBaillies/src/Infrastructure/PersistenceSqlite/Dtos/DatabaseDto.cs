@@ -9,4 +9,8 @@ public class DatabaseDto
 
     // Only the module that wrote this text knows its format.
     public string? ConnectionSettingsJson { get; set; }
+
+    // An analyzed database can have no table.
+    public bool IsAnalyzed { get; set; }
+    public IList<SchemaDto> Schemas { get; set; } = [];
 }

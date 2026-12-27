@@ -43,6 +43,43 @@ public class DatabaseRepository : IDatabaseRepository
         return true;
     }
 
+    public async Task<IDictionary<int, int>> GetTableCountsAsync()
+    {
+        await using var context = _storage.OpenContext();
+        return await context.Databases
+            .Where(dto => dto.IsAnalyzed)
+            .Select(dto => new { dto.Id, Count = dto.Schemas.SelectMany(schema => schema.Tables).Count() })
+            .ToDictionaryAsync(item => item.Id, item => item.Count);
+    }
+
+    public async Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken)
+    {
+        await using var context = _storage.OpenContext();
+
+        // The location of the application database may have changed during the analysis.
+        var dto = await context.Databases
+            .SingleOrDefaultAsync(item => item.Id == database.Id && item.Name == database.Name, cancellationToken)
+            ?? throw new InvalidOperationException("The database is no longer in the application database.");
+
+        dto.IsAnalyzed = true;
+        dto.Schemas = new StructureDtoAdapter().ToDtos(structure);
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<IDatabaseStructure?> GetStructureAsync(int databaseId)
+    {
+        await using var context = _storage.OpenContext();
+        var dto = await context.Databases
+            .AsNoTrackingWithIdentityResolution()
+            .AsSplitQuery()
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.Columns)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.ForeignKeys)
+                .ThenInclude(foreignKey => foreignKey.ColumnPairs)
+            .SingleOrDefaultAsync(item => item.Id == databaseId && item.IsAnalyzed);
+
+        return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto.Schemas);
+    }
+
     private static bool IsDuplicate(DbUpdateException error)
     {
         var sqliteUniqueConstraint = 2067;

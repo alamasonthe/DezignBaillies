@@ -64,7 +64,8 @@ public class ThemingTests
                         provider.GetRequiredService<IDatabaseAnalysisService>());
                     var databases = new DatabasesAdapter(provider.GetRequiredService<IApplicationStorage>(),
                         provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IFeatureCatalog>());
-                    var main = new MainWindow(settings, connections, databases, modules);
+                    using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => Task.FromResult(0) });
+                    var main = new MainWindow(settings, connections, databases, analysis, modules);
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
                     var modulesPage = new ModulesPage(modules);

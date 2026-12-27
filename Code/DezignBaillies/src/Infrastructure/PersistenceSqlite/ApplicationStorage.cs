@@ -27,15 +27,13 @@ public class ApplicationStorage : IApplicationStorage
         await _preparation.WaitAsync();
         try
         {
-            _path = null;
             var path = (await _settings.GetSetting("DatabasePath"))?.Trim();
             var error = string.IsNullOrEmpty(path)
                 ? "The database location is missing in the settings."
                 : await UpdateDatabaseAsync(path);
 
-            if (error is null)
-                _path = path;
-            else
+            _path = error is null ? path : null;
+            if (error is not null)
                 _logger.Log(LogLevelEnum.Error, error);
 
             return error;
@@ -43,6 +41,7 @@ public class ApplicationStorage : IApplicationStorage
         catch (Exception error)
         {
             // The application must stay open, whatever the problem, so that the location can be changed.
+            _path = null;
             _logger.Log(LogLevelEnum.Error, $"Application database not ready: {error}");
             return $"The application database could not be opened: {error.Message}";
         }

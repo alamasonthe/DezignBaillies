@@ -81,7 +81,8 @@
             <Border x:Name="StatusBar" Grid.Row="2" Style="{StaticResource App.StatusBar}"
                     Background="{DynamicResource App.Surface}"
                     BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0">
-                <TextBlock Text="Ready" Style="{StaticResource App.MutedTextBlock}" VerticalAlignment="Center" />
+                <TextBlock x:Name="StatusText" Text="Ready" Style="{StaticResource App.MutedTextBlock}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
             </Border>
         </Grid>
         <Border x:Name="ModalOverlay" Background="{DynamicResource App.ModalOverlay}"

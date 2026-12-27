@@ -16,9 +16,11 @@ public class DatabaseServiceTests
     [Fact]
     public async Task NewDatabaseIsSavedWithItsTrimmedNameAndConnection()
     {
-        Assert.Null(await CreateService().AddAsync("  Sales ", Settings));
+        var (added, error) = await CreateService().AddAsync("  Sales ", Settings);
 
+        Assert.Null(error);
         var database = Assert.Single(await CreateService().GetAllAsync());
+        Assert.Same(added, database);
         Assert.Equal("Sales", database.Name);
         Assert.Same(Settings, database.ConnectionSettings);
     }
@@ -28,7 +30,7 @@ public class DatabaseServiceTests
     [InlineData("   ")]
     public async Task EmptyNameIsRefused(string name)
     {
-        Assert.Equal("Enter a name.", await CreateService().AddAsync(name, Settings));
+        Assert.Equal((null, "Enter a name."), await CreateService().AddAsync(name, Settings));
         Assert.Empty(Repository.Databases);
     }
 
@@ -39,7 +41,7 @@ public class DatabaseServiceTests
     {
         await CreateService().AddAsync("été", Settings);
 
-        Assert.Equal($"The name '{name.Trim()}' is already used.", await CreateService().AddAsync(name, Settings));
+        Assert.Equal((null, $"The name '{name.Trim()}' is already used."), await CreateService().AddAsync(name, Settings));
         Assert.Single(Repository.Databases);
     }
 
@@ -47,7 +49,9 @@ public class DatabaseServiceTests
     public async Task NameSavedInTheMeantimeIsRefused()
     {
         Repository.IsDuplicate = true;
-        Assert.Contains("another instance", await CreateService().AddAsync("Sales", Settings));
+        var (database, error) = await CreateService().AddAsync("Sales", Settings);
+        Assert.Null(database);
+        Assert.Contains("another instance", error);
     }
 
     [Fact]
@@ -72,5 +76,10 @@ public class DatabaseServiceTests
                 Databases.Add(database);
             return Task.FromResult(!IsDuplicate);
         }
+
+        public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
+        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => throw new NotSupportedException();
+        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }

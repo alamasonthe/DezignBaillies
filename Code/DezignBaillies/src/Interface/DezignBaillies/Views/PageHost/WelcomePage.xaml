@@ -31,8 +31,9 @@
                                FontSize="26" Foreground="{DynamicResource App.Accent}" Margin="0,0,14,0" />
                     <StackPanel>
                         <TextBlock Text="{Binding Name}" Style="{StaticResource App.StandardSubtitleTextBlock}" />
-                        <TextBlock Text="{Binding Source}" Style="{StaticResource App.MutedTextBlock}"
-                                   TextTrimming="CharacterEllipsis" Margin="0,2" />
+                        <TextBlock Style="{StaticResource App.MutedTextBlock}" TextTrimming="CharacterEllipsis" Margin="0,2">
+                            <Run Text="{Binding Source, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Analysis, Mode=OneWay}" />
+                        </TextBlock>
                     </StackPanel>
                 </DockPanel>
             </Border>
