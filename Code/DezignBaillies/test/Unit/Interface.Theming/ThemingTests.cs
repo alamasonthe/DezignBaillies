@@ -5,11 +5,15 @@ using DesignSystem.Icons;
 using DesignSystem.Themes;
 using DezignBaillies.Theming.Services;
 using DezignBaillies.Adapters;
+using Bootstrap;
+using Microsoft.Extensions.DependencyInjection;
+using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Views;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
 using Xunit;
+using DezignBaillies.Contracts.Modules;
 
 namespace Unit;
 
@@ -49,7 +53,16 @@ public class ThemingTests
                 {
                     app.InitializeComponent();
                     var settings = new SettingsAdapter(new SettingsAdapterTests.SettingsStub());
-                    var main = new MainWindow(settings, new ModuleCatalog());
+                    using var provider = new ServiceCollection().Initialize().BuildServiceProvider();
+                    var catalog = new ModuleCatalog();
+                    var modules = new ModulesAdapter(provider.GetRequiredService<IModuleProvider>(), catalog);
+                    var main = new MainWindow(settings, catalog, modules);
+                    var modulesPage = new ModulesPage(modules);
+                    var modulesDialog = new ModalDialog("Modules", modulesPage, "ic_fluent_puzzle_piece_24_regular");
+                    var grid = Assert.IsType<System.Windows.Controls.DataGrid>(modulesPage.FindName("ModuleList"));
+                    var status = Assert.IsType<System.Windows.Controls.DataGridTemplateColumn>(grid.Columns[0]);
+                    Assert.Equal("Modules", modulesDialog.Title);
+                    modulesDialog.Close();
                     Assert.NotNull(main.Icon);
                     var dialog = new ModalDialog("Settings", new SettingsPage(settings));
                     Assert.Equal("Settings", dialog.Title);
@@ -59,6 +72,8 @@ public class ThemingTests
                     foreach (string theme in new[] { "Light", "HighContrast", "Dark" })
                     {
                         ThemeService.ApplyTheme(theme);
+                        CheckStatus(status, true, "Loaded", "App.StatusSuccess");
+                        CheckStatus(status, false, "Not loaded", "App.StatusError");
                         Assert.Equal(theme, ThemeService.CurrentTheme);
                         var definition = ThemeCatalog.Resolve(theme);
                         var icon = icons.GetIcon(definition.IconName);
@@ -123,5 +138,21 @@ public class ThemingTests
         thread.Start();
         thread.Join();
         failure?.Throw();
+    }
+
+    private static void CheckStatus(System.Windows.Controls.DataGridTemplateColumn column,
+        bool loaded, string text, string resource)
+    {
+        var presenter = new System.Windows.Controls.ContentPresenter
+        {
+            ContentTemplate = column.CellTemplate,
+            Content = new ModuleItemAdapter { Name = "Example", FilePath = "module.json", IsLoaded = loaded }
+        };
+        presenter.Measure(new System.Windows.Size(128, 36));
+        presenter.Arrange(new System.Windows.Rect(0, 0, 128, 36));
+        var cell = Assert.IsType<System.Windows.Controls.StackPanel>(VisualTreeHelper.GetChild(presenter, 0));
+        var dot = Assert.IsType<System.Windows.Shapes.Ellipse>(cell.Children[0]);
+        Assert.Same(cell.FindResource(resource), dot.Fill);
+        Assert.Equal(text, Assert.IsType<System.Windows.Controls.TextBlock>(cell.Children[1]).Text);
     }
 }

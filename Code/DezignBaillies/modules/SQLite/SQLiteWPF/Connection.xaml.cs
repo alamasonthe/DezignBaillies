@@ -1,22 +1,17 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Contributions.Type;
 using Microsoft.Win32;
-using SQLite;
 
 namespace SQLiteWPF;
 
-public partial class Connection : UserControl, IConnectionPage
+public partial class Connection : UserControl
 {
-    public Connection()
+    public Connection(object settings)
     {
         InitializeComponent();
+        DataContext = settings;
     }
-
-    public InterfaceTypeEnum InterfaceType { get; set; } = InterfaceTypeEnum.Wpf;
-    public string? ConnectionSettingsJson { get; set; }
 
     private void Browse(object sender, RoutedEventArgs e)
     {
@@ -26,7 +21,7 @@ public partial class Connection : UserControl, IConnectionPage
             Filter = "SQLite databases (*.db, *.sqlite, *.sqlite3, *.db3)|*.db;*.sqlite;*.sqlite3;*.db3|All files (*.*)|*.*"
         };
         if (picker.ShowDialog(Window.GetWindow(this)) == true)
-            FilePath.Text = picker.FileName;
+            FilePath.SetCurrentValue(TextBox.TextProperty, picker.FileName);
     }
 
     private void Connect(object sender, RoutedEventArgs e)
@@ -39,7 +34,6 @@ public partial class Connection : UserControl, IConnectionPage
             FilePath.Focus();
             return;
         }
-        ConnectionSettingsJson = new ConnectionSettings { DatabaseFilePath = FilePath.Text }.ToJson();
         dialog.DialogResult = true;
     }
 }

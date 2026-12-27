@@ -18,6 +18,7 @@ namespace DezignBaillies
             var services = new ServiceCollection();
             services.Initialize(ActivateContribution);
             services.AddSingleton<SettingsAdapter>();
+            services.AddSingleton<ModulesAdapter>();
             services.AddSingleton<MainWindow>();
 
             ServiceProvider serviceProvider = services.BuildServiceProvider();
@@ -25,6 +26,8 @@ namespace DezignBaillies
             await serviceProvider.InitializeModulesAsync();
 
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
+
+
             await mainWindow.LoadThemeAsync();
             mainWindow.Show();
         }

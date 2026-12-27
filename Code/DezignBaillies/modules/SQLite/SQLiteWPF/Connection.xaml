@@ -26,6 +26,7 @@
                     AutomationProperties.Name="Browse" ToolTip="Browse" Margin="6,0,0,0" Click="Browse" />
             <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
                 <TextBox x:Name="FilePath" Style="{DynamicResource App.StandardTextBox}"
+                         Text="{Binding DatabaseFilePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="Database file" MinHeight="30" Padding="6,4"
                          VerticalContentAlignment="Center" />
             </Border>

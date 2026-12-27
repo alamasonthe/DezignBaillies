@@ -1,5 +1,5 @@
-using DezignBaillies.Application.DbSchema;
-using DezignBaillies.Contracts.DbSchema;
+using DezignBaillies.Application;
+using DezignBaillies.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bootstrap;

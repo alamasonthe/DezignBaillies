@@ -3,6 +3,7 @@ using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Adapters;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
+using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DesignSystem.Themes;
 using DezignBaillies.Theming.Services;
 
@@ -12,8 +13,11 @@ namespace DezignBaillies.Views
     {
         private SettingsAdapter _settings;
 
-        public MainWindow(SettingsAdapter settings, IModuleCatalog catalog)
+        private ModulesAdapter _modules;
+
+        public MainWindow(SettingsAdapter settings, IFeatureCatalog catalog, ModulesAdapter modules)
         {
+            _modules = modules;
             _settings = settings;
             InitializeComponent();
             Welcome.Catalog = catalog;
@@ -74,6 +78,17 @@ namespace DezignBaillies.Views
         {
             MenuButton.ContextMenu.PlacementTarget = MenuButton;
             MenuButton.ContextMenu.IsOpen = true;
+        }
+
+        private void ModulesMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new ModalDialog("Modules", new ModulesPage(_modules), "ic_fluent_puzzle_piece_24_regular")
+            {
+                Owner = this,
+                Width = 760,
+                Height = 480
+            };
+            dialog.ShowDialog();
         }
 
         private void SettingsMenuItem_Click(object sender, RoutedEventArgs e)

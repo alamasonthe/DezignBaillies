@@ -6,7 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../SQLite/SQLite.csproj" Private="false" />
     <ProjectReference Include="../../../src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" Private="false" />
   </ItemGroup>
 </Project>

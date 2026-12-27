@@ -8,7 +8,7 @@ namespace DezignBaillies.Views.PageHost;
 
 public partial class WelcomePage : UserControl
 {
-    public IModuleCatalog Catalog { get; set; } = null!;
+    public IFeatureCatalog Catalog { get; set; } = null!;
 
     public WelcomePage()
     {
@@ -24,6 +24,7 @@ public partial class WelcomePage : UserControl
             Placement = PlacementMode.Bottom
         };
 
+        /*
         var pages = from module in Catalog.Modules
                     from page in module.Contributions
                     where page.Type == ContributionTypeEnum.ConnectionPage
@@ -40,6 +41,7 @@ public partial class WelcomePage : UserControl
             menu.Items.Add(new MenuItem { Header = "No connection pages available", IsEnabled = false });
 
         menu.IsOpen = true;
+        */
     }
 
     private void ShowConnectionPage(string label, string moduleName)

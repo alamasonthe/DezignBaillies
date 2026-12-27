@@ -1,50 +1,24 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
 
 namespace ModuleProvider;
 
-public class FileModuleProvider(
-    string root,
-    Func<ContributionTypeEnum, IContributionInfo, Type, IContribution> createContribution) : IModuleProvider
+public class FileModuleProvider(string rootPath) : IModuleProvider
 {
-    private JsonSerializerOptions _options = new(JsonSerializerDefaults.Web)
+    public async Task<IList<IModuleInfo>> GetModuleInfosAsync()
     {
-        Converters =
+        var modules = new List<IModuleInfo>();
+        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+        foreach (var path in DiscoverManifests(rootPath))
         {
-            new JsonStringEnumConverter<ModuleTypeEnum>(allowIntegerValues: false),
-            new JsonStringEnumConverter<ContributionTypeEnum>(allowIntegerValues: false)
+            await using var stream = File.OpenRead(path);
+            var module = await JsonSerializer.DeserializeAsync<ModuleInfo>(stream, options)
+                ?? throw new JsonException($"Missing module information in '{path}'.");
+            module.FilePath = path;
+            modules.Add(module);
         }
-    };
 
-    public async Task<IList<IModuleSource>> GetModulesAsync()
-    {
-        var modules = new List<IModuleSource>();
-        if (!Directory.Exists(root))
-            return modules;
-
-        var paths = DiscoverManifests(Path.GetFullPath(root));
-        foreach (var path in paths.Order(StringComparer.Ordinal))
-        {
-            try
-            {
-                await using var stream = File.OpenRead(path);
-                var manifest = await JsonSerializer.DeserializeAsync<ModuleManifest>(stream, _options);
-                if (manifest == null || string.IsNullOrWhiteSpace(manifest.Name) ||
-                    string.IsNullOrWhiteSpace(manifest.Assembly) || manifest.Contributions == null ||
-                    manifest.Contributions.Any(item => item == null || string.IsNullOrWhiteSpace(item.ClassName)))
-                    throw new InvalidDataException("Invalid module manifest.");
-
-                manifest.FilePath = path;
-                modules.Add(new FileModuleSource(manifest, createContribution));
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-            {
-                // TODO: module loading failed -> log
-                continue;
-            }
-        }
         return modules;
     }
 

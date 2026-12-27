@@ -2,9 +2,8 @@ using DezignBaillies.Contracts.Contributions;
 
 namespace DezignBaillies.Contracts.Modules;
 
-public interface IModuleSource
+public interface IModuleSourceMERDEDECHATGPT
 {
-    ModuleTypeEnum Type { get; set; }
     IModuleInfo Info { get; set; }
 
     /// <summary>Loads all active contributions or throws if any cannot be loaded.</summary>

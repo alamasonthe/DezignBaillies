@@ -1,0 +1,9 @@
+using DezignBaillies.Contracts.Databases;
+
+namespace DezignBaillies.Application.Databases;
+
+public class PrimaryKey : IPrimaryKey
+{
+    public string? Name { get; set; }
+    public IList<IColumn> Columns { get; set; } = [];
+}

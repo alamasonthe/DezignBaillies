@@ -36,6 +36,7 @@
                         <Button.ContextMenu>
                             <ContextMenu Placement="Bottom" Style="{StaticResource App.FlatMenu}">
                                 <MenuItem Header="New Database" IsEnabled="False" />
+                                <MenuItem Header="Modules" Click="ModulesMenuItem_Click" />
                                 <MenuItem Header="Settings" Click="SettingsMenuItem_Click" />
                                 <MenuItem Header="Close" Click="CloseButton_Click" />
                             </ContextMenu>

@@ -9,8 +9,7 @@ public static class BootstrapOrchestrator
     {
         services.InitializeInfrastructure();
         services.InitializeApplication();
-        services.RegisterModules(activateContribution ??
-            ((provider, type) => ActivatorUtilities.CreateInstance(provider, type)));
+        services.RegisterModules(activateContribution ?? ((provider, type) => ActivatorUtilities.CreateInstance(provider, type)));
         return services;
     }
 }

@@ -1,13 +1,19 @@
+using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.ModuleFeatures.DiagramGeneration;
+using DezignBaillies.Application.ModuleFeatures.DiagramVisualization;
 using DezignBaillies.Application.Catalog;
+using DezignBaillies.Application.Contributions;
 using DezignBaillies.Application.Modules;
-using DezignBaillies.Application.Modules.Definitions;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Contributions.Type;
-using DezignBaillies.Contracts.DbSchema;
-using DezignBaillies.Contracts.Modules;
+using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
+using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
+using DezignBaillies.Contracts.ModuleFeatures.Shared;
+using DezignBaillies.Contracts.Databases;
 using Xunit;
 using static DezignBaillies.Contracts.Contributions.ContributionTypeEnum;
 using static DezignBaillies.Contracts.Modules.ModuleTypeEnum;
+using DezignBaillies.Contracts.Modules;
 
 namespace Unit;
 
@@ -93,6 +99,84 @@ public class ModuleTests
         Assert.Empty(service.GetContributions<ISettingsPage>());
     }
 
+    [Fact]
+    public void ResolutionUsesOnlyTheSelectedModuleAndDeclaredContract()
+    {
+        var selected = new Module { Type = DbProvider, Info = new Metadata(),
+            Contributions = [Create(DatabaseSchemaExtractor), Create(ConnectionPage)] };
+        var other = new Module { Type = DbProvider, Info = new Metadata(),
+            Contributions = [Create(DatabaseSchemaExtractor), Create(ConnectionPage)] };
+        var catalog = new ModuleCatalog { Modules = [other, selected] };
+        var service = new CatalogService(catalog, new Provider(), Definitions, Contracts,
+            new ModuleValidator(Definitions, Contracts));
+        var page = (Contribution)selected.Contributions.Single(item => item.Type == ConnectionPage);
+        page.Factory = _ => new Functions { InterfaceType = InterfaceTypeEnum.Wpf };
+
+        Assert.Same(selected.Contributions[0], service.GetContribution<IDatabaseSchemaExtractor>(selected));
+        Assert.Null(service.ResolvePage<ISettingsPage>(selected, InterfaceTypeEnum.Wpf));
+        Assert.Null(service.ResolvePage<IConnectionPage>(selected, (InterfaceTypeEnum)999));
+        Assert.NotNull(service.ResolvePage<IConnectionPage>(selected, InterfaceTypeEnum.Wpf));
+
+        catalog.Modules.Remove(selected);
+        Assert.Null(service.GetContribution<IDatabaseSchemaExtractor>(selected));
+        Assert.Null(service.ResolvePage<IConnectionPage>(selected, InterfaceTypeEnum.Wpf));
+    }
+
+    [Fact]
+    public void ViewerResolutionFiltersByInterfaceAndRejectsAmbiguousMatches()
+    {
+        var module = new Module { Type = SchemaProvider, Info = new Metadata(),
+            Contributions = [Create(DiagramBuilder), Create(ViewerPage), Create(ViewerPage)] };
+        var service = new CatalogService(new ModuleCatalog { Modules = [module] }, new Provider(),
+            Definitions, Contracts, new ModuleValidator(Definitions, Contracts));
+        var first = new Functions { InterfaceType = (InterfaceTypeEnum)999 };
+        var second = new Functions { InterfaceType = InterfaceTypeEnum.Wpf };
+        ((Contribution)module.Contributions[1]).Factory = _ => first;
+        ((Contribution)module.Contributions[2]).Factory = _ => second;
+
+        Assert.Same(second, service.ResolvePage<IViewerPage>(module, InterfaceTypeEnum.Wpf));
+        first.InterfaceType = InterfaceTypeEnum.Wpf;
+        Assert.Throws<InvalidOperationException>(() => service.ResolvePage<IViewerPage>(module, InterfaceTypeEnum.Wpf));
+    }
+
+    [Fact]
+    public void SettingsContributionProvidesTheViewForTheRequestedInterface()
+    {
+        var settings = (Contribution)Create(SettingsPage);
+        var module = new Module { Type = DbProvider, Info = new Metadata(),
+            Contributions = [Create(DatabaseSchemaExtractor), Create(ConnectionPage), settings] };
+        var service = new CatalogService(new ModuleCatalog { Modules = [module] }, new Provider(),
+            Definitions, Contracts, new ModuleValidator(Definitions, Contracts));
+        var view = new object();
+        settings.Factory = _ => new Functions { InterfaceType = InterfaceTypeEnum.Wpf, SettingsView = view };
+
+        var contribution = service.ResolvePage<ISettingsPage>(module, InterfaceTypeEnum.Wpf);
+        Assert.NotNull(contribution);
+        Assert.Same(view, contribution.GetSettingsPage());
+    }
+
+    [Fact]
+    public async Task DiagramServicesUseTheSelectedModuleAndRequestedInterface()
+    {
+        var builder = (Contribution)Create(DiagramBuilder);
+        var viewer = (Contribution)Create(ViewerPage);
+        var module = new Module { Type = SchemaProvider, Info = new Metadata(), Contributions = [builder, viewer] };
+        var catalog = new CatalogService(new ModuleCatalog { Modules = [module] }, new Provider(),
+            Definitions, Contracts, new ModuleValidator(Definitions, Contracts));
+        var functions = new Functions { InterfaceType = InterfaceTypeEnum.Wpf };
+        builder.Factory = viewer.Factory = _ => functions;
+
+        var structure = new DatabaseStructure();
+        var diagram = await new DiagramGenerationService(catalog).BuildAsync(module, structure);
+        Assert.Same(structure, functions.Structure);
+        var visualization = new DiagramVisualizationService(catalog);
+        Assert.Null(await visualization.GetViewerAsync(module, diagram, (InterfaceTypeEnum)999));
+        Assert.Null(functions.Diagram);
+        var view = await visualization.GetViewerAsync(module, diagram, InterfaceTypeEnum.Wpf);
+        Assert.Same(functions.View, view);
+        Assert.Same(diagram, functions.Diagram);
+    }
+
     private static IContribution Create(ContributionTypeEnum type) => new Contribution
     {
         Type = type, Info = new Metadata(), ImplementationType = typeof(Functions),
@@ -102,7 +186,7 @@ public class ModuleTests
     private class Provider : IModuleProvider
     {
         public IList<IModuleSource> Sources { get; set; } = [];
-        public Task<IList<IModuleSource>> GetModulesAsync() => Task.FromResult(Sources);
+        public Task<IList<IModuleSource>> GetModulesAsync(IList<string>? rejectedManifests = null) => Task.FromResult(Sources);
     }
 
     private class Source(ModuleTypeEnum type, params ContributionTypeEnum[] items) : IModuleSource
@@ -126,8 +210,26 @@ public class ModuleTests
     {
         public InterfaceTypeEnum InterfaceType { get; set; }
         public string? ConnectionSettingsJson { get; set; }
-        public Task<IDatabaseSchema> ExtractAsync(string connectionSettingsJson) => throw new NotSupportedException();
-        public Task<string> BuildAsync(IDatabaseSchema schema) => throw new NotSupportedException();
-        public Task<object?> GetViewerAsync(object diagram) => throw new NotSupportedException();
+        public object GetConnectionPage() => throw new NotSupportedException();
+        public object SettingsView { get; set; } = new();
+        public object GetSettingsPage() => SettingsView;
+        public string CreateEmptyConnectionSettings() => throw new NotSupportedException();
+        public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) => throw new NotSupportedException();
+        public Task<IDatabaseStructure> ExtractAsync(string connectionSettingsJson) => throw new NotSupportedException();
+        public IDatabaseStructure? Structure { get; set; }
+        public object? Diagram { get; set; }
+        public object View { get; set; } = new();
+
+        public Task<string> BuildAsync(IDatabaseStructure structure)
+        {
+            Structure = structure;
+            return Task.FromResult("diagram");
+        }
+
+        public Task<object?> GetViewerAsync(object diagram)
+        {
+            Diagram = diagram;
+            return Task.FromResult<object?>(View);
+        }
     }
 }

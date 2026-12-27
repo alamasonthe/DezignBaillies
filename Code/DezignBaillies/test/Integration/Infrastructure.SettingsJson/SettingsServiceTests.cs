@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using SettingsJson;
 using Bootstrap;
-using DezignBaillies.Contracts.CrossCutting;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using DezignBaillies.Contracts.CrossCutting;
 
 namespace Integration;
 

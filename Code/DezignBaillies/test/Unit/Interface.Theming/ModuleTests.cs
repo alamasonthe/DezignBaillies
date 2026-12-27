@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json.Nodes;
 using Bootstrap;
-using DezignBaillies.Application.Modules;
+using DezignBaillies.Application.Contributions;
 using DezignBaillies.Contracts.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using ModuleProvider;
@@ -63,9 +63,9 @@ public class ModuleTests
     // Use the deployed binaries so loaded DLLs never lock the temporary manifests.
     private class FixtureProvider(string manifestPath, IModuleProvider files) : IModuleProvider
     {
-        public async Task<IList<IModuleSource>> GetModulesAsync()
+        public async Task<IList<IModuleSource>> GetModulesAsync(IList<string>? rejectedManifests = null)
         {
-            var sources = await files.GetModulesAsync();
+            var sources = await files.GetModulesAsync(rejectedManifests);
             Assert.Equal(2, sources.Count);
             foreach (var source in sources)
                 source.Info.FilePath = manifestPath;

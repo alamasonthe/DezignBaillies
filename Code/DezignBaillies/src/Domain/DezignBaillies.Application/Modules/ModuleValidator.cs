@@ -1,12 +1,15 @@
+using DezignBaillies.Application.Contributions;
 using DezignBaillies.Contracts.Modules;
 
 namespace DezignBaillies.Application.Modules;
 
-public class ModuleValidator(IModuleDefinitionProvider definitions, ContributionContractProvider contracts)
-    : IModuleValidator
+public class ModuleValidator(
+    // ModuleDefinitionProvider definitions, 
+    ContributionContractProvider contracts)
 {
     public bool IsValid(IModule module)
     {
+        /*
         if (module?.Info is null || module.Contributions is not { Count: > 0 })
             return false;
 
@@ -33,7 +36,7 @@ public class ModuleValidator(IModuleDefinitionProvider definitions, Contribution
             if (count < requirement.Minimum || count > requirement.Maximum)
                 return false;
         }
-
+        */
         return true;
     }
 }

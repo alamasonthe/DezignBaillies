@@ -5,7 +5,7 @@ namespace DezignBaillies.Application.Modules;
 
 public class Module : IModule
 {
-    public ModuleTypeEnum Type { get; set; }
+    // public ModuleTypeEnum Type { get; set; }
     public required IModuleInfo Info { get; set; }
     public IList<IContribution> Contributions { get; set; } = [];
 }
