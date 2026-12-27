@@ -1,11 +1,10 @@
 using DezignBaillies.Contracts.CrossCutting;
-using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Reflection;
 
 namespace MiniFileLogger
 {
-    public class Logger : DezignBaillies.Contracts.CrossCutting.ILogger
+    public class Logger : ILogger
     {
         public event Action<string>? LineLogged;
 
@@ -40,7 +39,7 @@ namespace MiniFileLogger
             }
         }
 
-        public void Log(LogLevel logLevel, string message)
+        public void Log(LogLevelEnum logLevel, string message)
         {
             string line = BuildLine(logLevel, message);
 
@@ -49,7 +48,7 @@ namespace MiniFileLogger
             LineLogged?.Invoke(line);
         }
 
-        private static string BuildLine(LogLevel logLevel, string message)
+        private static string BuildLine(LogLevelEnum logLevel, string message)
         {
             return $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}\t{logLevel,-12}\t{message}";
         }

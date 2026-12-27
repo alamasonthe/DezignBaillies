@@ -15,7 +15,6 @@
         </XmlDataProvider>
 
         <Style x:Key="NewConnectionStyle" TargetType="Button" BasedOn="{StaticResource App.FluentButton}">
-            <EventSetter Event="Click" Handler="NewConnection_Click" />
             <Setter Property="Width" Value="Auto" />
             <Setter Property="Height" Value="34" />
             <Setter Property="AutomationProperties.Name" Value="New connection" />

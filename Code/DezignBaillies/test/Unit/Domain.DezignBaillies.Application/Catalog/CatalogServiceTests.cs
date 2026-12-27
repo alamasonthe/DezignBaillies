@@ -1,0 +1,204 @@
+using DezignBaillies.Application.Catalog;
+using DezignBaillies.Application.Modules;
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Modules;
+using Xunit;
+using static DezignBaillies.Contracts.Contributions.ContributionTypeEnum;
+
+namespace Unit;
+
+[Trait("Nature", "Unit")]
+public class CatalogServiceTests
+{
+    private FeatureCatalog Catalog { get; set; } = new();
+    private ModuleLoadReport Report { get; set; } = new();
+    private TestLogger Logger { get; set; } = new();
+
+    [Fact]
+    public async Task ThreeContributionTypesAreAddedToTheInjectedCatalog()
+    {
+        var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
+        var generation = Create("generation", DiagramGeneration, new TestDiagramGeneration());
+        var visualization = Create("visualization", DiagramVisualization, new TestDiagramVisualization());
+        var module = CreateModule(analysis, generation, visualization);
+
+        await BuildAsync(module);
+
+        var entry = Catalog.DatabaseAnalyses["analysis"];
+        Assert.Same(analysis.Instance, entry.Instance);
+        Assert.Same(analysis.ContributionInfo, entry.ContributionInfo);
+        Assert.Same(module.ModuleInfo, entry.ModuleInfo);
+        Assert.Same(generation.Instance, Catalog.DiagramGenerators["generation"].Instance);
+        Assert.Same(visualization.Instance, Catalog.DiagramViewers["visualization"].Instance);
+        Assert.Same(module, Assert.Single(Report.Modules));
+        Assert.Null(module.ErrorMessage);
+        Assert.Empty(Logger.Lines);
+    }
+
+    [Fact]
+    public async Task OneModuleCanProvideSeveralContributionsOfTheSameType()
+    {
+        await BuildAsync(CreateModule(
+            Create("first", DiagramGeneration, new TestDiagramGeneration()),
+            Create("second", DiagramGeneration, new TestDiagramGeneration())));
+
+        Assert.Equal(["first", "second"], Catalog.DiagramGenerators.Keys.Order());
+    }
+
+    [Theory]
+    [InlineData("", "Label", "Description")]
+    [InlineData("id", " ", "Description")]
+    [InlineData("id", "Label", "")]
+    public async Task IncompleteContributionIsRejected(string id, string label, string description)
+    {
+        var broken = Create(id, DiagramGeneration, new TestDiagramGeneration());
+        broken.ContributionInfo.Label = label;
+        broken.ContributionInfo.Description = description;
+
+        await CheckOnlyThisContributionIsRejectedAsync(broken);
+    }
+
+    [Theory]
+    [InlineData(DatabaseAnalysis)]
+    [InlineData(DiagramGeneration)]
+    [InlineData(DiagramVisualization)]
+    public async Task ContributionThatDoesNotImplementItsContractIsRejected(ContributionTypeEnum type)
+    {
+        await CheckOnlyThisContributionIsRejectedAsync(Create("broken", type, new object()));
+    }
+
+    [Fact]
+    public async Task ContributionWithAnUnknownTypeIsRejected()
+    {
+        await CheckOnlyThisContributionIsRejectedAsync(Create("broken", null, new TestDiagramGeneration()));
+    }
+
+    [Fact]
+    public async Task ContributionThatFailedToLoadKeepsItsReason()
+    {
+        var broken = Create("broken", DiagramGeneration, null);
+        broken.ErrorMessage = "Missing assembly.";
+
+        await CheckOnlyThisContributionIsRejectedAsync(broken);
+
+        Assert.Equal("Missing assembly.", broken.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task FirstContributionWinsWhenAnIdIsUsedTwiceEvenAcrossTypes()
+    {
+        var first = Create("same", DatabaseAnalysis, new TestDatabaseAnalysis());
+        var second = Create("same", DiagramGeneration, new TestDiagramGeneration());
+
+        await BuildAsync(CreateModule(first), CreateModule(second));
+
+        Assert.Same(first.Instance, Catalog.DatabaseAnalyses["same"].Instance);
+        Assert.Empty(Catalog.DiagramGenerators);
+        Assert.Null(second.Instance);
+        Assert.Contains("'same' is already used", second.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task IdOfARejectedContributionStaysAvailable()
+    {
+        var rejected = Create("same", DiagramGeneration, new object());
+        var working = Create("same", DiagramGeneration, new TestDiagramGeneration());
+
+        await BuildAsync(CreateModule(rejected, working));
+
+        Assert.Same(working.Instance, Catalog.DiagramGenerators["same"].Instance);
+    }
+
+    [Theory]
+    [InlineData("", "1.0.0")]
+    [InlineData("Example", "")]
+    public async Task IncompleteModuleIsRejectedWithItsContributions(string name, string version)
+    {
+        var contribution = Create("example", DiagramGeneration, new TestDiagramGeneration());
+        var module = CreateModule(contribution);
+        module.ModuleInfo.Name = name;
+        module.ModuleInfo.Version = version;
+
+        await BuildAsync(module);
+
+        Assert.NotNull(module.ErrorMessage);
+        Assert.NotNull(contribution.ErrorMessage);
+        Assert.Empty(Catalog.DiagramGenerators);
+    }
+
+    [Fact]
+    public async Task ModuleWithoutWorkingContributionIsRejected()
+    {
+        var empty = CreateModule();
+        var broken = CreateModule(Create("broken", DiagramGeneration, new object()));
+
+        await BuildAsync(empty, broken);
+
+        Assert.All(Report.Modules, module => Assert.NotNull(module.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task UnreadableModuleKeepsItsReasonAndDoesNotBlockTheOthers()
+    {
+        var unreadable = CreateModule();
+        unreadable.ErrorMessage = "Unreadable manifest.";
+        var working = CreateModule(Create("working", DiagramGeneration, new TestDiagramGeneration()));
+
+        await BuildAsync(unreadable, working);
+
+        Assert.Equal("Unreadable manifest.", unreadable.ErrorMessage);
+        Assert.Null(working.ErrorMessage);
+        Assert.Equal([unreadable, working], Report.Modules);
+        Assert.True(Catalog.DiagramGenerators.ContainsKey("working"));
+        Assert.Contains("Unreadable manifest.", Assert.Single(Logger.Lines));
+    }
+
+    [Fact]
+    public async Task ProviderFailureIsLoggedAndLeavesTheCatalogEmpty()
+    {
+        var provider = new TestModuleProvider { Error = new InvalidOperationException("Disk failure.") };
+
+        await new CatalogService(provider, Catalog, Report, Logger).BuildAsync();
+
+        Assert.Empty(Report.Modules);
+        Assert.Contains("Disk failure.", Assert.Single(Logger.Lines));
+    }
+
+    private async Task CheckOnlyThisContributionIsRejectedAsync(TestContributionResult broken)
+    {
+        var module = CreateModule(
+            Create("before", DatabaseAnalysis, new TestDatabaseAnalysis()),
+            broken,
+            Create("after", DiagramVisualization, new TestDiagramVisualization()));
+
+        await BuildAsync(module);
+
+        Assert.Null(broken.Instance);
+        Assert.False(string.IsNullOrWhiteSpace(broken.ErrorMessage));
+        Assert.Null(module.ErrorMessage);
+        Assert.Equal("before", Assert.Single(Catalog.DatabaseAnalyses.Keys));
+        Assert.Equal("after", Assert.Single(Catalog.DiagramViewers.Keys));
+        Assert.Empty(Catalog.DiagramGenerators);
+        Assert.Contains(broken.ErrorMessage, Assert.Single(Logger.Lines));
+    }
+
+    private Task BuildAsync(params IModuleLoadResult[] modules)
+    {
+        var provider = new TestModuleProvider { Modules = modules.ToList() };
+        return new CatalogService(provider, Catalog, Report, Logger).BuildAsync();
+    }
+
+    private static TestModuleResult CreateModule(params IContributionLoadResult[] contributions)
+    {
+        return new TestModuleResult { Contributions = contributions.ToList() };
+    }
+
+    private static TestContributionResult Create(string id, ContributionTypeEnum? type, object? instance)
+    {
+        return new TestContributionResult
+        {
+            ContributionInfo = new TestContributionInfo { Id = id, Type = type },
+            Instance = instance
+        };
+    }
+}

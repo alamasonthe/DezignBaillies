@@ -8,6 +8,6 @@ internal static class InfrastructureBootstrap
     internal static void InitializeInfrastructure(this IServiceCollection services)
     {
         services.AddSingleton<ISettingsService, SettingsJson.SettingsService>();
-        services.AddSingleton<DezignBaillies.Contracts.CrossCutting.ILogger, MiniFileLogger.Logger>();
+        services.AddSingleton<ILogger, MiniFileLogger.Logger>();
     }
 }

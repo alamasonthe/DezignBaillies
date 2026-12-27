@@ -10,10 +10,4 @@
     <ProjectReference Include="..\DezignBaillies.Contracts\DezignBaillies.Contracts.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="ModuleFeatures\DiagramGeneration\" />
-    <Folder Include="ModuleFeatures\DiagramVisualization\" />
-    <Folder Include="ModuleFeatures\Shared\" />
-  </ItemGroup>
-
 </Project>

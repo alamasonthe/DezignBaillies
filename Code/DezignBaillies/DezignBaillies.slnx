@@ -35,6 +35,7 @@
     <Project Path="test/Unit/Interface.Theming/Interface.Theming.csproj" />
   </Folder>
   <Folder Name="/test/Integration/">
+    <Project Path="test/Integration/Infrastructure.ModuleProvider/Infrastructure.ModuleProvider.csproj" />
     <Project Path="test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
   </Folder>
 </Solution>

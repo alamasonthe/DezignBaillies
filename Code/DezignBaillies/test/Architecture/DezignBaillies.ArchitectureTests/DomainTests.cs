@@ -24,7 +24,7 @@ public class DomainTests
     [Fact]
     public void DOM_003_Contracts_MustNotDeclareClasses()
     {
-        var types = typeof(IModuleCatalog).Assembly.GetTypes();
+        var types = typeof(IFeatureCatalog).Assembly.GetTypes();
         Assert.DoesNotContain(types, type => type.IsClass &&
             !type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false));
     }

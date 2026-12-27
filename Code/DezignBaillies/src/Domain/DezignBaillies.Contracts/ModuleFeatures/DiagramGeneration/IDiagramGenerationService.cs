@@ -4,5 +4,5 @@ namespace DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
 
 public interface IDiagramGenerationService
 {
-    Task<string> GenerateDiagramAsync(string moduleName, IDatabaseStructure structure);
+    Task<string> GenerateDiagramAsync(string contributionId, IDatabaseStructure structure);
 }

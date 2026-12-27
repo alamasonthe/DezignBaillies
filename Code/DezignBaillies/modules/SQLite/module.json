@@ -5,6 +5,7 @@
   "description": "Extracts database schemas from SQLite.",
   "contributions": [
     {
+      "id": "sqlite.database-analysis",
       "type": "DatabaseAnalysis",
       "label": "SQLite",
       "description": "Reads tables, columns, primary keys and foreign keys.",

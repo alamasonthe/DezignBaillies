@@ -1,0 +1,38 @@
+{
+  "name": "All types",
+  "version": "1.0.0",
+  "author": "Tests",
+  "description": "Test module.",
+  "contributions": [
+    {
+      "id": "all.analysis",
+      "type": "DatabaseAnalysis",
+      "label": "all.analysis",
+      "description": "Test contribution.",
+      "supportedInterfaceTypes": [ "Wpf" ],
+      "assembly": "Infrastructure.ModuleProvider.dll",
+      "className": "Integration.TestDatabaseAnalysis",
+      "active": true
+    },
+    {
+      "id": "all.generation",
+      "type": "DiagramGeneration",
+      "label": "all.generation",
+      "description": "Test contribution.",
+      "supportedInterfaceTypes": [ "Wpf" ],
+      "assembly": "Infrastructure.ModuleProvider.dll",
+      "className": "Integration.TestDiagramGeneration",
+      "active": true
+    },
+    {
+      "id": "all.visualization",
+      "type": "DiagramVisualization",
+      "label": "all.visualization",
+      "description": "Test contribution.",
+      "supportedInterfaceTypes": [ "Wpf" ],
+      "assembly": "Infrastructure.ModuleProvider.dll",
+      "className": "Integration.TestDiagramVisualization",
+      "active": true
+    }
+  ]
+}

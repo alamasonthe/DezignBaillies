@@ -3,6 +3,43 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource App.Background}">
     <UserControl.Resources>
+        <DataTemplate x:Key="LoadStatus">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="10" Height="10" Margin="0,0,8,0">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource App.StatusError}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLoaded}" Value="True">
+                                    <Setter Property="Fill" Value="{DynamicResource App.StatusSuccess}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+                <TextBlock VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="Not loaded"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsLoaded}" Value="True">
+                                    <Setter Property="Text" Value="Loaded"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+        <Style x:Key="ErrorText" TargetType="TextBlock" BasedOn="{StaticResource App.StandardTextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource App.Danger}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Style="{StaticResource App.FluentButton}" Width="88" IsCancel="True">
                 <TextBlock Text="Close" Style="{StaticResource App.StandardSubtitleTextBlock}"/>
@@ -16,7 +53,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,10">
-            <TextBlock x:Name="Summary" DockPanel.Dock="Right" Text="Scanning for modules..."
+            <TextBlock x:Name="Summary" DockPanel.Dock="Right"
                        Style="{StaticResource App.MutedSubtitleTextBlock}"/>
             <TextBlock Text="Installed modules" Style="{StaticResource App.StandardSubtitleTextBlock}"/>
         </DockPanel>
@@ -24,40 +61,10 @@
                   AutomationProperties.Name="Installed modules" IsReadOnly="True"
                   AutoGenerateColumns="False" RowHeight="36" CanUserReorderColumns="False">
             <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Status" Width="128" SortMemberPath="IsLoaded">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="10" Height="10" Margin="0,0,8,0">
-                                    <Ellipse.Style>
-                                        <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="{DynamicResource App.StatusError}"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsLoaded}" Value="True">
-                                                    <Setter Property="Fill" Value="{DynamicResource App.StatusSuccess}"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Ellipse.Style>
-                                </Ellipse>
-                                <TextBlock VerticalAlignment="Center">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Text" Value="Not loaded"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsLoaded}" Value="True">
-                                                    <Setter Property="Text" Value="Loaded"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </StackPanel>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Status" Width="128" SortMemberPath="IsLoaded"
+                                        CellTemplate="{StaticResource LoadStatus}"/>
                 <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="140"/>
-                <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="160"/>
+                <DataGridTextColumn Header="Contributions" Binding="{Binding ContributionSummary}" Width="160"/>
                 <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="110"/>
             </DataGrid.Columns>
         </DataGrid>
@@ -68,8 +75,33 @@
             </DockPanel>
             <TextBlock Text="{Binding Description}" Style="{StaticResource App.StandardTextBlock}"
                        Margin="0,4" TextWrapping="Wrap" MaxHeight="44" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}"/>
+            <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}"/>
             <TextBlock Text="{Binding FilePath}" ToolTip="{Binding FilePath}" TextTrimming="CharacterEllipsis"
                        Style="{StaticResource App.MutedTextBlock}"/>
+            <ScrollViewer MaxHeight="120" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="ContributionList" ItemsSource="{Binding Contributions}"
+                              AutomationProperties.Name="Contributions of the selected module">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="128"/>
+                                    <ColumnDefinition Width="160"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LoadStatus}"
+                                                Foreground="{DynamicResource App.Text}"
+                                                VerticalAlignment="Top" Focusable="False"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Type}" Style="{StaticResource App.StandardTextBlock}"/>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="{Binding Label}" Style="{StaticResource App.StandardTextBlock}"/>
+                                    <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
         </StackPanel>
     </Grid>
 </UserControl>

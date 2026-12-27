@@ -1,4 +1,3 @@
-using System.Windows;
 using System.Windows.Controls;
 using DezignBaillies.Adapters;
 
@@ -6,35 +5,23 @@ namespace DezignBaillies.Views.DialogHost.Pages.Modules;
 
 public partial class ModulesPage : UserControl
 {
-    private ModulesAdapter _adapter;
-
     public ModulesPage(ModulesAdapter adapter)
     {
-        _adapter = adapter;
         InitializeComponent();
-        Loaded += LoadModules;
+        ShowModules(adapter.GetModules());
     }
 
-    private async void LoadModules(object sender, RoutedEventArgs e)
+    private void ShowModules(IList<ModuleItemAdapter> modules)
     {
-        Loaded -= LoadModules;
-        try
+        ModuleList.ItemsSource = modules;
+        if (modules.Count == 0)
         {
-            var items = await Task.Run(_adapter.LoadAsync);
-            ModuleList.ItemsSource = items;
-            if (items.Count == 0)
-            {
-                Summary.Text = "No modules found.";
-                return;
-            }
+            Summary.Text = "No modules found.";
+            return;
+        }
 
-            var loaded = items.Count(item => item.IsLoaded);
-            Summary.Text = $"{loaded} of {items.Count} loaded";
-            ModuleList.SelectedIndex = 0;
-        }
-        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
-        {
-            Summary.Text = "The modules folder could not be read.";
-        }
+        var loadedCount = modules.Count(item => item.IsLoaded);
+        Summary.Text = $"{loadedCount} of {modules.Count} loaded";
+        ModuleList.SelectedIndex = 0;
     }
 }

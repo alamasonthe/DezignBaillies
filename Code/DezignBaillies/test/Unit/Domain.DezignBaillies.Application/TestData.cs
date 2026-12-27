@@ -1,0 +1,107 @@
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.CrossCutting;
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Modules;
+
+namespace Unit;
+
+internal class TestModuleInfo : IModuleInfo
+{
+    public string Name { get; set; } = "Example";
+    public string Version { get; set; } = "1.0.0";
+    public string Author { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string FilePath { get; set; } = "module.json";
+}
+
+internal class TestContributionInfo : IContributionInfo
+{
+    public string Id { get; set; } = "example";
+    public ContributionTypeEnum? Type { get; set; }
+    public string Label { get; set; } = "Example";
+    public string Description { get; set; } = "Example contribution.";
+    public IList<InterfaceTypeEnum> SupportedInterfaceTypes { get; set; } = [InterfaceTypeEnum.Wpf];
+}
+
+internal class TestContributionResult : IContributionLoadResult
+{
+    public IContributionInfo ContributionInfo { get; set; } = new TestContributionInfo();
+    public object? Instance { get; set; }
+    public string? ErrorMessage { get; set; }
+}
+
+internal class TestModuleResult : IModuleLoadResult
+{
+    public IModuleInfo ModuleInfo { get; set; } = new TestModuleInfo();
+    public IList<IContributionLoadResult> Contributions { get; set; } = [];
+    public string? ErrorMessage { get; set; }
+}
+
+internal class TestModuleProvider : IModuleProvider
+{
+    public IList<IModuleLoadResult> Modules { get; set; } = [];
+    public Exception? Error { get; set; }
+
+    public Task<IList<IModuleLoadResult>> LoadModulesAsync()
+    {
+        return Error is null ? Task.FromResult(Modules) : throw Error;
+    }
+}
+
+internal class TestLogger : ILogger
+{
+    public event Action<string>? LineLogged;
+    public IList<string> Lines { get; set; } = [];
+
+    public void Log(LogLevelEnum logLevel, string message)
+    {
+        Lines.Add($"{logLevel}: {message}");
+        LineLogged?.Invoke(message);
+    }
+}
+
+internal class TestDatabaseAnalysis : IDatabaseAnalysis
+{
+    public object Page { get; set; } = new();
+    public IDatabaseStructure? Structure { get; set; }
+    public string? ReceivedSettings { get; set; }
+
+    public string CreateConnectionSettings() => "{}";
+
+    public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson)
+    {
+        ReceivedSettings = connectionSettingsJson;
+        return Task.FromResult<(bool, string?)>((true, null));
+    }
+
+    public object? GetConnectionPage(InterfaceTypeEnum interfaceType, string connectionSettingsJson) => Page;
+    public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) => Task.FromResult(Structure!);
+    public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
+}
+
+internal class TestDiagramGeneration : IDiagramGeneration
+{
+    public IDatabaseStructure? ReceivedStructure { get; set; }
+
+    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure)
+    {
+        ReceivedStructure = structure;
+        return Task.FromResult("diagram");
+    }
+
+    public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
+}
+
+internal class TestDiagramVisualization : IDiagramVisualization
+{
+    public object View { get; set; } = new();
+    public string? ReceivedDiagram { get; set; }
+
+    public Task<object?> GetViewerAsync(string diagram, InterfaceTypeEnum interfaceType)
+    {
+        ReceivedDiagram = diagram;
+        return Task.FromResult<object?>(View);
+    }
+
+    public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson) => null;
+}

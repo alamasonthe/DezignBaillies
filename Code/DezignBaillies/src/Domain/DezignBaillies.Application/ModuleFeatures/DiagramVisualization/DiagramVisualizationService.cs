@@ -2,38 +2,25 @@ using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
 
-namespace DezignBaillies.Application.ModuleFeatures.DiagramVisualization
+namespace DezignBaillies.Application.ModuleFeatures.DiagramVisualization;
+
+public class DiagramVisualizationService : IDiagramVisualizationService
 {
+    private IFeatureCatalog _catalog;
 
-    public class DiagramVisualizationService : IDiagramVisualizationService
+    public DiagramVisualizationService(IFeatureCatalog catalog)
     {
-        private IFeatureCatalog _catalog;
+        _catalog = catalog;
+    }
 
-        public DiagramVisualizationService(IFeatureCatalog catalog)
-        {
-            _catalog = catalog;
-        }
+    public async Task<object?> GetViewerAsync(string contributionId, string diagram, InterfaceTypeEnum interfaceType)
+    {
+        if (!_catalog.DiagramViewers.TryGetValue(contributionId, out var entry))
+            return null;
 
-        public async Task<object?> GetViewerAsync(
-            string moduleName, string format, string diagram, InterfaceTypeEnum interfaceType)
-        {
-            var provider = GetProvider(moduleName, format, interfaceType);
-            if (provider is null)
-                return null;
+        if (!entry.ContributionInfo.SupportedInterfaceTypes.Contains(interfaceType))
+            return null;
 
-            return await provider.GetViewerAsync(diagram, interfaceType);
-        }
-
-        private IDiagramVisualization? GetProvider(
-            string moduleName, string format, InterfaceTypeEnum interfaceType)
-        {
-            if (!_catalog.DiagramViewers.TryGetValue(format, out var viewers))
-                return null;
-
-            return viewers.SingleOrDefault(entry =>
-                entry.ModuleInfo.Name == moduleName &&
-                entry.ContributionInfo.SupportedInterfaceTypes.Contains(interfaceType))
-                ?.Instance;
-        }
+        return await entry.Instance.GetViewerAsync(diagram, interfaceType);
     }
 }

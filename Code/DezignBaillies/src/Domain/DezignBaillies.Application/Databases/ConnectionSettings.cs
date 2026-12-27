@@ -4,6 +4,6 @@ namespace DezignBaillies.Application.Databases;
 
 public class ConnectionSettings : IConnectionSettings
 {
-    public required string ModuleName { get; set; }
+    public required string ContributionId { get; set; }
     public required string ConnectionSettingsJson { get; set; }
 }

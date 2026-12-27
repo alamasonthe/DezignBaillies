@@ -2,6 +2,6 @@ namespace DezignBaillies.Contracts.Databases;
 
 public interface IConnectionSettings
 {
-    string ModuleName { get; set; }
+    string ContributionId { get; set; }
     string ConnectionSettingsJson { get; set; }
 }

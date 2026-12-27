@@ -1,53 +1,128 @@
 using System.Text.Json;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
 
 namespace ModuleProvider;
 
-public class FileModuleProvider(string rootPath) : IModuleProvider
+public class FileModuleProvider(string rootPath, Func<Type, object> createInstance) : IModuleProvider
 {
-    public async Task<IList<IModuleInfo>> GetModuleInfosAsync()
-    {
-        var modules = new List<IModuleInfo>();
-        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    private JsonSerializerOptions _jsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-        foreach (var path in DiscoverManifests(rootPath))
-        {
-            await using var stream = File.OpenRead(path);
-            var module = await JsonSerializer.DeserializeAsync<ModuleInfo>(stream, options)
-                ?? throw new JsonException($"Missing module information in '{path}'.");
-            module.FilePath = path;
-            modules.Add(module);
-        }
+    public async Task<IList<IModuleLoadResult>> LoadModulesAsync()
+    {
+        var modules = new List<IModuleLoadResult>();
+        foreach (var path in FindManifests())
+            modules.Add(await LoadModuleAsync(path));
 
         return modules;
     }
 
-    private static IEnumerable<string> DiscoverManifests(string rootPath)
+    private IList<string> FindManifests()
     {
-        var pending = new Stack<string>();
-        pending.Push(rootPath);
+        if (!Directory.Exists(rootPath))
+            return [];
+
         var options = new EnumerationOptions
         {
-            AttributesToSkip = FileAttributes.ReparsePoint,
-            IgnoreInaccessible = false
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint
         };
-        while (pending.TryPop(out var directory))
-        {
-            string[] manifests;
-            try
-            {
-                manifests = Directory.GetFiles(directory, "module.json", options);
-                foreach (var child in Directory.GetDirectories(directory, "*", options))
-                    pending.Push(child);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // TODO: module loading failed -> log
-                continue;
-            }
 
-            foreach (var path in manifests)
-                yield return path;
+        return Directory.EnumerateFiles(rootPath, "module.json", options)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private async Task<IModuleLoadResult> LoadModuleAsync(string manifestPath)
+    {
+        var info = new ModuleInfo { FilePath = manifestPath };
+        var module = new ModuleLoadResult { ModuleInfo = info };
+
+        try
+        {
+            var manifest = await ReadManifestAsync(manifestPath);
+            info.Name = manifest.Name ?? string.Empty;
+            info.Version = manifest.Version ?? string.Empty;
+            info.Author = manifest.Author ?? string.Empty;
+            info.Description = manifest.Description ?? string.Empty;
+
+            var directory = Path.GetDirectoryName(manifestPath)!;
+            var context = new AssemblyContextLoader();
+            foreach (var contribution in manifest.Contributions!.Where(item => item.Active))
+                module.Contributions.Add(LoadContribution(contribution, directory, context));
         }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
+        {
+            module.ErrorMessage = $"The module manifest could not be read: {error.Message}";
+        }
+
+        return module;
+    }
+
+    private async Task<ModuleManifest> ReadManifestAsync(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        var manifest = await JsonSerializer.DeserializeAsync<ModuleManifest>(stream, _jsonOptions);
+
+        if (manifest?.Contributions is null || manifest.Contributions.Any(item => item is null))
+            throw new JsonException("The list of contributions is missing or incomplete.");
+
+        return manifest;
+    }
+
+    private IContributionLoadResult LoadContribution(
+        ContributionManifest manifest, string directory, AssemblyContextLoader context)
+    {
+        var info = new ContributionInfo
+        {
+            Id = manifest.Id ?? string.Empty,
+            Label = manifest.Label ?? string.Empty,
+            Description = manifest.Description ?? string.Empty
+        };
+        var contribution = new ContributionLoadResult { ContributionInfo = info };
+
+        // A module is external code: any failure must stay limited to its own contribution.
+        try
+        {
+            info.Type = ParseName<ContributionTypeEnum>(manifest.Type, "contribution type");
+            foreach (var interfaceType in manifest.SupportedInterfaceTypes ?? [])
+                info.SupportedInterfaceTypes.Add(ParseName<InterfaceTypeEnum>(interfaceType, "interface type"));
+
+            contribution.Instance = createInstance(FindImplementation(manifest, directory, context));
+        }
+        catch (Exception error)
+        {
+            contribution.ErrorMessage = error.Message;
+        }
+
+        return contribution;
+    }
+
+    private static T ParseName<T>(string? name, string description) where T : struct, Enum
+    {
+        // Enum.TryParse would also accept numbers.
+        if (name is null || !Enum.GetNames<T>().Contains(name))
+            throw new InvalidDataException($"Unknown {description} '{name}'.");
+
+        return Enum.Parse<T>(name);
+    }
+
+    private static Type FindImplementation(
+        ContributionManifest manifest, string directory, AssemblyContextLoader context)
+    {
+        var fileName = manifest.Assembly;
+        if (string.IsNullOrWhiteSpace(fileName) || Path.GetFileName(fileName) != fileName)
+            throw new InvalidDataException($"Invalid assembly name '{fileName}'.");
+
+        var path = Path.Combine(directory, fileName);
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"Assembly '{fileName}' was not found.");
+
+        if (string.IsNullOrWhiteSpace(manifest.ClassName))
+            throw new InvalidDataException("The class name is missing.");
+
+        return context.LoadModuleAssembly(path).GetType(manifest.ClassName)
+            ?? throw new InvalidDataException($"Class '{manifest.ClassName}' was not found in '{fileName}'.");
     }
 }

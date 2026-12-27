@@ -11,6 +11,6 @@ public class FeatureCatalog : IFeatureCatalog
     public IDictionary<string, ICatalogEntry<IDiagramGeneration>> DiagramGenerators { get; set; }
         = new Dictionary<string, ICatalogEntry<IDiagramGeneration>>();
 
-    public IDictionary<string, IList<ICatalogEntry<IDiagramVisualization>>> DiagramViewers { get; set; }
-        = new Dictionary<string, IList<ICatalogEntry<IDiagramVisualization>>>();
+    public IDictionary<string, ICatalogEntry<IDiagramVisualization>> DiagramViewers { get; set; }
+        = new Dictionary<string, ICatalogEntry<IDiagramVisualization>>();
 }

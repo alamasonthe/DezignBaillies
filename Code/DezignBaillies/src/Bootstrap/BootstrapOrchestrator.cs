@@ -4,12 +4,11 @@ namespace Bootstrap;
 
 public static class BootstrapOrchestrator
 {
-    public static IServiceCollection Initialize(this IServiceCollection services,
-        Func<IServiceProvider, Type, object>? activateContribution = null)
+    public static IServiceCollection Initialize(this IServiceCollection services)
     {
         services.InitializeInfrastructure();
         services.InitializeApplication();
-        services.RegisterModules(activateContribution ?? ((provider, type) => ActivatorUtilities.CreateInstance(provider, type)));
+        services.RegisterModules();
         return services;
     }
 }

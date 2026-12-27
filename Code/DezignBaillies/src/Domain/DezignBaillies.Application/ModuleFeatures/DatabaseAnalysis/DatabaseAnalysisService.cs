@@ -8,7 +8,6 @@ namespace DezignBaillies.Application.ModuleFeatures.DatabaseAnalysis;
 
 public class DatabaseAnalysisService : IDatabaseAnalysisService
 {
-
     private IFeatureCatalog _catalog;
 
     public DatabaseAnalysisService(IFeatureCatalog catalog)
@@ -16,47 +15,43 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
         _catalog = catalog;
     }
 
-    public IConnectionSettings CreateConnectionSettings(string moduleName)
+    public IConnectionSettings CreateConnectionSettings(string contributionId)
     {
-        var provider = GetProvider(moduleName)
-            ?? throw new InvalidOperationException($"Database provider '{moduleName}' is unavailable.");
+        var analysis = FindAnalysis(contributionId)
+            ?? throw new InvalidOperationException($"Database analysis '{contributionId}' is unavailable.");
 
         return new ConnectionSettings
         {
-            ModuleName = moduleName,
-            ConnectionSettingsJson = provider.CreateConnectionSettings()
+            ContributionId = contributionId,
+            ConnectionSettingsJson = analysis.CreateConnectionSettings()
         };
     }
 
     public async Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(IConnectionSettings settings)
     {
-        var provider = GetProvider(settings.ModuleName);
-        if (provider is null)
-            return (false, $"Database provider '{settings.ModuleName}' is unavailable.");
+        var analysis = FindAnalysis(settings.ContributionId);
+        if (analysis is null)
+            return (false, $"Database analysis '{settings.ContributionId}' is unavailable.");
 
-        return await provider.TryConnectionAsync(settings.ConnectionSettingsJson);
+        return await analysis.TryConnectionAsync(settings.ConnectionSettingsJson);
     }
 
     public object? GetConnectionPage(IConnectionSettings settings, InterfaceTypeEnum interfaceType)
     {
-        var provider = GetProvider(settings.ModuleName);
-
-        return provider?.GetConnectionPage(
-            interfaceType, settings.ConnectionSettingsJson);
+        return FindAnalysis(settings.ContributionId)
+            ?.GetConnectionPage(interfaceType, settings.ConnectionSettingsJson);
     }
 
     public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)
     {
-        var provider = GetProvider(settings.ModuleName)
-            ?? throw new InvalidOperationException($"Database provider '{settings.ModuleName}' is unavailable.");
+        var analysis = FindAnalysis(settings.ContributionId)
+            ?? throw new InvalidOperationException($"Database analysis '{settings.ContributionId}' is unavailable.");
 
-        return provider.ExtractStructureAsync(settings.ConnectionSettingsJson);
+        return analysis.ExtractStructureAsync(settings.ConnectionSettingsJson);
     }
 
-    private IDatabaseAnalysis? GetProvider(string moduleName)
+    private IDatabaseAnalysis? FindAnalysis(string contributionId)
     {
-        return _catalog.DatabaseAnalyses.Values
-            .SingleOrDefault(entry => entry.ModuleInfo.Name == moduleName)
-            ?.Instance;
+        return _catalog.DatabaseAnalyses.TryGetValue(contributionId, out var entry) ? entry.Instance : null;
     }
 }

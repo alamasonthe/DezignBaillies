@@ -1,45 +1,88 @@
 using System.IO;
 using DezignBaillies.Adapters;
-using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Modules;
-using ModuleProvider;
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Modules;
 using Xunit;
 
 namespace Unit;
 
+[Trait("Nature", "Unit")]
 public class ModulesAdapterTests
 {
     [Fact]
-    public async Task DiscoveryMatchesByManifestPathAndKeepsInvalidFilesVisible()
+    public void ReportShowsTheStateOfModulesAndContributions()
     {
-        var root = Directory.CreateTempSubdirectory();
-        try
-        {
-            var files = new FileModuleProvider(root.FullName,
-                (_, _, _) => throw new InvalidOperationException("Discovery must not create contributions."));
-            var catalog = new ModuleCatalog();
-            var adapter = new ModulesAdapter(files, catalog);
-            Assert.Empty(await adapter.LoadAsync());
+        var working = CreateModule("SQLite", null);
+        working.Contributions.Add(CreateContribution("Reader", ContributionTypeEnum.DatabaseAnalysis, null));
+        working.Contributions.Add(CreateContribution("", null, "Unknown type."));
+        var unreadable = CreateModule("", "Unreadable manifest.");
+        unreadable.ModuleInfo.FilePath = Path.Combine("Modules", "Broken", "module.json");
+        var report = new ModuleLoadReport { Modules = [working, unreadable] };
 
-            var token = TestContext.Current.CancellationToken;
-            var template = Path.Combine(AppContext.BaseDirectory, "Modules", "SQLite", "module.json");
-            var first = Path.Combine(root.CreateSubdirectory("A").FullName, "module.json");
-            var second = Path.Combine(root.CreateSubdirectory("B").FullName, "module.json");
-            File.Copy(template, first);
-            File.Copy(template, second);
-            await File.WriteAllTextAsync(Path.Combine(root.FullName, "module.json"), "{", token);
-            var source = Assert.Single(await files.GetModulesAsync(), item => item.Info.FilePath == first);
-            catalog.Modules.Add(new Module { Type = source.Type, Info = source.Info });
+        var items = new ModulesAdapter(report).GetModules();
 
-            var items = await adapter.LoadAsync();
-            Assert.Equal(3, items.Count);
-            Assert.Equal(first, Assert.Single(items, item => item.IsLoaded).FilePath);
-            Assert.False(Assert.Single(items, item => item.FilePath == second).IsLoaded);
-            Assert.False(Assert.Single(items, item => item.Name == root.Name).IsLoaded);
-        }
-        finally
+        Assert.Equal(["Broken", "SQLite"], items.Select(item => item.Name));
+        Assert.False(items[0].IsLoaded);
+        Assert.Equal("Unreadable manifest.", items[0].ErrorMessage);
+        Assert.Empty(items[0].Contributions);
+        Assert.True(items[1].IsLoaded);
+        Assert.Equal("1 of 2 loaded", items[1].ContributionSummary);
+        var reader = items[1].Contributions[0];
+        Assert.True(reader.IsLoaded);
+        Assert.Equal("Reader", reader.Label);
+        Assert.Equal("Database analysis", reader.Type);
+        var unknown = items[1].Contributions[1];
+        Assert.False(unknown.IsLoaded);
+        Assert.Equal("Unnamed contribution", unknown.Label);
+        Assert.Equal("Unknown type", unknown.Type);
+        Assert.Equal("Unknown type.", unknown.ErrorMessage);
+    }
+
+    [Fact]
+    public void EmptyReportShowsNoModule()
+    {
+        Assert.Empty(new ModulesAdapter(new ModuleLoadReport()).GetModules());
+    }
+
+    private static ModuleResult CreateModule(string name, string? errorMessage)
+    {
+        return new ModuleResult { ModuleInfo = new Metadata { Name = name }, ErrorMessage = errorMessage };
+    }
+
+    private static ContributionResult CreateContribution(string label, ContributionTypeEnum? type, string? errorMessage)
+    {
+        return new ContributionResult
         {
-            root.Delete(true);
-        }
+            ContributionInfo = new Metadata { Label = label, Type = type },
+            ErrorMessage = errorMessage
+        };
+    }
+
+    private class ModuleResult : IModuleLoadResult
+    {
+        public required IModuleInfo ModuleInfo { get; set; }
+        public IList<IContributionLoadResult> Contributions { get; set; } = [];
+        public string? ErrorMessage { get; set; }
+    }
+
+    private class ContributionResult : IContributionLoadResult
+    {
+        public required IContributionInfo ContributionInfo { get; set; }
+        public object? Instance { get; set; }
+        public string? ErrorMessage { get; set; }
+    }
+
+    private class Metadata : IModuleInfo, IContributionInfo
+    {
+        public string Name { get; set; } = "";
+        public string Version { get; set; } = "";
+        public string Author { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string FilePath { get; set; } = "module.json";
+        public string Id { get; set; } = "";
+        public ContributionTypeEnum? Type { get; set; }
+        public string Label { get; set; } = "";
+        public IList<InterfaceTypeEnum> SupportedInterfaceTypes { get; set; } = [];
     }
 }

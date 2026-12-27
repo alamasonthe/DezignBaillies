@@ -11,11 +11,13 @@ test
 ├── Architecture
 │   └── DezignBaillies.ArchitectureTests
 ├── Integration
+│   ├── Infrastructure.ModuleProvider
 │   └── Infrastructure.SettingsJson
 └── Unit
     ├── Domain.DezignBaillies.Application
     ├── Infrastructure.SettingsJson
-    └── Interface.Theming
+    ├── Interface.Theming
+    └── Modules.SQLite
 ```
 
 Le projet transversal `DezignBaillies.ArchitectureTests` conserve son nom. Il vérifie les [règles d’architecture](Architecture.md) de l’ensemble de la solution.
@@ -39,6 +41,10 @@ test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj
 
 Chacun produit `Infrastructure.SettingsJson.dll` dans son propre répertoire de sortie. Conserver les sorties séparées lors de la collecte des assemblies. Pour lancer une seule suite, cibler le chemin de son fichier `.csproj`.
 
+### Modules de test
+
+Le projet `Integration/Infrastructure.ModuleProvider` charge le vrai module SQLite et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
+
 ## Explorateur de tests
 
 Dans **Group By** (Regrouper par), sélectionner **Namespace → Project → Class**, dans cet ordre. Ce réglage est local à Visual Studio. Le namespace fournit la nature, le projet fournit le nom complet et la classe regroupe les méthodes. Réserver les traits au filtrage pour éviter les libellés tels que `Nature [Unit]`.
@@ -51,15 +57,28 @@ Architecture
     ├── BootstrapTests
     ├── DomainTests
     ├── InfrastructureTests
-    └── InterfaceTests
+    ├── InterfaceTests
+    ├── ModuleTests
+    └── SolutionTests
 Integration
-└── Infrastructure.SettingsJson
-    └── SettingsServiceTests
+├── Infrastructure.ModuleProvider
+│   └── FileModuleProviderTests
+├── Infrastructure.SettingsJson
+│   └── SettingsServiceTests
+└── Interface.Theming
+    └── ModuleLoadingTests
 Unit
+├── Domain.DezignBaillies.Application
+│   ├── CatalogServiceTests
+│   └── ModuleFeatureServicesTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
-└── Interface.Theming
-    └── ThemingTests
+├── Interface.Theming
+│   ├── ModulesAdapterTests
+│   ├── SettingsAdapterTests
+│   └── ThemingTests
+└── Modules.SQLite
+    └── DatabaseAnalysisConnectionTests
 ```
 
 ## Vérification après une création ou un renommage

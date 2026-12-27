@@ -1,5 +1,4 @@
 using DezignBaillies.Contracts.Catalog;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
 
@@ -14,18 +13,11 @@ public class DiagramGenerationService : IDiagramGenerationService
         _catalog = catalog;
     }
 
-    public Task<string> GenerateDiagramAsync(string moduleName, IDatabaseStructure structure)
+    public Task<string> GenerateDiagramAsync(string contributionId, IDatabaseStructure structure)
     {
-        var provider = GetProvider(moduleName)
-            ?? throw new InvalidOperationException($"Diagram generator '{moduleName}' is unavailable.");
+        if (!_catalog.DiagramGenerators.TryGetValue(contributionId, out var entry))
+            throw new InvalidOperationException($"Diagram generator '{contributionId}' is unavailable.");
 
-        return provider.GenerateDiagramAsync(structure);
-    }
-
-    private IDiagramGeneration? GetProvider(string moduleName)
-    {
-        return _catalog.DiagramGenerators.Values
-            .SingleOrDefault(entry => entry.ModuleInfo.Name == moduleName)
-            ?.Instance;
+        return entry.Instance.GenerateDiagramAsync(structure);
     }
 }

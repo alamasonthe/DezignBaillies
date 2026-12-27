@@ -19,11 +19,11 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IConnectionSettings CreateConnectionSettings(string moduleName, string connectionSettingsJson)
+    public IConnectionSettings CreateConnectionSettings(string contributionId, string connectionSettingsJson)
     {
         return new ConnectionSettings
         {
-            ModuleName = moduleName,
+            ContributionId = contributionId,
             ConnectionSettingsJson = connectionSettingsJson
         };
     }

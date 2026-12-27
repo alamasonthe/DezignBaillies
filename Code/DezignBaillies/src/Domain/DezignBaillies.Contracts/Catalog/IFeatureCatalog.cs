@@ -1,19 +1,11 @@
-﻿using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Contributions;
 
-namespace DezignBaillies.Contracts.Catalog
+namespace DezignBaillies.Contracts.Catalog;
+
+// Each dictionary uses the contribution identifier as its key.
+public interface IFeatureCatalog
 {
-    public interface IFeatureCatalog
-    {
-        IDictionary<string, ICatalogEntry<IDatabaseAnalysis>>
-            DatabaseAnalyses
-        { get; set; }
-
-        IDictionary<string, ICatalogEntry<IDiagramGeneration>>
-            DiagramGenerators
-        { get; set; }
-
-        IDictionary<string, IList<ICatalogEntry<IDiagramVisualization>>>
-            DiagramViewers
-        { get; set; }
-    }
+    IDictionary<string, ICatalogEntry<IDatabaseAnalysis>> DatabaseAnalyses { get; set; }
+    IDictionary<string, ICatalogEntry<IDiagramGeneration>> DiagramGenerators { get; set; }
+    IDictionary<string, ICatalogEntry<IDiagramVisualization>> DiagramViewers { get; set; }
 }

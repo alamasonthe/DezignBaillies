@@ -4,9 +4,12 @@
 
 Le cœur de l’application définit un modèle commun de schéma et les cas d’usage qui l’exploitent. Il communique avec les modules par des ports, c’est-à-dire des interfaces qui permettent de brancher différents adaptateurs sans modifier le modèle commun.
 
-- **Modules de lecture des bases de données.** Chaque module lit les métadonnées d’un moteur et les convertit vers le modèle commun. SQL Server est un premier candidat.
-- **Modules de génération de schémas.** Chaque module transforme le modèle commun en un format de sortie. Le fichier Draw.io (`.drawio`) est un premier candidat.
+- **Contributions d’analyse.** Chaque contribution `DatabaseAnalysis` lit les métadonnées d’un moteur et les convertit vers le modèle commun. SQLite est la première.
+- **Contributions de génération.** Chaque contribution `DiagramGeneration` transforme le modèle commun en un format de sortie. Le fichier Draw.io (`.drawio`) est un premier candidat.
+- **Contributions de visualisation.** Chaque contribution `DiagramVisualization` affiche un diagramme déjà généré.
 - **Interface de navigation.** Elle s’appuie sur les cas d’usage de l’application pour afficher le schéma et permettre d’explorer les relations entre les tables.
+
+Un module peut fournir plusieurs contributions. Leur déclaration et leur chargement sont décrits dans [Description et chargement des modules](Modules.md).
 
 ## Règles d’architecture
 
@@ -61,10 +64,13 @@ flowchart TB
 
 - **DOM-001** — Contracts ne peut référencer aucun autre projet.
 - DOM-002 - Les autres projets de Domain peuvent uniquement référencer des projets de Domain.
+- **DOM-003** — Contracts ne déclare aucune classe.
+- **DOM-004 à DOM-009** — Les projets de Domain n’accèdent ni aux fichiers, ni au réseau, ni aux bases de données, ni au système d’exploitation, ne démarrent aucun processus et ne chargent aucune DLL.
+- **DOM-010** — Les projets de Domain n’utilisent que les packages NuGet approuvés, actuellement `SonarAnalyzer.CSharp`.
 
 ### Interface
 
-- **INT-001** — Un projet d’Interface peut uniquement référencer Bootstrap et Contracts. Seule l’application WPF `DezignBaillies` peut également référencer `Theming` pour charger les ressources et services de thème.
+- **INT-001** — Un projet d’Interface peut uniquement référencer Bootstrap et Contracts. Seule l’application WPF `DezignBaillies` peut également référencer `DesignSystem` pour charger les thèmes et les icônes.
 
 ### Infrastructure
 
@@ -76,6 +82,14 @@ flowchart TB
 - **BST-001** — Bootstrap peut référencer Contracts, les autres projets de Domain et les projets d’Infrastructure.
 - **BST-002** — Bootstrap ne peut référencer aucun projet d’Interface.
 
+### Modules
+
+- Un projet sous `modules/` peut uniquement référencer Contracts et les autres projets de son propre module.
+
+### Solution
+
+- **SOL-001** — Aucun projet ne déclare de `struct`.
+
 ## Composition des services
 
 Le projet qui contient l’implémentation détermine qui doit l’associer à son contrat.
@@ -86,9 +100,9 @@ Le projet qui contient l’implémentation détermine qui doit l’associer à s
 | CMP-002 | Domain                          | Bootstrap                                               |
 | CMP-003 | Infrastructure                  | Bootstrap                                               |
 
-Pour lire et enregistrer les paramètres, les classes consommatrices demandent `DezignBaillies.Contracts.Interfaces.ISettingsService`
-dans leur constructeur. Bootstrap associe ce contrat à
-`DezignBaillies.Application.Services.SettingsService`. Ce service délègue
-les six opérations à `DezignBaillies.Contracts.CrossCutting.ISettingsService`, que Bootstrap associe à `SettingsJson.SettingsService`.
+Pour lire et enregistrer les paramètres, les classes consommatrices demandent `DezignBaillies.Contracts.CrossCutting.ISettingsService`
+dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.SettingsService`.
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
+
+Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.
