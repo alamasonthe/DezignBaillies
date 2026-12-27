@@ -25,18 +25,21 @@
         </Style>
 
         <DataTemplate x:Key="DatabaseRow">
-            <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="16,8,10,8">
-                <DockPanel>
-                    <icons:FluentIcon Style="{StaticResource App.FluentIcon}" IconName="ic_fluent_database_24_regular"
-                               FontSize="26" Foreground="{DynamicResource App.Accent}" Margin="0,0,14,0" />
-                    <StackPanel>
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource App.StandardSubtitleTextBlock}" />
-                        <TextBlock Style="{StaticResource App.MutedTextBlock}" TextTrimming="CharacterEllipsis" Margin="0,2">
-                            <Run Text="{Binding Source, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Analysis, Mode=OneWay}" />
-                        </TextBlock>
-                    </StackPanel>
-                </DockPanel>
-            </Border>
+            <Button Style="{StaticResource App.ListRowButton}" IsEnabled="{Binding IsAnalyzed}" Click="Database_Click"
+                    AutomationProperties.Name="{Binding Name}">
+                <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="16,8,10,8">
+                    <DockPanel>
+                        <icons:FluentIcon Style="{StaticResource App.FluentIcon}" IconName="ic_fluent_database_24_regular"
+                                   FontSize="26" Foreground="{DynamicResource App.Accent}" Margin="0,0,14,0" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource App.StandardSubtitleTextBlock}" />
+                            <TextBlock Style="{StaticResource App.MutedTextBlock}" TextTrimming="CharacterEllipsis" Margin="0,2">
+                                <Run Text="{Binding Source, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding Analysis, Mode=OneWay}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Button>
         </DataTemplate>
     </UserControl.Resources>
 

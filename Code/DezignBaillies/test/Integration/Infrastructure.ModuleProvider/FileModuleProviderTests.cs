@@ -39,6 +39,28 @@ public class FileModuleProviderTests
     }
 
     [Fact]
+    public async Task DrawIOModuleIsLoadedAndGeneratesADiagram()
+    {
+        using var services = CreateServices("DiagramModules");
+        await services.InitializeModulesAsync();
+
+        var entry = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["drawio-msagl.diagram-generation"];
+        Assert.Equal("drawio", entry.ContributionInfo.Format);
+
+        // Two linked tables make the module load MSAGL from its own folder.
+        var factory = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>();
+        var id = factory.CreateColumn("Id", "INTEGER", false);
+        var parents = factory.CreateTable("main", "Parents", [id], factory.CreatePrimaryKey(null, [id]), []);
+        var parentId = factory.CreateColumn("ParentId", "INTEGER", false);
+        var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
+        var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children])]);
+
+        var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, structure);
+        Assert.StartsWith("<mxfile>", diagram);
+        Assert.Contains("table2.1", diagram);
+    }
+
+    [Fact]
     public async Task ThreeContributionTypesAreLoadedAndUsable()
     {
         using var services = CreateServices("TestModules/AllTypes");

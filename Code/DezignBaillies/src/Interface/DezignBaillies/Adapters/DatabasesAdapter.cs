@@ -17,16 +17,23 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
     {
         var tableCounts = await databases.GetTableCountsAsync();
         return (await databases.GetAllAsync())
-            .Select(database => new DatabaseItemAdapter
-            {
-                Name = database.Name,
-                Source = GetSource(database.ConnectionSettings),
-                Analysis = database.Id is { } id && tableCounts.TryGetValue(id, out var count)
-                    ? AnalysisAdapter.GetCountText(count)
-                    : "Not analyzed"
-            })
+            .Select(database => CreateItem(database, tableCounts))
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    private DatabaseItemAdapter CreateItem(IDatabase database, IDictionary<int, int> tableCounts)
+    {
+        var tableCount = 0;
+        var isAnalyzed = database.Id is { } id && tableCounts.TryGetValue(id, out tableCount);
+        return new DatabaseItemAdapter
+        {
+            Database = database,
+            Name = database.Name,
+            Source = GetSource(database.ConnectionSettings),
+            Analysis = isAnalyzed ? AnalysisAdapter.GetCountText(tableCount) : "Not analyzed",
+            IsAnalyzed = isAnalyzed
+        };
     }
 
     public Task<IDatabaseNaming> GetNamingAsync() => databases.GetNamingAsync();

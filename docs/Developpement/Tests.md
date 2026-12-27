@@ -11,6 +11,7 @@ test
 ├── Architecture
 │   └── DezignBaillies.ArchitectureTests
 ├── Integration
+│   ├── Infrastructure.DiagramFiles
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
 │   └── Infrastructure.SettingsJson
@@ -18,6 +19,7 @@ test
     ├── Domain.DezignBaillies.Application
     ├── Infrastructure.SettingsJson
     ├── Interface.Theming
+    ├── Modules.DrawIOMsagl
     └── Modules.SQLite
 ```
 
@@ -44,7 +46,7 @@ Chacun produit `Infrastructure.SettingsJson.dll` dans son propre répertoire de 
 
 ### Modules de test
 
-Le projet `Integration/Infrastructure.ModuleProvider` charge le vrai module SQLite et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
+Le projet `Integration/Infrastructure.ModuleProvider` charge les vrais modules SQLite et DrawIOMsagl, et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
 
 ### Base de données de test
 
@@ -66,6 +68,8 @@ Architecture
     ├── ModuleTests
     └── SolutionTests
 Integration
+├── Infrastructure.DiagramFiles
+│   └── DiagramStorageTests
 ├── Infrastructure.ModuleProvider
 │   └── FileModuleProviderTests
 ├── Infrastructure.PersistenceSqlite
@@ -78,6 +82,7 @@ Integration
 Unit
 ├── Domain.DezignBaillies.Application
 │   ├── CatalogServiceTests
+│   ├── DatabaseDiagramServiceTests
 │   ├── DatabaseNamingTests
 │   ├── DatabaseServiceTests
 │   ├── DatabaseStructureServiceTests
@@ -88,9 +93,13 @@ Unit
 │   ├── AnalysisAdapterTests
 │   ├── ConnectionsAdapterTests
 │   ├── DatabasesAdapterTests
+│   ├── DiagramAdapterTests
 │   ├── ModulesAdapterTests
 │   ├── SettingsAdapterTests
 │   └── ThemingTests
+├── Modules.DrawIOMsagl
+│   ├── DiagramGenerationTests
+│   └── DrawIOSettingsTests
 └── Modules.SQLite
     ├── ConnectionPageTests
     ├── DatabaseAnalysisConnectionTests

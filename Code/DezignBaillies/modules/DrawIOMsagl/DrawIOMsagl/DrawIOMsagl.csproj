@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>DezignBaillies.DrawIOMsagl</PackageId>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Modules.DrawIOMsagl" />
+    <ProjectReference Include="../../../src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" Private="false" />
+    <PackageReference Include="Msagl" Version="1.2.1" />
+  </ItemGroup>
+</Project>

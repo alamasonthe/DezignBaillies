@@ -13,5 +13,6 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IEntityFactory, EntityFactory>();
         services.AddSingleton<IDatabaseService, DatabaseService>();
         services.AddSingleton<IDatabaseStructureService, DatabaseStructureService>();
+        services.AddSingleton<IDatabaseDiagramService, DatabaseDiagramService>();
     }
 }

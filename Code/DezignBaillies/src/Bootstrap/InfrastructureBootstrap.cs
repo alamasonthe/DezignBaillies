@@ -1,5 +1,6 @@
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Persistence;
+using DiagramFiles;
 using Microsoft.Extensions.DependencyInjection;
 using PersistenceSqlite;
 
@@ -15,5 +16,9 @@ internal static class InfrastructureBootstrap
         services.AddSingleton<ApplicationStorage>();
         services.AddSingleton<IApplicationStorage>(provider => provider.GetRequiredService<ApplicationStorage>());
         services.AddSingleton<IDatabaseRepository, DatabaseRepository>();
+
+        var diagramsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "DezignBaillies", "Diagrams");
+        services.AddSingleton<IDiagramStorage>(new DiagramStorage(diagramsPath));
     }
 }

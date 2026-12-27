@@ -15,6 +15,7 @@ public partial class WelcomePage : UserControl
     public ConnectionsAdapter Connections { get; set; } = null!;
     public DatabasesAdapter Databases { get; set; } = null!;
     public AnalysisAdapter Analysis { get; set; } = null!;
+    public DiagramAdapter Diagrams { get; set; } = null!;
 
     public WelcomePage()
     {
@@ -86,6 +87,26 @@ public partial class WelcomePage : UserControl
             .ToList();
         DatabaseList.ItemsSource = matches;
         NoMatch.Visibility = GetVisibility(matches.Count == 0);
+    }
+
+    #endregion
+
+    #region Diagram
+
+    private async void Database_Click(object sender, RoutedEventArgs e)
+    {
+        var row = (Button)sender;
+        var database = ((DatabaseItemAdapter)row.DataContext).Database;
+        var window = Window.GetWindow(this);
+
+        // A second click would write the same file at the same time.
+        row.IsHitTestVisible = false;
+        var error = await Diagrams.GenerateAsync(database);
+        row.IsHitTestVisible = true;
+
+        if (error is not null)
+            ShowError("Diagram", $"The diagram for \"{database.Name}\" could not be generated: {error}",
+                DialogService.GetFrontWindow(window));
     }
 
     #endregion

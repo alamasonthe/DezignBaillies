@@ -1,0 +1,22 @@
+{
+  "name": "Draw.io MSAGL",
+  "version": "1.0.0",
+  "author": "Alamasonthe",
+  "description": "Generates draw.io diagrams. MSAGL places the tables and routes the links.",
+  "contributions": [
+    {
+      "id": "drawio-msagl.diagram-generation",
+      "type": "DiagramGeneration",
+      "format": "drawio",
+      "label": "Draw.io (MSAGL)",
+      "description": "Draws tables, columns, keys and links.",
+      "entryPoints": [
+        {
+          "assembly": "DrawIOMsagl.dll",
+          "className": "DrawIOMsagl.DiagramGeneration"
+        }
+      ],
+      "active": true
+    }
+  ]
+}

@@ -15,7 +15,7 @@ namespace DezignBaillies.Views
         private ModulesAdapter _modules;
 
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
-            AnalysisAdapter analysis, ModulesAdapter modules)
+            AnalysisAdapter analysis, DiagramAdapter diagrams, ModulesAdapter modules)
         {
             _modules = modules;
             _settings = settings;
@@ -23,7 +23,9 @@ namespace DezignBaillies.Views
             Welcome.Connections = connections;
             Welcome.Databases = databases;
             Welcome.Analysis = analysis;
+            Welcome.Diagrams = diagrams;
             analysis.StatusChanged += status => StatusText.Text = status;
+            diagrams.StatusChanged += status => StatusText.Text = status;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closed += (_, _) => ThemeService.ThemeChanged -= UpdateThemeButton;
         }

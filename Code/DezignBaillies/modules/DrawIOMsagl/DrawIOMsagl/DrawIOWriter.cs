@@ -1,0 +1,113 @@
+using System.Globalization;
+using System.Xml;
+using System.Xml.Linq;
+using DezignBaillies.Contracts.Databases;
+
+namespace DrawIOMsagl;
+
+/// <summary>Writes the boxes and the links in an uncompressed draw.io file.</summary>
+internal class DrawIOWriter(DrawIOSettings settings)
+{
+    private static string PageId { get; set; } = "1";
+
+    private static string TableStyle { get; set; } =
+        "shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;"
+        + "fontStyle=1;align=center;resizeLast=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=default;";
+
+    private static string RowStyle { get; set; } =
+        "shape=tableRow;horizontal=0;startSize=0;swimlaneHead=0;swimlaneBody=0;fillColor=none;collapsible=0;"
+        + "dropTarget=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;top=0;left=0;right=0;bottom=0;";
+
+    private static string CellStyle { get; set; } =
+        "shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;"
+        + "align=left;spacingLeft=6;";
+
+    internal string Write(IList<TableBox> boxes, IList<TableLink> links)
+    {
+        var root = new XElement("root",
+            new XElement("mxCell", new XAttribute("id", "0")),
+            new XElement("mxCell", new XAttribute("id", PageId), new XAttribute("parent", "0")));
+        var tableIds = boxes.Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
+
+        foreach (var box in boxes)
+            root.Add(CreateTable(box, tableIds[box]));
+        foreach (var (index, link) in links.Index())
+            root.Add(CreateLink(link, $"link{index + 1}", tableIds));
+
+        return new XElement("mxfile",
+            new XElement("diagram", new XAttribute("id", "database"), new XAttribute("name", "Database"),
+                new XElement("mxGraphModel", new XAttribute("page", "0"), new XAttribute("grid", "1"), root))).ToString();
+    }
+
+    private static IEnumerable<XElement> CreateTable(TableBox box, string tableId)
+    {
+        yield return CreateShape(tableId, PageId, box.Title, TableStyle, box.X, box.Y, box.Width, box.Height);
+
+        foreach (var (index, column) in box.Table.Columns.Index())
+        {
+            var rowId = $"{tableId}.{index + 1}";
+            yield return CreateShape(rowId, tableId, "", RowStyle,
+                0, TableBox.TitleHeight + index * TableBox.RowHeight, box.Width, TableBox.RowHeight);
+            yield return CreateShape($"{rowId}.key", rowId, box.GetKeyText(column), CellStyle,
+                0, 0, box.KeyWidth, TableBox.RowHeight);
+            yield return CreateShape($"{rowId}.name", rowId, column.Name, CellStyle,
+                box.KeyWidth, 0, box.NameWidth, TableBox.RowHeight);
+            yield return CreateShape($"{rowId}.type", rowId, column.DataType, CellStyle,
+                box.KeyWidth + box.NameWidth, 0, box.TypeWidth, TableBox.RowHeight);
+        }
+    }
+
+    private static XElement CreateShape(string id, string parentId, string text, string style,
+        double x, double y, double width, double height)
+    {
+        return new XElement("mxCell", new XAttribute("id", id), new XAttribute("value", RemoveInvalidCharacters(text)),
+            new XAttribute("style", style), new XAttribute("vertex", "1"), new XAttribute("parent", parentId),
+            new XElement("mxGeometry", new XAttribute("x", x), new XAttribute("y", y),
+                new XAttribute("width", width), new XAttribute("height", height), new XAttribute("as", "geometry")));
+    }
+
+    private XElement CreateLink(TableLink link, string id, IDictionary<TableBox, string> tableIds)
+    {
+        var geometry = new XElement("mxGeometry", new XAttribute("relative", "1"), new XAttribute("as", "geometry"));
+        if (link.Bends.Count > 0)
+            geometry.Add(new XElement("Array", new XAttribute("as", "points"),
+                link.Bends.Select(point => new XElement("mxPoint", new XAttribute("x", point.X), new XAttribute("y", point.Y)))));
+
+        return new XElement("mxCell", new XAttribute("id", id), new XAttribute("style", GetLinkStyle(link)),
+            new XAttribute("edge", "1"), new XAttribute("parent", PageId),
+            new XAttribute("source", GetEndId(tableIds[link.Source], link.Source, link.SourceColumn)),
+            new XAttribute("target", GetEndId(tableIds[link.Target], link.Target, link.TargetColumn)), geometry);
+    }
+
+    private static string GetEndId(string tableId, TableBox box, IColumn? column)
+    {
+        return column is null ? tableId : $"{tableId}.{box.Table.Columns.IndexOf(column) + 1}";
+    }
+
+    private string GetLinkStyle(TableLink link)
+    {
+        var path = settings.LinkStyle switch
+        {
+            LinkStyleEnum.Straight => "edgeStyle=none;",
+            LinkStyleEnum.Curved => "edgeStyle=orthogonalEdgeStyle;curved=1;curveGeometry=1;",
+            _ => "edgeStyle=orthogonalEdgeStyle;"
+        };
+        var corners = settings.RoundedCorners ? "rounded=1;" : "rounded=0;";
+        var jumps = settings.LineJumps == LineJumpsEnum.None
+            ? ""
+            : $"jumpStyle={settings.LineJumps.ToString().ToLowerInvariant()};jumpSize=10;";
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{path}{corners}{jumps}endArrow=none;exitX={GetSide(link.LeavesFromRight)};exitY={GetHeight(link.Source, link.SourceColumn)};"
+            + $"entryX={GetSide(link.ArrivesOnRight)};entryY={GetHeight(link.Target, link.TargetColumn)};");
+    }
+
+    private static int GetSide(bool isRight) => isRight ? 1 : 0;
+
+    // A link without column starts in the middle of the title of its table.
+    private static double GetHeight(TableBox box, IColumn? column) =>
+        column is null ? TableBox.TitleHeight / 2 / box.Height : 0.5;
+
+    // SQLite accepts any character in a name, but XML does not. An incomplete character becomes "�".
+    private static string RemoveInvalidCharacters(string text) =>
+        string.Concat(text.EnumerateRunes().Where(rune => !rune.IsBmp || XmlConvert.IsXmlChar((char)rune.Value)));
+}

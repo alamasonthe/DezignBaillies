@@ -142,12 +142,33 @@ Section `drawio` :
 
 | Réglage | Valeurs | Par défaut | Rôle |
 |---|---|---|---|
-| `TableSpacing` | Nombre de pixels | `80` | Distance entre les tables. |
+| `TableSpacing` | De `20` à `1000` pixels | `80` | Distance entre les tables. |
 | `LinkStyle` | `Orthogonal`, `Straight`, `Curved` | `Orthogonal` | Tracé des liens. |
 | `RoundedCorners` | `true`, `false` | `true` | Arrondit les angles des liens. |
 | `LineJumps` | `Arc`, `Gap`, `Sharp`, `None` | `Arc` | Passage d’un lien au-dessus d’un autre. |
 
 Les valeurs par défaut se trouvent dans `src/Interface/DezignBaillies/settings.json`. Celles de l’utilisateur les remplacent une par une.
+
+Une valeur absente garde sa valeur par défaut. Une valeur invalide fait échouer la génération, avec un message qui nomme le réglage.
+
+## Module DrawIOMsagl
+
+Ce module produit le format `drawio`. Il place les tables et trace les liens avec [MSAGL](https://github.com/microsoft/automatic-graph-layout), une bibliothèque de Microsoft qui calcule des positions sans rien dessiner. Chaque classe a un rôle :
+
+| Classe | Rôle |
+|---|---|
+| `DiagramGeneration` | Point d’entrée : enchaîne les étapes. |
+| `DrawIOSettings` | Lit et contrôle les réglages. |
+| `TableBox`, `TableLink` | Rectangle d’une table et ligne d’une clé étrangère. |
+| `TablePlacement` | Place les tables. |
+| `LinkRouting` | Fait passer les liens autour des tables. |
+| `DrawIOWriter` | Écrit le fichier. |
+
+- Les tables liées vont de gauche à droite, de la table référencée vers celle qui la référence. Les tables sans lien sont rangées en dessous.
+- Un lien relie les deux colonnes. Une clé étrangère composite a un seul lien, sur sa première paire de colonnes.
+- Avec `Orthogonal`, les liens contournent les tables. Avec `Curved`, l’arrondi peut mordre sur une table. Avec `Straight`, les liens vont tout droit et peuvent traverser des tables.
+- Le nom du schéma apparaît seulement s’il y en a plusieurs.
+- La même structure donne toujours le même fichier.
 
 ## Page de connexion
 

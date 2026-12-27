@@ -1,5 +1,9 @@
 <Solution>
   <Folder Name="/modules/" />
+  <Folder Name="/modules/DrawIOMsagl/">
+    <File Path="modules/DrawIOMsagl/module.json" />
+    <Project Path="modules/DrawIOMsagl/DrawIOMsagl/DrawIOMsagl.csproj" />
+  </Folder>
   <Folder Name="/modules/SQLite/">
     <File Path="modules/SQLite/module.json" />
     <Project Path="modules/SQLite/SQLite/SQLite.csproj" />
@@ -16,6 +20,7 @@
     <Project Path="src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" Id="bffa3aa1-1a37-4906-9f88-6a77c6a48b4c" />
   </Folder>
   <Folder Name="/src/Infrastructure/">
+    <Project Path="src/Infrastructure/DiagramFiles/DiagramFiles.csproj" />
     <Project Path="src/Infrastructure/MiniFileLogger/MiniFileLogger.csproj" />
     <Project Path="src/Infrastructure/ModuleProvider/ModuleProvider.csproj" />
     <Project Path="src/Infrastructure/PersistenceSqlite/PersistenceSqlite.csproj" />
@@ -30,12 +35,14 @@
     <Project Path="test/Architecture/DezignBaillies.ArchitectureTests/DezignBaillies.ArchitectureTests.csproj" />
   </Folder>
   <Folder Name="/test/Unit/">
+    <Project Path="test/Unit/Modules.DrawIOMsagl/Modules.DrawIOMsagl.csproj" />
     <Project Path="test/Unit/Modules.SQLite/Modules.SQLite.csproj" />
     <Project Path="test/Unit/Domain.DezignBaillies.Application/Domain.DezignBaillies.Application.csproj" />
     <Project Path="test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
     <Project Path="test/Unit/Interface.Theming/Interface.Theming.csproj" />
   </Folder>
   <Folder Name="/test/Integration/">
+    <Project Path="test/Integration/Infrastructure.DiagramFiles/Infrastructure.DiagramFiles.csproj" />
     <Project Path="test/Integration/Infrastructure.ModuleProvider/Infrastructure.ModuleProvider.csproj" />
     <Project Path="test/Integration/Infrastructure.PersistenceSqlite/Infrastructure.PersistenceSqlite.csproj" />
     <Project Path="test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />

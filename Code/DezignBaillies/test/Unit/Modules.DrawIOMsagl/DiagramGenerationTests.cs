@@ -1,0 +1,177 @@
+using System.Xml.Linq;
+using DezignBaillies.Application;
+using DezignBaillies.Contracts.Databases;
+using DrawIOMsagl;
+using Xunit;
+
+namespace Unit;
+
+[Trait("Nature", "Unit")]
+public class DiagramGenerationTests
+{
+    private IDatabaseStructure Shop { get; set; } = TestStructure.Create(
+        "Countries: Id, Name",
+        "Customers: Id, Name, CountryId > Countries, FavoriteOrderId > Orders",
+        "Employees: Id, ManagerId > Employees",
+        "Orders: Id, BillingId > Customers, ShippingId > Customers, EmployeeId > Employees",
+        "Lines: Id, OrderId > Orders, ProductId > Products",
+        "Products: Id, Name, CountryId > Countries",
+        "Logs: Id, Text",
+        "Versions: Id");
+
+    [Fact]
+    public async Task EveryTableColumnAndLinkIsWrittenOnce()
+    {
+        var cells = GetCells(await GenerateAsync(Shop));
+
+        Assert.Equal(cells.Count, cells.Select(cell => Get(cell, "id")).Distinct().Count());
+        Assert.Equal(["Countries", "Customers", "Employees", "Orders", "Lines", "Products", "Logs", "Versions"],
+            GetTables(cells).Select(cell => Get(cell, "value")));
+        Assert.Equal(21, cells.Count(cell => Get(cell, "id").EndsWith(".name")));
+        Assert.Equal(9, GetLinks(cells).Count);
+        Assert.Contains(cells, cell => Get(cell, "id") == "table2.3.key" && Get(cell, "value") == "FK");
+        Assert.Contains(GetLinks(cells), link => Get(link, "source") == "table2.3" && Get(link, "target") == "table1.1");
+        Assert.All(GetLinks(cells), link => Assert.Contains("endArrow=none;", Get(link, "style")));
+    }
+
+    [Theory]
+    [InlineData(40)]
+    [InlineData(80)]
+    [InlineData(200)]
+    public async Task TablesKeepTheirDistanceAndLinksGoAroundThem(int spacing)
+    {
+        var cells = GetCells(await GenerateAsync(Shop, $$"""{"TableSpacing":{{spacing}}}"""));
+        var boxes = GetTables(cells).ToDictionary(cell => Get(cell, "id"), GetBox);
+
+        foreach (var first in boxes)
+        {
+            foreach (var second in boxes.Where(box => string.CompareOrdinal(box.Key, first.Key) > 0))
+                Assert.True(GetDistance(first.Value, second.Value) >= spacing - 1, $"{first.Key} is too close to {second.Key}.");
+        }
+
+        foreach (var link in GetLinks(cells))
+        {
+            var points = GetPath(link, boxes);
+            foreach (var (start, end) in points.Zip(points.Skip(1)))
+            {
+                Assert.True(Math.Abs(start.X - end.X) < 1 || Math.Abs(start.Y - end.Y) < 1, "The segment is not horizontal or vertical.");
+                Assert.DoesNotContain(boxes.Values, box => Crosses(start, end, box));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("{}", "edgeStyle=orthogonalEdgeStyle;rounded=1;jumpStyle=arc;")]
+    [InlineData("""{"RoundedCorners":false,"LineJumps":"Gap"}""", "edgeStyle=orthogonalEdgeStyle;rounded=0;jumpStyle=gap;")]
+    [InlineData("""{"LinkStyle":"Straight","LineJumps":"Sharp"}""", "edgeStyle=none;rounded=1;jumpStyle=sharp;")]
+    [InlineData("""{"LinkStyle":"Curved"}""", "edgeStyle=orthogonalEdgeStyle;curved=1;curveGeometry=1;rounded=1;jumpStyle=arc;")]
+    [InlineData("""{"LineJumps":"None"}""", "edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow")]
+    public async Task SettingsChangeTheStyleOfTheLinks(string settings, string expected)
+    {
+        var links = GetLinks(GetCells(await GenerateAsync(Shop, settings)));
+        Assert.All(links, link => Assert.StartsWith(expected, Get(link, "style")));
+    }
+
+    [Fact]
+    public async Task SameStructureGivesTheSameDiagram()
+    {
+        Assert.Equal(await GenerateAsync(Shop), await GenerateAsync(Shop));
+    }
+
+    [Fact]
+    public async Task CompositeKeyHasOneLink()
+    {
+        var structure = TestStructure.Create("Parents: A, B", "Children: Id, A, B");
+        var (parents, children) = (structure.Schemas[0].Tables[0], structure.Schemas[0].Tables[1]);
+        children.ForeignKeys.Add(new EntityFactory().CreateForeignKey("FK", parents,
+            [(children.Columns[1], parents.Columns[0]), (children.Columns[2], parents.Columns[1])]));
+
+        var cells = GetCells(await GenerateAsync(structure));
+
+        var link = Assert.Single(GetLinks(cells));
+        Assert.Equal(("table2.2", "table1.1"), (Get(link, "source"), Get(link, "target")));
+        Assert.Equal(2, cells.Count(cell => Get(cell, "value") == "FK"));
+    }
+
+    [Fact]
+    public async Task SpecialCharactersAreKept()
+    {
+        var name = "<b>\"Été\" & 'co'</b> 😀";
+        var cells = GetCells(await GenerateAsync(TestStructure.Create($"{name}: Id")));
+        Assert.Equal(name, Get(Assert.Single(GetTables(cells)), "value"));
+
+        // XML cannot contain these characters.
+        cells = GetCells(await GenerateAsync(TestStructure.Create("A\u0001B\uD800: Id")));
+        Assert.Equal("AB\uFFFD", Get(Assert.Single(GetTables(cells)), "value"));
+    }
+
+    [Fact]
+    public async Task SchemaNameIsShownOnlyWhenThereAreSeveral()
+    {
+        var factory = new EntityFactory();
+        var structure = factory.CreateDatabaseStructure(
+            [.. new[] { "main", "archive" }.Select(schema => factory.CreateSchema(null, schema,
+                [factory.CreateTable(schema, "Orders", [], null, [])]))]);
+
+        Assert.Equal(["main.Orders", "archive.Orders"],
+            GetTables(GetCells(await GenerateAsync(structure))).Select(cell => Get(cell, "value")));
+    }
+
+    [Fact]
+    public async Task EmptyStructureGivesAnEmptyDiagram()
+    {
+        Assert.Equal(2, GetCells(await GenerateAsync(TestStructure.Create())).Count);
+        Assert.Equal(2, GetCells(await GenerateAsync(new EntityFactory().CreateDatabaseStructure([]))).Count);
+    }
+
+    private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}") =>
+        new DiagramGeneration().GenerateDiagramAsync(structure, settings);
+
+    #region Reading of the diagram
+
+    private static IList<XElement> GetCells(string diagram) => XDocument.Parse(diagram)
+        .Element("mxfile")!.Element("diagram")!.Element("mxGraphModel")!.Element("root")!.Elements("mxCell").ToList();
+
+    private static IList<XElement> GetTables(IList<XElement> cells) =>
+        cells.Where(cell => Get(cell, "style").StartsWith("shape=table;")).ToList();
+
+    private static IList<XElement> GetLinks(IList<XElement> cells) => cells.Where(cell => Get(cell, "edge") == "1").ToList();
+
+    private static string Get(XElement cell, string attribute) => cell.Attribute(attribute)?.Value ?? "";
+
+    private static (double Left, double Top, double Right, double Bottom) GetBox(XElement cell)
+    {
+        var geometry = cell.Element("mxGeometry")!;
+        double Read(string name) => (double)geometry.Attribute(name)!;
+        return (Read("x"), Read("y"), Read("x") + Read("width"), Read("y") + Read("height"));
+    }
+
+    private static double GetDistance((double Left, double Top, double Right, double Bottom) first,
+        (double Left, double Top, double Right, double Bottom) second)
+    {
+        var horizontal = Math.Max(first.Left - second.Right, second.Left - first.Right);
+        var vertical = Math.Max(first.Top - second.Bottom, second.Top - first.Bottom);
+        return Math.Max(horizontal, vertical);
+    }
+
+    private static IList<(double X, double Y)> GetPath(XElement link,
+        IDictionary<string, (double Left, double Top, double Right, double Bottom)> boxes)
+    {
+        (double X, double Y) GetEnd(string attribute, string rightStyle)
+        {
+            var id = Get(link, attribute).Split('.');
+            var box = boxes[id[0]];
+            return (Get(link, "style").Contains(rightStyle) ? box.Right : box.Left, box.Top + 30 + (int.Parse(id[1]) - 0.5) * 26);
+        }
+
+        var bends = link.Descendants("mxPoint").Select(point => ((double)point.Attribute("x")!, (double)point.Attribute("y")!));
+        return [GetEnd("source", "exitX=1"), .. bends, GetEnd("target", "entryX=1")];
+    }
+
+    private static bool Crosses((double X, double Y) start, (double X, double Y) end,
+        (double Left, double Top, double Right, double Bottom) box) =>
+        Math.Max(start.X, end.X) > box.Left + 1 && Math.Min(start.X, end.X) < box.Right - 1
+        && Math.Max(start.Y, end.Y) > box.Top + 1 && Math.Min(start.Y, end.Y) < box.Bottom - 1;
+
+    #endregion
+}

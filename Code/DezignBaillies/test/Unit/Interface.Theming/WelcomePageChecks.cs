@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using DezignBaillies.Adapters;
 using DezignBaillies.Application.Catalog;
@@ -25,6 +26,7 @@ internal static class WelcomePageChecks
         await page.LoadAsync();
         CheckPanels(page, "ListPanel");
         CheckList(page, "Archives", "Sales");
+        await CheckDiagramAsync(page, databases);
 
         var search = Find<TextBox>(page, "SearchBox");
         search.Text = " sal ";
@@ -39,6 +41,28 @@ internal static class WelcomePageChecks
         await page.LoadAsync();
         CheckPanels(page, "ErrorPanel");
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
+    }
+
+    private static async Task CheckDiagramAsync(WelcomePage page, DatabasesAdapterTests.DatabasesStub databases)
+    {
+        databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
+        var diagrams = new DiagramAdapterTests.DiagramsStub();
+        page.Diagrams = new DiagramAdapter(diagrams);
+        await page.LoadAsync();
+        page.Measure(new Size(800, 600));
+        page.Arrange(new Rect(0, 0, 800, 600));
+        page.UpdateLayout();
+
+        var list = Find<ItemsControl>(page, "DatabaseList");
+        var rows = list.Items.Cast<object>()
+            .Select(item => (ContentPresenter)list.ItemContainerGenerator.ContainerFromItem(item))
+            .Select(container => Assert.IsType<Button>(VisualTreeHelper.GetChild(container, 0)))
+            .ToList();
+        Assert.Equal([false, true], rows.Select(row => row.IsEnabled));
+
+        rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Sales", Assert.Single(diagrams.Requested));
+        databases.TableCounts = new Dictionary<int, int>();
     }
 
     internal static void Run(Func<Task> check)
