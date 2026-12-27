@@ -1,6 +1,7 @@
 using DezignBaillies.Adapters;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
+using DezignBaillies.Application.Databases;
 using DezignBaillies.Application.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
@@ -13,6 +14,7 @@ namespace Unit;
 public class ConnectionsAdapterTests
 {
     private FeatureCatalog Catalog { get; set; } = new();
+    private DatabaseNaming Naming { get; set; } = new([]);
 
     [Fact]
     public void OnlyDatabaseAnalysesAreListedByLabel()
@@ -40,20 +42,21 @@ public class ConnectionsAdapterTests
     }
 
     [Fact]
-    public void ConnectReturnsTheSettingsEnteredInThePageOfTheSelectedAnalysis()
+    public void ConnectReturnsTheNameAndSettingsEnteredInThePageOfTheSelectedAnalysis()
     {
         AddAnalysis("other", "Other");
         var selected = AddAnalysis("selected", "Selected");
         var settings = CreateKnownSettings();
 
-        var result = CreateAdapter().Connect(settings, page =>
+        var result = CreateAdapter().Connect(settings, Naming, page =>
         {
             Assert.Same(selected.Page, page);
             Assert.Equal("known", selected.ReceivedSettings);
+            Assert.Same(Naming, selected.ReceivedNaming);
             return true;
         });
 
-        Assert.Same(settings, result);
+        Assert.Equal("Entered name", result);
         Assert.Equal("entered", settings.ConnectionSettingsJson);
         Assert.Equal("selected", settings.ContributionId);
     }
@@ -64,7 +67,7 @@ public class ConnectionsAdapterTests
         AddAnalysis("selected", "Selected");
         var settings = CreateKnownSettings();
 
-        Assert.Null(CreateAdapter().Connect(settings, _ => false));
+        Assert.Null(CreateAdapter().Connect(settings, Naming, _ => false));
 
         Assert.Equal("known", settings.ConnectionSettingsJson);
         Assert.Equal("selected", settings.ContributionId);
@@ -75,19 +78,18 @@ public class ConnectionsAdapterTests
     {
         AddAnalysis("selected", "Selected").Page = null;
 
-        Assert.Throws<InvalidOperationException>(() => CreateAdapter().Connect(CreateKnownSettings(), _ => true));
+        Assert.Throws<InvalidOperationException>(() => CreateAdapter().Connect(CreateKnownSettings(), Naming, _ => true));
     }
 
     [Fact]
-    public void NewConnectionUsesTheSelectedAnalysisAndItsProposedName()
+    public void NewConnectionUsesTheSelectedAnalysis()
     {
         AddAnalysis("selected", "Selected");
 
-        var adapter = CreateAdapter();
-        var settings = adapter.CreateConnectionSettings("selected");
+        var settings = CreateAdapter().CreateConnectionSettings("selected");
 
         Assert.Equal("selected", settings.ContributionId);
-        Assert.Equal("Name of {}", adapter.ProposeName(settings));
+        Assert.Equal("{}", settings.ConnectionSettingsJson);
     }
 
     private static IConnectionSettings CreateKnownSettings() =>
@@ -109,22 +111,23 @@ public class ConnectionsAdapterTests
 
     private class PageStub : IConnectionPage
     {
+        public string GetDatabaseName() => "Entered name";
         public string GetConnectionSettingsJson() => "entered";
     }
 
     private class AnalysisStub : IDatabaseAnalysis
     {
         public string? ReceivedSettings { get; set; }
+        public IDatabaseNaming? ReceivedNaming { get; set; }
         public IConnectionPage? Page { get; set; } = new PageStub();
 
         public string CreateConnectionSettings() => "{}";
-        public IConnectionPage? GetConnectionPage(string connectionSettingsJson)
+        public IConnectionPage? GetConnectionPage(string connectionSettingsJson, IDatabaseNaming naming)
         {
+            ReceivedNaming = naming;
             ReceivedSettings = connectionSettingsJson;
             return Page;
         }
-
-        public string ProposeName(string connectionSettingsJson) => $"Name of {connectionSettingsJson}";
 
         public object? GetSettingsPage(string settingsJson) => null;
 

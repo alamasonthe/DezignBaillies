@@ -16,12 +16,9 @@ namespace SQLite
         }
 
         // The pages belong to the entry point of each interface technology.
-        public IConnectionPage? GetConnectionPage(string connectionSettingsJson) => null;
+        public IConnectionPage? GetConnectionPage(string connectionSettingsJson, IDatabaseNaming naming) => null;
 
         public object? GetSettingsPage(string settingsJson) => null;
-
-        public string ProposeName(string connectionSettingsJson) =>
-            Path.GetFileNameWithoutExtension(connectionSettingsJson.ToConnectionSettings().DatabaseFilePath);
 
         public async Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson)
         {

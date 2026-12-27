@@ -74,7 +74,7 @@ public partial class ModalDialog : Window
     // WPF disables the native window while a child dialog or file picker is active.
     private bool CanDismissFromOutside()
     {
-        return DismissOnOutsideClick && IsEnabled && IsVisible && IsWindowEnabled(new WindowInteropHelper(this).Handle);
+        return DismissOnOutsideClick && IsVisible && IsWindowEnabled(new WindowInteropHelper(this).Handle);
     }
 
     [DllImport("user32.dll")]

@@ -47,7 +47,14 @@ public class DatabaseServiceTests
     public async Task NameSavedInTheMeantimeIsRefused()
     {
         Repository.IsDuplicate = true;
-        Assert.Contains("already used", await CreateService().AddAsync("Sales", Settings));
+        Assert.Contains("another instance", await CreateService().AddAsync("Sales", Settings));
+    }
+
+    [Fact]
+    public async Task NamingUsesTheSavedNames()
+    {
+        await CreateService().AddAsync("Sales", Settings);
+        Assert.Equal("sales-2", (await CreateService().GetNamingAsync()).Propose("sales"));
     }
 
     private DatabaseService CreateService() => new(Repository, new EntityFactory());

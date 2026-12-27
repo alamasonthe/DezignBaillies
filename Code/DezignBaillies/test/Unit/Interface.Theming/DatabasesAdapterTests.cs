@@ -46,6 +46,7 @@ public class DatabasesAdapterTests
 
         public Task<string?> PrepareAsync() => Task.FromResult(StorageError);
         public Task<IList<IDatabase>> GetAllAsync() => Task.FromResult(Databases);
+        public Task<IDatabaseNaming> GetNamingAsync() => throw new NotSupportedException();
         public Task<string?> AddAsync(string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
     }
 }

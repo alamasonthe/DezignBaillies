@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
+using DezignBaillies.Contracts.Databases;
 using SQLite;
 using SQLiteWPF;
 using Xunit;
@@ -87,10 +88,66 @@ public class ConnectionPageTests
         });
     }
 
-    private async Task<Connection> CreatePageAsync()
+    [Fact]
+    public async Task ProposedNameFollowsTheFileUntilTheUserChangesIt()
     {
-        var settings = new ConnectionSettings { DatabaseFilePath = "known.db" };
-        var page = new Connection(settings, json =>
+        await RunOnUiThreadAsync(async () =>
+        {
+            var page = await CreatePageAsync();
+            Assert.Equal("known", page.GetDatabaseName());
+
+            GetPath(page).Text = @"C:\Data\used.db";
+            Assert.Equal("used-2", page.GetDatabaseName());
+
+            GetName(page).Text = " My name ";
+            GetPath(page).Text = "other.db";
+            Assert.Equal("My name", page.GetDatabaseName());
+
+            GetName(page).Text = "";
+            Assert.Equal("Enter a name.", GetNameError(page));
+            GetPath(page).Text = "last.db";
+            Assert.Equal("last", page.GetDatabaseName());
+            Assert.Empty(GetNameError(page));
+        });
+    }
+
+    [Fact]
+    public async Task ConnectRequiresASuccessfulTestAndAFreeName()
+    {
+        await RunOnUiThreadAsync(async () =>
+        {
+            var page = await CreatePageAsync();
+            GetName(page).Text = "used";
+            Assert.Equal("The name is used.", GetNameError(page));
+            Click(page);
+            await FinishTestAsync(true, null);
+            Assert.False(GetConnectButton(page).IsEnabled);
+
+            GetName(page).Text = "free";
+            Assert.True(GetConnectButton(page).IsEnabled);
+            Assert.Equal("Connection successful.", GetResult(page));
+
+            GetName(page).Text = "";
+            Assert.False(GetConnectButton(page).IsEnabled);
+        });
+    }
+
+    [Fact]
+    public async Task EmptyPageShowsNoError()
+    {
+        await RunOnUiThreadAsync(async () =>
+        {
+            var page = await CreatePageAsync("");
+            Assert.Empty(page.GetDatabaseName());
+            Assert.Empty(GetNameError(page));
+            Assert.False(GetConnectButton(page).IsEnabled);
+        });
+    }
+
+    private async Task<Connection> CreatePageAsync(string path = "known.db")
+    {
+        var settings = new ConnectionSettings { DatabaseFilePath = path };
+        var page = new Connection(settings, new NamingStub(), json =>
         {
             TestedSettings = json;
             return Test.Task;
@@ -105,6 +162,20 @@ public class ConnectionPageTests
         await WaitForUiAsync();
     }
 
+    private class NamingStub : IDatabaseNaming
+    {
+        public string Propose(string baseName) => baseName == "used" ? "used-2" : baseName;
+
+        public string? GetError(string name) => name switch
+        {
+            "" => "Enter a name.",
+            "used" => "The name is used.",
+            _ => null
+        };
+    }
+
+    private static TextBox GetName(Connection page) => (TextBox)page.FindName("DatabaseName");
+    private static string GetNameError(Connection page) => ((TextBlock)page.FindName("NameError")).Text;
     private static TextBox GetPath(Connection page) => (TextBox)page.FindName("FilePath");
     private static Button GetTestButton(Connection page) => (Button)page.FindName("TestButton");
     private static Button GetConnectButton(Connection page) => (Button)page.Resources["ConnectButton"];

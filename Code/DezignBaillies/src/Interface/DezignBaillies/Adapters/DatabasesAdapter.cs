@@ -25,6 +25,8 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
             .ToList();
     }
 
+    public Task<IDatabaseNaming> GetNamingAsync() => databases.GetNamingAsync();
+
     public Task<string?> AddAsync(string name, IConnectionSettings settings) => databases.AddAsync(name, settings);
 
     private string GetSource(IConnectionSettings? settings)

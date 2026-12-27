@@ -25,20 +25,18 @@ public class ConnectionsAdapter(IFeatureCatalog catalog, IDatabaseAnalysisServic
         return databaseAnalysis.CreateConnectionSettings(contributionId);
     }
 
-    public string ProposeName(IConnectionSettings settings) => databaseAnalysis.ProposeName(settings);
-
-    /// <summary>Lets the user complete the settings in the page of the module.</summary>
+    /// <summary>Lets the user name the database and complete the settings in the page of the module.</summary>
     /// <param name="showPage">Shows the page and returns true when the user connects, false when the user cancels.</param>
-    /// <returns>The working settings, or null when the user cancels.</returns>
-    public IConnectionSettings? Connect(IConnectionSettings settings, Func<IConnectionPage, bool> showPage)
+    /// <returns>The name of the database, or null when the user cancels.</returns>
+    public string? Connect(IConnectionSettings settings, IDatabaseNaming naming, Func<IConnectionPage, bool> showPage)
     {
-        var page = databaseAnalysis.GetConnectionPage(settings)
+        var page = databaseAnalysis.GetConnectionPage(settings, naming)
             ?? throw new InvalidOperationException("The module does not provide a connection page.");
 
         if (!showPage(page))
             return null;
 
         settings.ConnectionSettingsJson = page.GetConnectionSettingsJson();
-        return settings;
+        return page.GetDatabaseName();
     }
 }

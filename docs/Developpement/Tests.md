@@ -77,6 +77,7 @@ Integration
 Unit
 ├── Domain.DezignBaillies.Application
 │   ├── CatalogServiceTests
+│   ├── DatabaseNamingTests
 │   ├── DatabaseServiceTests
 │   └── ModuleFeatureServicesTests
 ├── Infrastructure.SettingsJson

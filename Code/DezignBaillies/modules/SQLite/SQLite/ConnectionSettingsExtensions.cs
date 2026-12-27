@@ -9,6 +9,12 @@ public static class ConnectionSettingsExtensions
         return JsonSerializer.Serialize(settings);
     }
 
+    /// <summary>Returns the name from which the name of the database is proposed.</summary>
+    public static string GetBaseName(this ConnectionSettings settings)
+    {
+        return Path.GetFileNameWithoutExtension(settings.DatabaseFilePath);
+    }
+
     public static ConnectionSettings ToConnectionSettings(this string json)
     {
         return JsonSerializer.Deserialize<ConnectionSettings>(json)

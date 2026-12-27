@@ -63,6 +63,7 @@ internal class TestLogger : ILogger
 
 internal class TestConnectionPage : IConnectionPage
 {
+    public string GetDatabaseName() => "Entered name";
     public string GetConnectionSettingsJson() => "entered";
 }
 
@@ -71,6 +72,7 @@ internal class TestDatabaseAnalysis : IDatabaseAnalysis
     public IConnectionPage Page { get; set; } = new TestConnectionPage();
     public IDatabaseStructure? Structure { get; set; }
     public string? ReceivedSettings { get; set; }
+    public IDatabaseNaming? ReceivedNaming { get; set; }
 
     public string CreateConnectionSettings() => "{}";
 
@@ -80,8 +82,12 @@ internal class TestDatabaseAnalysis : IDatabaseAnalysis
         return Task.FromResult<(bool, string?)>((true, null));
     }
 
-    public IConnectionPage? GetConnectionPage(string connectionSettingsJson) => Page;
-    public string ProposeName(string connectionSettingsJson) => "Proposed name";
+    public IConnectionPage? GetConnectionPage(string connectionSettingsJson, IDatabaseNaming naming)
+    {
+        ReceivedNaming = naming;
+        return Page;
+    }
+
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) => Task.FromResult(Structure!);
     public object? GetSettingsPage(string settingsJson) => null;
 }

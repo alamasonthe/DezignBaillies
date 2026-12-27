@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Bootstrap;
+using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
@@ -69,13 +70,13 @@ public class ModuleLoadingTests
         settings.ConnectionSettingsJson = """{"DatabaseFilePath":"existing.db"}""";
         await RunOnUiThreadAsync(() =>
         {
-            var first = Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings));
+            var first = Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings, new DatabaseNaming([])));
             Assert.Same(context, AssemblyLoadContext.GetLoadContext(first.GetType().Assembly));
             var path = Assert.IsType<TextBox>(first.FindName("FilePath"));
             // WPF applies bindings through the dispatcher queue.
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
             Assert.Equal("existing.db", path.Text);
-            Assert.NotSame(first, service.GetConnectionPage(settings));
+            Assert.NotSame(first, service.GetConnectionPage(settings, new DatabaseNaming([])));
         });
     }
 
@@ -95,7 +96,7 @@ public class ModuleLoadingTests
         var service = provider.GetRequiredService<IDatabaseAnalysisService>();
         var settings = service.CreateConnectionSettings(SQLiteId);
         await RunOnUiThreadAsync(() =>
-            Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings)));
+            Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings, new DatabaseNaming([]))));
     }
 
     private static Task RunOnUiThreadAsync(Action action)

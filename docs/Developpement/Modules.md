@@ -136,12 +136,21 @@ Le bouton **New connection** de la page d’accueil liste les contributions `Dat
 
 La page appartient entièrement au module :
 
-- Elle contient la saisie des paramètres et le bouton de test.
+- Elle contient la saisie des paramètres, le nom de la base et le bouton de test.
 - Sa ressource `DialogActions` fournit les boutons du bas de la fenêtre.
-- **Connect** reste désactivé tant que les valeurs saisies n’ont pas été testées avec succès.
-- Elle implémente `IConnectionPage`, dont `GetConnectionSettingsJson` renvoie les paramètres saisis.
+- **Connect** reste désactivé tant que les valeurs saisies n’ont pas été testées avec succès, ou que le nom est vide ou déjà utilisé. Changer le nom n’annule pas un test réussi.
+- Elle implémente `IConnectionPage`, dont `GetConnectionSettingsJson` renvoie les paramètres saisis et `GetDatabaseName` le nom choisi.
 - Elle ne définit pas le format des paramètres et ne les convertit pas elle-même en JSON. Ce format appartient au projet d’analyse du module (`SQLite`), jamais à son projet d’interface (`SQLiteWPF`).
 
 À l’ouverture, la page reçoit les paramètres de la connexion, vides pour une nouvelle connexion. À la sortie par **Connect**, l’application copie ces paramètres dans ses `IConnectionSettings`. **Cancel**, la croix et un clic en dehors de la fenêtre n’y changent rien.
 
-Une fois la connexion validée, l’application demande un nom pour la base. Ce nom est prérempli par `ProposeName`, car seul le module sait lire ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. Le nom doit être unique. La base et sa connexion sont ensuite enregistrées dans la [base de données de l’application](Persistance.md).
+### Nom de la base
+
+La page reçoit aussi `IDatabaseNaming`, qui contient les règles communes à tous les modules :
+
+- `Propose` renvoie le premier nom libre : `MaDb`, puis `MaDb-2`, `MaDb-3` et ainsi de suite.
+- `GetError` indique pourquoi un nom est refusé, ou renvoie `null` s’il est utilisable.
+
+Le module choisit seulement le nom de départ, car lui seul comprend ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. La proposition suit le fichier choisi tant que l’utilisateur n’a pas saisi son propre nom.
+
+Après **Connect**, l’application vérifie encore le nom, puis enregistre la base et sa connexion dans la [base de données de l’application](Persistance.md).

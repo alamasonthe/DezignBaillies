@@ -33,15 +33,10 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
         return await analysis.TryConnectionAsync(settings.ConnectionSettingsJson);
     }
 
-    public IConnectionPage? GetConnectionPage(IConnectionSettings settings)
+    public IConnectionPage? GetConnectionPage(IConnectionSettings settings, IDatabaseNaming naming)
     {
         return FindAnalysis(settings.ContributionId)
-            ?.GetConnectionPage(settings.ConnectionSettingsJson);
-    }
-
-    public string ProposeName(IConnectionSettings settings)
-    {
-        return GetAnalysis(settings.ContributionId).ProposeName(settings.ConnectionSettingsJson);
+            ?.GetConnectionPage(settings.ConnectionSettingsJson, naming);
     }
 
     public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)

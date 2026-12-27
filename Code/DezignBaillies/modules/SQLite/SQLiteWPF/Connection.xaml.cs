@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
 using Microsoft.Win32;
 using SQLite;
 
@@ -9,19 +10,25 @@ namespace SQLiteWPF;
 public partial class Connection : UserControl, IConnectionPage
 {
     private ConnectionSettings _settings;
+    private IDatabaseNaming _naming;
     private Func<string, Task<(bool Success, string? ErrorMessage)>> _testConnection;
+    private string _proposedName = "";
+    private bool _isTested;
 
     private Button ConnectButton { get; set; }
 
-    public Connection(ConnectionSettings settings,
+    public Connection(ConnectionSettings settings, IDatabaseNaming naming,
         Func<string, Task<(bool Success, string? ErrorMessage)>> testConnection)
     {
         _settings = settings;
+        _naming = naming;
         _testConnection = testConnection;
         InitializeComponent();
         ConnectButton = (Button)Resources["ConnectButton"];
         DataContext = settings;
     }
+
+    public string GetDatabaseName() => DatabaseName.Text.Trim();
 
     public string GetConnectionSettingsJson() => _settings.ToJson();
 
@@ -39,14 +46,42 @@ public partial class Connection : UserControl, IConnectionPage
     private void FilePath_TextChanged(object sender, TextChangedEventArgs e)
     {
         // A test result is only valid for the path that was tested.
-        ConnectButton.IsEnabled = false;
+        _isTested = false;
         TestResult.Text = "";
+        ProposeName();
+        UpdateConnectButton();
+    }
+
+    private void DatabaseName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateConnectButton();
+    }
+
+    private void ProposeName()
+    {
+        // A name entered by the user is never replaced.
+        if (DatabaseName.Text.Length > 0 && DatabaseName.Text != _proposedName)
+            return;
+
+        _proposedName = _naming.Propose(_settings.GetBaseName());
+        DatabaseName.Text = _proposedName;
+    }
+
+    private void UpdateConnectButton()
+    {
+        var nameError = _naming.GetError(DatabaseName.Text);
+        ConnectButton.IsEnabled = _isTested && nameError is null;
+
+        // An empty page is not an error yet.
+        var isEmpty = FilePath.Text.Length == 0 && DatabaseName.Text.Length == 0;
+        NameError.Text = isEmpty ? "" : nameError ?? "";
     }
 
     private async void Test(object sender, RoutedEventArgs e)
     {
         var testedPath = FilePath.Text;
-        ConnectButton.IsEnabled = false;
+        _isTested = false;
+        UpdateConnectButton();
         TestButton.IsEnabled = false;
         ShowResult("Testing the connection...", "App.TextMuted");
 
@@ -56,7 +91,8 @@ public partial class Connection : UserControl, IConnectionPage
         if (FilePath.Text != testedPath)
             return;
 
-        ConnectButton.IsEnabled = success;
+        _isTested = success;
+        UpdateConnectButton();
         if (success)
             ShowResult("Connection successful.", "App.StatusSuccess");
         else

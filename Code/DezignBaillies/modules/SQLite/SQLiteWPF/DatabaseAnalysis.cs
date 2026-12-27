@@ -20,15 +20,13 @@ public class DatabaseAnalysis : IDatabaseAnalysis
     public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
         _analysis.TryConnectionAsync(connectionSettingsJson);
 
-    public string ProposeName(string connectionSettingsJson) => _analysis.ProposeName(connectionSettingsJson);
-
     public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) =>
         _analysis.ExtractStructureAsync(connectionSettingsJson);
 
-    public IConnectionPage? GetConnectionPage(string connectionSettingsJson)
+    public IConnectionPage? GetConnectionPage(string connectionSettingsJson, IDatabaseNaming naming)
     {
         // SQLite opens files synchronously, so a slow drive would freeze the page.
-        return new Connection(connectionSettingsJson.ToConnectionSettings(),
+        return new Connection(connectionSettingsJson.ToConnectionSettings(), naming,
             json => Task.Run(() => TryConnectionAsync(json)));
     }
 

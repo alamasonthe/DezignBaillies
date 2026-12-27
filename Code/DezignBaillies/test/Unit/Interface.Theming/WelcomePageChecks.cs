@@ -3,16 +3,15 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using DezignBaillies.Adapters;
 using DezignBaillies.Application.Catalog;
-using DezignBaillies.Views.DialogHost.Pages.DatabaseName;
 using DezignBaillies.Views.PageHost;
 using Xunit;
 
 namespace Unit;
 
 // WPF allows one application per process, so ThemingTests runs these checks in its own thread.
-internal static class DatabasePagesChecks
+internal static class WelcomePageChecks
 {
-    internal static async Task CheckWelcomePageAsync()
+    internal static async Task CheckAsync()
     {
         var databases = new DatabasesAdapterTests.DatabasesStub();
         var page = new WelcomePage { Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog()) };
@@ -40,36 +39,6 @@ internal static class DatabasePagesChecks
         await page.LoadAsync();
         CheckPanels(page, "ErrorPanel");
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
-    }
-
-    internal static async Task CheckNamePageAsync()
-    {
-        var names = new List<string>();
-        var page = new DatabaseNamePage("Sales", name =>
-        {
-            names.Add(name);
-            return name switch
-            {
-                "Sales" => Task.FromResult<string?>("Already used."),
-                "Broken" => throw new InvalidOperationException("Disk full."),
-                _ => Task.FromResult<string?>(null)
-            };
-        });
-        var name = Find<TextBox>(page, "NameBox");
-        var error = Find<TextBlock>(page, "ErrorText");
-        Assert.Equal("Sales", name.Text);
-
-        Assert.False(await page.SaveAsync());
-        Assert.Equal("Already used.", error.Text);
-
-        name.Text = "Broken";
-        Assert.Empty(error.Text);
-        Assert.False(await page.SaveAsync());
-        Assert.Equal("The database could not be saved: Disk full.", error.Text);
-
-        name.Text = "Archives";
-        Assert.True(await page.SaveAsync());
-        Assert.Equal(["Sales", "Broken", "Archives"], names);
     }
 
     internal static void Run(Func<Task> check)

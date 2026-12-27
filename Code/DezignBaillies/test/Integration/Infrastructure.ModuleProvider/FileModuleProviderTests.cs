@@ -142,7 +142,7 @@ public class FileModuleProviderTests
 
         Assert.True((await analysis.TryConnectionAsync(settings)).Success);
         Assert.Equal("main", Assert.Single((await analysis.ExtractStructureAsync(settings)).Schemas).Name);
-        Assert.Null(analysis.GetConnectionPage(settings));
+        Assert.Null(analysis.GetConnectionPage(settings, null!));
     }
 
     [Fact]

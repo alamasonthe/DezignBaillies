@@ -54,7 +54,7 @@ Changer d’emplacement ouvre ou crée la base au nouvel endroit. L’ancien fic
 
 Seul le module connaît le format de `ConnectionSettingsJson`. Les migrations n’y touchent pas : un module qui change son format doit continuer à lire l’ancien.
 
-SQLite ignore la casse des lettres sans accent seulement. `DatabaseService` compare donc aussi les noms, accents compris, avant l’enregistrement.
+SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compare donc aussi les noms, accents compris, pour la proposition et avant l’enregistrement.
 
 `DatabaseDto` représente une ligne de la table. `DatabaseAdapter` la convertit en `IDatabase` avec `IEntityFactory`. Le domaine ne dépend donc pas d’Entity Framework.
 

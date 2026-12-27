@@ -7,7 +7,6 @@ public interface IDatabaseAnalysisService
 {
     IConnectionSettings CreateConnectionSettings(string contributionId);
     Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(IConnectionSettings settings);
-    IConnectionPage? GetConnectionPage(IConnectionSettings settings);
-    string ProposeName(IConnectionSettings settings);
+    IConnectionPage? GetConnectionPage(IConnectionSettings settings, IDatabaseNaming naming);
     Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings);
 }

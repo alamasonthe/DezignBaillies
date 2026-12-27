@@ -26,8 +26,9 @@ public class ModuleFeatureServicesTests
         Assert.Equal("{}", settings.ConnectionSettingsJson);
         Assert.True((await service.TryConnectionAsync(settings)).Success);
         Assert.Equal("{}", selected.ReceivedSettings);
-        Assert.Same(selected.Page, service.GetConnectionPage(settings));
-        Assert.Equal("Proposed name", service.ProposeName(settings));
+        var naming = new DatabaseNaming([]);
+        Assert.Same(selected.Page, service.GetConnectionPage(settings, naming));
+        Assert.Same(naming, selected.ReceivedNaming);
         Assert.Same(selected.Structure, await service.ExtractStructureAsync(settings));
     }
 
@@ -38,8 +39,7 @@ public class ModuleFeatureServicesTests
         var settings = new ConnectionSettings { ContributionId = "missing", ConnectionSettingsJson = "{}" };
 
         Assert.Throws<InvalidOperationException>(() => service.CreateConnectionSettings("missing"));
-        Assert.Throws<InvalidOperationException>(() => service.ProposeName(settings));
-        Assert.Null(service.GetConnectionPage(settings));
+        Assert.Null(service.GetConnectionPage(settings, new DatabaseNaming([])));
         var result = await service.TryConnectionAsync(settings);
         Assert.False(result.Success);
         Assert.Contains("missing", result.ErrorMessage);

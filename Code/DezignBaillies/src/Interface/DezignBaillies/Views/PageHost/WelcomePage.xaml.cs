@@ -3,9 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Views.DialogHost;
-using DezignBaillies.Views.DialogHost.Pages.DatabaseName;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -96,41 +94,42 @@ public partial class WelcomePage : UserControl
         try
         {
             var settings = Connections.CreateConnectionSettings(item.ContributionId);
-            var connected = Connections.Connect(settings, page => ShowConnectionPage(item, page, owner));
-            if (connected is not null && ShowNamePage(connected, owner))
+            var naming = await Databases.GetNamingAsync();
+            var name = Connections.Connect(settings, naming, page => ShowConnectionPage(item, page, owner));
+            if (name is null)
+                return;
+
+            var refusal = await Databases.AddAsync(name, settings);
+            if (refusal is not null)
             {
-                SearchBox.Clear();
-                await LoadAsync();
+                ShowError(item, refusal, owner);
+                return;
             }
+
+            SearchBox.Clear();
+            await LoadAsync();
         }
         catch (Exception error)
         {
             // The page comes from a module, so any exception is possible.
-            DialogService.ShowMessage(owner, "New connection",
-                $"The connection '{item.Label}' could not be created: {error.Message}",
-                "ic_fluent_error_circle_24_regular", "App.Danger");
+            ShowError(item, error.Message, owner);
         }
     }
 
-    private static bool ShowConnectionPage(DatabaseAnalysisItemAdapter item, IConnectionPage page, Window owner)
+    private static void ShowError(DatabaseAnalysisItemAdapter item, string reason, Window owner)
     {
-        return ShowDialog($"New connection - {item.Label}", (FrameworkElement)page, 560, owner);
-    }
-
-    private bool ShowNamePage(IConnectionSettings settings, Window owner)
-    {
-        var page = new DatabaseNamePage(Connections.ProposeName(settings),
-            name => Databases.AddAsync(name, settings));
-        return ShowDialog("Database name", page, 440, owner);
+        DialogService.ShowMessage(owner, "New connection",
+            $"The connection '{item.Label}' could not be created: {reason}",
+            "ic_fluent_error_circle_24_regular", "App.Danger");
     }
 
     // Cancel, Close and a click outside the dialog all return false.
-    private static bool ShowDialog(string title, FrameworkElement page, double width, Window owner)
+    private static bool ShowConnectionPage(DatabaseAnalysisItemAdapter item, IConnectionPage page, Window owner)
     {
-        var dialog = new ModalDialog(title, page, "ic_fluent_database_24_regular")
+        var dialog = new ModalDialog($"New connection - {item.Label}", (FrameworkElement)page, "ic_fluent_database_24_regular")
         {
             Owner = owner,
-            Width = width,
+            Width = 560,
             SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize
         };

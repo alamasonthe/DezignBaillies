@@ -17,25 +17,23 @@ public class DatabaseService : IDatabaseService
 
     public Task<IList<IDatabase>> GetAllAsync() => _repository.GetAllAsync();
 
-    public async Task<string?> AddAsync(string name, IConnectionSettings connectionSettings)
-    {
-        name = name.Trim();
-        if (name.Length == 0)
-            return "Enter a name.";
-
-        var database = _factory.CreateDatabase(null, name, null, connectionSettings,
-            _factory.CreateDatabaseStructure([]));
-
-        // The repository also refuses a name saved in the meantime by another instance of the application.
-        if (await IsNameUsedAsync(name) || !await _repository.AddAsync(database))
-            return $"The name '{name}' is already used.";
-
-        return null;
-    }
-
-    private async Task<bool> IsNameUsedAsync(string name)
+    public async Task<IDatabaseNaming> GetNamingAsync()
     {
         var databases = await _repository.GetAllAsync();
-        return databases.Any(database => string.Equals(database.Name, name, StringComparison.OrdinalIgnoreCase));
+        return new DatabaseNaming(databases.Select(database => database.Name).ToList());
+    }
+
+    public async Task<string?> AddAsync(string name, IConnectionSettings connectionSettings)
+    {
+        var error = (await GetNamingAsync()).GetError(name);
+        if (error is not null)
+            return error;
+
+        var database = _factory.CreateDatabase(null, name.Trim(), null, connectionSettings,
+            _factory.CreateDatabaseStructure([]));
+
+        return await _repository.AddAsync(database)
+            ? null
+            : $"The name '{database.Name}' has just been used by another instance of the application.";
     }
 }

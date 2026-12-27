@@ -66,8 +66,7 @@ public class ThemingTests
                         provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IFeatureCatalog>());
                     var main = new MainWindow(settings, connections, databases, modules);
                     CheckEmptyConnectionMenu(connections);
-                    DatabasePagesChecks.Run(DatabasePagesChecks.CheckWelcomePageAsync);
-                    DatabasePagesChecks.Run(DatabasePagesChecks.CheckNamePageAsync);
+                    WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
                     var modulesPage = new ModulesPage(modules);
                     var modulesDialog = new ModalDialog("Modules", modulesPage, "ic_fluent_puzzle_piece_24_regular");
                     var grid = Assert.IsType<System.Windows.Controls.DataGrid>(modulesPage.FindName("ModuleList"));
