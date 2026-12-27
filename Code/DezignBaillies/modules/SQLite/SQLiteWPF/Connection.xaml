@@ -4,18 +4,21 @@
         Background="{DynamicResource App.Background}" Foreground="{DynamicResource App.Text}"
         FocusManager.FocusedElement="{Binding ElementName=FilePath}">
     <UserControl.Resources>
+        <Button x:Key="ConnectButton" Style="{DynamicResource App.FluentButton}" Width="88" IsDefault="True"
+                IsEnabled="False" AutomationProperties.Name="Connect" Click="Connect">
+            <Border Background="{DynamicResource App.Selection}" Width="88" Height="30" CornerRadius="5">
+                <TextBlock Text="Connect" Style="{DynamicResource App.StandardSubtitleTextBlock}"
+                           HorizontalAlignment="Center"
+                           FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
+            </Border>
+        </Button>
         <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Style="{DynamicResource App.FluentButton}" Width="88" IsCancel="True" Margin="0,0,8,0">
+            <Button Style="{DynamicResource App.FluentButton}" Width="88" IsCancel="True" Margin="0,0,8,0"
+                    AutomationProperties.Name="Cancel">
                 <TextBlock Text="Cancel" Style="{DynamicResource App.StandardSubtitleTextBlock}"
                            FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
             </Button>
-            <Button Style="{DynamicResource App.FluentButton}" Width="88" IsDefault="True" Click="Connect">
-                <Border Background="{DynamicResource App.Selection}" Width="88" Height="30" CornerRadius="5">
-                    <TextBlock Text="Connect" Style="{DynamicResource App.StandardSubtitleTextBlock}"
-                               HorizontalAlignment="Center"
-                               FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
-                </Border>
-            </Button>
+            <StaticResource ResourceKey="ConnectButton" />
         </StackPanel>
     </UserControl.Resources>
     <StackPanel Margin="24">
@@ -28,10 +31,21 @@
                 <TextBox x:Name="FilePath" Style="{DynamicResource App.StandardTextBox}"
                          Text="{Binding DatabaseFilePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="Database file" MinHeight="30" Padding="6,4"
-                         VerticalContentAlignment="Center" />
+                         VerticalContentAlignment="Center" TextChanged="FilePath_TextChanged" />
             </Border>
         </DockPanel>
         <TextBlock Style="{DynamicResource App.MutedTextBlock}" Margin="0,8,0,0"
                    Text="The database will open in read-only mode." />
+        <DockPanel Margin="0,16,0,0">
+            <Button x:Name="TestButton" Style="{DynamicResource App.FluentButton}" Width="136" Click="Test"
+                    AutomationProperties.Name="Test connection" VerticalAlignment="Top">
+                <Border Background="{DynamicResource App.Selection}" Width="136" Height="30" CornerRadius="5">
+                    <TextBlock Text="Test connection" Style="{DynamicResource App.StandardSubtitleTextBlock}"
+                               HorizontalAlignment="Center"
+                               FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
+                </Border>
+            </Button>
+            <TextBlock x:Name="TestResult" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </DockPanel>
     </StackPanel>
 </UserControl>

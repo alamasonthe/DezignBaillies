@@ -74,10 +74,12 @@ Unit
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
 ├── Interface.Theming
+│   ├── ConnectionsAdapterTests
 │   ├── ModulesAdapterTests
 │   ├── SettingsAdapterTests
 │   └── ThemingTests
 └── Modules.SQLite
+    ├── ConnectionPageTests
     └── DatabaseAnalysisConnectionTests
 ```
 

@@ -18,6 +18,7 @@ namespace DezignBaillies
             services.Initialize();
             services.AddSingleton<SettingsAdapter>();
             services.AddSingleton<ModulesAdapter>();
+            services.AddSingleton<ConnectionsAdapter>();
             services.AddSingleton<MainWindow>();
 
             ServiceProvider serviceProvider = services.BuildServiceProvider();

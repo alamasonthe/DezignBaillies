@@ -67,7 +67,7 @@ flowchart TB
 ```
 
 - Les fichiers `module.json` sont cherchés dans le dossier `Modules` de l’application et dans ses sous-dossiers, puis lus par ordre de chemin.
-- Chaque module possède son propre contexte de chargement. Seul `DezignBaillies.Contracts` est partagé avec l’application.
+- Chaque module possède son propre contexte de chargement. Seul `DezignBaillies.Contracts` est partagé avec l’application. Les modules restent chargés jusqu’à la fermeture de l’application.
 - Chaque contribution est créée une fois au démarrage, puis partagée. Son constructeur peut demander les services enregistrés par Bootstrap, par exemple `IEntityFactory`.
 
 ## Règles de rejet
@@ -93,3 +93,15 @@ Les autres modules continuent de se charger. Chaque rejet est écrit dans le jou
 `IFeatureCatalog` contient uniquement des contributions fonctionnelles, rangées par type dans `DatabaseAnalyses`, `DiagramGenerators` et `DiagramViewers`. La clé est toujours l’identifiant de la contribution.
 
 L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDatabaseAnalysisService`, `IDiagramGenerationService` ou `IDiagramVisualizationService`, en indiquant l’identifiant de la contribution.
+
+## Page de connexion
+
+Le bouton **New connection** de la page d’accueil liste les contributions `DatabaseAnalysis` compatibles avec WPF. Le choix d’une contribution ouvre la page renvoyée par `GetConnectionPage`.
+
+La page appartient entièrement au module :
+
+- Elle contient la saisie des paramètres et le bouton de test.
+- Sa ressource `DialogActions` fournit les boutons du bas de la fenêtre.
+- **Connect** reste désactivé tant que les valeurs saisies n’ont pas été testées avec succès.
+
+La récupération des paramètres saisis par l’application reste à définir.

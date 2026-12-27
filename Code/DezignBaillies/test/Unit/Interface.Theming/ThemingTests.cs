@@ -9,6 +9,8 @@ using Bootstrap;
 using Microsoft.Extensions.DependencyInjection;
 using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DezignBaillies.Contracts.Catalog;
+using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
@@ -55,7 +57,10 @@ public class ThemingTests
                     var settings = new SettingsAdapter(new SettingsAdapterTests.SettingsStub());
                     using var provider = new ServiceCollection().Initialize().BuildServiceProvider();
                     var modules = new ModulesAdapter(provider.GetRequiredService<IModuleLoadReport>());
-                    var main = new MainWindow(settings, provider.GetRequiredService<IFeatureCatalog>(), modules);
+                    var connections = new ConnectionsAdapter(provider.GetRequiredService<IFeatureCatalog>(),
+                        provider.GetRequiredService<IDatabaseAnalysisService>());
+                    var main = new MainWindow(settings, connections, modules);
+                    CheckEmptyConnectionMenu(connections);
                     var modulesPage = new ModulesPage(modules);
                     var modulesDialog = new ModalDialog("Modules", modulesPage, "ic_fluent_puzzle_piece_24_regular");
                     var grid = Assert.IsType<System.Windows.Controls.DataGrid>(modulesPage.FindName("ModuleList"));
@@ -137,6 +142,14 @@ public class ThemingTests
         thread.Start();
         thread.Join();
         failure?.Throw();
+    }
+
+    private static void CheckEmptyConnectionMenu(ConnectionsAdapter connections)
+    {
+        var menu = new WelcomePage { Connections = connections }.CreateConnectionMenu();
+        var item = Assert.IsType<System.Windows.Controls.MenuItem>(Assert.Single(menu.Items));
+        Assert.Equal("No database modules available", item.Header);
+        Assert.False(item.IsEnabled);
     }
 
     private static void CheckStatus(System.Windows.Controls.DataGridTemplateColumn column,

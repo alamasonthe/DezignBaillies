@@ -97,7 +97,8 @@
                     </Style>
                 </StackPanel.Style>
                 <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource NewConnectionStyle}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource NewConnectionStyle}"
+                            Click="NewConnection_Click" />
                     <TextBlock Text="My databases" Style="{StaticResource App.StandardSubtitleTextBlock}" />
                 </DockPanel>
                 <Border Style="{StaticResource App.SectionBorder}" BorderBrush="{DynamicResource App.Border}"
@@ -147,7 +148,8 @@
                 <TextBlock Text="Create a connection to import your first database schema."
                            TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,18"
                            Style="{StaticResource App.MutedTextBlock}" />
-                <Button Style="{StaticResource NewConnectionStyle}" HorizontalAlignment="Center" />
+                <Button Style="{StaticResource NewConnectionStyle}" HorizontalAlignment="Center"
+                        Click="NewConnection_Click" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

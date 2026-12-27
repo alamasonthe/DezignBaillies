@@ -1,5 +1,4 @@
 using System.Windows;
-using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Adapters;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
@@ -15,12 +14,12 @@ namespace DezignBaillies.Views
 
         private ModulesAdapter _modules;
 
-        public MainWindow(SettingsAdapter settings, IFeatureCatalog catalog, ModulesAdapter modules)
+        public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, ModulesAdapter modules)
         {
             _modules = modules;
             _settings = settings;
             InitializeComponent();
-            Welcome.Catalog = catalog;
+            Welcome.Connections = connections;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closed += (_, _) => ThemeService.ThemeChanged -= UpdateThemeButton;
         }

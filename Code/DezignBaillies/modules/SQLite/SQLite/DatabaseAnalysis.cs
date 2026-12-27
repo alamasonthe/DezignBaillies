@@ -23,7 +23,14 @@ namespace SQLite
             var settings = JsonSerializer.Deserialize<ConnectionSettings>(connectionSettingsJson)
                 ?? throw new JsonException("Invalid SQLite connection settings.");
 
-            return new SQLiteWPF.Connection(settings);
+            return new SQLiteWPF.Connection(settings, () => TestSettingsAsync(settings));
+        }
+
+        private Task<(bool Success, string? ErrorMessage)> TestSettingsAsync(ConnectionSettings settings)
+        {
+            var json = settings.ToJson();
+            // SQLite opens files synchronously, so a slow drive would freeze the page.
+            return Task.Run(() => TryConnectionAsync(json));
         }
 
         public object? GetSettingsPage(InterfaceTypeEnum interfaceType, string settingsJson)

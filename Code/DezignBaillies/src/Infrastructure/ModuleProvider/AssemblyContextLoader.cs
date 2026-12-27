@@ -5,7 +5,8 @@ using DezignBaillies.Contracts.Modules;
 namespace ModuleProvider;
 
 // Isolates the assemblies of one module. Contracts stays shared with the application.
-internal class AssemblyContextLoader() : AssemblyLoadContext(isCollectible: true)
+// Modules stay loaded until the application closes: a collectible context would be unloaded by the garbage collector.
+internal class AssemblyContextLoader : AssemblyLoadContext
 {
     private IDictionary<string, AssemblyDependencyResolver> _resolvers
         = new Dictionary<string, AssemblyDependencyResolver>(StringComparer.OrdinalIgnoreCase);

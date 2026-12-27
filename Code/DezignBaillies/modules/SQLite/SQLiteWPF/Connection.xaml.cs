@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -7,9 +6,15 @@ namespace SQLiteWPF;
 
 public partial class Connection : UserControl
 {
-    public Connection(object settings)
+    private Func<Task<(bool Success, string? ErrorMessage)>> _testConnection;
+
+    private Button ConnectButton { get; set; }
+
+    public Connection(object settings, Func<Task<(bool Success, string? ErrorMessage)>> testConnection)
     {
+        _testConnection = testConnection;
         InitializeComponent();
+        ConnectButton = (Button)Resources["ConnectButton"];
         DataContext = settings;
     }
 
@@ -24,16 +29,53 @@ public partial class Connection : UserControl
             FilePath.SetCurrentValue(TextBox.TextProperty, picker.FileName);
     }
 
+    private void FilePath_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // A test result is only valid for the path that was tested.
+        ConnectButton.IsEnabled = false;
+        TestResult.Text = "";
+    }
+
+    private async void Test(object sender, RoutedEventArgs e)
+    {
+        var testedPath = FilePath.Text;
+        ConnectButton.IsEnabled = false;
+        TestButton.IsEnabled = false;
+        ShowResult("Testing the connection...", "App.TextMuted");
+
+        var (success, errorMessage) = await RunTestAsync();
+
+        TestButton.IsEnabled = true;
+        if (FilePath.Text != testedPath)
+            return;
+
+        ConnectButton.IsEnabled = success;
+        if (success)
+            ShowResult("Connection successful.", "App.StatusSuccess");
+        else
+            ShowResult(errorMessage ?? "The connection failed.", "App.Danger");
+    }
+
+    private async Task<(bool Success, string? ErrorMessage)> RunTestAsync()
+    {
+        try
+        {
+            return await _testConnection();
+        }
+        catch (Exception error)
+        {
+            return (false, error.Message);
+        }
+    }
+
+    private void ShowResult(string message, string brushKey)
+    {
+        TestResult.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+        TestResult.Text = message;
+    }
+
     private void Connect(object sender, RoutedEventArgs e)
     {
-        var dialog = Window.GetWindow(this);
-        if (!File.Exists(FilePath.Text))
-        {
-            MessageBox.Show(dialog, "Select an existing database file.", dialog.Title,
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            FilePath.Focus();
-            return;
-        }
-        dialog.DialogResult = true;
+        Window.GetWindow(this).DialogResult = true;
     }
 }

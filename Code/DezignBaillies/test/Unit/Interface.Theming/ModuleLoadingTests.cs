@@ -80,6 +80,25 @@ public class ModuleLoadingTests
         });
     }
 
+    [Fact]
+    public async Task ConnectionPageStillOpensAfterMemoryIsCollected()
+    {
+        using var provider = new ServiceCollection().Initialize().BuildServiceProvider();
+        await provider.InitializeModulesAsync();
+
+        // The page assembly is loaded on first use, long after startup.
+        // Yield leaves the call stack of the loading, which would keep the module context alive.
+        await Task.Yield();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        var service = provider.GetRequiredService<IDatabaseAnalysisService>();
+        var settings = service.CreateConnectionSettings(SQLiteId);
+        await RunOnUiThreadAsync(() =>
+            Assert.IsAssignableFrom<UserControl>(service.GetConnectionPage(settings, InterfaceTypeEnum.Wpf)));
+    }
+
     private static Task RunOnUiThreadAsync(Action action)
     {
         var result = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
