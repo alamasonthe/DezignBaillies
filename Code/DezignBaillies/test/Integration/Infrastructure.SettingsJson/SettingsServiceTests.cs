@@ -109,6 +109,20 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ShippedDiagramSettings_OneUserOverride_KeepsTheOtherDefaults()
+    {
+        WriteDefaults(await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "Shipped", "settings.json"), TestContext.Current.CancellationToken));
+        var service = new SettingsService(CustomPath);
+        var defaults = """{"TableSpacing":80,"LinkStyle":"Orthogonal","RoundedCorners":true,"LineJumps":"Arc"}""";
+        Assert.Equal(defaults, await service.GetJsonSectionSettings("drawio"));
+
+        await File.WriteAllTextAsync(CustomPath, """{"drawio":{"TableSpacing":120}}""", TestContext.Current.CancellationToken);
+
+        Assert.Equal(defaults.Replace("80", "120"), await service.GetJsonSectionSettings("drawio"));
+    }
+
+    [Fact]
     public async Task GetJsonSectionSettings_FileChanges_ReloadsOnNextRead()
     {
         var service = new SettingsService(CustomPath);

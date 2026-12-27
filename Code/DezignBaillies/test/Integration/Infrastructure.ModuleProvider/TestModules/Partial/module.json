@@ -7,6 +7,7 @@
     {
       "id": "partial.generation",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.generation",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
@@ -15,6 +16,7 @@
     {
       "id": "partial.missing-assembly",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.missing-assembly",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Missing.dll", "className": "Integration.TestDiagramGeneration" } ],
@@ -23,6 +25,7 @@
     {
       "id": "partial.invalid-assembly",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.invalid-assembly",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "module.json", "className": "Integration.TestDiagramGeneration" } ],
@@ -31,6 +34,7 @@
     {
       "id": "partial.outside-assembly",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.outside-assembly",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "../AllTypes/Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
@@ -39,6 +43,7 @@
     {
       "id": "partial.missing-class",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.missing-class",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.Missing" } ],
@@ -47,6 +52,7 @@
     {
       "id": "partial.failing-class",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.failing-class",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.FailingContribution" } ],
@@ -63,9 +69,18 @@
     {
       "id": "partial.unknown-interface",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.unknown-interface",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Unknown", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
+      "active": true
+    },
+    {
+      "id": "partial.missing-format",
+      "type": "DiagramGeneration",
+      "label": "partial.missing-format",
+      "description": "Test contribution.",
+      "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
       "active": true
     },
     {
@@ -79,6 +94,7 @@
     {
       "id": "partial.inactive",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "partial.inactive",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],

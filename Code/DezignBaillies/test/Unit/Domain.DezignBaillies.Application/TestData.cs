@@ -18,6 +18,7 @@ internal class TestContributionInfo : IContributionInfo
 {
     public string Id { get; set; } = "example";
     public ContributionTypeEnum? Type { get; set; }
+    public string? Format { get; set; } = "test";
     public string Label { get; set; } = "Example";
     public string Description { get; set; } = "Example contribution.";
 }
@@ -61,6 +62,18 @@ internal class TestLogger : ILogger
     }
 }
 
+internal class TestSettingsService : ISettingsService
+{
+    public IDictionary<string, string> Sections { get; set; } = new Dictionary<string, string>();
+
+    public Task<string?> GetJsonSectionSettings(string sectionName) => Task.FromResult(Sections.TryGetValue(sectionName, out var json) ? json : null);
+    public Task<bool> SaveJsonSectionSettings(string sectionName, string jsonPayload) => throw new NotSupportedException();
+    public Task<string?> GetSetting(string key) => throw new NotSupportedException();
+    public Task<string?> GetSetting(string moduleName, string key) => throw new NotSupportedException();
+    public Task<bool> SaveSetting(string key, string value) => throw new NotSupportedException();
+    public Task<bool> SaveSetting(string moduleName, string key, string value) => throw new NotSupportedException();
+}
+
 internal class TestConnectionPage : IConnectionPage
 {
     public string GetDatabaseName() => "Entered name";
@@ -95,10 +108,12 @@ internal class TestDatabaseAnalysis : IDatabaseAnalysis
 internal class TestDiagramGeneration : IDiagramGeneration
 {
     public IDatabaseStructure? ReceivedStructure { get; set; }
+    public string? ReceivedSettings { get; set; }
 
-    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure)
+    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, string settingsJson)
     {
         ReceivedStructure = structure;
+        ReceivedSettings = settingsJson;
         return Task.FromResult("diagram");
     }
 

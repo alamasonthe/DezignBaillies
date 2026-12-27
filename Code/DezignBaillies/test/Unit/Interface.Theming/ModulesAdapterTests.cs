@@ -103,6 +103,7 @@ public class ModulesAdapterTests
         public string Author { get; set; } = "";
         public string Description { get; set; } = "";
         public string FilePath { get; set; } = "module.json";
+        public string? Format { get; set; }
         public string Id { get; set; } = "";
         public ContributionTypeEnum? Type { get; set; }
         public string Label { get; set; } = "";

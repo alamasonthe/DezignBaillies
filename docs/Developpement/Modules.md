@@ -47,6 +47,7 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
 |---|---|---|
 | `id` | Oui | Unique dans toute l’application. Il sert de clé dans le catalogue. |
 | `type` | Oui | Nom exact d’une valeur de `ContributionTypeEnum`. |
+| `format` | Pour `DiagramGeneration` | Format du diagramme produit, en minuscules, par exemple `drawio`. |
 | `label`, `description` | Oui | Textes en anglais, affichés dans l’application. |
 | `entryPoints` | Oui | Un point d’entrée par type d’interface pris en charge. |
 | `active` | Non | Seules les contributions dont la valeur est `true` sont chargées. |
@@ -112,6 +113,7 @@ Une contribution en erreur est écartée seule. Les autres contributions du modu
 - Son type ou un type d’interface est inconnu.
 - La liste de ses points d’entrée est vide, ou contient deux fois le même type d’interface.
 - Son identifiant, son libellé ou sa description manque.
+- Elle génère un diagramme sans indiquer son `format`.
 - Sa DLL ou sa classe est introuvable, ou sa création échoue.
 - Sa classe n’implémente pas le contrat de son type.
 - Son identifiant est déjà utilisé. La première contribution chargée est gardée.
@@ -129,6 +131,23 @@ Les autres modules continuent de se charger. Chaque rejet est écrit dans le jou
 `IFeatureCatalog` contient uniquement des contributions fonctionnelles, rangées par type dans `DatabaseAnalyses`, `DiagramGenerators` et `DiagramViewers`. La clé est toujours l’identifiant de la contribution.
 
 L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDatabaseAnalysisService`, `IDiagramGenerationService` ou `IDiagramVisualizationService`, en indiquant l’identifiant de la contribution.
+
+## Réglages des diagrammes
+
+Les réglages appartiennent au format du diagramme, pas au module. Plusieurs moteurs peuvent ainsi produire le même format en partageant les mêmes réglages. Le nom d’un module indique donc aussi son moteur, par exemple `DrawIOMsagl`.
+
+La section du fichier `settings.json` porte le nom du format. `DiagramGenerationService` la lit avec `ISettingsService`, puis la transmet telle quelle à `GenerateDiagramAsync`. Sans section, il transmet `{}`. Seul le générateur en comprend le contenu.
+
+Section `drawio` :
+
+| Réglage | Valeurs | Par défaut | Rôle |
+|---|---|---|---|
+| `TableSpacing` | Nombre de pixels | `80` | Distance entre les tables. |
+| `LinkStyle` | `Orthogonal`, `Straight`, `Curved` | `Orthogonal` | Tracé des liens. |
+| `RoundedCorners` | `true`, `false` | `true` | Arrondit les angles des liens. |
+| `LineJumps` | `Arc`, `Gap`, `Sharp`, `None` | `Arc` | Passage d’un lien au-dessus d’un autre. |
+
+Les valeurs par défaut se trouvent dans `src/Interface/DezignBaillies/settings.json`. Celles de l’utilisateur les remplacent une par une.
 
 ## Page de connexion
 

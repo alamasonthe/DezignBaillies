@@ -51,6 +51,7 @@ public class FileModuleProviderTests
         Assert.NotEmpty(services.GetRequiredService<IDatabaseAnalysisService>()
             .CreateConnectionSettings("all.analysis").ConnectionSettingsJson);
         var diagram = await generation.GenerateDiagramAsync("all.generation", structure);
+        Assert.Equal("test", services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].ContributionInfo.Format);
         Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));
     }
 
@@ -62,7 +63,7 @@ public class FileModuleProviderTests
 
         var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
         Assert.Null(module.ErrorMessage);
-        Assert.Equal(10, module.Contributions.Count);
+        Assert.Equal(11, module.Contributions.Count);
         CheckError(module, "partial.missing-assembly", "'Missing.dll' was not found");
         CheckError(module, "partial.invalid-assembly", "module.json");
         CheckError(module, "partial.outside-assembly", "Invalid assembly name");
@@ -70,6 +71,7 @@ public class FileModuleProviderTests
         CheckError(module, "partial.failing-class", "The constructor failed.");
         CheckError(module, "partial.unknown-type", "Unknown contribution type 'Unknown'");
         CheckError(module, "partial.unknown-interface", "Unknown interface type 'Unknown'");
+        CheckError(module, "partial.missing-format", "The diagram format is missing.");
         CheckError(module, "partial.wrong-contract", "does not implement 'IDiagramVisualization'");
 
         var catalog = services.GetRequiredService<IFeatureCatalog>();

@@ -11,6 +11,8 @@ Dans la session Windows de la personne concernée, saisissez `%AppData%\DezignBa
 
 L’absence du fichier utilisateur avant la première sauvegarde est normale. Le paramètre `DatabasePath` contient le chemin de la base. Les données restent dans un fichier distinct.
 
+Les réglages des diagrammes sont rangés par format, par exemple dans la section `drawio`. Leurs valeurs sont décrites dans [Modules](../Developpement/Modules.md#réglages-des-diagrammes).
+
 ## La page d’accueil affiche « Databases unavailable »
 
 La raison est affichée sous ce titre et écrite dans le journal. Corrigez-la ou choisissez un autre emplacement dans **Settings**. L’application réessaie à la fermeture de cette fenêtre.

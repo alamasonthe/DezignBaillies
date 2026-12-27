@@ -53,14 +53,35 @@ public class ModuleFeatureServicesTests
         var selected = new TestDiagramGeneration();
         Add(Catalog.DiagramGenerators, "other", other);
         Add(Catalog.DiagramGenerators, "selected", selected);
-        var service = new DiagramGenerationService(Catalog);
+        var service = new DiagramGenerationService(Catalog, new TestSettingsService());
         var structure = new DatabaseStructure();
 
         Assert.Equal("diagram", await service.GenerateDiagramAsync("selected", structure));
+        Assert.Equal("{}", selected.ReceivedSettings);
         Assert.Same(structure, selected.ReceivedStructure);
         Assert.Null(other.ReceivedStructure);
         await Assert.ThrowsAsync<InvalidOperationException>(
             async () => await service.GenerateDiagramAsync("missing", structure));
+    }
+
+    [Fact]
+    public async Task GeneratorsOfTheSameFormatReceiveTheSameSettings()
+    {
+        var first = new TestDiagramGeneration();
+        var second = new TestDiagramGeneration();
+        var other = new TestDiagramGeneration();
+        Add(Catalog.DiagramGenerators, "first-engine", first, "drawio");
+        Add(Catalog.DiagramGenerators, "second-engine", second, "drawio");
+        Add(Catalog.DiagramGenerators, "other-format", other, "mermaid");
+        var json = "{\"TableSpacing\":80}";
+        var service = new DiagramGenerationService(Catalog, new TestSettingsService { Sections = { ["drawio"] = json } });
+
+        foreach (var id in Catalog.DiagramGenerators.Keys)
+            await service.GenerateDiagramAsync(id, new DatabaseStructure());
+
+        Assert.Equal(json, first.ReceivedSettings);
+        Assert.Equal(json, second.ReceivedSettings);
+        Assert.Equal("{}", other.ReceivedSettings);
     }
 
     [Fact]
@@ -75,12 +96,12 @@ public class ModuleFeatureServicesTests
         Assert.Equal("diagram", viewer.ReceivedDiagram);
     }
 
-    private static void Add<T>(IDictionary<string, ICatalogEntry<T>> entries, string id, T instance)
+    private static void Add<T>(IDictionary<string, ICatalogEntry<T>> entries, string id, T instance, string format = "test")
     {
         entries.Add(id, new CatalogEntry<T>
         {
             ModuleInfo = new TestModuleInfo(),
-            ContributionInfo = new TestContributionInfo { Id = id },
+            ContributionInfo = new TestContributionInfo { Id = id, Format = format },
             Instance = instance
         });
     }

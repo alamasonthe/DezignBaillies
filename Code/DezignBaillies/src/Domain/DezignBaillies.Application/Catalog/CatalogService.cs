@@ -93,6 +93,12 @@ public class CatalogService
             return;
         }
 
+        if (info.Type == ContributionTypeEnum.DiagramGeneration && string.IsNullOrWhiteSpace(info.Format))
+        {
+            Reject(contribution, "The diagram format is missing.");
+            return;
+        }
+
         switch (info.Type)
         {
             case ContributionTypeEnum.DatabaseAnalysis:

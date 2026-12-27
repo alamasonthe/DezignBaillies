@@ -1,5 +1,11 @@
 {
   "DezignBaillies": {
     "DatabasePath": "%AppData%\\DezignBaillies\\DezignBaillies.db"
+  },
+  "drawio": {
+    "TableSpacing": 80,
+    "LinkStyle": "Orthogonal",
+    "RoundedCorners": true,
+    "LineJumps": "Arc"
   }
 }

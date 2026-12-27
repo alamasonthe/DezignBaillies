@@ -7,6 +7,12 @@ public interface IContributionInfo
     // Null when the manifest declares a type the application does not know.
     ContributionTypeEnum? Type { get; set; }
 
+    /// <summary>
+    /// Format of the diagram, for example "drawio", or null for the other contributions. It is also the name
+    /// of the settings section, so all the generators of the same format share their settings.
+    /// </summary>
+    string? Format { get; set; }
+
     string Label { get; set; }
     string Description { get; set; }
 }

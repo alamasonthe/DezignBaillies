@@ -20,4 +20,8 @@
     <ProjectReference Include="../../../src/Infrastructure/SettingsJson/SettingsJson.csproj" />
     <ProjectReference Include="../../../src/Bootstrap/Bootstrap.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../../src/Interface/DezignBaillies/settings.json" Link="Shipped/settings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

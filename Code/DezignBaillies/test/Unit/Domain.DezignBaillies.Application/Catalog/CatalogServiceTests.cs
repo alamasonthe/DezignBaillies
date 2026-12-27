@@ -59,6 +59,24 @@ public class CatalogServiceTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task OnlyGeneratorsNeedAFormat(string? format)
+    {
+        var broken = Create("broken", DiagramGeneration, new TestDiagramGeneration());
+        broken.ContributionInfo.Format = format;
+        var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
+        analysis.ContributionInfo.Format = format;
+
+        await BuildAsync(CreateModule(broken, analysis));
+
+        Assert.Equal(LoadStatusEnum.NotLoaded, broken.Status);
+        Assert.Equal("The diagram format is missing.", broken.ErrorMessage);
+        Assert.Empty(Catalog.DiagramGenerators);
+        Assert.Single(Catalog.DatabaseAnalyses);
+    }
+
+    [Theory]
     [InlineData(DatabaseAnalysis)]
     [InlineData(DiagramGeneration)]
     [InlineData(DiagramVisualization)]

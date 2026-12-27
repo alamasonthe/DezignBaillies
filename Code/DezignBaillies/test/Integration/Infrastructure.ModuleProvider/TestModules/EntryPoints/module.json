@@ -7,6 +7,7 @@
     {
       "id": "entry.both",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "entry.both",
       "description": "Test contribution.",
       "entryPoints": [ { "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" }, { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.WpfDiagramGeneration" } ],
@@ -15,6 +16,7 @@
     {
       "id": "entry.generic",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "entry.generic",
       "description": "Test contribution.",
       "entryPoints": [ { "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
@@ -23,6 +25,7 @@
     {
       "id": "entry.wpf",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "entry.wpf",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Missing.dll", "className": "Missing" } ],
@@ -31,6 +34,7 @@
     {
       "id": "entry.unknown",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "entry.unknown",
       "description": "Test contribution.",
       "entryPoints": [ { "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" }, { "interface": "Unknown", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramGeneration" } ],
@@ -39,6 +43,7 @@
     {
       "id": "entry.duplicate",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "entry.duplicate",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.WpfDiagramGeneration" }, { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.WpfDiagramGeneration" } ],
@@ -47,6 +52,7 @@
     {
       "id": "entry.empty",
       "type": "DiagramGeneration",
+      "format": "test",
       "label": "entry.empty",
       "description": "Test contribution.",
       "entryPoints": [],

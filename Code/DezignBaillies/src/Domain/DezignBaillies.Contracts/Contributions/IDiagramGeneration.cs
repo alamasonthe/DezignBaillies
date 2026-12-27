@@ -4,5 +4,6 @@ namespace DezignBaillies.Contracts.Contributions;
 
 public interface IDiagramGeneration : IContributionSettings
 {
-    Task<string> GenerateDiagramAsync(IDatabaseStructure structure);
+    /// <param name="settingsJson">Settings of the diagram format. A missing value means the default of the generator.</param>
+    Task<string> GenerateDiagramAsync(IDatabaseStructure structure, string settingsJson);
 }
