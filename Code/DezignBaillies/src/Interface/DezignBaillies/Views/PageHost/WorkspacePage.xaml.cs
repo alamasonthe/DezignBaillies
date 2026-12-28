@@ -31,6 +31,19 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
 
+    private async void Save_Click(object sender, RoutedEventArgs e)
+    {
+        var window = Window.GetWindow(this)!;
+
+        // An analysis may replace the diagram while the dialog is open.
+        var diagram = _workspace.Diagram!;
+        if (DiagramPathAdapter.Browse(window, _workspace.Name, diagram) is not { } path)
+            return;
+
+        if (await _workspace.SaveAsync(diagram, path) is { } error)
+            DialogService.ShowError(window, "Save diagram", $"The diagram could not be saved to \"{path}\": {error}");
+    }
+
     private void Back_Click(object sender, RoutedEventArgs e)
     {
         CloseRequested?.Invoke();

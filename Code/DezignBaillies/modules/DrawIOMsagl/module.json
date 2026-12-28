@@ -8,6 +8,7 @@
       "id": "drawio-msagl.diagram-generation",
       "type": "DiagramGeneration",
       "format": "drawio",
+      "fileExtension": "drawio",
       "label": "Draw.io (MSAGL)",
       "description": "Draws tables, columns, keys and links.",
       "entryPoints": [

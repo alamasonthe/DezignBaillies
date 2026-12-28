@@ -28,8 +28,12 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public string Name => _database.Name;
 
-    /// <summary>The object of a module that shows the diagram, or null when there is no diagram.</summary>
-    public object? Viewer { get; set; }
+    /// <summary>The diagram shown at this moment, or null.</summary>
+    public IDatabaseDiagram? Diagram { get; set; }
+
+    public object? Viewer => Diagram?.Viewer;
+
+    public bool CanSave => Diagram is not null;
 
     public bool CanAnalyze => !_analysis.IsRunning(_database);
 
@@ -38,7 +42,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            if (Viewer is not null)
+            if (Diagram is not null)
                 return "";
             if (!CanAnalyze)
                 return "The database is being analyzed...";
@@ -59,11 +63,14 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         await analysis;
     }
 
+    /// <returns>The reason of the failure, or null when the file is written.</returns>
+    public Task<string?> SaveAsync(IDatabaseDiagram diagram, string path) => _diagrams.SaveAsync(diagram, path);
+
     public void Dispose()
     {
         _analysis.Completed -= RenewDiagram;
         _lastRequest++;
-        ReplaceViewer(null);
+        ReplaceDiagram(null);
     }
 
     private async void RenewDiagram(IDatabase database, string? analysisError)
@@ -81,23 +88,23 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private async Task<string?> LoadDiagramAsync()
     {
         var request = ++_lastRequest;
-        var (viewer, error) = await _diagrams.OpenAsync(_database);
+        var (diagram, error) = await _diagrams.OpenAsync(_database);
         if (request != _lastRequest)
         {
             // The page is closed or waits for a more recent diagram.
-            (viewer as IDisposable)?.Dispose();
+            (diagram?.Viewer as IDisposable)?.Dispose();
             return null;
         }
 
-        if (viewer is not null)
-            ReplaceViewer(viewer);
+        if (diagram is not null)
+            ReplaceDiagram(diagram);
         return error;
     }
 
-    private void ReplaceViewer(object? viewer)
+    private void ReplaceDiagram(IDatabaseDiagram? diagram)
     {
         var previous = Viewer;
-        Viewer = viewer;
+        Diagram = diagram;
         NotifyChange();
         (previous as IDisposable)?.Dispose();
     }

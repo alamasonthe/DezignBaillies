@@ -13,6 +13,9 @@ public interface IContributionInfo
     /// </summary>
     string? Format { get; set; }
 
+    /// <summary>Extension of the generated files, without a dot, or null for the contributions that generate nothing.</summary>
+    string? FileExtension { get; set; }
+
     string Label { get; set; }
     string Description { get; set; }
 }

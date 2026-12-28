@@ -1,5 +1,6 @@
 using DezignBaillies.Adapters;
 using DezignBaillies.Application;
+using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Databases;
 using Xunit;
 
@@ -117,14 +118,14 @@ public sealed class WorkspaceAdapterTests : IDisposable
     {
         var workspace = await OpenAsync(1, true);
         var first = (ViewerStub)Diagrams.Viewer;
-        var diagram = new TaskCompletionSource<object>();
+        var diagram = new TaskCompletionSource<IDatabaseDiagram>();
         Diagrams.Opening = () => diagram.Task;
         Structure.SetResult(Factory.CreateDatabaseStructure([]));
         await workspace.AnalyzeAsync();
 
         workspace.Dispose();
         var late = new ViewerStub();
-        diagram.SetResult(late);
+        diagram.SetResult(new DatabaseDiagram { Viewer = late });
 
         Assert.Null(workspace.Viewer);
         Assert.Equal(1, first.DisposeCount);
@@ -139,7 +140,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
 
     private async Task<WorkspaceAdapter> OpenAsync(int id, bool isAnalyzed)
     {
-        var workspace = new WorkspaceAdapter(CreateDatabase(id), isAnalyzed, Analysis, new DiagramAdapter(Diagrams));
+        var workspace = new WorkspaceAdapter(CreateDatabase(id), isAnalyzed, Analysis, new DiagramAdapter(Diagrams, new DiagramAdapterTests.StorageStub()));
         workspace.DiagramFailed += Errors.Add;
         Assert.Null(await workspace.OpenAsync());
         return workspace;

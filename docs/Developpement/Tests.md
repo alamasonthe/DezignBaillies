@@ -11,6 +11,7 @@ test
 ├── Architecture
 │   └── DezignBaillies.ArchitectureTests
 ├── Integration
+│   ├── Infrastructure.DiagramFiles
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
 │   ├── Infrastructure.SettingsJson
@@ -81,6 +82,8 @@ Architecture
     ├── ModuleTests
     └── SolutionTests
 Integration
+├── Infrastructure.DiagramFiles
+│   └── DiagramStorageTests
 ├── Infrastructure.ModuleProvider
 │   └── FileModuleProviderTests
 ├── Infrastructure.PersistenceSqlite
@@ -109,9 +112,11 @@ Unit
 │   ├── ConnectionsAdapterTests
 │   ├── DatabasesAdapterTests
 │   ├── DiagramAdapterTests
+│   ├── DiagramPathAdapterTests
 │   ├── ModulesAdapterTests
 │   ├── SettingsAdapterTests
-│   └── ThemingTests
+│   ├── ThemingTests
+│   └── WorkspaceAdapterTests
 ├── Modules.DrawIOMsagl
 │   ├── DiagramGenerationTests
 │   └── DrawIOSettingsTests

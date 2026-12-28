@@ -26,7 +26,12 @@ public class DatabaseDiagramServiceTests
         var otherViewer = Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "C viewer", "drawio");
         var viewer = Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "B viewer", "drawio");
 
-        Assert.Same(viewer.View, await OpenAsync());
+        // The extension of a format can differ from its name.
+        Catalog.DiagramGenerators["First"].ContributionInfo.FileExtension = "xml";
+        var diagram = await OpenAsync();
+
+        Assert.Same(viewer.View, diagram.Viewer);
+        Assert.Equal(("diagram", "drawio", "xml"), (diagram.Text, diagram.Format, diagram.FileExtension));
 
         Assert.Same(Repository.Structure, generator.ReceivedStructure);
         Assert.Equal("diagram", viewer.ReceivedDiagram);
@@ -67,7 +72,7 @@ public class DatabaseDiagramServiceTests
         return instance;
     }
 
-    private Task<object> OpenAsync()
+    private Task<IDatabaseDiagram> OpenAsync()
     {
         var factory = new EntityFactory();
         var service = new DatabaseDiagramService(Repository, Catalog,

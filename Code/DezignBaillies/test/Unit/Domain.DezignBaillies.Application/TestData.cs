@@ -19,6 +19,7 @@ internal class TestContributionInfo : IContributionInfo
     public string Id { get; set; } = "example";
     public ContributionTypeEnum? Type { get; set; }
     public string? Format { get; set; } = "test";
+    public string? FileExtension { get; set; } = "txt";
     public string Label { get; set; } = "Example";
     public string Description { get; set; } = "Example contribution.";
 }

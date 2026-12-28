@@ -109,7 +109,7 @@ dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.SettingsSe
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
 
-Bootstrap associe `IApplicationStorage` et `IDatabaseRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md). L’interface passe par `IDatabaseService`, qui contrôle les noms.
+Bootstrap associe `IApplicationStorage` et `IDatabaseRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `IDiagramStorage` au projet `DiagramFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
 ## Analyse d’une base
 
@@ -132,6 +132,9 @@ Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la bas
 - S’il existe plusieurs générateurs ou visualiseurs, le premier par ordre de libellé est utilisé.
 - `WorkspacePage` affiche cet objet. En quittant la page, elle le libère s’il implémente `IDisposable`.
 - Le bouton **Analyze** de la barre d’action relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceAdapter` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
+- Le service renvoie un `IDatabaseDiagram` : le texte du diagramme, son format, son extension de fichier et l’objet qui l’affiche.
+- Le bouton **Save** enregistre le texte du diagramme affiché, sans le générer de nouveau. Le nom proposé réunit le nom de la base et l’extension déclarée par le module du générateur. L’application ne connaît donc aucun format.
+- `IDiagramStorage`, dans le projet `DiagramFiles`, écrit le fichier. Si l’écriture échoue, un fichier existant reste intact.
 - `DiagramAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

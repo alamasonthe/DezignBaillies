@@ -100,6 +100,12 @@ public class CatalogService
             return;
         }
 
+        if (info.Type == ContributionTypeEnum.DiagramGeneration && !IsFileExtension(info.FileExtension))
+        {
+            Reject(contribution, "The file extension is missing or contains other characters than letters and digits.");
+            return;
+        }
+
         switch (info.Type)
         {
             case ContributionTypeEnum.DatabaseAnalysis:
@@ -116,6 +122,9 @@ public class CatalogService
                 break;
         }
     }
+
+    private static bool IsFileExtension(string? extension) =>
+        !string.IsNullOrEmpty(extension) && extension.All(char.IsAsciiLetterOrDigit);
 
     private static void AddToCatalog<T>(IDictionary<string, ICatalogEntry<T>> entries,
         IModuleInfo module, IContributionLoadResult contribution)

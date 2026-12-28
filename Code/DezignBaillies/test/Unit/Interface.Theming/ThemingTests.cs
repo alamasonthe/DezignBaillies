@@ -66,7 +66,7 @@ public class ThemingTests
                         provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IFeatureCatalog>(), TimeProvider.System);
                     using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
                     var main = new MainWindow(settings, connections, databases, analysis,
-                        new DiagramAdapter(provider.GetRequiredService<IDatabaseDiagramService>()), modules);
+                        new DiagramAdapter(provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>()), modules);
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckWorkspaceAsync);

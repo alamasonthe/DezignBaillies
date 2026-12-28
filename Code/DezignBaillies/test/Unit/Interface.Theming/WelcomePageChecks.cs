@@ -50,7 +50,7 @@ internal static class WelcomePageChecks
     {
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramAdapterTests.DiagramsStub();
-        page.Diagrams = new DiagramAdapter(diagrams);
+        page.Diagrams = new DiagramAdapter(diagrams, new DiagramAdapterTests.StorageStub());
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         page.Analysis = analysis;
         WorkspaceAdapter? opened = null;
@@ -87,7 +87,7 @@ internal static class WelcomePageChecks
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => structure.Task });
         var viewer = new WorkspaceAdapterTests.ViewerStub();
         var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramAdapter(new DiagramAdapterTests.DiagramsStub { Viewer = viewer }));
+            false, analysis, new DiagramAdapter(new DiagramAdapterTests.DiagramsStub { Viewer = viewer }, new DiagramAdapterTests.StorageStub()));
         var page = new WorkspacePage(workspace);
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
@@ -96,7 +96,9 @@ internal static class WelcomePageChecks
         Assert.Contains("Select Analyze", Find<TextBlock>(page, "Message").Text);
 
         var button = Find<Button>(page, "AnalyzeButton");
+        var save = Find<Button>(page, "SaveButton");
         Assert.True(button.IsEnabled);
+        Assert.False(save.IsEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(button.IsEnabled);
         structure.SetResult(factory.CreateDatabaseStructure([]));
@@ -104,6 +106,7 @@ internal static class WelcomePageChecks
             await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Same(viewer, Find<ContentPresenter>(page, "Viewer").Content);
         Assert.Equal("", Find<TextBlock>(page, "Message").Text);
+        Assert.True(save.IsEnabled);
 
         page.Dispose();
         page.Dispose();

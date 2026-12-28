@@ -23,7 +23,7 @@ public class DatabaseDiagramService : IDatabaseDiagramService
         _visualization = visualization;
     }
 
-    public async Task<object> OpenAsync(IDatabase database)
+    public async Task<IDatabaseDiagram> OpenAsync(IDatabase database)
     {
         // The user cannot choose yet, so the first generator and the first viewer of its format are used.
         var generator = GetFirst(_catalog.DiagramGenerators.Values)
@@ -32,9 +32,16 @@ public class DatabaseDiagramService : IDatabaseDiagramService
             ?? throw new InvalidOperationException($"No viewer is available for the format '{generator.Format}'.");
 
         // Modules and persistence may work synchronously, so the generation runs in the background.
-        var diagram = await Task.Run(() => GenerateAsync(database, generator.Id));
-        return await _visualization.GetViewerAsync(viewer.Id, diagram)
-            ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.");
+        var text = await Task.Run(() => GenerateAsync(database, generator.Id));
+        return new DatabaseDiagram
+        {
+            Text = text,
+            // The catalog only accepts generators with a format and a file extension.
+            Format = generator.Format!,
+            FileExtension = generator.FileExtension!,
+            Viewer = await _visualization.GetViewerAsync(viewer.Id, text)
+                ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.")
+        };
     }
 
     private async Task<string> GenerateAsync(IDatabase database, string generatorId)

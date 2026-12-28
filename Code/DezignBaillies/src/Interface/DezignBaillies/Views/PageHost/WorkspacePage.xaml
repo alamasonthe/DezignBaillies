@@ -11,7 +11,7 @@
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1">
-            <StackPanel x:Name="ActionBar" Orientation="Horizontal" Margin="5,3">
+            <DockPanel x:Name="ActionBar" LastChildFill="False" Margin="5,3">
                 <Button x:Name="AnalyzeButton" Style="{StaticResource App.FluentButton}" Width="Auto" IsEnabled="{Binding CanAnalyze}"
                         ToolTip="Read the structure again and rebuild the diagram" AutomationProperties.Name="Analyze" Click="Analyze_Click">
                     <StackPanel Orientation="Horizontal" Margin="6,0">
@@ -19,7 +19,14 @@
                         <TextBlock Text="Analyze" Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Margin="6,0,0,0" />
                     </StackPanel>
                 </Button>
-            </StackPanel>
+                <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource App.FluentButton}" Width="Auto" IsEnabled="{Binding CanSave, Mode=OneWay}"
+                        ToolTip="Save the diagram in a file" AutomationProperties.Name="Save" Click="Save_Click">
+                    <StackPanel Orientation="Horizontal" Margin="6,0">
+                        <icons:FluentIcon IconName="ic_fluent_save_20_regular" Style="{StaticResource App.FluentIcon}" />
+                        <TextBlock Text="Save" Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </StackPanel>
+                </Button>
+            </DockPanel>
         </Border>
         <Grid>
             <TextBlock x:Name="Message" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource App.MutedTextBlock}" Margin="24"

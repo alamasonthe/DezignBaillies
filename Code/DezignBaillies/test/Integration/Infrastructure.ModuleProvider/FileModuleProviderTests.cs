@@ -61,7 +61,7 @@ public class FileModuleProviderTests
         await services.InitializeModulesAsync();
 
         var entry = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["drawio-msagl.diagram-generation"];
-        Assert.Equal("drawio", entry.ContributionInfo.Format);
+        Assert.Equal(("drawio", "drawio"), (entry.ContributionInfo.Format, entry.ContributionInfo.FileExtension));
 
         // Two linked tables make the module load MSAGL from its own folder.
         var factory = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>();
@@ -101,7 +101,8 @@ public class FileModuleProviderTests
         Assert.NotEmpty(services.GetRequiredService<IDatabaseAnalysisService>()
             .CreateConnectionSettings("all.analysis").ConnectionSettingsJson);
         var diagram = await generation.GenerateDiagramAsync("all.generation", structure);
-        Assert.Equal("test", services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].ContributionInfo.Format);
+        var generator = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].ContributionInfo;
+        Assert.Equal(("test", "txt"), (generator.Format, generator.FileExtension));
         Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));
     }
 
@@ -113,7 +114,7 @@ public class FileModuleProviderTests
 
         var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
         Assert.Null(module.ErrorMessage);
-        Assert.Equal(11, module.Contributions.Count);
+        Assert.Equal(12, module.Contributions.Count);
         CheckError(module, "partial.missing-assembly", "'Missing.dll' was not found");
         CheckError(module, "partial.invalid-assembly", "module.json");
         CheckError(module, "partial.outside-assembly", "Invalid assembly name");
@@ -122,6 +123,7 @@ public class FileModuleProviderTests
         CheckError(module, "partial.unknown-type", "Unknown contribution type 'Unknown'");
         CheckError(module, "partial.unknown-interface", "Unknown interface type 'Unknown'");
         CheckError(module, "partial.missing-format", "The diagram format is missing.");
+        CheckError(module, "partial.missing-extension", "The file extension is missing");
         CheckError(module, "partial.wrong-contract", "does not implement 'IDiagramVisualization'");
 
         var catalog = services.GetRequiredService<IFeatureCatalog>();

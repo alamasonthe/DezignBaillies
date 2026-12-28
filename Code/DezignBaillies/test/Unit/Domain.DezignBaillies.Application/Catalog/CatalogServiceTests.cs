@@ -81,6 +81,26 @@ public class CatalogServiceTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(".drawio")]
+    [InlineData("a/b")]
+    [InlineData("*")]
+    public async Task OnlyGeneratorsNeedAFileExtension(string? extension)
+    {
+        var broken = Create("broken", DiagramGeneration, new TestDiagramGeneration());
+        broken.ContributionInfo.FileExtension = extension;
+        var viewer = Create("viewer", DiagramVisualization, new TestDiagramVisualization());
+        viewer.ContributionInfo.FileExtension = extension;
+
+        await BuildAsync(CreateModule(broken, viewer));
+
+        Assert.Equal("The file extension is missing or contains other characters than letters and digits.", broken.ErrorMessage);
+        Assert.Empty(Catalog.DiagramGenerators);
+        Assert.Single(Catalog.DiagramViewers);
+    }
+
+    [Theory]
     [InlineData(DatabaseAnalysis)]
     [InlineData(DiagramGeneration)]
     [InlineData(DiagramVisualization)]

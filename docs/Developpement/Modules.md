@@ -48,6 +48,7 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
 | `id` | Oui | Unique dans toute l’application. Il sert de clé dans le catalogue. |
 | `type` | Oui | Nom exact d’une valeur de `ContributionTypeEnum`. |
 | `format` | Pour `DiagramGeneration` et `DiagramVisualization` | Format du diagramme produit ou affiché, en minuscules, par exemple `drawio`. |
+| `fileExtension` | Pour `DiagramGeneration` | Extension des fichiers de ce format, sans point, en lettres et chiffres. Elle peut différer du format, par exemple `mmd` pour Mermaid. |
 | `label`, `description` | Oui | Textes en anglais, affichés dans l’application. |
 | `entryPoints` | Oui | Un point d’entrée par type d’interface pris en charge. |
 | `active` | Non | Seules les contributions dont la valeur est `true` sont chargées. |
@@ -114,6 +115,7 @@ Une contribution en erreur est écartée seule. Les autres contributions du modu
 - La liste de ses points d’entrée est vide, ou contient deux fois le même type d’interface.
 - Son identifiant, son libellé ou sa description manque.
 - Elle génère ou affiche un diagramme sans indiquer son `format`.
+- Elle génère un diagramme sans `fileExtension` valide.
 - Sa DLL ou sa classe est introuvable, ou sa création échoue.
 - Sa classe n’implémente pas le contrat de son type.
 - Son identifiant est déjà utilisé. La première contribution chargée est gardée.
