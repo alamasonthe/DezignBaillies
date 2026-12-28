@@ -30,8 +30,9 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         var structure = await AnalyzeAsync("Sales");
         Assert.Same(structure, Repository.Saved["Sales"]);
 
-        // This module gives neither the tables of its view nor a reason.
+        // This module gives neither the tables of its view and its procedure, nor a reason.
         Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].Views).DependenciesError);
+        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].StoredProcedures).DependenciesError);
     }
 
     [Fact]
@@ -139,7 +140,8 @@ public sealed class DatabaseStructureServiceTests : IDisposable
             var factory = new EntityFactory();
             ITable CreateTable(string name) => factory.CreateTable("main", name, [], null, []);
             return Task.FromResult(factory.CreateDatabaseStructure(
-                [factory.CreateSchema(null, "main", [CreateTable("A")], [factory.CreateView("main", "Unread", [], null)], []), factory.CreateSchema(null, "other", [CreateTable("B")], [], [])]));
+                [factory.CreateSchema(null, "main", [CreateTable("A")], [factory.CreateView("main", "Unread", [], null)],
+                    [factory.CreateStoredProcedure("main", "Unread", [], null)]), factory.CreateSchema(null, "other", [CreateTable("B")], [], [])]));
         }
 
         public IConnectionSettings CreateConnectionSettings(string contributionId) => throw new NotSupportedException();

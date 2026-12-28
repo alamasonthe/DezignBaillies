@@ -17,6 +17,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 7. Modifier, renommer, supprimer | Fait |
 | 8. Partir d’une vue SQL Server | Fait |
 | 9. Partir d’une vue SQLite | Fait |
+| 10. Partir d’une procédure stockée | Fait |
 
 ## Interaction : explorer et composer
 
@@ -28,6 +29,7 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 | Nouveau clic sur la même table | Les voisines qu’elle a amenées se replient, sauf celles amenées aussi par une autre table |
 | Clic sur un nom dans l’onglet **Tables** | Repartir de cette table et de ses voisines directes. Pendant la création ou la modification, les tables de la perspective restent affichées |
 | Clic sur un nom dans l’onglet **Views** | Afficher les tables utilisées par la vue, même à travers d’autres vues. Pendant la création ou la modification, les tables de la perspective restent affichées |
+| Clic sur un nom dans l’onglet **Procedures** | La même chose avec les tables utilisées par la procédure, même à travers des vues ou d’autres procédures |
 | Glisser | Déplacer le diagramme |
 | **New perspective** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
 | Stylo, à droite d’une perspective | Ouvrir la même liste, avec son nom et ses tables. La perspective est dessinée si elle ne l’est pas |
@@ -35,7 +37,7 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 | Glisser une table du diagramme, pendant la création ou la modification | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
 | Glisser une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
 | **+** sur une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier. Une coche la remplace : un clic dessus retire la table |
-| **+** sur une ligne de l’onglet **Views**, pendant la création ou la modification | Ajouter toutes ses tables. La coche apparaît quand elles y sont toutes : un clic dessus les retire, même si une autre vue les utilise |
+| **+** sur une ligne de l’onglet **Views** ou **Procedures**, pendant la création ou la modification | Ajouter toutes ses tables. La coche apparaît quand elles y sont toutes : un clic dessus les retire, même si une autre ligne les utilise |
 | Corbeille d’une table | Retirer la table de la liste, jamais de la base |
 
 - Pendant la création ou la modification, le diagramme contient toujours les tables de la liste, en plus de ce qui est exploré. Une table ajoutée apparaît tout de suite, avec ses liens.
@@ -119,3 +121,11 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - SQLite n’a pas de catalogue de dépendances. Quand il prépare une requête sur la vue, il demande l’autorisation de lire chaque table : le module note ces tables. La requête n’est jamais exécutée.
 - Une vue que SQLite ne peut pas préparer est grisée, avec la raison donnée par SQLite. C’est le cas si une table a disparu, ou si la vue utilise une fonction ajoutée par un autre outil.
 - **À tester :** la même chose avec une base SQLite.
+
+### 10. Partir d’une procédure stockée
+- L’onglet **Procedures** apparaît seulement si l’analyse a trouvé des procédures. Il se comporte comme **Views** : même recherche, même clic, même **+**. SQLite n’a pas de procédures, donc pas d’onglet.
+- Le parcours suit les vues utilisées et les procédures appelées, à n’importe quelle profondeur, même si une procédure s’appelle elle-même. Les tables lues et modifiées sont affichées.
+- Une procédure sans table connue est grisée. Son infobulle rappelle que le texte SQL construit pendant l’exécution n’est pas analysé.
+- **Limite :** le SQL dynamique est invisible pour SQL Server. Une procédure qui en utilise peut avoir d’autres tables, sans que l’application puisse le signaler.
+- Les quatre onglets tiennent sur une ligne, même à la largeur minimale de la fenêtre. Le panneau mesure 280 pixels.
+- **À tester :** **Analyze**, clic sur plusieurs procédures, exploration, puis ajout d’une procédure à une perspective avec **+**.

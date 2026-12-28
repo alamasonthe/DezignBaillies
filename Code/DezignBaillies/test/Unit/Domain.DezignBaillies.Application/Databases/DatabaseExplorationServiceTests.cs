@@ -217,7 +217,7 @@ public class DatabaseExplorationServiceTests
         IView Create(string name, string[] tables, params IView[] views)
         {
             var view = Factory.CreateView("dbo", name, [], null);
-            view.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views);
+            view.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, []);
             return view;
         }
         string? Find(IView view) => CreateService().FindTables(view) is { } tables ? string.Join(' ', tables.Select(table => table.Name)) : null;
@@ -237,6 +237,35 @@ public class DatabaseExplorationServiceTests
         // An incomplete list would be misleading.
         customers.Dependencies.Views.Add(Factory.CreateView("dbo", "Unknown", [], null));
         Assert.Null(Find(sales));
+    }
+
+    [Fact]
+    public void TablesOfAProcedureAreFoundThroughItsViewsAndTheProceduresItCalls()
+    {
+        IStoredProcedure Create(string name, string[] tables, IList<IView> views, params IStoredProcedure[] procedures)
+        {
+            var procedure = Factory.CreateStoredProcedure("dbo", name, [], null);
+            procedure.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, procedures);
+            return procedure;
+        }
+        string? Find(IStoredProcedure procedure) =>
+            CreateService().FindTables(procedure) is { } tables ? string.Join(' ', tables.Select(table => table.Name)) : null;
+
+        var customers = Factory.CreateView("dbo", "Customers", [], null);
+        customers.Dependencies = Factory.CreateDependencies([Tables["Customer"], Tables["Country"]], [], []);
+        var addLog = Create("AddLog", ["Log"], []);
+        var addInvoice = Create("AddInvoice", ["Invoice"], [customers], addLog);
+        var import = Create("Import", [], [], addInvoice);
+        Assert.Equal("Invoice Customer Country Log", Find(addInvoice));
+        Assert.Equal("Invoice Customer Country Log", Find(import));
+
+        // A procedure that calls its caller, and one that calls itself.
+        addLog.Dependencies!.StoredProcedures.Add(import);
+        addLog.Dependencies.StoredProcedures.Add(addLog);
+        Assert.Equal("Log Invoice Customer Country", Find(addLog));
+
+        addLog.Dependencies.StoredProcedures.Add(Factory.CreateStoredProcedure("dbo", "Unknown", [], null));
+        Assert.Null(Find(import));
     }
 
     private IExploration Toggle(IExploration exploration, string tableId)

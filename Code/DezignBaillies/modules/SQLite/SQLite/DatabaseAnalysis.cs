@@ -178,7 +178,7 @@ namespace SQLite
 
             // The view itself, the system tables and the functions that return a table are not in this list.
             var used = names.Select(name => tables.GetValueOrDefault(name)).OfType<ITable>().Distinct().ToList();
-            return _factory.CreateDependencies(used, []);
+            return _factory.CreateDependencies(used, [], []);
         }
 
         private void ReadColumns(SqliteCommand command, ITable table)

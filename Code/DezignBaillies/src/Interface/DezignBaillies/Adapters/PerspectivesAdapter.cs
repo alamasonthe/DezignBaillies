@@ -149,10 +149,10 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         NotifySelection();
     }
 
-    /// <summary>Adds a table, or all the tables of a view. When they are already added, removes them.</summary>
+    /// <summary>Adds a table, or all the tables of a view or of a stored procedure. When they are already added, removes them.</summary>
     public void Toggle(AddableItemAdapter item)
     {
-        var tables = item is ViewItemAdapter view ? view.Tables ?? [] : [(TableItemAdapter)item];
+        var tables = item is DependentItemAdapter source ? source.Tables ?? [] : [(TableItemAdapter)item];
         if (item.IsAdded)
             Remove(Tables.Where(table => table.Table is not null && tables.Contains(table.Table)).ToList());
         else

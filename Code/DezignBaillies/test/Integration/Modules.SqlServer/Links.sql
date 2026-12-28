@@ -35,6 +35,59 @@ GO
 CREATE VIEW dbo.Broken AS SELECT Id FROM dbo.Gone
 GO
 DROP TABLE dbo.Gone
+CREATE TABLE dbo.Target (Id int NOT NULL)
+CREATE SYNONYM dbo.Run FOR sales.Leaf
+CREATE SYNONYM dbo.RunElsewhere FOR Shop.sales.AddOrder
+GO
+CREATE PROCEDURE sales.Leaf AS SELECT Id FROM Customers
+GO
+CREATE PROCEDURE dbo.Leaf AS SELECT Id FROM Customers
+GO
+CREATE PROCEDURE sales.CallsWithoutSchema AS EXEC Leaf
+GO
+CREATE PROCEDURE dbo.CallsWithoutSchema AS DECLARE @Result int; EXEC @Result = Leaf
+GO
+CREATE PROCEDURE dbo.CallsSynonyms AS EXEC Run; EXEC dbo.Run
+GO
+CREATE PROCEDURE dbo.Late AS SELECT Id FROM dbo.Later; EXEC dbo.LaterLeaf; EXEC dbo.NeverCreated; SELECT Id FROM NeverCreatedEither
+GO
+CREATE TABLE dbo.Later (Id int NOT NULL)
+GO
+CREATE PROCEDURE dbo.LaterLeaf AS SELECT 1
+GO
+CREATE PROCEDURE dbo.Writes AS
+INSERT INTO dbo.Target SELECT Id FROM dbo.Direct
+UPDATE c SET Id = 1 FROM sales.Customers c
+DELETE o FROM dbo.Orders o
+TRUNCATE TABLE dbo.Later
+GO
+CREATE PROCEDURE dbo.Merges AS MERGE dbo.Target t USING (SELECT Id FROM sales.Clients) s ON t.Id = s.Id
+WHEN MATCHED THEN DELETE WHEN NOT MATCHED THEN INSERT (Id) VALUES (s.Id);
+GO
+CREATE PROCEDURE dbo.Temporary AS
+CREATE TABLE #Found (Id int)
+DECLARE @Found TABLE (Id int)
+INSERT #Found SELECT Id FROM dbo.Orders
+INSERT @Found SELECT Id FROM #Found;
+WITH Doubles AS (SELECT Id FROM #Found) DELETE FROM Doubles
+SELECT Id INTO #Copy FROM @Found
+GO
+CREATE PROCEDURE dbo.Dynamic AS DECLARE @Name sysname = 'dbo.Leaf'; EXEC @Name; EXEC ('SELECT Id FROM dbo.Orders'); EXEC sp_executesql N'SELECT Id FROM dbo.Orders'
+GO
+CREATE PROCEDURE dbo.Hidden WITH ENCRYPTION AS SELECT Id FROM dbo.Orders
+GO
+CREATE PROCEDURE dbo.Numbered;1 AS SELECT Id FROM dbo.Orders
+GO
+CREATE PROCEDURE dbo.Numbered;2 AS SELECT Id FROM dbo.Target
+GO
+CREATE PROCEDURE dbo.Recursive @Level int AS IF @Level > 0 EXEC dbo.Recursive 0; EXEC dbo.RecursiveCaller
+GO
+CREATE PROCEDURE dbo.RecursiveCaller AS EXEC dbo.Recursive 0; SELECT Id FROM dbo.Target
+GO
+CREATE PROCEDURE dbo.OtherPlaces AS SELECT Number FROM Shop.sales.Orders; EXEC Shop.sales.AddOrder; EXEC RunElsewhere; EXEC Links..Leaf; SELECT Id FROM Links..Orders
+GO
+CREATE PROCEDURE dbo.System AS SELECT name FROM sys.tables; EXEC sp_who
+GO
 CREATE USER limited
 GRANT SELECT ON dbo.Direct TO limited
 GRANT VIEW DEFINITION TO limited

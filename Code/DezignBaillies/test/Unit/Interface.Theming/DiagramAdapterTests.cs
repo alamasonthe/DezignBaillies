@@ -112,7 +112,7 @@ public class DiagramAdapterTests
 
         public IExploration Start(IList<ITable> tables) => Rules.Start(tables);
 
-        public IList<ITable>? FindTables(IView view) => Rules.FindTables(view);
+        public IList<ITable>? FindTables(IDependentObject source) => Rules.FindTables(source);
 
         public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) => Rules.GetTableIds(structure);
 

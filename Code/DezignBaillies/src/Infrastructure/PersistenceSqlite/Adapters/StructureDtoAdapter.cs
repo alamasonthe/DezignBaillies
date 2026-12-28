@@ -8,19 +8,28 @@ internal class StructureDtoAdapter
 {
     private IDictionary<ITable, TableDto> _tables = new Dictionary<ITable, TableDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IView, ViewDto> _views = new Dictionary<IView, ViewDto>(ReferenceEqualityComparer.Instance);
+    private IDictionary<IStoredProcedure, StoredProcedureDto> _storedProcedures =
+        new Dictionary<IStoredProcedure, StoredProcedureDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IColumn, ColumnDto> _columns = new Dictionary<IColumn, ColumnDto>(ReferenceEqualityComparer.Instance);
 
     internal IList<SchemaDto> ToDtos(IDatabaseStructure structure)
     {
         var schemas = structure.Schemas.Select(ToSchema).ToList();
 
-        // A foreign key or a view can reference any table, so all tables and views must exist first.
+        // A foreign key, a view or a procedure can reference any object, so all of them must exist first.
         foreach (var (table, dto) in _tables)
             dto.ForeignKeys = table.ForeignKeys.Select(ToForeignKey).ToList();
         foreach (var (view, dto) in _views)
         {
             dto.AreDependenciesKnown = view.Dependencies is not null;
-            dto.Dependencies = ToDependencies(view.Dependencies);
+            dto.Dependencies = ToDependencies<ViewDependencyDto>(view.Dependencies);
+        }
+        foreach (var (procedure, dto) in _storedProcedures)
+        {
+            var calls = procedure.Dependencies?.StoredProcedures
+                .Select(called => new StoredProcedureDependencyDto { ReferencedStoredProcedure = _storedProcedures[called] }) ?? [];
+            dto.AreDependenciesKnown = procedure.Dependencies is not null;
+            dto.Dependencies = ToDependencies(procedure.Dependencies, calls);
         }
 
         return schemas;
@@ -38,11 +47,11 @@ internal class StructureDtoAdapter
         };
     }
 
-    private IList<ViewDependencyDto> ToDependencies(IDependencies? dependencies)
+    private IList<T> ToDependencies<T>(IDependencies? dependencies, params IEnumerable<T> others) where T : DependencyDto, new()
     {
-        var tables = dependencies?.Tables.Select(table => new ViewDependencyDto { ReferencedTable = _tables[table] }) ?? [];
-        var views = dependencies?.Views.Select(view => new ViewDependencyDto { ReferencedView = _views[view] }) ?? [];
-        var dtos = tables.Concat(views).ToList();
+        var tables = dependencies?.Tables.Select(table => new T { ReferencedTable = _tables[table] }) ?? [];
+        var views = dependencies?.Views.Select(view => new T { ReferencedView = _views[view] }) ?? [];
+        var dtos = tables.Concat(views).Concat(others).ToList();
         foreach (var (position, dto) in dtos.Index())
             dto.Position = position;
 
@@ -69,13 +78,14 @@ internal class StructureDtoAdapter
         return dto;
     }
 
-    private static StoredProcedureDto ToStoredProcedure(IStoredProcedure procedure, int position)
+    private StoredProcedureDto ToStoredProcedure(IStoredProcedure procedure, int position)
     {
-        return new StoredProcedureDto
+        var dto = new StoredProcedureDto
         {
             Position = position,
             Name = procedure.Name,
             Definition = procedure.Definition,
+            DependenciesError = procedure.DependenciesError,
             Parameters = procedure.Parameters.Select((parameter, index) => new ProcedureParameterDto
             {
                 Position = index,
@@ -84,6 +94,8 @@ internal class StructureDtoAdapter
                 Direction = parameter.Direction
             }).ToList()
         };
+        _storedProcedures.Add(procedure, dto);
+        return dto;
     }
 
     private TableDto ToTable(ITable table, int position)

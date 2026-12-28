@@ -100,8 +100,15 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IDependencies CreateDependencies(IList<ITable> tables, IList<IView> views) =>
-        new Dependencies { Tables = new List<ITable>(tables), Views = new List<IView>(views) };
+    public IDependencies CreateDependencies(IList<ITable> tables, IList<IView> views, IList<IStoredProcedure> storedProcedures)
+    {
+        return new Dependencies
+        {
+            Tables = new List<ITable>(tables),
+            Views = new List<IView>(views),
+            StoredProcedures = new List<IStoredProcedure>(storedProcedures)
+        };
+    }
 
     public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition)
     {

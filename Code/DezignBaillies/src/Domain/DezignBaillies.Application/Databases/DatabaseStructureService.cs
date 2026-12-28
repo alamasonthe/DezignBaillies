@@ -45,8 +45,9 @@ public class DatabaseStructureService : IDatabaseStructureService
         var structure = await _analysis.ExtractStructureAsync(settings);
 
         // Without a reason, the user would be invited to analyze again, which would change nothing.
-        foreach (var view in structure.Schemas.SelectMany(schema => schema.Views).Where(view => view.Dependencies is null))
-            view.DependenciesError ??= "This type of database does not provide them.";
+        var objects = structure.Schemas.SelectMany(schema => schema.Views.Concat<IDependentObject>(schema.StoredProcedures));
+        foreach (var item in objects.Where(item => item.Dependencies is null))
+            item.DependenciesError ??= "This type of database does not provide them.";
 
         var analyzedAt = _time.GetUtcNow();
         await _repository.SaveStructureAsync(database, structure, analyzedAt, cancellationToken);

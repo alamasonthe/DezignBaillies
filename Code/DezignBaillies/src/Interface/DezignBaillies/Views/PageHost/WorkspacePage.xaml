@@ -7,45 +7,11 @@
              Background="{DynamicResource App.Background}"
              AllowDrop="True" PreviewDragOver="Page_PreviewDragOver" DragOver="Page_DragOver">
     <UserControl.Resources>
-        <!-- Only the visible rows are created. -->
-        <Style x:Key="PanelList" TargetType="ItemsControl">
-            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ItemsControl">
-                        <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                            <ItemsPresenter />
-                        </ScrollViewer>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="ItemsPanel">
-                <Setter.Value>
-                    <ItemsPanelTemplate>
-                        <VirtualizingStackPanel />
-                    </ItemsPanelTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Adds the table or the view of the row to the perspective being edited. -->
-        <Style x:Key="AddButton" TargetType="Button" BasedOn="{StaticResource App.IconButton}">
-            <Setter Property="Visibility" Value="Collapsed" />
+        <!-- This tab exists only when the last analysis found something to show in it. -->
+        <Style x:Key="OptionalTab" TargetType="TabItem" BasedOn="{StaticResource App.PanelTabItem}">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding CanAdd}" Value="True">
-                    <Setter Property="Visibility" Value="Visible" />
-                    <Setter Property="Content" Value="ic_fluent_add_20_regular" />
-                    <Setter Property="ToolTip" Value="Add to the perspective" />
-                    <Setter Property="AutomationProperties.Name"
-                            Value="{Binding Name, StringFormat='Add {0} to the perspective'}" />
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsAdded}" Value="True">
-                    <Setter Property="Visibility" Value="Visible" />
-                    <Setter Property="Content" Value="ic_fluent_checkmark_20_regular" />
-                    <Setter Property="ToolTip" Value="In the perspective. Click to remove it." />
-                    <Setter Property="AutomationProperties.Name"
-                            Value="{Binding Name, StringFormat='Remove {0} from the perspective'}" />
+                <DataTrigger Binding="{Binding HasItems}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -89,7 +55,8 @@
                     </WrapPanel>
                 </DockPanel>
             </Border>
-            <Border x:Name="TablePanel" DockPanel.Dock="Left" Width="260" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0">
+            <!-- The four tabs stay on one line, even with the number of tables of the edited perspective. -->
+            <Border x:Name="TablePanel" DockPanel.Dock="Left" Width="280" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Style.Triggers>
@@ -129,11 +96,11 @@
                                     </TextBlock.Style>
                                 </TextBlock>
 
-                                <ItemsControl x:Name="TableList" ItemsSource="{Binding MatchingTables}" Style="{StaticResource PanelList}">
+                                <ItemsControl x:Name="TableList" ItemsSource="{Binding MatchingTables}" Style="{StaticResource App.PanelList}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource AddButton}" Margin="0,0,6,0" Click="Add_Click" />
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource App.AddButton}" Margin="0,0,6,0" Click="Add_Click" />
                                                 <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="Table_Click"
                                                         PreviewMouseLeftButtonDown="Table_MouseDown" PreviewMouseMove="Table_MouseMove" />
                                             </DockPanel>
@@ -143,56 +110,11 @@
                             </Grid>
                         </DockPanel>
                     </TabItem>
-                    <TabItem x:Name="ViewsTab" Header="Views">
-                        <TabItem.Style>
-                            <Style TargetType="TabItem" BasedOn="{StaticResource App.PanelTabItem}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Views.HasViews}" Value="False">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TabItem.Style>
-                        <DockPanel DataContext="{Binding Views}">
-                            <controls:SearchField x:Name="ViewSearchBox" DockPanel.Dock="Top" Label="Search views" Margin="10" Text="{Binding Search}" />
-                            <TextBlock x:Name="ViewsNotice" DockPanel.Dock="Top" Margin="12,0,12,10" TextWrapping="Wrap" Text="{Binding Notice, Mode=OneWay}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Notice}" Value="{x:Null}">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                            <Grid>
-                                <TextBlock x:Name="NoMatchingView" Text="No views match your search." Margin="12" TextWrapping="Wrap">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding HasNoMatch}" Value="False">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <ItemsControl x:Name="ViewList" ItemsSource="{Binding MatchingItems}" Style="{StaticResource PanelList}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource AddButton}" Margin="0,0,6,0" Click="Add_Click" />
-                                                <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="View_Click"
-                                                        IsEnabled="{Binding HasTables, Mode=OneWay}"
-                                                        ToolTip="{Binding Notice, Mode=OneWay}" ToolTipService.ShowOnDisabled="True"
-                                                        AutomationProperties.HelpText="{Binding Notice, Mode=OneWay}" />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Grid>
-                        </DockPanel>
+                    <TabItem x:Name="ViewsTab" Header="Views" DataContext="{Binding Views}" Style="{StaticResource OptionalTab}">
+                        <pages:DependentPanel x:Name="ViewsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
+                    </TabItem>
+                    <TabItem x:Name="ProceduresTab" Header="Procedures" DataContext="{Binding StoredProcedures}" Style="{StaticResource OptionalTab}">
+                        <pages:DependentPanel x:Name="ProceduresContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
                     </TabItem>
                     <TabItem x:Name="PerspectivesTab" Header="{Binding Perspectives.Title, Mode=OneWay}" AllowDrop="True"
                              DragEnter="PerspectivesTab_DragEnter" DragOver="Perspective_DragOver" Drop="Perspective_Drop">

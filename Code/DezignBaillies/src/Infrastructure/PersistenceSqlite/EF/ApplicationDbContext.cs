@@ -16,6 +16,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<ViewColumnDto> ViewColumns { get; set; }
     public DbSet<ViewDependencyDto> ViewDependencies { get; set; }
     public DbSet<StoredProcedureDto> StoredProcedures { get; set; }
+    public DbSet<StoredProcedureDependencyDto> StoredProcedureDependencies { get; set; }
     public DbSet<ProcedureParameterDto> ProcedureParameters { get; set; }
     public DbSet<PerspectiveDto> Perspectives { get; set; }
     public DbSet<PerspectiveTableDto> PerspectiveTables { get; set; }
@@ -52,13 +53,20 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<ForeignKeyDto>().HasMany(item => item.ColumnPairs).WithOne().HasForeignKey(item => item.ForeignKeyId);
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.Views).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.ViewId);
-        var dependency = modelBuilder.Entity<ViewDependencyDto>();
+        var viewDependency = modelBuilder.Entity<ViewDependencyDto>();
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Dependencies).WithOne().HasForeignKey(item => item.ViewId);
-        dependency.HasOne(item => item.ReferencedTable).WithMany().HasForeignKey(item => item.ReferencedTableId).OnDelete(DeleteBehavior.Cascade);
-        dependency.HasOne(item => item.ReferencedView).WithMany().HasForeignKey(item => item.ReferencedViewId).OnDelete(DeleteBehavior.Cascade);
-        dependency.HasIndex(item => new { item.ViewId, item.Position }).IsUnique();
+        viewDependency.HasOne(item => item.ReferencedTable).WithMany().HasForeignKey(item => item.ReferencedTableId).OnDelete(DeleteBehavior.Cascade);
+        viewDependency.HasOne(item => item.ReferencedView).WithMany().HasForeignKey(item => item.ReferencedViewId).OnDelete(DeleteBehavior.Cascade);
+        viewDependency.HasIndex(item => new { item.ViewId, item.Position }).IsUnique();
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.StoredProcedures).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<StoredProcedureDto>().HasMany(item => item.Parameters).WithOne().HasForeignKey(item => item.StoredProcedureId);
+        var procedureDependency = modelBuilder.Entity<StoredProcedureDependencyDto>();
+        modelBuilder.Entity<StoredProcedureDto>().HasMany(item => item.Dependencies).WithOne().HasForeignKey(item => item.StoredProcedureId);
+        procedureDependency.HasOne(item => item.ReferencedTable).WithMany().HasForeignKey(item => item.ReferencedTableId).OnDelete(DeleteBehavior.Cascade);
+        procedureDependency.HasOne(item => item.ReferencedView).WithMany().HasForeignKey(item => item.ReferencedViewId).OnDelete(DeleteBehavior.Cascade);
+        procedureDependency.HasOne(item => item.ReferencedStoredProcedure).WithMany()
+            .HasForeignKey(item => item.ReferencedStoredProcedureId).OnDelete(DeleteBehavior.Cascade);
+        procedureDependency.HasIndex(item => new { item.StoredProcedureId, item.Position }).IsUnique();
 
         // A readable text that does not depend on the order of the enumeration.
         modelBuilder.Entity<ProcedureParameterDto>().Property(item => item.Direction).HasConversion<string>();

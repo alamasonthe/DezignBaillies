@@ -39,11 +39,11 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     public IExploration Start(IList<ITable> tables) => new Exploration { StartTables = tables };
 
-    public IList<ITable>? FindTables(IView view)
+    public IList<ITable>? FindTables(IDependentObject source)
     {
-        // Each view is read once, so views that use each other do not block.
-        var views = new HashSet<IView> { view };
-        var waiting = new Queue<IView>(views);
+        // Each object is read once, so procedures that call each other do not block.
+        var objects = new HashSet<IDependentObject> { source };
+        var waiting = new Queue<IDependentObject>(objects);
         var tables = new HashSet<ITable>();
         while (waiting.TryDequeue(out var current))
         {
@@ -51,7 +51,8 @@ public class DatabaseExplorationService : IDatabaseExplorationService
                 return null;
 
             tables.UnionWith(current.Dependencies.Tables);
-            foreach (var used in current.Dependencies.Views.Where(views.Add))
+            var usedObjects = current.Dependencies.Views.Concat<IDependentObject>(current.Dependencies.StoredProcedures);
+            foreach (var used in usedObjects.Where(objects.Add))
                 waiting.Enqueue(used);
         }
 

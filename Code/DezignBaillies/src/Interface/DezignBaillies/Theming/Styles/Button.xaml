@@ -214,4 +214,26 @@
         </Setter>
     </Style>
     
+
+    <!-- Adds the tables of the row to the perspective being edited. -->
+    <Style x:Key="App.AddButton" TargetType="Button" BasedOn="{StaticResource App.IconButton}">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding CanAdd}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+                <Setter Property="Content" Value="ic_fluent_add_20_regular" />
+                <Setter Property="ToolTip" Value="Add to the perspective" />
+                <Setter Property="AutomationProperties.Name"
+                        Value="{Binding Name, StringFormat='Add {0} to the perspective'}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+                <Setter Property="Content" Value="ic_fluent_checkmark_20_regular" />
+                <Setter Property="ToolTip" Value="In the perspective. Click to remove it." />
+                <Setter Property="AutomationProperties.Name"
+                        Value="{Binding Name, StringFormat='Remove {0} from the perspective'}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
 </ResourceDictionary>

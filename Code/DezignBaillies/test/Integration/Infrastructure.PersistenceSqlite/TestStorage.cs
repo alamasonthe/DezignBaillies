@@ -78,7 +78,11 @@ internal class SeventhVersionMigration : AddViewDependencies;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261228205554_AddViewDependenciesError")]
-internal class CurrentVersionMigration : AddViewDependenciesError;
+internal class EighthVersionMigration : AddViewDependenciesError;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261228215952_AddStoredProcedureDependencies")]
+internal class CurrentVersionMigration : AddStoredProcedureDependencies;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

@@ -16,7 +16,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
     private static int PermissionDeniedError { get; set; } = 229;
 
-    // They return a value, so they do not add rows to a view.
+    // They return a value, so they do not add rows to a query.
     private static IList<string> ScalarFunctionTypes { get; set; } = ["FN", "FS", "AF"];
 
     // The tools of SQL Server mark their own objects, for example "sysdiagrams", with an extended property.
@@ -40,11 +40,11 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         await CheckPermissionAsync();
         await ReadTablesAsync();
         await ReadViewsAsync();
-        await ReadViewDependenciesAsync();
         await ReadColumnsAsync();
         await ReadPrimaryKeysAsync();
         await ReadForeignKeysAsync();
         await ReadStoredProceduresAsync();
+        await ReadDependenciesAsync();
         await ReadParametersAsync();
         ReportUnreadableDefinitions();
 
@@ -91,36 +91,46 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
     private Task ReadViewsAsync()
     {
-        return ReadModulesAsync("sys.views", (id, schema, name, definition) =>
+        return ReadModulesAsync("sys.views", (id, schema, name, definition, _) =>
             Views.Add(id, factory.CreateView(schema, name, [], definition)));
     }
 
-    private async Task ReadViewDependenciesAsync()
+    private async Task ReadDependenciesAsync()
     {
-        if (Views.Count == 0)
+        var objects = new Dictionary<int, IDependentObject>();
+        foreach (var (id, view) in Views)
+            objects.Add(id, view);
+        foreach (var (id, procedure) in StoredProcedures)
+            objects.Add(id, procedure);
+        if (objects.Count == 0)
             return;
 
         // A method of a column, for example "Place.ToString()", looks like a function that does not exist.
         // A view with SCHEMABINDING has one row for each column. A synonym is replaced by its object, when it is in this database.
+        // When a procedure is called without its schema, SQL Server looks in the default schema of the user, then in "dbo".
+        // Only the second one is the same for everyone.
         var query = """
             SELECT DISTINCT d.referencing_id, t.object_id, o.type
             FROM sys.sql_expression_dependencies d
-            JOIN sys.views v ON v.object_id = d.referencing_id
-            LEFT JOIN sys.synonyms y ON y.object_id = d.referenced_id
+            JOIN sys.objects u ON u.object_id = d.referencing_id AND u.type IN ('V', 'P')
+            CROSS APPLY (SELECT CASE
+                WHEN d.referenced_id IS NULL AND d.referenced_server_name IS NULL AND (DB_ID(d.referenced_database_name) = DB_ID()
+                    OR (d.referenced_database_name IS NULL AND d.is_caller_dependent = 1))
+                THEN OBJECT_ID(QUOTENAME(COALESCE(d.referenced_schema_name, 'dbo')) + '.' + QUOTENAME(d.referenced_entity_name))
+                ELSE d.referenced_id END AS object_id) r
+            LEFT JOIN sys.synonyms y ON y.object_id = r.object_id
             CROSS APPLY (SELECT CASE
                 WHEN y.object_id IS NOT NULL THEN CASE
                     WHEN PARSENAME(y.base_object_name, 4) IS NULL
                         AND (PARSENAME(y.base_object_name, 3) IS NULL OR DB_ID(PARSENAME(y.base_object_name, 3)) = DB_ID())
                     THEN OBJECT_ID(y.base_object_name) END
-                WHEN d.referenced_id IS NULL AND d.referenced_server_name IS NULL AND DB_ID(d.referenced_database_name) = DB_ID()
-                THEN OBJECT_ID(QUOTENAME(COALESCE(d.referenced_schema_name, 'dbo')) + '.' + QUOTENAME(d.referenced_entity_name))
-                ELSE d.referenced_id END AS object_id) t
+                ELSE r.object_id END AS object_id) t
             LEFT JOIN sys.objects o ON o.object_id = t.object_id
             WHERE d.referencing_class = 1 AND d.referenced_class = 1
                 AND (d.is_ambiguous = 0 OR d.referenced_id IS NOT NULL)
             ORDER BY d.referencing_id, t.object_id
             """;
-        var links = new List<(int ViewId, int? ObjectId, string? Type)>();
+        var links = new List<(int SourceId, int? ObjectId, string? Type)>();
         try
         {
             if (CanReadDefinitions)
@@ -135,42 +145,54 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         if (!CanReadDefinitions)
         {
             var reason = "The login needs the VIEW DEFINITION permission on the database and the SELECT permission on sys.sql_expression_dependencies.";
-            logger.Log(LogLevelEnum.Warning, $"The tables used by the views cannot be read. {reason}");
-            foreach (var view in Views.Values)
-                view.DependenciesError = reason;
+            logger.Log(LogLevelEnum.Warning, $"The tables used by the views and the stored procedures cannot be read. {reason}");
+            foreach (var item in objects.Values)
+                item.DependenciesError ??= reason;
             return;
         }
 
-        foreach (var view in Views.Values)
-            view.Dependencies = factory.CreateDependencies([], []);
+        foreach (var item in objects.Values.Where(item => item.DependenciesError is null))
+            item.Dependencies = factory.CreateDependencies([], [], []);
 
         var ignoredCount = 0;
-        foreach (var (viewId, objectId, type) in links)
+        foreach (var (sourceId, objectId, type) in links)
         {
-            if (!Views.TryGetValue(viewId, out var view))
-                continue;
-
-            if (Tables.TryGetValue(objectId ?? 0, out var table))
-                view.Dependencies!.Tables.Add(table);
-            else if (Views.TryGetValue(objectId ?? 0, out var used))
-                view.Dependencies!.Views.Add(used);
-            else if (type is null || !ScalarFunctionTypes.Contains(type))
+            if (objects.TryGetValue(sourceId, out var source) && source.Dependencies is { } dependencies
+                && !AddDependency(dependencies, objectId ?? 0) && !ScalarFunctionTypes.Contains(type ?? ""))
                 ignoredCount++;
         }
 
         if (ignoredCount > 0)
             logger.Log(LogLevelEnum.Warning,
-                $"Some objects used by the views are ignored ({ignoredCount}). They are missing, in another database, or functions that return a table.");
+                $"Some objects used by the views and the stored procedures are ignored ({ignoredCount}). They are missing, in another database, written in .NET, or functions that return a table.");
+    }
+
+    private bool AddDependency(IDependencies dependencies, int objectId)
+    {
+        if (Tables.TryGetValue(objectId, out var table))
+            dependencies.Tables.Add(table);
+        else if (Views.TryGetValue(objectId, out var view))
+            dependencies.Views.Add(view);
+        else if (StoredProcedures.TryGetValue(objectId, out var procedure) && procedure.Dependencies is not null)
+            dependencies.StoredProcedures.Add(procedure);
+        else
+            return false;
+
+        return true;
     }
 
     // Only the number 1 of the numbered procedures, a deprecated feature, is in this catalog view.
     private Task ReadStoredProceduresAsync()
     {
-        return ReadModulesAsync("sys.procedures", (id, schema, name, definition) =>
-            StoredProcedures.Add(id, factory.CreateStoredProcedure(schema, name, [], definition)));
+        return ReadModulesAsync("sys.procedures", (id, schema, name, definition, hasSqlText) =>
+        {
+            var procedure = factory.CreateStoredProcedure(schema, name, [], definition);
+            procedure.DependenciesError = hasSqlText ? null : "The procedure is written in .NET, so SQL Server does not know what it uses.";
+            StoredProcedures.Add(id, procedure);
+        });
     }
 
-    private Task ReadModulesAsync(string catalogView, Action<int, string, string, string?> add)
+    private Task ReadModulesAsync(string catalogView, Action<int, string, string, string?, bool> add)
     {
         // A procedure written in .NET has no row in sys.sql_modules, because it has no SQL text.
         var query = $"""
@@ -186,7 +208,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (definition is null && !row.IsDBNull(4))
                 UnreadableDefinitionCount++;
 
-            add(row.GetInt32(0), row.GetString(1), row.GetString(2), definition);
+            add(row.GetInt32(0), row.GetString(1), row.GetString(2), definition, !row.IsDBNull(4));
         });
     }
 

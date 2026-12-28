@@ -21,7 +21,8 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
         _workspace.TableDragged += DragFromDiagram;
-        _workspace.Views.PropertyChanged += LeaveEmptyViews;
+        _workspace.Views.PropertyChanged += LeaveEmptyTab;
+        _workspace.StoredProcedures.PropertyChanged += LeaveEmptyTab;
         DataContext = workspace;
         Loaded += (_, _) => FocusSearch();
     }
@@ -40,7 +41,8 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     {
         _workspace.DiagramFailed -= ShowDiagramError;
         _workspace.TableDragged -= DragFromDiagram;
-        _workspace.Views.PropertyChanged -= LeaveEmptyViews;
+        _workspace.Views.PropertyChanged -= LeaveEmptyTab;
+        _workspace.StoredProcedures.PropertyChanged -= LeaveEmptyTab;
         _workspace.Dispose();
     }
 
@@ -53,12 +55,14 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Show(GetTable(sender));
 
-    private void View_Click(object sender, RoutedEventArgs e) => _workspace.ShowView((ViewItemAdapter)((FrameworkElement)sender).DataContext);
+    private void Dependent_Opened(DependentItemAdapter item) => _workspace.ShowTables(item);
 
-    // The last view may disappear after an analysis, and its tab with it.
-    private void LeaveEmptyViews(object? sender, PropertyChangedEventArgs e)
+    private void Dependent_Toggled(DependentItemAdapter item) => _workspace.Perspectives.Toggle(item);
+
+    // The last view or procedure may disappear after an analysis, and its tab with it.
+    private void LeaveEmptyTab(object? sender, PropertyChangedEventArgs e)
     {
-        if (ViewsTab.IsSelected && !_workspace.Views.HasViews)
+        if (PanelTabs.SelectedItem is TabItem { DataContext: DependentListAdapter { HasItems: false } })
             PanelTabs.SelectedIndex = 0;
     }
 
@@ -83,7 +87,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     #region Add tables to a perspective
 
-    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Toggle((AddableItemAdapter)((FrameworkElement)sender).DataContext);
+    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Toggle(GetTable(sender));
 
     private static TableItemAdapter GetTable(object sender) => (TableItemAdapter)((FrameworkElement)sender).DataContext;
 

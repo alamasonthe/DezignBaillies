@@ -36,7 +36,7 @@ public interface IEntityFactory
 
     public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition);
 
-    public IDependencies CreateDependencies(IList<ITable> tables, IList<IView> views);
+    public IDependencies CreateDependencies(IList<ITable> tables, IList<IView> views, IList<IStoredProcedure> storedProcedures);
 
     public IStoredProcedure CreateStoredProcedure(
         string schemaName,

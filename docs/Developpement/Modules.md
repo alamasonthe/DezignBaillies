@@ -304,13 +304,16 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 | Objet | Contenu lu |
 |---|---|
 | Vue | Colonnes, texte SQL, tables et vues utilisées directement |
-| Procédure stockée | Paramètres dans l’ordre et texte SQL |
+| Procédure stockée | Paramètres dans l’ordre, texte SQL, tables, vues et procédures utilisées directement |
 
 - **Sens des paramètres.** SQL Server ne distingue pas un paramètre de sortie d’un paramètre d’entrée et de sortie. Tout paramètre `OUTPUT` est donc enregistré comme `InputOutput`.
 - **Texte SQL illisible.** Il est chiffré, ou le compte n’a pas la permission `VIEW DEFINITION`. L’objet est conservé sans texte, et un seul avertissement donne le nombre d’objets concernés.
-- **Tables utilisées par une vue.** Elles viennent de `sys.sql_expression_dependencies`. Un synonyme est remplacé par son objet s’il est dans la même base. Un objet disparu ou d’une autre base, et une fonction qui renvoie une table, sont ignorés avec un seul avertissement. Les tables lues à l’intérieur d’une fonction ne sont pas suivies.
+- **Tables utilisées par une vue ou une procédure.** Elles viennent de `sys.sql_expression_dependencies`. Un synonyme est remplacé par son objet s’il est dans la même base. Un objet disparu ou d’une autre base, une procédure .NET et une fonction qui renvoie une table sont ignorés avec un seul avertissement. Les tables lues à l’intérieur d’une fonction ne sont pas suivies.
+- **Tables d’une procédure.** Les tables lues et modifiées sont comprises. SQL Server ne signale pas les tables temporaires, les variables de type table ni les objets système. Une table créée après la procédure est bien trouvée.
+- **Procédure appelée sans son schéma.** SQL Server cherche dans le schéma par défaut de l’utilisateur, puis dans `dbo`. Le module prend celle de `dbo`, la seule qui ne dépend pas de l’utilisateur.
+- **SQL dynamique.** SQL Server ne connaît pas les tables d’un texte SQL construit pendant l’exécution, et ne signale pas qu’il y en a un. Une procédure peut donc utiliser plus de tables que celles affichées.
 - **Droits nécessaires pour ces tables.** `VIEW DEFINITION` sur la base et `SELECT` sur `sys.sql_expression_dependencies`. Sans eux, l’analyse continue, `Dependencies` vaut `null` et un avertissement l’explique.
-- **Procédures .NET (CLR).** Elles sont conservées avec leurs paramètres. Elles n’ont pas de texte SQL.
-- **Procédures numérotées.** Seule la première est lue. Cette fonction de SQL Server est dépréciée.
+- **Procédures .NET (CLR).** Elles sont conservées avec leurs paramètres. Elles n’ont pas de texte SQL, donc leurs tables sont inconnues et `DependenciesError` le dit.
+- **Procédures numérotées.** Seule la première est lue, avec ses tables. Cette fonction de SQL Server est dépréciée.
 
 SQL Server cache sans erreur les objets que le compte n’a pas le droit de voir. Sans la permission `VIEW DEFINITION`, le module écrit donc un avertissement dans le journal : des objets peuvent manquer.

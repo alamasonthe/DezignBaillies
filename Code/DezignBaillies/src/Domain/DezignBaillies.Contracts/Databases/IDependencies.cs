@@ -7,4 +7,7 @@ public interface IDependencies
 
     /// <summary>These views use other tables in turn. Empty when the tables above already contain them.</summary>
     IList<IView> Views { get; set; }
+
+    /// <summary>These procedures use other tables in turn. A procedure can call itself.</summary>
+    IList<IStoredProcedure> StoredProcedures { get; set; }
 }

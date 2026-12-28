@@ -83,13 +83,14 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 | `ViewColumns` | Les colonnes d’une vue : type et valeur nulle acceptée. | Nom dans la vue |
 | `ViewDependencies` | Les tables et les vues utilisées par une vue. | Rang dans la vue |
 | `StoredProcedures` | Les procédures stockées d’un schéma et leur texte SQL. | Nom dans le schéma |
+| `StoredProcedureDependencies` | Les tables, les vues et les procédures utilisées par une procédure. | Rang dans la procédure |
 | `ProcedureParameters` | Les paramètres d’une procédure : type et sens. | Nom dans la procédure |
 
 La colonne `Position` conserve l’ordre reçu du module. Supprimer une base supprime toute sa structure.
 
 `SaveStructureAsync` enregistre la structure en une seule transaction : elle est complète ou absente. Une nouvelle structure remplace la précédente et la date de l’analyse. Un échec ou un arrêt ne change ni l’une ni l’autre. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
 
-Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse. De même, `AreDependenciesKnown` vaut faux pour les vues analysées avant l’ajout de `ViewDependencies` : leurs tables sont inconnues jusqu’à une nouvelle analyse. Si l’analyse n’a pas pu lire ces tables, `DependenciesError` contient la raison.
+Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse. De même, `AreDependenciesKnown` vaut faux pour les vues analysées avant l’ajout de `ViewDependencies` et les procédures analysées avant l’ajout de `StoredProcedureDependencies` : leurs tables sont inconnues jusqu’à une nouvelle analyse. Si l’analyse n’a pas pu lire ces tables, `DependenciesError` contient la raison.
 
 Le texte SQL d’une vue ou d’une procédure est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion.
 

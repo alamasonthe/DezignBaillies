@@ -17,9 +17,9 @@ public interface IDatabaseExplorationService
     /// <summary>Starts from some tables, without their neighbors.</summary>
     IExploration Start(IList<ITable> tables);
 
-    /// <summary>Returns the tables that a view uses, directly or through other views.</summary>
-    /// <returns>Each table once, or null when the tables of one of these views are not known.</returns>
-    IList<ITable>? FindTables(IView view);
+    /// <summary>Returns the tables that a view or a stored procedure uses, directly or through the views and procedures that it uses.</summary>
+    /// <returns>Each table once, or null when the tables of one of these objects are not known.</returns>
+    IList<ITable>? FindTables(IDependentObject source);
 
     /// <summary>Returns the id of each table in the diagrams of this structure.</summary>
     IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure);

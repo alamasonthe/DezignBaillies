@@ -56,11 +56,13 @@ public class DatabaseAnalysisTests(TemporaryServer server)
         Assert.Null(view.Definition);
         Assert.Null(view.Dependencies);
         Assert.StartsWith("The login needs", view.DependenciesError);
-        Assert.Contains(Logger.Messages, message => message.Contains("tables used by the views cannot be read"));
+        Assert.Contains(Logger.Messages, message => message.Contains("tables used by the views and the stored procedures cannot be read"));
         var procedure = Assert.Single(structure.Schemas.SelectMany(schema => schema.StoredProcedures));
         Assert.Equal("AddOrder", procedure.Name);
         Assert.Equal(5, procedure.Parameters.Count);
         Assert.Null(procedure.Definition);
+        Assert.Null(procedure.Dependencies);
+        Assert.StartsWith("The login needs", procedure.DependenciesError);
 
         Assert.Contains(Logger.Messages, message => message.Contains("Some objects may be missing"));
         Assert.Contains(Logger.Messages, message => message.Contains("cannot be read (2)"));
@@ -90,8 +92,9 @@ public class DatabaseAnalysisTests(TemporaryServer server)
                     + (view.Dependencies.Views.Count == 0 ? "" : $"; {string.Join(", ", view.Dependencies.Views.Select(used => $"{used.SchemaName}.{used.Name}").Order())}"))),
             ignoreLineEndingDifferences: true);
 
-        // The two references to the other database, the missing table and the function that returns a table.
-        Assert.Contains("(4)", Assert.Single(Logger.Messages, message => message.Contains("used by the views are ignored")));
+        // Views: two references to the other database, a missing table and a function that returns a table.
+        // Procedures: the missing objects of "Late", then the references of "OtherPlaces" to the other database.
+        Assert.Contains("(6)", Assert.Single(Logger.Messages, message => message.Contains("used by the views and the stored procedures are ignored")));
 
         // The links lead to the objects of the structure.
         var nested = structure.Schemas.SelectMany(schema => schema.Views).Single(view => view.Name == "Nested");
@@ -100,14 +103,51 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     }
 
     [Fact]
+    public async Task TablesViewsAndProceduresUsedByEachProcedureAreRead()
+    {
+        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Links").ToJson());
+
+        Assert.Equal("""
+            dbo.CallsSynonyms: ; ; sales.Leaf
+            dbo.CallsWithoutSchema: ; ; dbo.Leaf
+            dbo.Dynamic:
+            dbo.Hidden: dbo.Orders
+            dbo.Late: dbo.Later; ; dbo.LaterLeaf
+            dbo.LaterLeaf:
+            dbo.Leaf: dbo.Customers
+            dbo.Merges: dbo.Customers, dbo.Target
+            dbo.Numbered: dbo.Orders
+            dbo.OtherPlaces: dbo.Orders; ; dbo.Leaf
+            dbo.Recursive: ; ; dbo.Recursive, dbo.RecursiveCaller
+            dbo.RecursiveCaller: dbo.Target; ; dbo.Recursive
+            dbo.System:
+            dbo.Temporary: dbo.Orders
+            dbo.Writes: dbo.Later, dbo.Orders, dbo.Target, sales.Customers; dbo.Direct
+            sales.CallsWithoutSchema: ; ; dbo.Leaf
+            sales.Leaf: sales.Customers
+            """, string.Join("\n", structure.Schemas.SelectMany(schema => schema.StoredProcedures).Select(procedure => ($"{procedure.SchemaName}.{procedure.Name}: "
+                + string.Join("; ", GetNames(procedure.Dependencies!.Tables.Select(table => (table.SchemaName, table.Name))),
+                    GetNames(procedure.Dependencies.Views.Select(view => (view.SchemaName, view.Name))),
+                    GetNames(procedure.Dependencies.StoredProcedures.Select(called => (called.SchemaName, called.Name))))).TrimEnd(' ', ';')).Order(StringComparer.Ordinal)),
+            ignoreLineEndingDifferences: true);
+
+        var procedures = structure.Schemas.SelectMany(schema => schema.StoredProcedures).ToList();
+        Assert.All(procedures.SelectMany(procedure => procedure.Dependencies!.StoredProcedures), called => Assert.Contains(called, procedures));
+    }
+
+    private static string GetNames(IEnumerable<(string Schema, string Name)> items) =>
+        string.Join(", ", items.Select(item => $"{item.Schema}.{item.Name}").Order(StringComparer.Ordinal));
+
+    [Fact]
     public async Task RefusedCatalogDoesNotStopTheAnalysis()
     {
         // This login has the VIEW DEFINITION permission, but cannot select the catalog of the dependencies.
         var structure = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("Links").ToJson());
 
-        Assert.Equal(3, structure.Schemas.Sum(schema => schema.Tables.Count));
-        Assert.All(structure.Schemas.SelectMany(schema => schema.Views), view => Assert.StartsWith("The login needs", view.DependenciesError));
-        Assert.Single(Logger.Messages, message => message.Contains("tables used by the views cannot be read"));
+        Assert.Equal(5, structure.Schemas.Sum(schema => schema.Tables.Count));
+        Assert.All(structure.Schemas.SelectMany(schema => schema.Views.Concat<IDependentObject>(schema.StoredProcedures)),
+            item => Assert.StartsWith("The login needs", item.DependenciesError));
+        Assert.Single(Logger.Messages, message => message.Contains("tables used by the views and the stored procedures cannot be read"));
     }
 
     [Fact]

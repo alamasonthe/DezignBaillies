@@ -5,8 +5,8 @@ using DezignBaillies.Contracts.Databases;
 namespace DezignBaillies.Adapters;
 
 /// <summary>
-/// An opened database: its tables, its views, its perspectives, and the diagram of the whole database,
-/// of one table and its neighbors, of the tables of a view, or of a perspective.
+/// An opened database: its tables, its views, its stored procedures, its perspectives, and the diagram of the whole database,
+/// of one table and its neighbors, of the tables of a view or a stored procedure, or of a perspective.
 /// A large database opens without diagram, until the user chooses what to show.
 /// Both are renewed after each analysis, even one started from another page.
 /// </summary>
@@ -47,7 +47,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _isAnalyzed = isAnalyzed;
         _analysis = analysis;
         _diagrams = diagrams;
-        Views = new ViewsAdapter(diagrams.Exploration);
+        Views = new DependentListAdapter("view", schema => schema.Views, diagrams.Exploration);
+        StoredProcedures = new DependentListAdapter("procedure", schema => schema.StoredProcedures, diagrams.Exploration);
         Perspectives = new PerspectivesAdapter(database, perspectives);
         Perspectives.Opened += Show;
         Perspectives.Deleted += Leave;
@@ -57,7 +58,9 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public string Name => _database.Name;
 
-    public ViewsAdapter Views { get; set; }
+    public DependentListAdapter Views { get; set; }
+
+    public DependentListAdapter StoredProcedures { get; set; }
 
     public PerspectivesAdapter Perspectives { get; set; }
 
@@ -68,7 +71,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public string DiagramName => _shownItem switch
     {
         TableItemAdapter item => $"{Name} - {item.Table.Name}",
-        ViewItemAdapter item => $"{Name} - {item.View.Name}",
+        DependentItemAdapter item => $"{Name} - {item.Source.Name}",
         { } item => $"{Name} - {item.Name}",
         null => Name
     };
@@ -94,7 +97,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         }
     }
 
-    /// <summary>Whether tables, a view, a perspective or the entire database are chosen. The options of the diagram wait for this choice.</summary>
+    /// <summary>Whether tables, a view, a stored procedure, a perspective or the entire database are chosen. The options of the diagram wait for this choice.</summary>
     public bool HasSelection => _isEntireDatabase || _exploration is not null;
 
     private string SelectionName => _selectedItem?.Name ?? Name;
@@ -158,18 +161,21 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         ShowSelection();
     }
 
-    /// <summary>Shows the tables that a view uses and the links between them, without their neighbors.</summary>
-    public void ShowView(ViewItemAdapter view)
+    /// <summary>Shows the tables that a view or a stored procedure uses and the links between them, without their neighbors.</summary>
+    public void ShowTables(DependentItemAdapter item)
     {
-        if (!view.HasTables)
+        if (!item.HasTables)
             return;
 
-        _exploration = Explore(_diagrams.Exploration.Start(GetTables(view)));
-        Select(view, false);
+        _exploration = Explore(_diagrams.Exploration.Start(GetTables(item)));
+        Select(item, false);
         ShowSelection();
     }
 
-    private static IList<ITable> GetTables(ViewItemAdapter? view) => view?.Tables?.Select(item => item.Table).ToList() ?? [];
+    private static IList<ITable> GetTables(DependentItemAdapter? item) => item?.Tables?.Select(table => table.Table).ToList() ?? [];
+
+    // Finds the same view or the same procedure in the last analysis.
+    private DependentItemAdapter? Find(DependentItemAdapter item) => (item.Source is IView ? Views : StoredProcedures).Find(item);
 
     private void Show(PerspectiveItemAdapter perspective)
     {
@@ -205,6 +211,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         if (_structure is not null && !_isEntireDatabase)
             KeepEditedTables(_structure);
         Views.FollowTables();
+        StoredProcedures.FollowTables();
         ShowSelectedTables();
     }
 
@@ -307,12 +314,13 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             .ToList();
 
         Views.Renew(structure, _tables);
+        StoredProcedures.Renew(structure, _tables);
 
-        // A table of the perspective may exist again, and a view may use other tables.
+        // A table of the perspective may exist again, and a view or a procedure may use other tables.
         if (_exploration is not null && _selectedItem is PerspectiveItemAdapter perspective && perspective != Perspectives.Edited)
             _exploration.StartTables = Perspectives.FindTables(structure, perspective);
-        else if (_exploration is not null && _selectedItem is ViewItemAdapter view)
-            _exploration.StartTables = GetTables(Views.Find(view));
+        else if (_exploration is not null && _selectedItem is DependentItemAdapter item)
+            _exploration.StartTables = GetTables(Find(item));
 
         // A small database is shown entirely when nothing is chosen, or when the chosen tables no longer exist.
         _exploration = _exploration is null ? null : _diagrams.Exploration.Renew(structure, _exploration);
@@ -322,7 +330,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     }
 
     // Without exploration, nothing or the entire database is selected.
-    // After an analysis, the previous table or view is replaced by the new one.
+    // After an analysis, the previous table, view or procedure is replaced by the new one.
     private void SelectExploration(ListItemAdapter? item, bool isEntireDatabase)
     {
         if (_exploration is null)
@@ -331,7 +339,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             Select(item switch
             {
                 PerspectiveItemAdapter => item,
-                ViewItemAdapter view => Views.Find(view),
+                DependentItemAdapter source => Find(source),
                 _ => _tables.FirstOrDefault(table => table.Table == _exploration.StartTables.FirstOrDefault())
             }, false);
     }
@@ -440,7 +448,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     {
         null => null,
         PerspectiveItemAdapter => $"No table of the perspective \"{_selectedItem.Name}\" exists any more.",
-        ViewItemAdapter => $"View \"{_selectedItem.Name}\" no longer exists, or its tables are not known.",
+        DependentItemAdapter item => $"{(item.Source is IView ? "View" : "Procedure")} \"{item.Name}\" no longer exists, or its tables are not known.",
         _ => $"Table \"{_selectedItem.Name}\" no longer exists."
     };
 

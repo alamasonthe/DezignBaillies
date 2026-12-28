@@ -8,4 +8,9 @@ public class StoredProcedureDto
     public required string Name { get; set; }
     public string? Definition { get; set; }
     public IList<ProcedureParameterDto> Parameters { get; set; } = [];
+
+    // Distinguishes a procedure that uses nothing from a procedure whose dependencies were not read.
+    public bool AreDependenciesKnown { get; set; }
+    public string? DependenciesError { get; set; }
+    public IList<StoredProcedureDependencyDto> Dependencies { get; set; } = [];
 }

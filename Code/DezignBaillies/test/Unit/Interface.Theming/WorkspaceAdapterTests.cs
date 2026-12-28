@@ -640,17 +640,25 @@ public sealed class WorkspaceAdapterTests : IDisposable
     }
 
     // Totals uses Table1 and Names, which uses Table4. Constant uses no table. Nobody knows what Old uses.
-    internal static IDatabaseStructure CreateChainWithViews()
+    // Import uses Table5 and Totals, and calls Refresh, which uses Table2. Purge uses no known table.
+    internal static IDatabaseStructure CreateChainWithViewsAndProcedures()
     {
         var factory = new EntityFactory();
         var structure = CreateChain();
         var tables = structure.Schemas[0].Tables;
         var views = new[] { "Totals", "Names", "Constant", "Old" }.Select(name => factory.CreateView("dbo", name, [], null)).ToList();
-        views[0].Dependencies = factory.CreateDependencies([tables[0]], [views[1]]);
-        views[1].Dependencies = factory.CreateDependencies([tables[3]], []);
-        views[2].Dependencies = factory.CreateDependencies([], []);
+        views[0].Dependencies = factory.CreateDependencies([tables[0]], [views[1]], []);
+        views[1].Dependencies = factory.CreateDependencies([tables[3]], [], []);
+        views[2].Dependencies = factory.CreateDependencies([], [], []);
         foreach (var view in views)
             structure.Schemas[0].Views.Add(view);
+
+        var procedures = new[] { "Import", "Refresh", "Purge" }.Select(name => factory.CreateStoredProcedure("dbo", name, [], null)).ToList();
+        procedures[0].Dependencies = factory.CreateDependencies([tables[4]], [views[0]], [procedures[1]]);
+        procedures[1].Dependencies = factory.CreateDependencies([tables[1]], [], []);
+        procedures[2].Dependencies = factory.CreateDependencies([], [], []);
+        foreach (var procedure in procedures)
+            structure.Schemas[0].StoredProcedures.Add(procedure);
         return structure;
     }
 
@@ -659,10 +667,10 @@ public sealed class WorkspaceAdapterTests : IDisposable
     {
         var viewer = new ExplorableViewerStub();
         Diagrams.Viewer = viewer;
-        Exploration.Structure = CreateChainWithViews();
+        Exploration.Structure = CreateChainWithViewsAndProcedures();
         using var workspace = await OpenAsync(1, true);
         var views = workspace.Views;
-        Assert.Equal((true, "The tables used by some views are not known. Select Analyze to read them."), (views.HasViews, views.Notice));
+        Assert.Equal((true, "The tables used by some views are not known. Select Analyze to read them."), (views.HasItems, views.Notice));
         Assert.Equal("Constant Names Old Totals", string.Join(' ', views.MatchingItems.Select(item => item.Name)));
         Assert.Equal([false, true, false, true], views.MatchingItems.Select(item => item.HasTables));
         Assert.Equal(["This view uses no table of this database.", null, "The tables used by this view are not known. Select Analyze to read them.", null],
@@ -673,7 +681,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
 
         viewer = new ExplorableViewerStub();
         Diagrams.Viewer = viewer;
-        workspace.ShowView(totals);
+        workspace.ShowTables(totals);
         Assert.Equal(["Table1", "Table4"], GetVisible(workspace));
         Assert.Equal(("Table1 Table4", true), (Exploration.Explored[^1], totals.IsSelected));
         Assert.Equal(("Sales - Totals", true, false), (workspace.DiagramName, workspace.HasSelection, workspace.IsEntireDatabase));
@@ -687,7 +695,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
 
         // A view without known table changes nothing.
         views.Search = "";
-        workspace.ShowView(views.MatchingItems[2]);
+        workspace.ShowTables(views.MatchingItems[2]);
         Assert.Equal("Sales - Table5", workspace.DiagramName);
         views.Search = "unknown";
         Assert.True(views.HasNoMatch);
@@ -697,7 +705,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     [Fact]
     public async Task UnreadableViewGivesItsReasonInsteadOfAnotherAnalysis()
     {
-        Exploration.Structure = CreateChainWithViews();
+        Exploration.Structure = CreateChainWithViewsAndProcedures();
         var views = Exploration.Structure.Schemas[0].Views;
         views[3].DependenciesError = "no such table: Gone";
         using var workspace = await OpenAsync(1, true);
@@ -705,7 +713,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Assert.Equal("The tables used by this view cannot be read. no such table: Gone", workspace.Views.MatchingItems[2].Notice);
 
         views[3].DependenciesError = null;
-        views[3].Dependencies = Factory.CreateDependencies([], []);
+        views[3].Dependencies = Factory.CreateDependencies([], [], []);
         await AnalyzeAgainAsync(workspace);
         Assert.Null(workspace.Views.Notice);
     }
@@ -713,12 +721,12 @@ public sealed class WorkspaceAdapterTests : IDisposable
     [Fact]
     public async Task ChosenViewFollowsTheAnalysis()
     {
-        Exploration.Structure = CreateChainWithViews();
+        Exploration.Structure = CreateChainWithViewsAndProcedures();
         using var workspace = await OpenAsync(1, true);
-        workspace.ShowView(workspace.Views.MatchingItems[3]);
+        workspace.ShowTables(workspace.Views.MatchingItems[3]);
 
         // The same view now uses another table.
-        Exploration.Structure = CreateChainWithViews();
+        Exploration.Structure = CreateChainWithViewsAndProcedures();
         var schema = Exploration.Structure.Schemas[0];
         schema.Views[0].Dependencies!.Tables.Add(schema.Tables[4]);
         await AnalyzeAgainAsync(workspace);
@@ -728,8 +736,43 @@ public sealed class WorkspaceAdapterTests : IDisposable
 
         Exploration.Structure = CreateChain();
         await AnalyzeAgainAsync(workspace);
-        Assert.Equal((false, true), (workspace.Views.HasViews, workspace.IsEntireDatabase));
+        Assert.Equal((false, true), (workspace.Views.HasItems, workspace.IsEntireDatabase));
         Assert.Equal(["View \"Totals\" no longer exists, or its tables are not known. The entire database is shown."], Errors);
+    }
+
+    [Fact]
+    public async Task ProcedureBehavesLikeAView()
+    {
+        Diagrams.Viewer = new ExplorableViewerStub();
+        Exploration.Structure = CreateChainWithViewsAndProcedures();
+        using var workspace = await OpenAsync(1, true);
+        var procedures = workspace.StoredProcedures;
+        Assert.Equal((true, null), (procedures.HasItems, procedures.Notice));
+        Assert.Equal(("Search procedures", "No procedures match your search."), (procedures.SearchLabel, procedures.NoMatchText));
+        Assert.Equal(["Import", "Purge", "Refresh"], procedures.MatchingItems.Select(item => item.Name));
+        Assert.Equal((false, "No table of this database was found for this procedure. SQL text built while it runs is not analyzed."),
+            (procedures.MatchingItems[1].HasTables, procedures.MatchingItems[1].Notice));
+
+        workspace.ShowTables(procedures.MatchingItems[0]);
+        Assert.Equal(["Table1", "Table2", "Table4", "Table5"], GetVisible(workspace));
+        Assert.Equal((true, "Sales - Import"), (procedures.MatchingItems[0].IsSelected, workspace.DiagramName));
+
+        workspace.Perspectives.Start();
+        workspace.Perspectives.Toggle(procedures.MatchingItems[0]);
+        Assert.Equal((true, true, 4), (procedures.MatchingItems[0].IsAdded, procedures.MatchingItems[2].IsAdded, workspace.Perspectives.Tables.Count));
+        workspace.Perspectives.Cancel();
+
+        // A view with the same name is another object.
+        Exploration.Structure = CreateChainWithViewsAndProcedures();
+        Exploration.Structure.Schemas[0].Views[2].Name = "Import";
+        Exploration.Structure.Schemas[0].StoredProcedures[1].Dependencies = null;
+        await AnalyzeAgainAsync(workspace);
+        Assert.Equal("The tables used by some procedures are not known. Select Analyze to read them.", procedures.Notice);
+        Assert.Equal(["Procedure \"Import\" no longer exists, or its tables are not known. The entire database is shown."], Errors);
+
+        Exploration.Structure = CreateChain();
+        await AnalyzeAgainAsync(workspace);
+        Assert.False(procedures.HasItems);
     }
 
     [Fact]
@@ -738,7 +781,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         var viewer = new ExplorableViewerStub();
         Diagrams.Viewer = viewer;
         Exploration.IsLarge = true;
-        Exploration.Structure = CreateChainWithViews();
+        Exploration.Structure = CreateChainWithViewsAndProcedures();
         using var workspace = await OpenAsync(1, true);
         var (constant, names, old, totals) = (workspace.Views.MatchingItems[0], workspace.Views.MatchingItems[1],
             workspace.Views.MatchingItems[2], workspace.Views.MatchingItems[3]);
@@ -757,7 +800,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         // The tables of the perspective stay while another view is shown.
         workspace.Perspectives.Remove(workspace.Perspectives.Tables[0]);
         Assert.Equal((false, true), (totals.IsAdded, totals.CanAdd));
-        workspace.ShowView(names);
+        workspace.ShowTables(names);
         Assert.Equal(["Table1", "Table4"], GetVisible(workspace));
         Assert.Equal(["table1"], viewer.SelectedTables);
 
