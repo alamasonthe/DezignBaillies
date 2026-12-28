@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>DezignBaillies.SqlServer</PackageId>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- The messages of the driver stay in English. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Assembly name shared by the unit and integration test projects. -->
+    <InternalsVisibleTo Include="Modules.SqlServer" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" Private="false" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
+    <!-- Contains the Microsoft Entra ID authentications. -->
+    <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
+    <!-- Used by SqlClient, which asks for a version with a known vulnerability. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
+</Project>

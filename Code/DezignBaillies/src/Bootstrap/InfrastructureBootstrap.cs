@@ -11,6 +11,7 @@ internal static class InfrastructureBootstrap
     {
         services.AddSingleton<ISettingsService, SettingsJson.SettingsService>();
         services.AddSingleton<ILogger, MiniFileLogger.Logger>();
+        services.AddSingleton<ITextProtection, TextProtectionWindows.TextProtection>();
 
         services.AddSingleton<ApplicationStorage>();
         services.AddSingleton<IApplicationStorage>(provider => provider.GetRequiredService<ApplicationStorage>());

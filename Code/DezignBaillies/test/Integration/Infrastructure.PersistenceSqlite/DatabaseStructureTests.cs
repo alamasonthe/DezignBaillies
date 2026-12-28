@@ -136,6 +136,8 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal("Sales", database.Name);
         Assert.Equal("{}", database.ConnectionSettings?.ConnectionSettingsJson);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
+        Assert.Equal(DBNull.Value, Read("SELECT ConnectionSettingsJson FROM Databases"));
+        Assert.DoesNotContain("{}", (string)Read("SELECT ProtectedConnectionSettings FROM Databases")!);
         Assert.Empty(await Repository.GetTableCountsAsync());
         await SaveAsync(database, CreateStructure());
         Assert.Equal(4, (await Repository.GetTableCountsAsync())[database.Id!.Value]);

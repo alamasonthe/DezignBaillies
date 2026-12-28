@@ -50,10 +50,19 @@ Changer d’emplacement ouvre ou crée la base au nouvel endroit. L’ancien fic
 | `Name` | Obligatoire et unique, sans tenir compte des majuscules. |
 | `Description` | Facultative. |
 | `ContributionId` | Contribution qui sait lire les paramètres de connexion. |
-| `ConnectionSettingsJson` | Paramètres de connexion, enregistrés sans être interprétés. |
+| `ProtectedConnectionSettings` | Paramètres de connexion protégés, sans être interprétés. |
+| `ConnectionSettingsJson` | Paramètres lisibles des premières versions. Vide après le démarrage. |
 | `IsAnalyzed` | Vrai lorsque la structure est enregistrée. Distingue une base sans table d’une base jamais analysée. |
 
-Seul le module connaît le format de `ConnectionSettingsJson`. Les migrations n’y touchent pas : un module qui change son format doit continuer à lire l’ancien.
+Seul le module connaît le format des paramètres de connexion. Les migrations n’y touchent pas : un module qui change son format doit continuer à lire l’ancien.
+
+### Protection des connexions
+
+Les paramètres peuvent contenir un mot de passe. `DatabaseRepository` protège donc le texte entier avant de l’enregistrer, quel que soit le module. Il utilise le contrat `ITextProtection`, implémenté par le projet `TextProtectionWindows` avec la protection des données de Windows (DPAPI).
+
+- Seul le compte Windows qui a enregistré la connexion peut la relire, sur le même ordinateur. Un autre programme lancé par ce compte le peut aussi.
+- Une connexion illisible n’empêche pas d’utiliser les autres bases. Elle est signalée dans le journal et doit être recréée.
+- Au démarrage, `ApplicationStorage` protège les paramètres enregistrés par les premières versions, puis vide l’ancienne colonne. La copie `.bak` faite avant la mise à jour garde l’ancien texte.
 
 SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compare donc aussi les noms, accents compris, pour la proposition et avant l’enregistrement.
 

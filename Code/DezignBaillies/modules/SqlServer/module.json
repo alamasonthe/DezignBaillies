@@ -1,0 +1,22 @@
+{
+  "name": "SQL Server",
+  "version": "1.0.0",
+  "author": "Alamasonthe",
+  "description": "Extracts database schemas from SQL Server and Azure SQL.",
+  "contributions": [
+    {
+      "id": "sqlserver.database-analysis",
+      "type": "DatabaseAnalysis",
+      "label": "SQL Server",
+      "description": "Reads schemas, tables, columns, primary keys and foreign keys.",
+      "entryPoints": [
+        {
+          "interface": "Wpf",
+          "assembly": "SqlServerWPF.dll",
+          "className": "SqlServerWPF.DatabaseAnalysis"
+        }
+      ],
+      "active": true
+    }
+  ]
+}

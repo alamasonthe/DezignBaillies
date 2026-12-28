@@ -8,6 +8,7 @@ namespace PersistenceSqlite;
 public class ApplicationStorage : IApplicationStorage
 {
     private ISettingsService _settings;
+    private ITextProtection _protection;
     private ILogger _logger;
     private SemaphoreSlim _preparation = new(1);
 
@@ -16,9 +17,10 @@ public class ApplicationStorage : IApplicationStorage
 
     public TimeSpan UpdateTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
-    public ApplicationStorage(ISettingsService settings, ILogger logger)
+    public ApplicationStorage(ISettingsService settings, ITextProtection protection, ILogger logger)
     {
         _settings = settings;
+        _protection = protection;
         _logger = logger;
     }
 
@@ -64,6 +66,20 @@ public class ApplicationStorage : IApplicationStorage
     private async Task<string?> UpdateDatabaseAsync(string path)
     {
         await using var context = CreateContext(path);
-        return await new DatabaseUpdater(context, path, UpdateTimeout).UpdateAsync();
+        var error = await new DatabaseUpdater(context, path, UpdateTimeout).UpdateAsync();
+        if (error is null)
+            await ProtectConnectionSettingsAsync(context);
+
+        return error;
+    }
+
+    private async Task ProtectConnectionSettingsAsync(ApplicationDbContext context)
+    {
+        foreach (var dto in await context.Databases.Where(dto => dto.ConnectionSettingsJson != null).ToListAsync())
+        {
+            dto.ProtectedConnectionSettings = _protection.Protect(dto.ConnectionSettingsJson!);
+            dto.ConnectionSettingsJson = null;
+        }
+        await context.SaveChangesAsync();
     }
 }

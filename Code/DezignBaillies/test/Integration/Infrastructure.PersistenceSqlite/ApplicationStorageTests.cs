@@ -58,6 +58,39 @@ public sealed class ApplicationStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task ConnectionSettingsAreNotReadableInTheFile()
+    {
+        using var services = CreateServices();
+        await PrepareAsync(services);
+        var factory = services.GetRequiredService<IEntityFactory>();
+        await GetRepository(services).AddAsync(factory.CreateDatabase(null, "Sales", null,
+            factory.CreateConnectionSettings("module", "{\"Password\":\"MySecret\"}"), factory.CreateDatabaseStructure([])));
+
+        Assert.DoesNotContain("MySecret", await File.ReadAllTextAsync(DatabasePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task UnreadableConnectionSettingsDoNotHideTheOtherDatabases()
+    {
+        using var services = CreateServices();
+        await PrepareAsync(services);
+        var factory = services.GetRequiredService<IEntityFactory>();
+        foreach (var name in new[] { "First", "Second" })
+        {
+            await GetRepository(services).AddAsync(factory.CreateDatabase(null, name, null,
+                factory.CreateConnectionSettings("module", "{}"), factory.CreateDatabaseStructure([])));
+        }
+        Execute(DatabasePath, "UPDATE Databases SET ProtectedConnectionSettings = 'AAAA' WHERE Name = 'First'");
+
+        var databases = await GetRepository(services).GetAllAsync();
+
+        Assert.Null(databases.Single(database => database.Name == "First").ConnectionSettings);
+        Assert.Equal("{}", databases.Single(database => database.Name == "Second").ConnectionSettings?.ConnectionSettingsJson);
+        var logger = (TestLogger)services.GetRequiredService<ILogger>();
+        Assert.Contains("settings of 'First' cannot be read", Assert.Single(logger.Messages));
+    }
+
+    [Fact]
     public async Task UpToDateDatabaseIsNotCopiedOrChanged()
     {
         await CreateDatabaseAsync();

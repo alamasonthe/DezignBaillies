@@ -16,6 +16,11 @@
       <Property Name="C_5_4data_4DezignBaillies_4Code_4DezignBaillies_4modules_4SQLite_4module_1json__JsonSchema" />
     </Properties>
   </Folder>
+  <Folder Name="/modules/SqlServer/">
+    <File Path="modules/SqlServer/module.json" />
+    <Project Path="modules/SqlServer/SqlServer/SqlServer.csproj" />
+    <Project Path="modules/SqlServer/SqlServerWPF/SqlServerWPF.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Bootstrap/Bootstrap.csproj" Id="3b71c1aa-1c9a-4311-a605-cf0045758ecf" />
   </Folder>
@@ -28,6 +33,7 @@
     <Project Path="src/Infrastructure/ModuleProvider/ModuleProvider.csproj" />
     <Project Path="src/Infrastructure/PersistenceSqlite/PersistenceSqlite.csproj" />
     <Project Path="src/Infrastructure/SettingsJson/SettingsJson.csproj" />
+    <Project Path="src/Infrastructure/TextProtectionWindows/TextProtectionWindows.csproj" />
   </Folder>
   <Folder Name="/src/Interface/">
     <Project Path="src/Interface/DesignSystem/DesignSystem.csproj" />
@@ -41,13 +47,16 @@
     <Project Path="test/Unit/Modules.DrawIOMsagl/Modules.DrawIOMsagl.csproj" />
     <Project Path="test/Unit/Modules.DrawIOWPF/Modules.DrawIOWPF.csproj" />
     <Project Path="test/Unit/Modules.SQLite/Modules.SQLite.csproj" />
+    <Project Path="test/Unit/Modules.SqlServer/Modules.SqlServer.csproj" />
     <Project Path="test/Unit/Domain.DezignBaillies.Application/Domain.DezignBaillies.Application.csproj" />
     <Project Path="test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
+    <Project Path="test/Unit/Infrastructure.TextProtectionWindows/Infrastructure.TextProtectionWindows.csproj" />
     <Project Path="test/Unit/Interface.Theming/Interface.Theming.csproj" />
   </Folder>
   <Folder Name="/test/Integration/">
     <Project Path="test/Integration/Infrastructure.ModuleProvider/Infrastructure.ModuleProvider.csproj" />
     <Project Path="test/Integration/Infrastructure.PersistenceSqlite/Infrastructure.PersistenceSqlite.csproj" />
     <Project Path="test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
+    <Project Path="test/Integration/Modules.SqlServer/Modules.SqlServer.csproj" />
   </Folder>
 </Solution>

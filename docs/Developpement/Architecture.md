@@ -4,7 +4,7 @@
 
 Le cœur de l’application définit un modèle commun de schéma et les cas d’usage qui l’exploitent. Il communique avec les modules par des ports, c’est-à-dire des interfaces qui permettent de brancher différents adaptateurs sans modifier le modèle commun.
 
-- **Contributions d’analyse.** Chaque contribution `DatabaseAnalysis` lit les métadonnées d’un moteur et les convertit vers le modèle commun. SQLite est la première.
+- **Contributions d’analyse.** Chaque contribution `DatabaseAnalysis` lit les métadonnées d’un moteur et les convertit vers le modèle commun. SQLite et SQL Server sont disponibles.
 - **Contributions de génération.** Chaque contribution `DiagramGeneration` transforme le modèle commun en un format de sortie. Le fichier Draw.io (`.drawio`) est un premier candidat.
 - **Contributions de visualisation.** Chaque contribution `DiagramVisualization` affiche un diagramme déjà généré.
 - **Interface de navigation.** Elle s’appuie sur les cas d’usage de l’application pour afficher le schéma et permettre d’explorer les relations entre les tables.

@@ -7,7 +7,10 @@ public class DatabaseDto
     public string? Description { get; set; }
     public string? ContributionId { get; set; }
 
-    // Only the module that wrote this text knows its format.
+    // Only the module that wrote this text knows its format. It can contain a password, so it is never saved as is.
+    public string? ProtectedConnectionSettings { get; set; }
+
+    // Readable text saved by the first versions. It is protected, then emptied, at startup.
     public string? ConnectionSettingsJson { get; set; }
 
     // An analyzed database can have no table.

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using PersistenceSqlite;
 using PersistenceSqlite.EF;
 using PersistenceSqlite.EF.Migrations;
+using TextProtectionWindows;
 
 namespace Integration;
 
@@ -24,11 +25,17 @@ internal class TestSettings : ISettingsService
 internal class TestLogger : ILogger
 {
     public event Action<string>? LineLogged;
-    public void Log(LogLevelEnum logLevel, string message) => LineLogged?.Invoke(message);
+    public IList<string> Messages { get; set; } = [];
+
+    public void Log(LogLevelEnum logLevel, string message)
+    {
+        Messages.Add(message);
+        LineLogged?.Invoke(message);
+    }
 }
 
 // Behaves like the next version of the application, which adds a column.
-internal class NextVersionStorage(ISettingsService settings) : ApplicationStorage(settings, new TestLogger())
+internal class NextVersionStorage(ISettingsService settings) : ApplicationStorage(settings, new TextProtection(), new TestLogger())
 {
     protected override ApplicationDbContext CreateContext(string path)
     {
@@ -47,7 +54,11 @@ internal class FirstVersionMigration : InitialCreate;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261227224128_AddStructure")]
-internal class CurrentVersionMigration : AddStructure;
+internal class SecondVersionMigration : AddStructure;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261228004234_ProtectConnectionSettings")]
+internal class CurrentVersionMigration : ProtectConnectionSettings;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

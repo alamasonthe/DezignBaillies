@@ -1,0 +1,94 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Microsoft.Data.SqlClient;
+using SqlServer;
+using Xunit;
+
+[assembly: AssemblyFixture(typeof(Integration.TemporaryServer))]
+
+namespace Integration;
+
+/// <summary>LocalDB instance created for one run of the tests, then deleted. No existing server is used.</summary>
+public sealed class TemporaryServer : IAsyncLifetime
+{
+    private string InstanceName { get; set; } = $"DezignBailliesTests_{Guid.NewGuid():N}";
+    private string Folder { get; set; } = "";
+    private string? MissingReason { get; set; }
+
+    public string Server => $@"(localdb)\{InstanceName}";
+    public string UserName { get; set; } = "limited";
+    public string Password { get; set; } = $"Aa1!;'\"{Guid.NewGuid():N}";
+
+    public async ValueTask InitializeAsync()
+    {
+        try
+        {
+            await RunLocalDbAsync("create", InstanceName, "-s");
+        }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException)
+        {
+            MissingReason = $"SQL Server LocalDB is required: {error.Message}";
+            return;
+        }
+
+        Folder = Directory.CreateTempSubdirectory("DezignBaillies_").FullName;
+        await ExecuteAsync("master", $"CREATE DATABASE Shop ON (NAME = Shop, FILENAME = '{Path.Combine(Folder, "Shop.mdf")}')");
+        await ExecuteAsync("master", $"CREATE LOGIN {UserName} WITH PASSWORD = '{Password.Replace("'", "''")}'");
+        await ExecuteAsync("Shop", $"CREATE USER {UserName}");
+
+        // The schemas and the views need their own batch.
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Shop.sql"));
+        foreach (var batch in script.ReplaceLineEndings("\n").Split("\nGO\n"))
+            await ExecuteAsync("Shop", batch);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (MissingReason is not null)
+            return;
+
+        await RunLocalDbAsync("stop", InstanceName, "-k");
+        await RunLocalDbAsync("delete", InstanceName);
+        if (Folder.Length > 0)
+            Directory.Delete(Folder, true);
+    }
+
+    public ConnectionSettings CreateSettings(string database = "Shop")
+    {
+        Assert.SkipWhen(MissingReason is not null, MissingReason ?? "");
+        return new ConnectionSettings { Server = Server, Database = database, TrustServerCertificate = true };
+    }
+
+    public ConnectionSettings CreateLimitedSettings()
+    {
+        var settings = CreateSettings();
+        settings.Authentication = AuthenticationEnum.SqlLogin;
+        settings.UserName = UserName;
+        settings.Password = Password;
+        return settings;
+    }
+
+    public async Task ExecuteAsync(string database, string sql)
+    {
+        await using var connection = new SqlConnection(ConnectionStringFactory.Create(
+            new ConnectionSettings { Server = Server, TrustServerCertificate = true }, database));
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task RunLocalDbAsync(params string[] arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo("sqllocaldb", arguments)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        })!;
+        var output = await process.StandardOutput.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(output.Trim());
+    }
+}

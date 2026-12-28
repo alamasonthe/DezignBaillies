@@ -17,6 +17,14 @@
     <ProjectReference Include="..\Infrastructure\ModuleProvider\ModuleProvider.csproj" />
     <ProjectReference Include="..\Infrastructure\PersistenceSqlite\PersistenceSqlite.csproj" />
     <ProjectReference Include="..\Infrastructure\SettingsJson\SettingsJson.csproj" />
+    <ProjectReference Include="..\Infrastructure\TextProtectionWindows\TextProtectionWindows.csproj" />
+  </ItemGroup>
+
+  <!-- The protection of the connection settings requires Windows. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
 </Project>

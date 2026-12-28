@@ -210,7 +210,7 @@ La page reçoit aussi `IDatabaseNaming`, qui contient les règles communes à to
 - `Propose` renvoie le premier nom libre : `MaDb`, puis `MaDb-2`, `MaDb-3` et ainsi de suite.
 - `GetError` indique pourquoi un nom est refusé, ou renvoie `null` s’il est utilisable.
 
-Le module choisit seulement le nom de départ, car lui seul comprend ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. La proposition suit le fichier choisi tant que l’utilisateur n’a pas saisi son propre nom.
+Le module choisit seulement le nom de départ, car lui seul comprend ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. Pour SQL Server, c’est le nom de la base. La proposition suit le fichier choisi tant que l’utilisateur n’a pas saisi son propre nom.
 
 Après **Connect**, l’application vérifie encore le nom, puis enregistre la base et sa connexion dans la [base de données de l’application](Persistance.md).
 
@@ -219,3 +219,42 @@ Après **Connect**, l’application vérifie encore le nom, puis enregistre la b
 L’application appelle ensuite `ExtractStructureAsync` en arrière-plan, hors du thread de l’interface. Le module ne doit donc y manipuler aucune page.
 
 Une exception fait échouer l’analyse et son message est affiché à l’utilisateur. Un détail inutilisable ne doit pas faire perdre le reste : le module l’ignore et l’écrit dans le journal avec `ILogger`, reçu dans le constructeur de son point d’entrée. SQLite accepte par exemple une clé étrangère vers une table absente ; le module SQLite ignore ce lien et conserve la table.
+
+## Module SQL Server
+
+Le module `SqlServer` suit la même organisation que `SQLite`. Il utilise le pilote officiel `Microsoft.Data.SqlClient` et fonctionne avec SQL Server et Azure SQL.
+
+| Classe de `SqlServer` | Rôle |
+|---|---|
+| `ConnectionSettings` | Paramètres de la connexion. |
+| `ConnectionStringFactory` | Contrôle les paramètres et crée la chaîne de connexion. |
+| `ServerConnection` | Ouvre la connexion, explique les échecs et liste les bases du serveur. |
+| `StructureReader` | Lit la structure dans le catalogue de la base. |
+| `EntraSignIn` | Indique à Windows la fenêtre au-dessus de laquelle afficher la connexion interactive. |
+
+### Authentifications
+
+| Choix | Champs demandés |
+|---|---|
+| Windows | Aucun |
+| SQL Server login | Nom et mot de passe |
+| Microsoft Entra - interactive sign-in | Nom, facultatif |
+| Microsoft Entra - current Windows account | Nom, facultatif |
+| Microsoft Entra - service principal | Identifiant et secret du client |
+| Microsoft Entra - managed identity, workload identity, default | Identifiant du client, facultatif |
+
+Deux modes du pilote sont absents. `ActiveDirectoryPassword` est obsolète et incompatible avec l’authentification à plusieurs facteurs. `ActiveDirectoryDeviceCodeFlow` sert aux appareils sans navigateur ; la connexion interactive le remplace.
+
+### Options de connexion
+
+- **Serveur.** Le texte est transmis tel quel : `serveur`, `serveur\instance`, `serveur,port`, `tcp:`, `np:`, adresse IPv6, `(localdb)\nom` ou adresse Azure.
+- **Chiffrement.** Il est obligatoire par défaut et le certificat du serveur est vérifié. L’option **Trust the server certificate** supprime cette vérification, sauf avec le chiffrement `Strict`.
+- **Propriétés supplémentaires.** Elles acceptent les autres propriétés de la chaîne de connexion. Une propriété qui possède son propre champ est refusée, notamment le mot de passe.
+- **`MultiSubnetFailover`.** Le pilote l’active de lui-même lorsqu’il est utile. Les propriétés supplémentaires permettent de le changer.
+- **Connexion interactive.** Elle dispose d’au moins 180 secondes, car ce délai comprend la saisie de l’utilisateur.
+
+### Structure lue
+
+Le module lit seulement les vues du catalogue, avec une requête par type d’objet. Il ne lit aucune ligne des tables. Les tables système et celles des outils de SQL Server sont exclues. Les tables d’historique sont conservées.
+
+SQL Server cache sans erreur les objets que le compte n’a pas le droit de voir. Sans la permission `VIEW DEFINITION`, le module écrit donc un avertissement dans le journal : des tables ou des liens peuvent manquer.

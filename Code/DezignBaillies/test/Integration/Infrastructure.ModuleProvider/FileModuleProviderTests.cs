@@ -39,6 +39,22 @@ public class FileModuleProviderTests
     }
 
     [Fact]
+    public async Task SqlServerModuleIsLoadedWithItsNativeLibrary()
+    {
+        using var services = CreateServices("SqlServerModule");
+        await services.InitializeModulesAsync();
+
+        var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["sqlserver.database-analysis"];
+        Assert.Equal("SqlServerWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
+
+        // The answer comes from the native library, which searches the instance on this computer.
+        var (success, errorMessage) = await entry.Instance.TryConnectionAsync(
+            """{"Server":"(localdb)\\MissingInstance","Database":"Sales"}""");
+        Assert.False(success);
+        Assert.Contains("error: 50", errorMessage);
+    }
+
+    [Fact]
     public async Task DrawIOModuleIsLoadedAndGeneratesADiagram()
     {
         using var services = CreateServices("DiagramModules");

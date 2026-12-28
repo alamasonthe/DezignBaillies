@@ -13,14 +13,17 @@ test
 ├── Integration
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
-│   └── Infrastructure.SettingsJson
+│   ├── Infrastructure.SettingsJson
+│   └── Modules.SqlServer
 └── Unit
     ├── Domain.DezignBaillies.Application
     ├── Infrastructure.SettingsJson
+    ├── Infrastructure.TextProtectionWindows
     ├── Interface.Theming
     ├── Modules.DrawIOMsagl
     ├── Modules.DrawIOWPF
-    └── Modules.SQLite
+    ├── Modules.SQLite
+    └── Modules.SqlServer
 ```
 
 Le projet transversal `DezignBaillies.ArchitectureTests` conserve son nom. Il vérifie les [règles d’architecture](Architecture.md) de l’ensemble de la solution.
@@ -46,11 +49,17 @@ Chacun produit `Infrastructure.SettingsJson.dll` dans son propre répertoire de 
 
 ### Modules de test
 
-Le projet `Integration/Infrastructure.ModuleProvider` charge les vrais modules SQLite, DrawIOMsagl et DrawIOWPF, et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
+Le projet `Integration/Infrastructure.ModuleProvider` charge les vrais modules SQLite, SqlServer, DrawIOMsagl et DrawIOWPF, et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
 
 ### Visualiseur Draw.io
 
 Le projet `Unit/Modules.DrawIOWPF` utilise le vrai navigateur WebView2, dans une fenêtre placée hors de l’écran. Le runtime WebView2 doit donc être installé.
+
+### Module SQL Server
+
+Le projet `Integration/Modules.SqlServer` crée une instance LocalDB temporaire, y exécute `Shop.sql`, puis la supprime. Il n’utilise aucun serveur existant. Si SQL Server LocalDB n’est pas installé, ses tests sont ignorés avec la raison.
+
+Les authentifications Microsoft Entra sont vérifiées jusqu’à la chaîne de connexion seulement, car elles demandent un annuaire Entra.
 
 ### Base de données de test
 
@@ -79,6 +88,8 @@ Integration
 │   └── DatabaseStructureTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsServiceTests
+├── Modules.SqlServer
+│   └── DatabaseAnalysisTests
 └── Interface.Theming
     └── ModuleLoadingTests
 Unit
@@ -91,6 +102,8 @@ Unit
 │   └── ModuleFeatureServicesTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
+├── Infrastructure.TextProtectionWindows
+│   └── TextProtectionTests
 ├── Interface.Theming
 │   ├── AnalysisAdapterTests
 │   ├── ConnectionsAdapterTests
@@ -105,10 +118,15 @@ Unit
 ├── Modules.DrawIOWPF
 │   ├── DiagramViewerTests
 │   └── PageThemeTests
-└── Modules.SQLite
+├── Modules.SQLite
+│   ├── ConnectionPageTests
+│   ├── DatabaseAnalysisConnectionTests
+│   └── DatabaseAnalysisStructureTests
+└── Modules.SqlServer
+    ├── ColumnTypeTextTests
     ├── ConnectionPageTests
-    ├── DatabaseAnalysisConnectionTests
-    └── DatabaseAnalysisStructureTests
+    ├── ConnectionSettingsTests
+    └── ConnectionStringFactoryTests
 ```
 
 ## Vérification après une création ou un renommage

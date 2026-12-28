@@ -38,7 +38,7 @@ public class DatabaseStructureService : IDatabaseStructureService
     private async Task<int> ExtractAndSaveAsync(IDatabase database, CancellationToken cancellationToken)
     {
         var settings = database.ConnectionSettings
-            ?? throw new InvalidOperationException("The database has no connection settings.");
+            ?? throw new InvalidOperationException("The connection settings are missing or cannot be read with this Windows account. Create the connection again.");
 
         var structure = await _analysis.ExtractStructureAsync(settings);
         await _repository.SaveStructureAsync(database, structure, cancellationToken);
