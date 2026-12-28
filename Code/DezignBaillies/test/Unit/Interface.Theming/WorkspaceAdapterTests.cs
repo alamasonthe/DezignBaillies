@@ -517,6 +517,28 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Assert.True(workspace.IsEntireDatabase);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletedPerspectiveLeavesTheScreen(bool isLarge)
+    {
+        Perspectives.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));
+        Perspectives.Saved.Add(Factory.CreatePerspective(2, "Stock", [("dbo", "Lines")]));
+        Exploration.Structure = CreateStructure("Orders", "Lines");
+        Exploration.IsLarge = isLarge;
+        using var workspace = await OpenAsync(1, true);
+        workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
+
+        // Another perspective leaves the display alone.
+        await workspace.Perspectives.DeleteAsync(workspace.Perspectives.Items[1]);
+        Assert.Equal("Sales - Billing", workspace.DiagramName);
+
+        await workspace.Perspectives.DeleteAsync(workspace.Perspectives.Items[0]);
+        Assert.Equal((!isLarge, !isLarge, "Sales"), (workspace.IsEntireDatabase, workspace.Diagram is not null, workspace.DiagramName));
+        Assert.Equal(isLarge, workspace.Message.StartsWith("2 tables. Choose a table"));
+        Assert.Empty(Errors);
+    }
+
     private async Task AnalyzeAgainAsync(WorkspaceAdapter workspace)
     {
         Structure = new TaskCompletionSource<IDatabaseStructure>();

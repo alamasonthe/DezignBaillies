@@ -28,17 +28,22 @@ public class PerspectiveService : IPerspectiveService
             ?? (tableCount == 0 ? "Add at least one table." : null);
     }
 
-    public async Task<(IPerspective? Perspective, string? ErrorMessage)> AddAsync(IDatabase database, string name, IList<ITable> tables)
+    public async Task<(IPerspective? Perspective, string? ErrorMessage)> SaveAsync(IDatabase database, IPerspective? previous, string name,
+        IList<(string SchemaName, string TableName)> tables)
     {
-        var error = GetError(name, tables.Count, await GetAllAsync(database));
+        var others = (await GetAllAsync(database)).Where(item => previous is null || item.Id != previous.Id).ToList();
+        var error = GetError(name, tables.Count, others);
         if (error is not null)
             return (null, error);
 
-        var perspective = _factory.CreatePerspective(null, name.Trim(), tables.Select(table => (table.SchemaName, table.Name)).ToList());
-        return await Task.Run(() => _repository.AddAsync(database, perspective))
+        var perspective = _factory.CreatePerspective(previous?.Id, name.Trim(), tables);
+        return await Task.Run(() => previous is null ? _repository.AddAsync(database, perspective) : _repository.UpdateAsync(database, perspective))
             ? (perspective, null)
             : (null, $"The name '{perspective.Name}' has just been used by another instance of the application.");
     }
+
+    public Task DeleteAsync(IDatabase database, IPerspective perspective) =>
+        Task.Run(() => _repository.DeleteAsync(database, perspective));
 
     public IList<ITable> FindTables(IDatabaseStructure structure, IPerspective perspective)
     {

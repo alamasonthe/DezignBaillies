@@ -164,7 +164,7 @@ internal static class WelcomePageChecks
         page.UpdateLayout();
         Assert.Equal("No perspectives yet.", ((TextBlock)panel.FindName("ListMessage")).Text);
         ((Button)panel.FindName("NewButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.True(workspace.Perspectives.IsCreating);
+        Assert.True(workspace.Perspectives.IsEditing);
         page.UpdateLayout();
         var save = (Button)panel.FindName("SavePerspectiveButton");
         var message = (TextBlock)panel.FindName("Message");
@@ -183,10 +183,21 @@ internal static class WelcomePageChecks
         Assert.Equal((true, ""), (save.IsEnabled, message.Text));
         Assert.Single(((ItemsControl)panel.FindName("ChosenTables")).Items);
         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        while (workspace.Perspectives.IsCreating)
+        while (workspace.Perspectives.IsEditing)
             await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Single(((ItemsControl)panel.FindName("PerspectiveList")).Items);
         Assert.True(page.ConfirmClose());
+
+        // The pen opens the same editor, already filled.
+        tabs.SelectedIndex = 1;
+        page.UpdateLayout();
+        var row = GetFirstRow((ItemsControl)panel.FindName("PerspectiveList"));
+        Assert.Equal(["Delete the perspective Billing", "Edit the perspective Billing", "Billing"],
+            row.Children.OfType<Button>().Select(button => AutomationProperties.GetName(button) is { Length: > 0 } name ? name : button.Content));
+        row.Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(("Billing", 1), (((TextBox)panel.FindName("NameBox")).Text, ((ItemsControl)panel.FindName("ChosenTables")).Items.Count));
+        Assert.True(page.ConfirmClose());
+        workspace.Perspectives.Cancel();
     }
 
     // A button to add the table to a perspective, then the table.

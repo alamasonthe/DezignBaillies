@@ -174,7 +174,7 @@ Un visualiseur peut aussi implémenter `IExplorableViewer`. Cette partie est fac
 |---|---|
 | `ClickableTables` | Identifiants des tables qui réagissent à un clic. |
 | `TableClicked` | Donne l’identifiant de la table cliquée. |
-| `SelectedTables` | Tables choisies pendant la création d’une perspective : elles sont entourées et chaque table peut être glissée. Vide (`null`) le reste du temps. |
+| `SelectedTables` | Tables choisies pendant l’édition d’une perspective : elles sont entourées et chaque table peut être glissée. Vide (`null`) le reste du temps. |
 | `TableDragged` | Donne l’identifiant de la table que l’utilisateur commence à glisser. L’application continue le glisser-déposer. |
 | `Show` | Remplace le diagramme. Le zoom ne change pas et la table cliquée reste au même endroit de l’écran. |
 

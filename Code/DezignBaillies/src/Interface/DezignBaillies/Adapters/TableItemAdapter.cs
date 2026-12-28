@@ -12,7 +12,7 @@ public class TableItemAdapter : ListItemAdapter
     /// <summary>Id of the table in the diagrams.</summary>
     public required string Id { get; set; }
 
-    /// <summary>Whether the table can be added to the perspective being created.</summary>
+    /// <summary>Whether the table can be added to the perspective being edited.</summary>
     public bool CanAdd
     {
         get => _canAdd;

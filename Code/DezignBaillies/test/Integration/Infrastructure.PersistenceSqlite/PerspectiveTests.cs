@@ -63,6 +63,34 @@ public sealed class PerspectiveTests : IDisposable
     }
 
     [Fact]
+    public async Task PerspectiveIsReplacedThenDeleted()
+    {
+        var database = await AddDatabaseAsync("Sales");
+        var stock = Factory.CreatePerspective(null, "Stock", [("dbo", "Items")]);
+        var billing = Factory.CreatePerspective(null, "Billing", [("dbo", "Orders"), ("dbo", "Lines")]);
+        await Perspectives.AddAsync(database, stock);
+        await Perspectives.AddAsync(database, billing);
+
+        // A refused name changes nothing, not even the tables.
+        Assert.False(await Perspectives.UpdateAsync(database, Factory.CreatePerspective(billing.Id, "STOCK", [("dbo", "Other")])));
+        Assert.Equal(billing.Tables, (await GetAsync(billing.Id)).Tables);
+
+        IList<(string, string)> tables = [("dbo", "Lines"), ("dbo", "Payments"), ("dbo", "Orders")];
+        Assert.True(await Perspectives.UpdateAsync(database, Factory.CreatePerspective(billing.Id, "BILLING", tables)));
+        var saved = await GetAsync(billing.Id);
+        Assert.Equal("BILLING", saved.Name);
+        Assert.Equal(tables, saved.Tables);
+
+        await Perspectives.DeleteAsync(database, billing);
+        await Perspectives.DeleteAsync(database, billing);
+        Assert.Equal("Stock", Assert.Single(await Perspectives.GetAllAsync(database)).Name);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Perspectives.UpdateAsync(database, billing));
+        Assert.Equal("The perspective is no longer in the application database.", error.Message);
+
+        async Task<IPerspective> GetAsync(int? id) => (await Perspectives.GetAllAsync(database)).Single(item => item.Id == id);
+    }
+
+    [Fact]
     public async Task PerspectiveOfAnotherApplicationDatabaseIsRefused()
     {
         var database = await AddDatabaseAsync("Sales");

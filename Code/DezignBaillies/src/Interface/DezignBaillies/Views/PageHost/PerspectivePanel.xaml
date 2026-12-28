@@ -3,23 +3,23 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="Transparent" Focusable="False">
     <UserControl.Resources>
-        <Style x:Key="VisibleDuringCreation" TargetType="FrameworkElement">
+        <Style x:Key="VisibleDuringEdition" TargetType="FrameworkElement">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsCreating}" Value="False">
+                <DataTrigger Binding="{Binding IsEditing}" Value="False">
                     <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="HiddenDuringCreation" TargetType="FrameworkElement">
+        <Style x:Key="HiddenDuringEdition" TargetType="FrameworkElement">
             <Style.Triggers>
-                <DataTrigger Binding="{Binding IsCreating}" Value="True">
+                <DataTrigger Binding="{Binding IsEditing}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
     <Grid>
-        <DockPanel x:Name="SavedPanel" Style="{StaticResource HiddenDuringCreation}">
+        <DockPanel x:Name="SavedPanel" Style="{StaticResource HiddenDuringEdition}">
             <Button x:Name="NewButton" DockPanel.Dock="Top" Style="{StaticResource App.PanelButton}" Content="New perspective" Margin="10" Click="New_Click" />
             <Grid>
                 <TextBlock x:Name="ListMessage" Text="{Binding ListMessage, Mode=OneWay}" Style="{StaticResource App.MutedTextBlock}"
@@ -28,7 +28,24 @@
                     <ItemsControl x:Name="PerspectiveList" ItemsSource="{Binding Items}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="Perspective_Click" />
+                                <DockPanel>
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DockPanel.Style>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource App.IconButton}" Content="ic_fluent_delete_20_regular"
+                                            Margin="0,0,6,0" ToolTip="Delete the perspective" Click="Delete_Click"
+                                            AutomationProperties.Name="{Binding Name, StringFormat='Delete the perspective {0}'}" />
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource App.IconButton}" Content="ic_fluent_edit_20_regular"
+                                            ToolTip="Edit the perspective" Click="Edit_Click"
+                                            AutomationProperties.Name="{Binding Name, StringFormat='Edit the perspective {0}'}" />
+                                    <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="Perspective_Click" />
+                                </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -36,7 +53,7 @@
             </Grid>
         </DockPanel>
 
-        <DockPanel x:Name="CreationPanel" Style="{StaticResource VisibleDuringCreation}">
+        <DockPanel x:Name="EditionPanel" Style="{StaticResource VisibleDuringEdition}">
             <Border DockPanel.Dock="Top" Style="{StaticResource App.SectionBorder}" CornerRadius="4" Margin="10,10,10,6">
                 <TextBox x:Name="NameBox" Style="{StaticResource App.StandardTextBox}" Height="30" MaxLength="100"
                          Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name of the perspective" />
@@ -71,6 +88,18 @@
                                     <Button DockPanel.Dock="Right" Style="{StaticResource App.IconButton}" Content="ic_fluent_delete_20_regular"
                                             Margin="0,0,6,0" ToolTip="Remove from the perspective" Click="Remove_Click"
                                             AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} from the perspective'}" />
+                                    <TextBlock DockPanel.Dock="Right" Text="missing" VerticalAlignment="Center" Margin="0,0,6,0"
+                                               ToolTip="This table no longer exists in the database.">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsMissing}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource App.StandardTextBlock}" Margin="12,6"
                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                                 </DockPanel>

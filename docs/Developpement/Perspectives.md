@@ -14,7 +14,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 4. Explorer en cliquant dans le diagramme | Fait |
 | 5. Créer et enregistrer une perspective | Fait |
 | 6. Ouvrir une perspective | Fait |
-| 7. Modifier, renommer, supprimer | À faire |
+| 7. Modifier, renommer, supprimer | Fait |
 | 8. Partir d’une vue SQL Server | À faire |
 | 9. Partir d’une vue SQLite | À faire |
 
@@ -29,14 +29,16 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 | Clic sur un nom dans l’onglet **Tables** | Repartir de cette table, avec le nombre de niveaux choisi |
 | Glisser | Déplacer le diagramme |
 | **New perspective** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
-| Glisser une table du diagramme, pendant la création | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
-| Glisser une ligne de l’onglet **Tables**, pendant la création | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
-| **+** sur une ligne de l’onglet **Tables**, pendant la création | L’ajouter, à la souris ou au clavier |
-| Corbeille | Retirer la table de la liste, jamais de la base |
+| Stylo, à droite d’une perspective | Ouvrir la même liste, avec son nom et ses tables. La perspective est dessinée si elle ne l’est pas |
+| Corbeille, à droite d’une perspective | La supprimer, après confirmation |
+| Glisser une table du diagramme, pendant la création ou la modification | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
+| Glisser une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
+| **+** sur une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier |
+| Corbeille d’une table | Retirer la table de la liste, jamais de la base |
 
 - Les tables de la liste sont entourées dans le diagramme, jamais dans le fichier enregistré par **Save**.
 - Une table n’est ajoutée qu’une fois. La liste reste ouverte quand on explore ou qu’on relance **Analyze**.
-- **Cancel**, le retour aux bases et la fermeture de l’application demandent une confirmation si un nom ou une table serait perdu.
+- **Cancel**, le retour aux bases et la fermeture de l’application demandent une confirmation si une modification serait perdue. La touche Entrée annule.
 - Après un clic, la table cliquée reste au même endroit de l’écran, même si les autres tables sont replacées.
 
 ## Principe technique
@@ -92,9 +94,13 @@ Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pa
 - Un clic sur son nom la dessine, comme pour une table. Le nombre de tables disparues de la base est indiqué, par exemple « 5 tables, 2 missing ».
 - **À tester :** fermer l’application, rouvrir, choisir la perspective, relancer **Analyze**.
 
-### 7. Gérer les perspectives
-- Modifier les tables, renommer, supprimer avec confirmation. Une table disparue de la base est signalée et reste dans la perspective.
-- **À tester :** chaque action, puis une table supprimée dans une base de test.
+### 7. Modifier, renommer, supprimer
+- Le stylo et la corbeille sont toujours visibles, à droite du nom.
+- Pendant une modification, la liste des perspectives est masquée : une seule perspective est modifiée à la fois.
+- **Save perspective** remplace le nom et les tables en une seule transaction, puis dessine le résultat.
+- Une table disparue de la base reste dans la perspective avec la mention « missing ». Seul l’utilisateur la retire.
+- Supprimer la perspective affichée ramène à l’ouverture de la base : le diagramme entier, ou l’invitation à choisir une table au-delà de la limite. Les tables de la base ne changent jamais.
+- **À tester :** ajouter, retirer, renommer, annuler, supprimer, puis une table supprimée dans une base de test.
 
 ### 8. Partir d’une vue SQL Server
 - L’analyse lit `sys.sql_expression_dependencies` et suit les vues qui utilisent d’autres vues. `IView` reçoit ses tables, avec une migration.

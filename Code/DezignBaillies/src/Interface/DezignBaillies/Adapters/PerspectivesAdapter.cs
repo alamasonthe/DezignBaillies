@@ -4,31 +4,36 @@ using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Adapters;
 
-/// <summary>The perspectives of an opened database, and the one that the user is creating.</summary>
+/// <summary>The perspectives of an opened database, and the one that the user creates or modifies.</summary>
 public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService perspectives) : INotifyPropertyChanged
 {
     private IList<TableItemAdapter> _allTables = [];
     private string _name = "";
     private string? _notice;
     private bool _isSaving;
+    private PerspectiveItemAdapter? _edited;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>The user wants to see a perspective.</summary>
     public event Action<PerspectiveItemAdapter>? Opened;
 
-    /// <summary>The creation starts, ends, or its tables change.</summary>
+    /// <summary>A perspective no longer exists.</summary>
+    public event Action<PerspectiveItemAdapter>? Deleted;
+
+    /// <summary>The edition starts, ends, or its tables change.</summary>
     public event Action? SelectionChanged;
 
     /// <summary>Title of the tab. The number of tables is visible while the user adds them from another tab.</summary>
-    public string Title => IsCreating ? $"Perspectives ({Tables.Count})" : "Perspectives";
+    public string Title => IsEditing ? $"Perspectives ({Tables.Count})" : "Perspectives";
 
     public IList<PerspectiveItemAdapter> Items { get; set; } = [];
 
     /// <summary>Text shown in place of an empty list.</summary>
     public string ListMessage { get; set; } = "";
 
-    public bool IsCreating { get; set; }
+    /// <summary>Whether the user creates or modifies a perspective. The list is then hidden, so only one is edited at a time.</summary>
+    public bool IsEditing { get; set; }
 
     public string Name
     {
@@ -41,23 +46,27 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         }
     }
 
-    /// <summary>Tables of the new perspective, in the order chosen by the user.</summary>
-    public IList<TableItemAdapter> Tables { get; set; } = new ObservableCollection<TableItemAdapter>();
+    /// <summary>Tables of the edited perspective, in the order chosen by the user.</summary>
+    public IList<PerspectiveTableAdapter> Tables { get; set; } = new ObservableCollection<PerspectiveTableAdapter>();
 
-    /// <summary>What prevents the new perspective from being saved, or what just happened to it.</summary>
+    /// <summary>What prevents the perspective from being saved, or what just happened to it.</summary>
     public string Message => _notice ?? GetError() ?? "";
 
-    public bool CanSave => IsCreating && !_isSaving && GetError() is null;
+    public bool CanSave => IsEditing && !_isSaving && GetError() is null;
 
-    /// <summary>Whether something is lost when the creation is canceled.</summary>
-    public bool HasChanges => IsCreating && (Tables.Count > 0 || Name.Trim().Length > 0);
+    /// <summary>Whether something is lost when the edition is canceled.</summary>
+    public bool HasChanges => IsEditing
+        && (Name.Trim() != (_edited?.Name ?? "") || !GetTableNames().SequenceEqual(_edited?.Perspective.Tables ?? []));
+
+    public string DiscardQuestion => _edited is null
+        ? "The new perspective is not saved. Do you want to discard it?"
+        : $"The changes to the perspective \"{_edited.Name}\" are not saved. Do you want to discard them?";
 
     public async Task LoadAsync()
     {
         try
         {
-            Items = (await perspectives.GetAllAsync(database)).Select(CreateItem).ToList();
-            ListMessage = Items.Count == 0 ? "No perspectives yet." : "";
+            ShowItems((await perspectives.GetAllAsync(database)).Select(CreateItem).ToList());
         }
         catch (Exception error)
         {
@@ -76,13 +85,28 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
 
     public void Start()
     {
-        IsCreating = true;
+        IsEditing = true;
         NotifySelection();
+    }
+
+    /// <summary>Opens a saved perspective to modify it.</summary>
+    public void Edit(PerspectiveItemAdapter item)
+    {
+        _edited = item;
+        _name = item.Name;
+        IsEditing = true;
+        foreach (var (schemaName, tableName) in item.Perspective.Tables)
+            Tables.Add(CreateTable(schemaName, tableName));
+
+        NotifySelection();
+        if (!item.IsSelected && Tables.Any(table => !table.IsMissing))
+            Open(item);
     }
 
     public void Cancel()
     {
-        IsCreating = false;
+        IsEditing = false;
+        _edited = null;
         _name = "";
         _notice = null;
         Tables.Clear();
@@ -94,12 +118,12 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         if (!table.CanAdd)
             return;
 
-        Tables.Add(table);
+        Tables.Add(CreateTable(table.Table.SchemaName, table.Table.Name));
         _notice = null;
         NotifySelection();
     }
 
-    public void Remove(TableItemAdapter table)
+    public void Remove(PerspectiveTableAdapter table)
     {
         Tables.Remove(table);
         _notice = null;
@@ -116,7 +140,7 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         IPerspective? perspective = null;
         try
         {
-            (perspective, _notice) = await perspectives.AddAsync(database, Name, Tables.Select(item => item.Table).ToList());
+            (perspective, _notice) = await perspectives.SaveAsync(database, _edited?.Perspective, Name, GetTableNames());
         }
         catch (Exception error)
         {
@@ -131,39 +155,74 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         }
 
         var saved = CreateItem(perspective);
-        Items = Items.Append(saved).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        ListMessage = "";
+        ShowItems(Items.Where(item => item != _edited).Append(saved).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
         Cancel();
         Open(saved);
     }
 
-    /// <summary>Each analysis creates new tables. The ones that no longer exist leave the new perspective.</summary>
+    /// <returns>The reason of the failure, or null when the perspective is deleted.</returns>
+    public async Task<string?> DeleteAsync(PerspectiveItemAdapter item)
+    {
+        try
+        {
+            await perspectives.DeleteAsync(database, item.Perspective);
+        }
+        catch (Exception error)
+        {
+            return error.Message;
+        }
+
+        ShowItems(Items.Where(other => other != item).ToList());
+        NotifyChange();
+        Deleted?.Invoke(item);
+        return null;
+    }
+
+    /// <summary>Each analysis creates new tables. The edited perspective keeps the ones that no longer exist, marked as missing.</summary>
     public void RenewTables(IList<TableItemAdapter> tables)
     {
-        var previous = Tables.ToList();
+        var names = GetTableNames();
         _allTables = tables;
         Tables.Clear();
-        foreach (var item in previous.Select(item => Find(item.Table)).OfType<TableItemAdapter>())
-            Tables.Add(item);
+        foreach (var (schemaName, tableName) in names)
+            Tables.Add(CreateTable(schemaName, tableName));
 
-        var missing = previous.Count - Tables.Count;
-        if (missing > 0)
-            _notice = $"{(missing == 1 ? "1 table no longer exists and was" : $"{missing} tables no longer exist and were")} removed.";
         NotifySelection();
     }
 
-    private TableItemAdapter? Find(ITable table) =>
-        _allTables.FirstOrDefault(item => item.Table.SchemaName == table.SchemaName && item.Table.Name == table.Name);
+    private IList<(string SchemaName, string TableName)> GetTableNames() =>
+        Tables.Select(table => (table.SchemaName, table.TableName)).ToList();
+
+    private PerspectiveTableAdapter CreateTable(string schemaName, string tableName)
+    {
+        var table = _allTables.FirstOrDefault(item => item.Table.SchemaName == schemaName && item.Table.Name == tableName);
+        var isOnlySchema = _allTables.All(item => item.Table.SchemaName == schemaName);
+        return new PerspectiveTableAdapter
+        {
+            SchemaName = schemaName,
+            TableName = tableName,
+            Table = table,
+            Name = table?.Name ?? (isOnlySchema ? tableName : $"{schemaName}.{tableName}")
+        };
+    }
+
+    private void ShowItems(IList<PerspectiveItemAdapter> items)
+    {
+        Items = items;
+        ListMessage = items.Count == 0 ? "No perspectives yet." : "";
+    }
 
     private static PerspectiveItemAdapter CreateItem(IPerspective perspective) =>
         new() { Perspective = perspective, Name = perspective.Name };
 
-    private string? GetError() => perspectives.GetError(Name, Tables.Count, Items.Select(item => item.Perspective).ToList());
+    private string? GetError() => perspectives.GetError(Name, Tables.Count,
+        Items.Where(item => item != _edited).Select(item => item.Perspective).ToList());
 
     private void NotifySelection()
     {
+        var chosenTables = Tables.Select(table => table.Table).ToHashSet();
         foreach (var item in _allTables)
-            item.CanAdd = IsCreating && !Tables.Contains(item);
+            item.CanAdd = IsEditing && !chosenTables.Contains(item);
 
         NotifyChange();
         SelectionChanged?.Invoke();

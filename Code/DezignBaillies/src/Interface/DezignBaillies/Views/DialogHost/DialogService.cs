@@ -18,6 +18,7 @@ public static class DialogService
     public static void ShowError(Window window, string title, string message) =>
         ShowMessage(GetFrontWindow(window), title, message, "ic_fluent_error_circle_24_regular", "App.Danger");
 
+    /// <summary>Asks before something is lost, so the Enter key cancels.</summary>
     /// <param name="acceptText">Name of the action that the user accepts.</param>
     /// <returns>Whether the user accepts.</returns>
     public static bool Confirm(Window window, string title, string message, string acceptText) =>

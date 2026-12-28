@@ -25,6 +25,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private PerspectiveItemAdapter? _selectedPerspective;
     private PerspectiveItemAdapter? _shownPerspective;
     private bool _isEntireDatabase;
+    private bool _isLarge;
     private IExploration? _exploration;
     private IExploration? _shownExploration;
     private int _levels;
@@ -50,6 +51,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _diagrams = diagrams;
         Perspectives = new PerspectivesAdapter(database, perspectives);
         Perspectives.Opened += Show;
+        Perspectives.Deleted += Leave;
         Perspectives.SelectionChanged += ShowSelectedTables;
         _levels = AvailableLevels[0];
         _analysis.Completed += RenewStructure;
@@ -185,6 +187,20 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         ShowSelection();
     }
 
+    // Without its perspective, the page returns to the state of its opening.
+    private void Leave(PerspectiveItemAdapter perspective)
+    {
+        if (perspective != _selectedPerspective)
+            return;
+
+        _exploration = null;
+        SelectExploration(null, !_isLarge);
+        if (HasSelection)
+            ShowSelection();
+        else
+            ClearDiagram();
+    }
+
     // A table of the diagram adds its neighbors, or removes the ones it added.
     private void ToggleTable(string tableId)
     {
@@ -200,15 +216,15 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private void DragTable(string tableId)
     {
         // The ids of an older structure may belong to other tables.
-        if (_shownStructure == _structure && Perspectives.IsCreating && _tables.FirstOrDefault(item => item.Id == tableId) is { } table)
+        if (_shownStructure == _structure && Perspectives.IsEditing && _tables.FirstOrDefault(item => item.Id == tableId) is { } table)
             TableDragged?.Invoke(table);
     }
 
-    // The diagram outlines the tables of the perspective being created.
+    // The diagram outlines the tables of the perspective being edited.
     private void ShowSelectedTables()
     {
         if (Viewer is IExplorableViewer viewer && _shownStructure == _structure)
-            viewer.SelectedTables = Perspectives.IsCreating ? Perspectives.Tables.Select(item => item.Id).ToList() : null;
+            viewer.SelectedTables = Perspectives.IsEditing ? Perspectives.Tables.Select(item => item.Table?.Id).OfType<string>().ToList() : null;
     }
 
     private async void ShowSelection(string? clickedTableId = null)
@@ -233,6 +249,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private void ShowTables(IDatabaseStructure structure, bool isLarge)
     {
         _structure = structure;
+        _isLarge = isLarge;
         var ids = _diagrams.Exploration.GetTableIds(structure);
         var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
         _tables = structure.Schemas.SelectMany(schema => schema.Tables)
@@ -314,6 +331,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     {
         _analysis.Completed -= RenewStructure;
         Perspectives.Opened -= Show;
+        Perspectives.Deleted -= Leave;
         Perspectives.SelectionChanged -= ShowSelectedTables;
         _lastLoading++;
         _lastRequest++;
