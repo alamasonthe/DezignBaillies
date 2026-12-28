@@ -22,15 +22,14 @@ internal class DrawIOWriter(DrawIOSettings settings)
         "shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;"
         + "align=left;spacingLeft=6;";
 
-    internal string Write(IList<TableBox> boxes, IList<TableLink> links)
+    internal string Write(IList<TableBox> boxes, IList<TableLink> links, IDictionary<ITable, string> tableIds)
     {
         var root = new XElement("root",
             new XElement("mxCell", new XAttribute("id", "0")),
             new XElement("mxCell", new XAttribute("id", PageId), new XAttribute("parent", "0")));
-        var tableIds = boxes.Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
 
         foreach (var box in boxes)
-            root.Add(CreateTable(box, tableIds[box]));
+            root.Add(CreateTable(box, tableIds[box.Table]));
         foreach (var (index, link) in links.Index())
             root.Add(CreateLink(link, $"link{index + 1}", tableIds));
 
@@ -68,7 +67,7 @@ internal class DrawIOWriter(DrawIOSettings settings)
     }
 
     // The path was found from the foreign key, but the arrow goes from the referenced key to the foreign key.
-    private XElement CreateLink(TableLink link, string id, IDictionary<TableBox, string> tableIds)
+    private XElement CreateLink(TableLink link, string id, IDictionary<ITable, string> tableIds)
     {
         var geometry = new XElement("mxGeometry", new XAttribute("relative", "1"), new XAttribute("as", "geometry"));
         if (link.Bends.Count > 0)
@@ -77,8 +76,8 @@ internal class DrawIOWriter(DrawIOSettings settings)
 
         return new XElement("mxCell", new XAttribute("id", id), new XAttribute("style", GetLinkStyle(link)),
             new XAttribute("edge", "1"), new XAttribute("parent", PageId),
-            new XAttribute("source", GetEndId(tableIds[link.Target], link.Target, link.TargetColumn)),
-            new XAttribute("target", GetEndId(tableIds[link.Source], link.Source, link.SourceColumn)), geometry);
+            new XAttribute("source", GetEndId(tableIds[link.Target.Table], link.Target, link.TargetColumn)),
+            new XAttribute("target", GetEndId(tableIds[link.Source.Table], link.Source, link.SourceColumn)), geometry);
     }
 
     private static string GetEndId(string tableId, TableBox box, IColumn? column)

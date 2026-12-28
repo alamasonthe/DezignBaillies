@@ -85,7 +85,14 @@ public class DatabaseDiagramServiceTests
         return instance;
     }
 
-    private Task<IDatabaseDiagram> OpenAsync() => CreateService(new TestSettingsService()).OpenAsync(Structure, Options);
+    private async Task<IDatabaseDiagram> OpenAsync()
+    {
+        var service = CreateService(new TestSettingsService());
+        var diagram = await service.GenerateAsync(new DiagramContent { Structure = Structure }, Options);
+        Assert.Null(diagram.Viewer);
+        diagram.Viewer = await service.CreateViewerAsync(diagram);
+        return diagram;
+    }
 
     private DatabaseDiagramService CreateService(TestSettingsService settings) =>
         new(Catalog, new DiagramGenerationService(Catalog, settings), new DiagramVisualizationService(Catalog), settings);

@@ -9,6 +9,6 @@ public interface IDatabaseDiagram
     /// <summary>Extension of the files of this format, without a dot.</summary>
     string FileExtension { get; set; }
 
-    /// <summary>The object to show in the interface. It comes from a module.</summary>
-    object Viewer { get; set; }
+    /// <summary>The object to show in the interface, or null before its creation. It comes from a module.</summary>
+    object? Viewer { get; set; }
 }

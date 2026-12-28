@@ -129,7 +129,8 @@ Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la bas
 
 - Si `IsLargeAsync` répond oui, rien n’est généré avant que l’utilisateur choisisse une table ou la base entière.
 - Le service reçoit une structure et appelle le générateur en arrière-plan.
-- Le panneau de gauche liste les tables. Pour une table, `GetNeighborhood` crée une structure réduite : cette table, ses voisines et les clés étrangères entre elles. Le générateur la dessine comme une base entière.
+- Le panneau de gauche liste les tables. Pour une table, `GetContent` crée une structure réduite : cette table, ses voisines et les clés étrangères entre elles. Le générateur la dessine comme une base entière.
+- `IExploration` décrit le chemin suivi : table de départ, niveaux, puis tables dépliées une à une par un clic dans le diagramme. `Toggle` déplie ou replie une table. Après une analyse, `Renew` retrouve les mêmes tables par schéma et nom.
 - La structure reste en mémoire tant que la page est ouverte. Choisir une table ne relit donc pas la base de l’application.
 - Il transmet ensuite le diagramme à une contribution de visualisation du même format. Elle renvoie un objet, que le service ne connaît pas.
 - S’il existe plusieurs générateurs ou visualiseurs, le premier par ordre de libellé est utilisé.

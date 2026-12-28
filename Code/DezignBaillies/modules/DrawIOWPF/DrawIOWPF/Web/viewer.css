@@ -21,6 +21,28 @@ html, body, #diagram {
   cursor: grabbing;
 }
 
+#diagram.clickable:not(:active) {
+  cursor: pointer;
+}
+
+.hovered, .added {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.added {
+  fill: var(--text);
+  fill-opacity: 0.12;
+  animation: fade 3s ease-in forwards;
+}
+
+@keyframes fade {
+  to { opacity: 0; }
+}
+
 #diagram > svg {
   min-width: 0 !important;
   min-height: 0 !important;

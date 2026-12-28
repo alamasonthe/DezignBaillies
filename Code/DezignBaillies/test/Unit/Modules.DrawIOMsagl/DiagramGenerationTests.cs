@@ -114,6 +114,17 @@ public class DiagramGenerationTests
     }
 
     [Fact]
+    public async Task TableKeepsItsIdWhenTheOthersAreHidden()
+    {
+        var content = Exploration.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5], 1));
+        var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, new DiagramOptions(), "{}"));
+
+        Assert.Equal([("table1", "Countries"), ("table5", "Lines"), ("table6", "Products")],
+            GetTables(cells).Select(cell => (Get(cell, "id"), Get(cell, "value"))));
+        Assert.Contains(GetLinks(cells), link => Get(link, "source") == "table6.1" && Get(link, "target") == "table5.3");
+    }
+
+    [Fact]
     public async Task HorizontalLayoutSpreadsAHighColumnToTheRightOfItsReferencedTable()
     {
         var vertical = GetTables(GetCells(await GenerateAsync(Star, options: new DiagramOptions { Layout = DiagramLayoutEnum.Vertical }))).Select(GetBox).ToList();
@@ -226,7 +237,9 @@ public class DiagramGenerationTests
     }
 
     private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}", IDiagramOptions? options = null) =>
-        new DiagramGeneration().GenerateDiagramAsync(structure, options ?? new DiagramOptions(), settings);
+        new DiagramGeneration().GenerateDiagramAsync(structure, Exploration.GetContent(structure, null).TableIds, options ?? new DiagramOptions(), settings);
+
+    private static DatabaseExplorationService Exploration { get; set; } = new(null!, new EntityFactory(), null!);
 
     #region Reading of the diagram
 

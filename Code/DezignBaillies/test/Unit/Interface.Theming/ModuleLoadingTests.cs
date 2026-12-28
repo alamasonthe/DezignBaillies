@@ -35,7 +35,7 @@ public class ModuleLoadingTests
 
         Assert.Null(await visualization.GetViewerAsync(SQLiteId, "diagram"));
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await generation.GenerateDiagramAsync(SQLiteId, factory.CreateDatabaseStructure([]), new DiagramOptions()));
+            await generation.GenerateDiagramAsync(SQLiteId, new DiagramContent { Structure = factory.CreateDatabaseStructure([]) }, new DiagramOptions()));
     }
 
     [Fact]

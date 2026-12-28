@@ -4,6 +4,7 @@ using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
@@ -72,7 +73,8 @@ public class FileModuleProviderTests
         var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
         var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children], [], [])]);
 
-        var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, structure, new DiagramOptions());
+        var content = services.GetRequiredService<IDatabaseExplorationService>().GetContent(structure, null);
+        var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, content, new DiagramOptions());
         Assert.StartsWith("<mxfile>", diagram);
         Assert.Contains("table2.1", diagram);
     }
@@ -101,7 +103,7 @@ public class FileModuleProviderTests
 
         Assert.NotEmpty(services.GetRequiredService<IDatabaseAnalysisService>()
             .CreateConnectionSettings("all.analysis").ConnectionSettingsJson);
-        var diagram = await generation.GenerateDiagramAsync("all.generation", structure, new DiagramOptions());
+        var diagram = await generation.GenerateDiagramAsync("all.generation", new DiagramContent { Structure = structure }, new DiagramOptions());
         var generator = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].ContributionInfo;
         Assert.Equal(("test", "txt"), (generator.Format, generator.FileExtension));
         Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));

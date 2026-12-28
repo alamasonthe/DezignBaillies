@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -111,6 +112,83 @@ public class DiagramViewerTests
         window.Resources["App.Text"] = new SolidColorBrush(text);
     }
 
+    [Fact]
+    public void ClickedTableIsReportedAndADragOnlyMovesTheDiagram() => Run(async window =>
+    {
+        var browser = await ShowAsync(window, CreateTables(("a", 0, 0), ("b", 300, 0)), "a");
+        var clicks = new List<string>();
+        ((DiagramViewer)window.Content).TableClicked += clicks.Add;
+        var (x, y) = await GetCenterAsync(browser, "a");
+
+        await MoveAsync(browser, x, y, false);
+        Assert.Equal("1 pointer", await EvaluateAsync(browser, "document.querySelectorAll('.hovered').length + ' ' + getComputedStyle(container).cursor"));
+
+        await PressAsync(browser, x, y);
+        await MoveAsync(browser, x + 30, y + 10, true);
+        await MoveAsync(browser, x + 60, y + 20, true);
+        await ReleaseAsync(browser, x + 60, y + 20);
+        var moved = await GetCenterAsync(browser, "a");
+        Assert.Equal((x + 60, y + 20), (Math.Round(moved.X, 3), Math.Round(moved.Y, 3)));
+
+        // A very small movement is still a click. The other table is not clickable.
+        var other = await GetCenterAsync(browser, "b");
+        await PressAsync(browser, other.X, other.Y);
+        await ReleaseAsync(browser, other.X, other.Y);
+        await PressAsync(browser, moved.X, moved.Y);
+        await MoveAsync(browser, moved.X + 2, moved.Y, true);
+        await ReleaseAsync(browser, moved.X + 2, moved.Y);
+        await EvaluateAsync(browser, "host.postMessage('clicked b'); host.postMessage('clicked'); host.postMessage('other a');");
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(["a"], clicks);
+    });
+
+    [Fact]
+    public void ClickedTableStaysInPlaceWhenTheDiagramIsReplaced() => Run(async window =>
+    {
+        var browser = await ShowAsync(window, CreateTables(("a", 0, 0), ("b", 300, 0)), "a");
+        await EvaluateAsync(browser, "zoom(1.5)");
+        var center = await GetCenterAsync(browser, "b");
+        var viewer = (DiagramViewer)window.Content;
+
+        viewer.ClickableTables = ["c"];
+        viewer.Show(CreateTables(("a", 0, 500), ("c", 0, 0), ("b", 900, 700)), "b");
+        while (await EvaluateAsync(browser, "String(tables.has('c'))") != "true")
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        var after = await GetCenterAsync(browser, "b");
+        Assert.Equal((center.X, center.Y), (after.X, after.Y), (first, second) => Math.Abs(first.X - second.X) < 0.01 && Math.Abs(first.Y - second.Y) < 0.01);
+        Assert.Equal("1.5 1 1", await EvaluateAsync(browser,
+            "[view.scale, document.querySelectorAll('.added').length, document.querySelectorAll('#diagram svg').length].join(' ')"));
+
+        // The highlight disappears by itself.
+        await Task.Delay(3500, TestContext.Current.CancellationToken);
+        Assert.Equal("0", await EvaluateAsync(browser, "String(document.querySelectorAll('.added').length)"));
+    });
+
+    private static string CreateTables(params (string Id, int X, int Y)[] tables) => $"""
+        <mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        {string.Concat(tables.Select(table => $"""<mxCell id="{table.Id}" value="{table.Id}" vertex="1" parent="1"><mxGeometry x="{table.X}" y="{table.Y}" width="120" height="40" as="geometry"/></mxCell>"""))}
+        </root></mxGraphModel></diagram></mxfile>
+        """;
+
+    private static async Task<(double X, double Y)> GetCenterAsync(WebView2CompositionControl browser, string id)
+    {
+        var text = await EvaluateAsync(browser, $"(t => [(t.x + 60 - view.left) * view.scale, (t.y + 20 - view.top) * view.scale].join(' '))(tables.get('{id}'))");
+        var values = text!.Split(' ').Select(value => double.Parse(value, CultureInfo.InvariantCulture)).ToList();
+        return (values[0], values[1]);
+    }
+
+    private static Task PressAsync(WebView2CompositionControl browser, double x, double y) => SendMouseAsync(browser, "mousePressed", x, y, true);
+    private static Task ReleaseAsync(WebView2CompositionControl browser, double x, double y) => SendMouseAsync(browser, "mouseReleased", x, y, false);
+    private static Task MoveAsync(WebView2CompositionControl browser, double x, double y, bool isPressed) => SendMouseAsync(browser, "mouseMoved", x, y, isPressed);
+
+    // The page receives real mouse events, without moving the mouse of the computer.
+    private static Task SendMouseAsync(WebView2CompositionControl browser, string type, double x, double y, bool isPressed) =>
+        browser.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", JsonSerializer.Serialize(new
+        {
+            type, x, y, button = isPressed || type == "mouseReleased" ? "left" : "none", buttons = isPressed ? 1 : 0, clickCount = type == "mouseMoved" ? 0 : 1
+        }));
+
     [Theory]
     [InlineData("not a diagram")]
     [InlineData("<mxfile/>")]
@@ -143,9 +221,10 @@ public class DiagramViewerTests
         return viewer;
     }
 
-    private static async Task<WebView2CompositionControl> ShowAsync(Window window, string diagram)
+    private static async Task<WebView2CompositionControl> ShowAsync(Window window, string diagram, params string[] clickableTables)
     {
         var viewer = await OpenAsync(window, diagram);
+        viewer.ClickableTables = clickableTables;
         var browser = Assert.IsType<WebView2CompositionControl>(viewer.Content);
         await WaitAsync(() => browser.CoreWebView2 is not null);
         // The browser starts with an empty page, which does not contain the diagram.

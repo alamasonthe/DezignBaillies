@@ -21,7 +21,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private IList<TableItemAdapter> _tables = [];
     private TableItemAdapter? _selectedTable;
     private bool _isEntireDatabase;
-    private ITable? _shownTable;
+    private IExploration? _exploration;
+    private IExploration? _shownExploration;
     private int _levels;
     private int _shownLevels;
     private IDiagramOptions? _options;
@@ -50,7 +51,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public IDatabaseDiagram? Diagram { get; set; }
 
     /// <summary>Name of the diagram shown at this moment.</summary>
-    public string DiagramName => _shownTable is null ? Name : $"{Name} - {_shownTable.Name}";
+    public string DiagramName => _shownExploration is null ? Name : $"{Name} - {_shownExploration.StartTable.Name}";
 
     public object? Viewer => Diagram?.Viewer;
 
@@ -68,7 +69,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public IList<int> AvailableLevels => _diagrams.AvailableLevels;
 
-    /// <summary>Number of levels of neighbors around the selected table.</summary>
+    /// <summary>Number of levels of neighbors around the selected table. A new value forgets the tables expanded one by one.</summary>
     public int Levels
     {
         get => _levels;
@@ -78,6 +79,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
                 return;
 
             _levels = value;
+            _exploration = Explore(_selectedTable);
             ShowSelection();
         }
     }
@@ -138,13 +140,29 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public void Show(TableItemAdapter? table)
     {
         Select(table, table is null);
+        _exploration = Explore(table);
         ShowSelection();
     }
 
-    private async void ShowSelection()
+    private IExploration? Explore(TableItemAdapter? table) =>
+        table is null ? null : _diagrams.Exploration.Start(table.Table, _levels);
+
+    // A table of the diagram adds its neighbors, or removes the ones it added.
+    private void ToggleTable(string tableId)
+    {
+        // The diagram on the screen no longer matches the choice of the user, for example after an analysis.
+        if (_exploration is null || _exploration.StartTable != _shownExploration?.StartTable
+            || _diagrams.Exploration.Toggle(_structure!, _exploration, tableId) is not { } exploration)
+            return;
+
+        _exploration = exploration;
+        ShowSelection(tableId);
+    }
+
+    private async void ShowSelection(string? clickedTableId = null)
     {
         var name = _selectedTable?.Name ?? Name;
-        if (await LoadDiagramAsync() is { } error)
+        if (await LoadDiagramAsync(clickedTableId) is { } error)
             DiagramFailed?.Invoke($"The diagram for \"{name}\" could not be shown: {error}");
     }
 
@@ -171,15 +189,13 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             .ToList();
 
         // A small database is shown entirely when nothing is chosen, or when the chosen table no longer exists.
-        var table = Find(_selectedTable?.Table);
+        _exploration = _exploration is null ? null : _diagrams.Exploration.Renew(structure, _exploration);
+        var table = Find(_exploration?.StartTable);
         Select(table, table is null && (_isEntireDatabase || !isLarge));
         ShowMatchingTables();
     }
 
-    // Each analysis creates new tables.
-    private TableItemAdapter? Find(ITable? table) => table is null
-        ? null
-        : _tables.FirstOrDefault(item => item.Table.SchemaName == table.SchemaName && item.Table.Name == table.Name);
+    private TableItemAdapter? Find(ITable? table) => _tables.FirstOrDefault(item => item.Table == table);
 
     private void ShowMatchingTables()
     {
@@ -278,14 +294,20 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     }
 
     // The previous diagram stays until the new one is ready.
-    private async Task<string?> LoadDiagramAsync()
+    private async Task<string?> LoadDiagramAsync(string? clickedTableId = null)
     {
         var request = ++_lastRequest;
-        var table = _selectedTable;
+        var name = _selectedTable?.Name ?? Name;
+        var exploration = _exploration;
         var levels = _levels;
         var options = _options!;
-        var content = table is null ? _structure! : _diagrams.GetNeighborhood(_structure!, table.Table, levels);
-        var (diagram, error) = await _diagrams.OpenAsync(table?.Name ?? Name, content, options);
+        var content = _diagrams.Exploration.GetContent(_structure!, exploration);
+        var (diagram, error) = await _diagrams.GenerateAsync(name, content, options);
+
+        // After a click, the same viewer continues, so the user keeps their bearings.
+        var continuedViewer = clickedTableId is null ? null : Viewer as IExplorableViewer;
+        if (diagram is not null && continuedViewer is null && request == _lastRequest)
+            error = await _diagrams.CreateViewerAsync(name, diagram);
         if (request != _lastRequest)
         {
             // The page is closed or waits for a more recent diagram.
@@ -293,27 +315,45 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             return null;
         }
 
-        if (diagram is null)
+        if (diagram is null || error is not null)
         {
             _levels = _shownLevels;
             _options = _shownOptions ?? options;
-            Select(Find(_shownTable), Diagram is not null && _shownTable is null);
+            _exploration = _shownExploration is null ? null : _diagrams.Exploration.Renew(_structure!, _shownExploration);
+            Select(Find(_exploration?.StartTable), Diagram is not null && _shownExploration is null);
             return error;
         }
 
-        _shownTable = table?.Table;
+        _shownExploration = exploration;
         _shownLevels = levels;
         _shownOptions = options;
-        _tableCount = content.Schemas.Sum(schema => schema.Tables.Count);
-        ReplaceDiagram(diagram);
+        _tableCount = content.Structure.Schemas.Sum(schema => schema.Tables.Count);
+        ShowDiagram(diagram, content.ExplorableTables, continuedViewer, clickedTableId);
         return null;
+    }
+
+    private void ShowDiagram(IDatabaseDiagram diagram, IList<string> explorableTables, IExplorableViewer? continuedViewer, string? clickedTableId)
+    {
+        if (continuedViewer is not null)
+        {
+            continuedViewer.ClickableTables = explorableTables;
+            continuedViewer.Show(diagram.Text, clickedTableId!);
+            diagram.Viewer = continuedViewer;
+        }
+        else if (diagram.Viewer is IExplorableViewer viewer)
+        {
+            viewer.ClickableTables = explorableTables;
+            viewer.TableClicked += ToggleTable;
+        }
+
+        ReplaceDiagram(diagram);
     }
 
     private void ClearDiagram()
     {
         // A diagram still being generated is ignored.
         _lastRequest++;
-        _shownTable = null;
+        _shownExploration = null;
         ReplaceDiagram(null);
     }
 
@@ -322,7 +362,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         var previous = Viewer;
         Diagram = diagram;
         NotifyChange();
-        (previous as IDisposable)?.Dispose();
+        if (previous != Viewer)
+            (previous as IDisposable)?.Dispose();
     }
 
     private static string GetCountText(int count) => count == 1 ? "1 table" : $"{count} tables";

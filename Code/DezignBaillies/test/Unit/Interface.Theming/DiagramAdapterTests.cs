@@ -32,6 +32,15 @@ public class DiagramAdapterTests
     }
 
     [Fact]
+    public async Task FailureOfTheViewerReturnsItsReason()
+    {
+        var (viewer, error, statuses) = await OpenAsync(new DiagramsStub { ViewerError = "No browser." });
+        Assert.Null(viewer);
+        Assert.Equal("No browser.", error);
+        Assert.Equal("Diagram for \"Sales\" failed.", statuses[^1]);
+    }
+
+    [Fact]
     public async Task TextIsSavedUnchangedAndTheFileNameIsShown()
     {
         var storage = new StorageStub();
@@ -65,7 +74,9 @@ public class DiagramAdapterTests
         var statuses = new List<string>();
         var adapter = new DiagramAdapter(new ExplorationStub(), diagrams, new StorageStub());
         adapter.StatusChanged += statuses.Add;
-        var (diagram, error) = await adapter.OpenAsync("Sales", new DatabaseStructure(), new DiagramOptions());
+        var (diagram, error) = await adapter.GenerateAsync("Sales", new DiagramContent { Structure = new DatabaseStructure() }, new DiagramOptions());
+        if (diagram is not null)
+            error = await adapter.CreateViewerAsync("Sales", diagram);
         return (diagram?.Viewer, error, statuses);
     }
 
@@ -98,10 +109,26 @@ public class DiagramAdapterTests
         public Task<IDatabaseStructure> LoadStructureAsync(IDatabase database) =>
             Error is null ? Task.FromResult(Structure) : throw new InvalidOperationException(Error);
 
-        public IDatabaseStructure GetNeighborhood(IDatabaseStructure structure, ITable table, int levels)
+        private DatabaseExplorationService Rules { get; set; } = new(null!, new EntityFactory(), null!);
+
+        public IExploration Start(ITable table, int levels) => Rules.Start(table, levels);
+
+        public IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId) =>
+            Rules.Toggle(structure, exploration, tableId);
+
+        public IExploration? Renew(IDatabaseStructure structure, IExploration exploration) => Rules.Renew(structure, exploration);
+
+        public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration)
         {
-            Explored.Add((table.Name, levels));
-            return Neighborhood;
+            if (exploration is null)
+                return new DiagramContent { Structure = structure };
+
+            Explored.Add((exploration.StartTable.Name, exploration.Levels));
+            return new DiagramContent
+            {
+                Structure = Neighborhood,
+                ExplorableTables = Rules.GetContent(structure, exploration).ExplorableTables
+            };
         }
     }
 
@@ -112,6 +139,7 @@ public class DiagramAdapterTests
         public IList<IDatabaseStructure> Requested { get; set; } = [];
         public object Viewer { get; set; } = new();
         public string? Error { get; set; }
+        public string? ViewerError { get; set; }
         public Func<Task<IDatabaseDiagram>>? Opening { get; set; }
 
         public Task<IDiagramOptions> GetDefaultOptionsAsync() => Task.FromResult(DefaultOptions);
@@ -119,14 +147,18 @@ public class DiagramAdapterTests
         public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) =>
             new DiagramOptions { Layout = layout, ShowTypes = showTypes };
 
-        Task<IDatabaseDiagram> IDatabaseDiagramService.OpenAsync(IDatabaseStructure structure, IDiagramOptions options)
+        Task<IDatabaseDiagram> IDatabaseDiagramService.GenerateAsync(IDiagramContent content, IDiagramOptions options)
         {
             RequestedOptions.Add(options);
-            Requested.Add(structure);
+            Requested.Add(content.Structure);
             if (Opening is not null)
                 return Opening();
 
-            return Error is null ? Task.FromResult<IDatabaseDiagram>(new DatabaseDiagram { Viewer = Viewer }) : throw new InvalidOperationException(Error);
+            return Error is null ? Task.FromResult<IDatabaseDiagram>(new DatabaseDiagram { Text = $"diagram {Requested.Count}" }) : throw new InvalidOperationException(Error);
         }
+
+        // A test can prepare a diagram with its own viewer.
+        public Task<object> CreateViewerAsync(IDatabaseDiagram diagram) =>
+            ViewerError is null ? Task.FromResult(diagram.Viewer ?? Viewer) : throw new InvalidOperationException(ViewerError);
     }
 }

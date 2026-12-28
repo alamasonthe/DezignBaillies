@@ -352,6 +352,130 @@ public sealed class WorkspaceAdapterTests : IDisposable
     }
 
     [Fact]
+    public async Task ClickedTableContinuesInTheSameViewer()
+    {
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        Assert.Equal(["table2"], viewer.ClickableTables);
+
+        viewer.Click("table2");
+        Assert.Equal(("diagram 3", "table2"), Assert.Single(viewer.Shown));
+        Assert.Same(viewer, workspace.Viewer);
+        Assert.Equal("diagram 3", workspace.Diagram!.Text);
+        Assert.Equal(0, viewer.DisposeCount);
+        Assert.Equal(["table2", "table3"], viewer.ClickableTables.Order());
+
+        // A new option draws the same tables in a new viewer.
+        var next = new ExplorableViewerStub();
+        Diagrams.Viewer = next;
+        workspace.ShowTypes = false;
+        Assert.Same(next, workspace.Viewer);
+        Assert.Equal(1, viewer.DisposeCount);
+        Assert.Equal(["table2", "table3"], next.ClickableTables.Order());
+
+        // A new level starts again from the table.
+        workspace.Levels = 2;
+        Assert.Equal(["table3"], next.ClickableTables);
+    }
+
+    [Fact]
+    public async Task ExpandedTablesRemainAfterAnAnalysis()
+    {
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        viewer.Click("table2");
+        var next = new ExplorableViewerStub();
+        Diagrams.Viewer = next;
+        Exploration.Structure = CreateChain();
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+
+        Assert.Same(next, workspace.Viewer);
+        Assert.Equal(["table2", "table3"], next.ClickableTables.Order());
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task FailureAfterAClickKeepsTheDiagramAndTheExploration()
+    {
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        Diagrams.Error = "Too large.";
+        viewer.Click("table2");
+        Assert.Equal(["The diagram for \"Table1\" could not be shown: Too large."], Errors);
+        Assert.Empty(viewer.Shown);
+
+        // The same click expands the table, because the first one was forgotten.
+        Diagrams.Error = null;
+        viewer.Click("table2");
+        Assert.Contains("table3", viewer.ClickableTables);
+    }
+
+    [Fact]
+    public async Task OnlyTheLastOfTwoQuickClicksIsShown()
+    {
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        var slow = new TaskCompletionSource<IDatabaseDiagram>();
+        Diagrams.Opening = () => slow.Task;
+        viewer.Click("table2");
+        Diagrams.Opening = null;
+        viewer.Click("table3");
+        slow.SetResult(new DatabaseDiagram { Text = "late" });
+
+        // The first click still counts: without it, the third table would not be there to click.
+        Assert.Equal(("diagram 4", "table3"), Assert.Single(viewer.Shown));
+        Assert.Equal(0, viewer.DisposeCount);
+    }
+
+    [Fact]
+    public async Task ClickIsIgnoredWhileAnotherTableIsBeingDrawn()
+    {
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        Diagrams.Opening = () => new TaskCompletionSource<IDatabaseDiagram>().Task;
+        workspace.Show(workspace.MatchingTables[2]);
+        var count = Diagrams.Requested.Count;
+        viewer.Click("table2");
+        Assert.Equal(count, Diagrams.Requested.Count);
+    }
+
+    // Table1 is referenced by Table2, then Table2 by Table3, and so on. Table1 is shown with one level.
+    private async Task<ExplorableViewerStub> OpenOrdersAsync()
+    {
+        Exploration.Structure = CreateChain();
+        Exploration.DefaultLevels = 1;
+        var workspace = await OpenAsync(1, true);
+        var viewer = new ExplorableViewerStub { Workspace = workspace };
+        Diagrams.Viewer = viewer;
+        workspace.Show(workspace.MatchingTables[0]);
+        return viewer;
+    }
+
+    private static IDatabaseStructure CreateChain()
+    {
+        var structure = CreateStructure("Table1", "Table2", "Table3", "Table4", "Table5");
+        var tables = structure.Schemas[0].Tables;
+        foreach (var (target, source) in tables.Zip(tables.Skip(1)))
+            source.ForeignKeys.Add(new EntityFactory().CreateForeignKey("key", target, []));
+        return structure;
+    }
+
+    private sealed class ExplorableViewerStub : IExplorableViewer, IDisposable
+    {
+        public WorkspaceAdapter Workspace { get; set; } = null!;
+        public IList<string> ClickableTables { get; set; } = [];
+        public IList<(string Diagram, string TableId)> Shown { get; set; } = [];
+        public int DisposeCount { get; set; }
+
+        public event Action<string>? TableClicked;
+
+        public void Click(string tableId) => TableClicked?.Invoke(tableId);
+        public void Show(string diagram, string tableId) => Shown.Add((diagram, tableId));
+        public void Dispose() => DisposeCount++;
+    }
+
+    [Fact]
     public async Task UnreadableStructureIsExplained()
     {
         Exploration.Error = "The database is locked.";

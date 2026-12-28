@@ -39,25 +39,38 @@ public class DatabaseDiagramService : IDatabaseDiagramService
     public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) =>
         new DiagramOptions { Layout = layout, ShowTypes = showTypes };
 
-    public async Task<IDatabaseDiagram> OpenAsync(IDatabaseStructure structure, IDiagramOptions options)
+    public async Task<IDatabaseDiagram> GenerateAsync(IDiagramContent content, IDiagramOptions options)
     {
-        // The user cannot choose yet, so the first generator and the first viewer of its format are used.
+        // The user cannot choose yet, so the first generator is used.
         var generator = GetFirst(_catalog.DiagramGenerators.Values)
             ?? throw new InvalidOperationException("No diagram generator is available.");
-        var viewer = GetFirst(_catalog.DiagramViewers.Values.Where(entry => entry.ContributionInfo.Format == generator.Format))
-            ?? throw new InvalidOperationException($"No viewer is available for the format '{generator.Format}'.");
+
+        // A diagram that cannot be shown is not generated.
+        FindViewer(generator.Format!);
 
         // Modules may work synchronously, so the generation runs in the background.
-        var text = await Task.Run(() => _generation.GenerateDiagramAsync(generator.Id, structure, options));
+        var text = await Task.Run(() => _generation.GenerateDiagramAsync(generator.Id, content, options));
         return new DatabaseDiagram
         {
             Text = text,
             // The catalog only accepts generators with a format and a file extension.
             Format = generator.Format!,
-            FileExtension = generator.FileExtension!,
-            Viewer = await _visualization.GetViewerAsync(viewer.Id, text)
-                ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.")
+            FileExtension = generator.FileExtension!
         };
+    }
+
+    public async Task<object> CreateViewerAsync(IDatabaseDiagram diagram)
+    {
+        var viewer = FindViewer(diagram.Format);
+        return await _visualization.GetViewerAsync(viewer.Id, diagram.Text)
+            ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.");
+    }
+
+    // The first viewer is used, as for the generator.
+    private IContributionInfo FindViewer(string format)
+    {
+        return GetFirst(_catalog.DiagramViewers.Values.Where(entry => entry.ContributionInfo.Format == format))
+            ?? throw new InvalidOperationException($"No viewer is available for the format '{format}'.");
     }
 
     private static IContributionInfo? GetFirst<T>(IEnumerable<ICatalogEntry<T>> entries)

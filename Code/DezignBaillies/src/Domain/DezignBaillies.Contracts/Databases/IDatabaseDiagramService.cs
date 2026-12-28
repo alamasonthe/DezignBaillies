@@ -9,8 +9,12 @@ public interface IDatabaseDiagramService
 
     IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes);
 
+    /// <summary>Generates a diagram in the background. Its viewer is not created.</summary>
+    Task<IDatabaseDiagram> GenerateAsync(IDiagramContent content, IDiagramOptions options);
+
     /// <summary>
-    /// Generates the diagram of a structure in the background, then creates its viewer in the thread of the caller.
+    /// Creates the viewer of a diagram, in the thread of the caller.
+    /// It can also be an <see cref="IExplorableViewer"/>.
     /// </summary>
-    Task<IDatabaseDiagram> OpenAsync(IDatabaseStructure structure, IDiagramOptions options);
+    Task<object> CreateViewerAsync(IDatabaseDiagram diagram);
 }

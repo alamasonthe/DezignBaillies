@@ -11,7 +11,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 1. Partir d’une table | Fait |
 | 2. Régler les niveaux dans la barre d’action | Fait |
 | 3. Ouvrir une grande base sur l’exploration | Fait |
-| 4. Explorer en cliquant dans le diagramme | À faire |
+| 4. Explorer en cliquant dans le diagramme | Fait |
 | 5. Garder des tables | À faire |
 | 6. Enregistrer et rouvrir une perspective | À faire |
 | 7. Gérer les perspectives | À faire |
@@ -78,6 +78,9 @@ Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pa
 
 ### 4. Explorer en cliquant dans le diagramme
 - Clic pour ajouter les voisines directes, nouveau clic pour les replier.
+- Au survol, un cadre et le curseur montrent les tables qui ont quelque chose à ajouter ou à replier. Les tables ajoutées sont entourées pendant 3 secondes.
+- Replier une table retire aussi ce que ses voisines avaient déplié, si rien d’autre ne les amène.
+- **Analyze**, la disposition et **Types** gardent les tables dépliées. Un autre départ ou un autre niveau repart de zéro.
 - **À tester :** avancer de table en table, replier, déplacer le diagramme sans explorer par erreur.
 
 ### 5. Garder des tables

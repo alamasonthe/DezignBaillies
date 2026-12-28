@@ -44,9 +44,47 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return structure ?? throw new InvalidOperationException("The database has not been analyzed.");
     }
 
-    public IDatabaseStructure GetNeighborhood(IDatabaseStructure structure, ITable table, int levels)
+    public IExploration Start(ITable table, int levels) => new Exploration { StartTable = table, Levels = levels };
+
+    public IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId)
     {
-        return CreateSubset(structure, FindNeighborhood(structure, table, levels));
+        var neighbors = GetNeighbors(structure);
+        var visible = FindVisibleTables(neighbors, exploration);
+        var table = GetTableIds(structure).FirstOrDefault(item => item.Value == tableId).Key;
+        if (table is null || !visible.Contains(table) || !IsExplorable(table, neighbors, visible, exploration))
+            return null;
+
+        var expanded = exploration.ExpandedTables.Contains(table)
+            ? exploration.ExpandedTables.Where(item => item != table)
+            : exploration.ExpandedTables.Append(table);
+        return Create(neighbors, exploration.StartTable, exploration.Levels, expanded);
+    }
+
+    public IExploration? Renew(IDatabaseStructure structure, IExploration exploration)
+    {
+        var tables = GetTables(structure).ToDictionary(table => (table.SchemaName, table.Name));
+        ITable? Find(ITable table) => tables.GetValueOrDefault((table.SchemaName, table.Name));
+
+        return Find(exploration.StartTable) is { } start
+            ? Create(GetNeighbors(structure), start, exploration.Levels, exploration.ExpandedTables.Select(Find).OfType<ITable>())
+            : null;
+    }
+
+    public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration)
+    {
+        var ids = GetTableIds(structure);
+        if (exploration is null)
+            return new DiagramContent { Structure = structure, TableIds = ids };
+
+        var neighbors = GetNeighbors(structure);
+        var visible = FindVisibleTables(neighbors, exploration);
+        var copies = CopyTables(visible);
+        return new DiagramContent
+        {
+            Structure = CreateSubset(structure, copies),
+            TableIds = copies.ToDictionary(item => item.Value, item => ids[item.Key]),
+            ExplorableTables = visible.Where(table => IsExplorable(table, neighbors, visible, exploration)).Select(table => ids[table]).ToList()
+        };
     }
 
     private async Task<int?> GetNumberAsync(string key)
@@ -55,24 +93,53 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : null;
     }
 
-    private static HashSet<ITable> FindNeighborhood(IDatabaseStructure structure, ITable table, int levels)
+    private static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables);
+
+    private static IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) =>
+        GetTables(structure).Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
+
+    private static ILookup<ITable, ITable> GetNeighbors(IDatabaseStructure structure)
     {
-        var links = structure.Schemas.SelectMany(schema => schema.Tables)
+        var links = GetTables(structure)
             .SelectMany(source => source.ForeignKeys, (source, key) => (Source: source, Target: key.ReferencedTable))
             .ToList();
-        var neighbors = links.Concat(links.Select(link => (Source: link.Target, Target: link.Source)))
+        return links.Concat(links.Select(link => (Source: link.Target, Target: link.Source)))
             .ToLookup(link => link.Source, link => link.Target);
-
-        var found = new HashSet<ITable> { table };
-        IList<ITable> level = [table];
-        for (var index = 0; index < levels; index++)
-            level = level.SelectMany(item => neighbors[item]).Where(found.Add).ToList();
-        return found;
     }
 
-    private IDatabaseStructure CreateSubset(IDatabaseStructure structure, HashSet<ITable> tables)
+    // An expanded table that is no longer visible is forgotten.
+    private static Exploration Create(ILookup<ITable, ITable> neighbors, ITable start, int levels, IEnumerable<ITable> expanded)
     {
-        // The tables are copied, because the foreign keys toward the other tables are removed.
+        var exploration = new Exploration { StartTable = start, Levels = levels, ExpandedTables = expanded.ToList() };
+        var visible = FindVisibleTables(neighbors, exploration);
+        exploration.ExpandedTables = exploration.ExpandedTables.Where(visible.Contains).ToList();
+        return exploration;
+    }
+
+    private static HashSet<ITable> FindVisibleTables(ILookup<ITable, ITable> neighbors, IExploration exploration)
+    {
+        var visible = new HashSet<ITable> { exploration.StartTable };
+        IList<ITable> level = [exploration.StartTable];
+        for (var index = 0; index < exploration.Levels; index++)
+            level = level.SelectMany(table => neighbors[table]).Where(visible.Add).ToList();
+
+        // An expanded table counts only when something else makes it visible, even through other expanded tables.
+        var waiting = exploration.ExpandedTables.ToList();
+        while (waiting.Find(visible.Contains) is { } table)
+        {
+            waiting.Remove(table);
+            visible.UnionWith(neighbors[table]);
+        }
+
+        return visible;
+    }
+
+    private static bool IsExplorable(ITable table, ILookup<ITable, ITable> neighbors, HashSet<ITable> visible, IExploration exploration) =>
+        exploration.ExpandedTables.Contains(table) || neighbors[table].Any(neighbor => !visible.Contains(neighbor));
+
+    // The tables are copied, because the foreign keys toward the other tables are removed.
+    private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables)
+    {
         var copies = tables.ToDictionary(table => table, table =>
             _factory.CreateTable(table.SchemaName, table.Name, table.Columns, table.PrimaryKey, []));
         foreach (var (table, copy) in copies)
@@ -81,9 +148,14 @@ public class DatabaseExplorationService : IDatabaseExplorationService
                 copy.ForeignKeys.Add(_factory.CreateForeignKey(key.Name, copies[key.ReferencedTable], key.ColumnPairs));
         }
 
+        return copies;
+    }
+
+    private IDatabaseStructure CreateSubset(IDatabaseStructure structure, Dictionary<ITable, ITable> copies)
+    {
         return _factory.CreateDatabaseStructure(structure.Schemas
             .Select(schema => _factory.CreateSchema(schema.Id, schema.Name,
-                schema.Tables.Where(tables.Contains).Select(table => copies[table]).ToList(), [], []))
+                schema.Tables.Where(copies.ContainsKey).Select(table => copies[table]).ToList(), [], []))
             .Where(schema => schema.Tables.Count > 0)
             .ToList());
     }

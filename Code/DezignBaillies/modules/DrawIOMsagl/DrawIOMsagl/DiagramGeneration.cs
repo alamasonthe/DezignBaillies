@@ -7,7 +7,8 @@ public class DiagramGeneration : IDiagramGeneration
 {
     public object? GetSettingsPage(string settingsJson) => null;
 
-    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDiagramOptions options, string settingsJson)
+    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDictionary<ITable, string> tableIds,
+        IDiagramOptions options, string settingsJson)
     {
         var settings = DrawIOSettings.Parse(settingsJson);
         var boxes = CreateBoxes(structure, options.ShowTypes);
@@ -17,7 +18,7 @@ public class DiagramGeneration : IDiagramGeneration
         if (settings.LinkStyle != LinkStyleEnum.Straight)
             new LinkRouting(settings.TableSpacing).Route(boxes, links);
 
-        return Task.FromResult(new DrawIOWriter(settings).Write(boxes, links));
+        return Task.FromResult(new DrawIOWriter(settings).Write(boxes, links, tableIds));
     }
 
     private static IList<TableBox> CreateBoxes(IDatabaseStructure structure, bool showTypes)

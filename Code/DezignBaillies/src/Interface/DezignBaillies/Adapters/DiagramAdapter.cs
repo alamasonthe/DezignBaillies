@@ -27,28 +27,43 @@ public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDi
         }
     }
 
-    /// <summary>Returns the table and its neighbors.</summary>
-    public IDatabaseStructure GetNeighborhood(IDatabaseStructure structure, ITable table, int levels) =>
-        exploration.GetNeighborhood(structure, table, levels);
+    /// <summary>Rules to move from table to table.</summary>
+    public IDatabaseExplorationService Exploration => exploration;
 
     public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) => diagrams.CreateOptions(layout, showTypes);
 
     /// <param name="name">Name shown to the user.</param>
-    /// <returns>The diagram, or the reason of the failure.</returns>
-    public async Task<(IDatabaseDiagram? Diagram, string? Error)> OpenAsync(string name, IDatabaseStructure structure, IDiagramOptions options)
+    /// <returns>The diagram without its viewer, or the reason of the failure.</returns>
+    public async Task<(IDatabaseDiagram? Diagram, string? Error)> GenerateAsync(string name, IDiagramContent content, IDiagramOptions options)
     {
         StatusChanged?.Invoke($"Generating diagram for \"{name}\"...");
         try
         {
-            var diagram = await diagrams.OpenAsync(structure, options);
+            var diagram = await diagrams.GenerateAsync(content, options);
             StatusChanged?.Invoke($"Diagram for \"{name}\" generated.");
             return (diagram, null);
         }
         catch (Exception error)
         {
-            // The generator and the viewer come from modules, so any exception is possible.
+            // The generator comes from a module, so any exception is possible.
             StatusChanged?.Invoke($"Diagram for \"{name}\" failed.");
             return (null, error.Message);
+        }
+    }
+
+    /// <returns>The reason of the failure, or null when the diagram has its viewer.</returns>
+    public async Task<string?> CreateViewerAsync(string name, IDatabaseDiagram diagram)
+    {
+        try
+        {
+            diagram.Viewer = await diagrams.CreateViewerAsync(diagram);
+            return null;
+        }
+        catch (Exception error)
+        {
+            // The viewer comes from a module too.
+            StatusChanged?.Invoke($"Diagram for \"{name}\" failed.");
+            return error.Message;
         }
     }
 
