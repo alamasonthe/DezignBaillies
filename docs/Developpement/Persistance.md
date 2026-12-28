@@ -4,6 +4,7 @@ L’application enregistre ses données dans un fichier SQLite, avec Entity Fram
 
 - `IApplicationStorage` prépare la base.
 - `IDatabaseRepository` lit et enregistre les bases analysées, leur connexion et leur structure.
+- `IPerspectiveRepository` lit et enregistre les perspectives d’une base.
 
 Le chemin du fichier est le paramètre `DatabasePath`.
 
@@ -11,7 +12,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 
 | Emplacement | Contenu |
 |---|---|
-| Racine | Les classes qui implémentent les contrats : `ApplicationStorage` et `DatabaseRepository`. |
+| Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository` et `PerspectiveRepository`. |
 | `Dtos` | Les classes enregistrées, une par table. Leur nom se termine par `Dto`. |
 | `Adapters` | La conversion entre les DTO et le domaine. |
 | `EF` | La création et la mise à jour de la base : `ApplicationDbContext`, `DatabaseUpdater` et `DesignTimeDbContextFactory`. |
@@ -20,7 +21,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 ## Changer de technologie
 
 1. Créer un projet à côté de `PersistenceSqlite`, nommé selon sa technologie, par exemple `PersistencePostgreSql`.
-2. Y implémenter `IApplicationStorage` et `IDatabaseRepository`.
+2. Y implémenter `IApplicationStorage`, `IDatabaseRepository` et `IPerspectiveRepository`.
 3. Dans Bootstrap, remplacer la référence du projet et les enregistrements de `InfrastructureBootstrap`.
 
 Le domaine, l’interface et les modules ne changent pas. Les données existantes ne sont pas reprises automatiquement. Le paramètre `DatabasePath` désigne un fichier : une technologie sans fichier demande aussi d’adapter **Settings**.
@@ -92,6 +93,15 @@ Une base analysée avec une version sans vues ni procédures garde ses tables. S
 Le texte SQL d’une vue ou d’une procédure est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion.
 
 `GetTableCountsAsync` compte les tables sans charger les structures.
+
+## Perspectives
+
+| Table | Contenu | Unicité |
+|---|---|---|
+| `Perspectives` | Les perspectives d’une base. | Nom dans la base, sans tenir compte des majuscules |
+| `PerspectiveTables` | Les tables d’une perspective, dans l’ordre choisi. | Schéma et nom dans la perspective |
+
+Une table est enregistrée par son schéma et son nom, sans lien vers `Tables`, car chaque analyse remplace la structure. Une table disparue reste donc dans la perspective et revient si elle existe de nouveau. Supprimer une base supprime ses perspectives.
 
 ## Modifier le modèle
 

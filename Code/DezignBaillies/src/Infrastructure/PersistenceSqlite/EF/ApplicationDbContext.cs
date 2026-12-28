@@ -16,6 +16,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<ViewColumnDto> ViewColumns { get; set; }
     public DbSet<StoredProcedureDto> StoredProcedures { get; set; }
     public DbSet<ProcedureParameterDto> ProcedureParameters { get; set; }
+    public DbSet<PerspectiveDto> Perspectives { get; set; }
+    public DbSet<PerspectiveTableDto> PerspectiveTables { get; set; }
 
     public ApplicationDbContext(DbContextOptions options) : base(options)
     {
@@ -33,7 +35,14 @@ public class ApplicationDbContext : DbContext
         database.Property(item => item.Name).UseCollation("NOCASE");
         database.HasIndex(item => item.Name).IsUnique();
 
-        // Deleting a database also deletes its whole structure.
+        var perspective = modelBuilder.Entity<PerspectiveDto>();
+        perspective.Property(item => item.Name).UseCollation("NOCASE");
+        perspective.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique();
+        perspective.HasOne<DatabaseDto>().WithMany().HasForeignKey(item => item.DatabaseId);
+        perspective.HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.PerspectiveId);
+        modelBuilder.Entity<PerspectiveTableDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName }).IsUnique();
+
+        // Deleting a database also deletes its whole structure and its perspectives.
         database.HasMany(item => item.Schemas).WithOne().HasForeignKey(item => item.DatabaseId);
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<TableDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.TableId);

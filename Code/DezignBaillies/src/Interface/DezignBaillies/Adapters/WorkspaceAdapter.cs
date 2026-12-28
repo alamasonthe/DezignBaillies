@@ -5,7 +5,8 @@ using DezignBaillies.Contracts.Databases;
 namespace DezignBaillies.Adapters;
 
 /// <summary>
-/// An opened database: its tables, and the diagram of the whole database or of one table and its neighbors.
+/// An opened database: its tables, its perspectives, and the diagram of the whole database, of one table and its neighbors,
+/// or of a perspective.
 /// A large database opens without diagram, until the user chooses what to show.
 /// Both are renewed after each analysis, even one started from another page.
 /// </summary>
@@ -19,7 +20,10 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private int _lastRequest;
     private IDatabaseStructure? _structure;
     private IList<TableItemAdapter> _tables = [];
+    private IDatabaseStructure? _shownStructure;
     private TableItemAdapter? _selectedTable;
+    private PerspectiveItemAdapter? _selectedPerspective;
+    private PerspectiveItemAdapter? _shownPerspective;
     private bool _isEntireDatabase;
     private IExploration? _exploration;
     private IExploration? _shownExploration;
@@ -35,23 +39,33 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     /// <summary>Gives the reason why a new diagram cannot be shown.</summary>
     public event Action<string>? DiagramFailed;
 
-    public WorkspaceAdapter(IDatabase database, bool isAnalyzed, AnalysisAdapter analysis, DiagramAdapter diagrams)
+    /// <summary>The user starts to drag a table of the diagram.</summary>
+    public event Action<TableItemAdapter>? TableDragged;
+
+    public WorkspaceAdapter(IDatabase database, bool isAnalyzed, AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives)
     {
         _database = database;
         _isAnalyzed = isAnalyzed;
         _analysis = analysis;
         _diagrams = diagrams;
+        Perspectives = new PerspectivesAdapter(database, perspectives);
+        Perspectives.Opened += Show;
+        Perspectives.SelectionChanged += ShowSelectedTables;
         _levels = AvailableLevels[0];
         _analysis.Completed += RenewStructure;
     }
 
     public string Name => _database.Name;
 
+    public PerspectivesAdapter Perspectives { get; set; }
+
     /// <summary>The diagram shown at this moment, or null.</summary>
     public IDatabaseDiagram? Diagram { get; set; }
 
     /// <summary>Name of the diagram shown at this moment.</summary>
-    public string DiagramName => _shownExploration is null ? Name : $"{Name} - {_shownExploration.StartTable.Name}";
+    public string DiagramName => _shownExploration is null
+        ? Name
+        : $"{Name} - {_shownPerspective?.Name ?? _shownExploration.StartTables[0].Name}";
 
     public object? Viewer => Diagram?.Viewer;
 
@@ -59,11 +73,23 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public bool CanAnalyze => !_analysis.IsRunning(_database);
 
-    /// <summary>Number of tables in the diagram shown at this moment.</summary>
-    public string TableCount => Diagram is null ? "" : GetCountText(_tableCount);
+    /// <summary>Number of tables in the diagram shown at this moment, and of the tables that a perspective lost.</summary>
+    public string TableCount
+    {
+        get
+        {
+            if (Diagram is null)
+                return "";
 
-    /// <summary>Whether a table or the entire database is chosen. The options of the diagram wait for this choice.</summary>
-    public bool HasSelection => _isEntireDatabase || _selectedTable is not null;
+            var missing = _shownPerspective is null ? 0 : _shownPerspective.Perspective.Tables.Count - _shownExploration!.StartTables.Count;
+            return missing > 0 ? $"{GetCountText(_tableCount)}, {missing} missing" : GetCountText(_tableCount);
+        }
+    }
+
+    /// <summary>Whether a table, a perspective or the entire database is chosen. The options of the diagram wait for this choice.</summary>
+    public bool HasSelection => _isEntireDatabase || _selectedTable is not null || _selectedPerspective is not null;
+
+    private string SelectionName => _selectedTable?.Name ?? _selectedPerspective?.Name ?? Name;
 
     #region Levels
 
@@ -79,7 +105,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
                 return;
 
             _levels = value;
-            _exploration = Explore(_selectedTable);
+            _exploration = _diagrams.Exploration.Start([_selectedTable!.Table], _levels);
             ShowSelection();
         }
     }
@@ -139,19 +165,31 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     /// <summary>Shows a table and its neighbors, or the entire database when the table is null.</summary>
     public void Show(TableItemAdapter? table)
     {
-        Select(table, table is null);
-        _exploration = Explore(table);
+        Select(table, null, table is null);
+        _exploration = table is null ? null : _diagrams.Exploration.Start([table.Table], _levels);
         ShowSelection();
     }
 
-    private IExploration? Explore(TableItemAdapter? table) =>
-        table is null ? null : _diagrams.Exploration.Start(table.Table, _levels);
+    private void Show(PerspectiveItemAdapter perspective)
+    {
+        var tables = Perspectives.FindTables(_structure!, perspective);
+        if (tables.Count == 0)
+        {
+            DiagramFailed?.Invoke($"No table of the perspective \"{perspective.Name}\" exists in this database.");
+            return;
+        }
+
+        // Only the tables of the perspective are shown, without their neighbors.
+        Select(null, perspective, false);
+        _exploration = _diagrams.Exploration.Start(tables, 0);
+        ShowSelection();
+    }
 
     // A table of the diagram adds its neighbors, or removes the ones it added.
     private void ToggleTable(string tableId)
     {
         // The diagram on the screen no longer matches the choice of the user, for example after an analysis.
-        if (_exploration is null || _exploration.StartTable != _shownExploration?.StartTable
+        if (_exploration is null || _shownExploration?.StartTables.SequenceEqual(_exploration.StartTables) != true
             || _diagrams.Exploration.Toggle(_structure!, _exploration, tableId) is not { } exploration)
             return;
 
@@ -159,43 +197,75 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         ShowSelection(tableId);
     }
 
+    private void DragTable(string tableId)
+    {
+        // The ids of an older structure may belong to other tables.
+        if (_shownStructure == _structure && Perspectives.IsCreating && _tables.FirstOrDefault(item => item.Id == tableId) is { } table)
+            TableDragged?.Invoke(table);
+    }
+
+    // The diagram outlines the tables of the perspective being created.
+    private void ShowSelectedTables()
+    {
+        if (Viewer is IExplorableViewer viewer && _shownStructure == _structure)
+            viewer.SelectedTables = Perspectives.IsCreating ? Perspectives.Tables.Select(item => item.Id).ToList() : null;
+    }
+
     private async void ShowSelection(string? clickedTableId = null)
     {
-        var name = _selectedTable?.Name ?? Name;
+        var name = SelectionName;
         if (await LoadDiagramAsync(clickedTableId) is { } error)
             DiagramFailed?.Invoke($"The diagram for \"{name}\" could not be shown: {error}");
     }
 
-    private void Select(TableItemAdapter? table, bool isEntireDatabase)
+    private void Select(TableItemAdapter? table, PerspectiveItemAdapter? perspective, bool isEntireDatabase)
     {
         _isEntireDatabase = isEntireDatabase;
         _selectedTable?.IsSelected = false;
         _selectedTable = table;
         _selectedTable?.IsSelected = true;
+        _selectedPerspective?.IsSelected = false;
+        _selectedPerspective = perspective;
+        _selectedPerspective?.IsSelected = true;
         NotifyChange();
     }
 
     private void ShowTables(IDatabaseStructure structure, bool isLarge)
     {
         _structure = structure;
+        var ids = _diagrams.Exploration.GetTableIds(structure);
         var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
         _tables = structure.Schemas.SelectMany(schema => schema.Tables)
             .Select(table => new TableItemAdapter
             {
                 Table = table,
+                Id = ids[table],
                 Name = hasSeveralSchemas ? $"{table.SchemaName}.{table.Name}" : table.Name
             })
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        // A small database is shown entirely when nothing is chosen, or when the chosen table no longer exists.
+        // A table of the perspective may exist again.
+        if (_exploration is not null && _selectedPerspective is not null)
+            _exploration.StartTables = Perspectives.FindTables(structure, _selectedPerspective);
+
+        // A small database is shown entirely when nothing is chosen, or when the chosen tables no longer exist.
         _exploration = _exploration is null ? null : _diagrams.Exploration.Renew(structure, _exploration);
-        var table = Find(_exploration?.StartTable);
-        Select(table, table is null && (_isEntireDatabase || !isLarge));
+        SelectExploration(_selectedPerspective, _isEntireDatabase || !isLarge);
+        Perspectives.RenewTables(_tables);
         ShowMatchingTables();
     }
 
-    private TableItemAdapter? Find(ITable? table) => _tables.FirstOrDefault(item => item.Table == table);
+    // Without exploration, nothing or the entire database is selected.
+    private void SelectExploration(PerspectiveItemAdapter? perspective, bool isEntireDatabase)
+    {
+        if (_exploration is null)
+            Select(null, null, isEntireDatabase);
+        else if (perspective is null)
+            Select(_tables.First(item => item.Table == _exploration.StartTables[0]), null, false);
+        else
+            Select(null, perspective, false);
+    }
 
     private void ShowMatchingTables()
     {
@@ -243,6 +313,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _analysis.Completed -= RenewStructure;
+        Perspectives.Opened -= Show;
+        Perspectives.SelectionChanged -= ShowSelectedTables;
         _lastLoading++;
         _lastRequest++;
         ReplaceDiagram(null);
@@ -263,6 +335,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     {
         var loading = ++_lastLoading;
         var (structure, isLarge, levels, options, error) = await _diagrams.LoadAsync(_database);
+        if (_structure is null)
+            await Perspectives.LoadAsync();
 
         // The page is closed or waits for a more recent structure.
         if (loading != _lastLoading)
@@ -277,31 +351,43 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             _options = options;
         }
 
-        var previousTable = _selectedTable;
+        var lostSelection = GetLostSelectionText();
         ShowTables(structure, isLarge);
+        if (_exploration is not null)
+            lostSelection = null;
         if (!HasSelection)
         {
             ClearDiagram();
-            if (previousTable is not null)
-                DiagramFailed?.Invoke($"Table \"{previousTable.Name}\" no longer exists. Choose another table.");
+            if (lostSelection is not null)
+                DiagramFailed?.Invoke($"{lostSelection} Choose another table.");
             return null;
         }
 
         error = await LoadDiagramAsync();
-        if (error is null && previousTable is not null && _selectedTable is null)
-            DiagramFailed?.Invoke($"Table \"{previousTable.Name}\" no longer exists. The entire database is shown.");
+        if (error is null && lostSelection is not null && _exploration is null)
+            DiagramFailed?.Invoke($"{lostSelection} The entire database is shown.");
         return error;
+    }
+
+    private string? GetLostSelectionText()
+    {
+        if (_selectedPerspective is not null)
+            return $"No table of the perspective \"{_selectedPerspective.Name}\" exists any more.";
+
+        return _selectedTable is null ? null : $"Table \"{_selectedTable.Name}\" no longer exists.";
     }
 
     // The previous diagram stays until the new one is ready.
     private async Task<string?> LoadDiagramAsync(string? clickedTableId = null)
     {
         var request = ++_lastRequest;
-        var name = _selectedTable?.Name ?? Name;
+        var name = SelectionName;
+        var structure = _structure!;
         var exploration = _exploration;
+        var perspective = _selectedPerspective;
         var levels = _levels;
         var options = _options!;
-        var content = _diagrams.Exploration.GetContent(_structure!, exploration);
+        var content = _diagrams.Exploration.GetContent(structure, exploration);
         var (diagram, error) = await _diagrams.GenerateAsync(name, content, options);
 
         // After a click, the same viewer continues, so the user keeps their bearings.
@@ -320,11 +406,13 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             _levels = _shownLevels;
             _options = _shownOptions ?? options;
             _exploration = _shownExploration is null ? null : _diagrams.Exploration.Renew(_structure!, _shownExploration);
-            Select(Find(_exploration?.StartTable), Diagram is not null && _shownExploration is null);
+            SelectExploration(_shownPerspective, Diagram is not null && _shownExploration is null);
             return error;
         }
 
+        _shownStructure = structure;
         _shownExploration = exploration;
+        _shownPerspective = perspective;
         _shownLevels = levels;
         _shownOptions = options;
         _tableCount = content.Structure.Schemas.Sum(schema => schema.Tables.Count);
@@ -344,9 +432,11 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         {
             viewer.ClickableTables = explorableTables;
             viewer.TableClicked += ToggleTable;
+            viewer.TableDragged += DragTable;
         }
 
         ReplaceDiagram(diagram);
+        ShowSelectedTables();
     }
 
     private void ClearDiagram()
@@ -354,6 +444,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         // A diagram still being generated is ignored.
         _lastRequest++;
         _shownExploration = null;
+        _shownPerspective = null;
         ReplaceDiagram(null);
     }
 

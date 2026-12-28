@@ -18,10 +18,13 @@ public interface IDatabaseExplorationService
     Task<bool> IsLargeAsync(IDatabaseStructure structure);
 
     /// <summary>
-    /// Starts from a table and its neighbors: the tables it references and the tables that reference it,
-    /// up to a number of levels.
+    /// Starts from some tables and their neighbors: the tables they reference and the tables that reference them,
+    /// up to a number of levels. Without level, only the given tables are shown.
     /// </summary>
-    IExploration Start(ITable table, int levels);
+    IExploration Start(IList<ITable> tables, int levels);
+
+    /// <summary>Returns the id of each table in the diagrams of this structure.</summary>
+    IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure);
 
     /// <summary>
     /// Adds the direct neighbors of a table, or removes the ones it added when it is already expanded.
@@ -31,7 +34,7 @@ public interface IDatabaseExplorationService
     IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId);
 
     /// <summary>Finds the same tables, by schema and name, in the structure of a new analysis.</summary>
-    /// <returns>The exploration without the missing tables, or null when its start table is missing.</returns>
+    /// <returns>The exploration without the missing tables, or null when all its start tables are missing.</returns>
     IExploration? Renew(IDatabaseStructure structure, IExploration exploration);
 
     /// <summary>Returns the explored tables and the foreign keys between them, or the entire database without exploration.</summary>

@@ -44,7 +44,10 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return structure ?? throw new InvalidOperationException("The database has not been analyzed.");
     }
 
-    public IExploration Start(ITable table, int levels) => new Exploration { StartTable = table, Levels = levels };
+    public IExploration Start(IList<ITable> tables, int levels) => new Exploration { StartTables = tables, Levels = levels };
+
+    public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) =>
+        GetTables(structure).Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
 
     public IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId)
     {
@@ -57,16 +60,18 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var expanded = exploration.ExpandedTables.Contains(table)
             ? exploration.ExpandedTables.Where(item => item != table)
             : exploration.ExpandedTables.Append(table);
-        return Create(neighbors, exploration.StartTable, exploration.Levels, expanded);
+        return Create(neighbors, exploration.StartTables, exploration.Levels, expanded);
     }
 
     public IExploration? Renew(IDatabaseStructure structure, IExploration exploration)
     {
         var tables = GetTables(structure).ToDictionary(table => (table.SchemaName, table.Name));
-        ITable? Find(ITable table) => tables.GetValueOrDefault((table.SchemaName, table.Name));
+        IList<ITable> Find(IList<ITable> previous) =>
+            previous.Select(table => tables.GetValueOrDefault((table.SchemaName, table.Name))).OfType<ITable>().ToList();
 
-        return Find(exploration.StartTable) is { } start
-            ? Create(GetNeighbors(structure), start, exploration.Levels, exploration.ExpandedTables.Select(Find).OfType<ITable>())
+        var start = Find(exploration.StartTables);
+        return start.Count > 0
+            ? Create(GetNeighbors(structure), start, exploration.Levels, Find(exploration.ExpandedTables))
             : null;
     }
 
@@ -95,9 +100,6 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     private static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables);
 
-    private static IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) =>
-        GetTables(structure).Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
-
     private static ILookup<ITable, ITable> GetNeighbors(IDatabaseStructure structure)
     {
         var links = GetTables(structure)
@@ -108,9 +110,9 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     }
 
     // An expanded table that is no longer visible is forgotten.
-    private static Exploration Create(ILookup<ITable, ITable> neighbors, ITable start, int levels, IEnumerable<ITable> expanded)
+    private static Exploration Create(ILookup<ITable, ITable> neighbors, IList<ITable> start, int levels, IEnumerable<ITable> expanded)
     {
-        var exploration = new Exploration { StartTable = start, Levels = levels, ExpandedTables = expanded.ToList() };
+        var exploration = new Exploration { StartTables = start, Levels = levels, ExpandedTables = expanded.ToList() };
         var visible = FindVisibleTables(neighbors, exploration);
         exploration.ExpandedTables = exploration.ExpandedTables.Where(visible.Contains).ToList();
         return exploration;
@@ -118,8 +120,8 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     private static HashSet<ITable> FindVisibleTables(ILookup<ITable, ITable> neighbors, IExploration exploration)
     {
-        var visible = new HashSet<ITable> { exploration.StartTable };
-        IList<ITable> level = [exploration.StartTable];
+        var visible = new HashSet<ITable>(exploration.StartTables);
+        var level = exploration.StartTables;
         for (var index = 0; index < exploration.Levels; index++)
             level = level.SelectMany(table => neighbors[table]).Where(visible.Add).ToList();
 

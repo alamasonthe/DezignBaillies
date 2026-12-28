@@ -59,6 +59,7 @@ internal static class WelcomePageChecks
         page.Diagrams = new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), diagrams, new DiagramAdapterTests.StorageStub());
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         page.Analysis = analysis;
+        page.Perspectives = new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub());
         WorkspaceAdapter? opened = null;
         page.DatabaseOpened += workspace => opened = workspace;
         await page.LoadAsync(page.Databases.PrepareStorageAsync());
@@ -95,7 +96,8 @@ internal static class WelcomePageChecks
         var diagrams = new DiagramAdapterTests.DiagramsStub { Viewer = viewer };
         var exploration = new DiagramAdapterTests.ExplorationStub { Structure = WorkspaceAdapterTests.CreateStructure("Orders", "Customers") };
         var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub()));
+            false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub()),
+            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()));
         var page = new WorkspacePage(workspace);
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
@@ -124,7 +126,7 @@ internal static class WelcomePageChecks
         Assert.Equal(Visibility.Visible, panel.Visibility);
         page.UpdateLayout();
         var list = Find<ItemsControl>(page, "TableList");
-        var row = (Button)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(0), 0);
+        var row = (Button)GetFirstRow(list).Children[1];
         Assert.Equal("Customers", row.Content);
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(("Customers", 2), Assert.Single(exploration.Explored));
@@ -146,11 +148,50 @@ internal static class WelcomePageChecks
         Find<SearchField>(page, "SearchBox").Text = "unknown";
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
 
+        await CheckPerspectivesAsync(page, workspace);
         viewer.DisposeCount = 0;
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
     }
+
+    private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceAdapter workspace)
+    {
+        var tabs = Find<TabControl>(page, "PanelTabs");
+        var panel = Find<PerspectivePanel>(page, "PerspectiveContent");
+        Assert.Equal("Perspectives", ((TabItem)tabs.Items[1]).Header);
+        tabs.SelectedIndex = 1;
+        page.UpdateLayout();
+        Assert.Equal("No perspectives yet.", ((TextBlock)panel.FindName("ListMessage")).Text);
+        ((Button)panel.FindName("NewButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(workspace.Perspectives.IsCreating);
+        page.UpdateLayout();
+        var save = (Button)panel.FindName("SavePerspectiveButton");
+        var message = (TextBlock)panel.FindName("Message");
+        Assert.Equal((false, "Enter a name."), (save.IsEnabled, message.Text));
+        ((TextBox)panel.FindName("NameBox")).Text = "Billing";
+        Assert.Equal((false, "Add at least one table."), (save.IsEnabled, message.Text));
+
+        // The first row of the other tab adds its table.
+        tabs.SelectedIndex = 0;
+        Find<SearchField>(page, "SearchBox").Text = "";
+        page.UpdateLayout();
+        var add = (Button)GetFirstRow(Find<ItemsControl>(page, "TableList")).Children[0];
+        Assert.Equal(Visibility.Visible, add.Visibility);
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal((Visibility.Collapsed, "Perspectives (1)"), (add.Visibility, ((TabItem)tabs.Items[1]).Header));
+        Assert.Equal((true, ""), (save.IsEnabled, message.Text));
+        Assert.Single(((ItemsControl)panel.FindName("ChosenTables")).Items);
+        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        while (workspace.Perspectives.IsCreating)
+            await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Single(((ItemsControl)panel.FindName("PerspectiveList")).Items);
+        Assert.True(page.ConfirmClose());
+    }
+
+    // A button to add the table to a perspective, then the table.
+    private static DockPanel GetFirstRow(ItemsControl list) =>
+        (DockPanel)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(0), 0);
 
     internal static void Run(Func<Task> check)
     {

@@ -17,7 +17,7 @@ namespace DezignBaillies.Views
         private ModulesAdapter _modules;
 
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
-            AnalysisAdapter analysis, DiagramAdapter diagrams, ModulesAdapter modules)
+            AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, ModulesAdapter modules)
         {
             _modules = modules;
             _settings = settings;
@@ -26,11 +26,13 @@ namespace DezignBaillies.Views
             Welcome.Databases = databases;
             Welcome.Analysis = analysis;
             Welcome.Diagrams = diagrams;
+            Welcome.Perspectives = perspectives;
             analysis.StatusChanged += status => StatusText.Text = status;
             diagrams.StatusChanged += status => StatusText.Text = status;
             analysis.Completed += ShowAnalysisResult;
             Welcome.DatabaseOpened += ShowWorkspace;
             ThemeService.ThemeChanged += UpdateThemeButton;
+            Closing += (_, e) => e.Cancel = PageHost.Content is WorkspacePage page && !page.ConfirmClose();
             Closed += (_, _) =>
             {
                 ThemeService.ThemeChanged -= UpdateThemeButton;

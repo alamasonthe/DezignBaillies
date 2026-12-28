@@ -3,6 +3,7 @@
   --background: transparent;
   --text: gray;
   --border: gray;
+  --accent: gray;
 }
 
 html, body, #diagram {
@@ -15,6 +16,7 @@ html, body, #diagram {
 
 #diagram {
   cursor: grab;
+  user-select: none;
 }
 
 #diagram:active {
@@ -25,7 +27,11 @@ html, body, #diagram {
   cursor: pointer;
 }
 
-.hovered, .added {
+#diagram.draggable:not(:active) {
+  cursor: move;
+}
+
+.hovered, .added, .selected {
   fill: none;
   stroke: var(--text);
   stroke-width: 3px;
@@ -37,6 +43,10 @@ html, body, #diagram {
   fill: var(--text);
   fill-opacity: 0.12;
   animation: fade 3s ease-in forwards;
+}
+
+.selected {
+  stroke: var(--accent);
 }
 
 @keyframes fade {

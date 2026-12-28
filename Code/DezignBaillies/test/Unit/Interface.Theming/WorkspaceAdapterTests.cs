@@ -16,6 +16,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     private DiagramAdapterTests.ExplorationStub Exploration { get; set; } = new();
     private TaskCompletionSource<IDatabaseStructure> Structure { get; set; } = new();
     private AnalysisAdapter Analysis { get; set; }
+    private PerspectivesAdapterTests.RepositoryStub Perspectives { get; set; } = new();
     private IList<string> Errors { get; set; } = [];
 
     public WorkspaceAdapterTests()
@@ -440,6 +441,89 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Assert.Equal(count, Diagrams.Requested.Count);
     }
 
+    [Fact]
+    public async Task SavedPerspectiveIsDrawnThenExplored()
+    {
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        var dragged = new List<string>();
+        workspace.TableDragged += table => dragged.Add(table.Name);
+        viewer.Drag("table3");
+        Assert.Null(viewer.SelectedTables);
+
+        workspace.Perspectives.Start();
+        Assert.Empty(viewer.SelectedTables!);
+        viewer.Drag("table3");
+        viewer.Drag("unknown");
+        Assert.Equal(["Table3"], dragged);
+        workspace.Perspectives.Add(workspace.MatchingTables[2]);
+        workspace.Perspectives.Add(workspace.MatchingTables[4]);
+        workspace.Perspectives.Add(workspace.MatchingTables[4]);
+        Assert.Equal(["table3", "table5"], viewer.SelectedTables);
+
+        // The click still explores, and the outlines remain.
+        viewer.Click("table2");
+        Assert.Equal(["table3", "table5"], viewer.SelectedTables);
+
+        var next = new ExplorableViewerStub();
+        Diagrams.Viewer = next;
+        workspace.Perspectives.Name = "Billing";
+        await workspace.Perspectives.SaveAsync();
+
+        Assert.Equal(("Table3 Table5", 0), Exploration.Explored[^1]);
+        Assert.Same(next, workspace.Viewer);
+        Assert.Null(next.SelectedTables);
+        Assert.Equal(["table3", "table5"], next.ClickableTables.Order());
+        Assert.Equal(("Sales - Billing", false, false), (workspace.DiagramName, workspace.CanChangeLevels, workspace.IsEntireDatabase));
+        Assert.True(workspace.Perspectives.Items[0].IsSelected);
+        Assert.DoesNotContain(workspace.MatchingTables, table => table.IsSelected);
+        next.Click("table3");
+        Assert.Single(next.Shown);
+
+        workspace.Show(workspace.MatchingTables[0]);
+        Assert.False(workspace.Perspectives.Items[0].IsSelected);
+        Assert.Equal("Sales - Table1", workspace.DiagramName);
+        workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
+        Assert.Equal("Sales - Billing", workspace.DiagramName);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task PerspectiveFollowsTheTablesOfEachAnalysis()
+    {
+        Perspectives.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders"), ("dbo", "Lines")]));
+        Exploration.Structure = CreateStructure("Orders", "Customers", "Lines");
+        using var workspace = await OpenAsync(1, true);
+        workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
+        Assert.Equal(("Orders Lines", 0), Exploration.Explored[^1]);
+        Assert.DoesNotContain("missing", workspace.TableCount);
+
+        foreach (var (tables, explored, count) in new[] { ("Orders", "Orders", "0 tables, 1 missing"), ("Lines Orders", "Orders Lines", "0 tables") })
+        {
+            Exploration.Structure = CreateStructure(tables.Split(' '));
+            await AnalyzeAgainAsync(workspace);
+            Assert.Equal((explored, 0), Exploration.Explored[^1]);
+            Assert.Equal(count, workspace.TableCount);
+        }
+
+        Assert.Empty(Errors);
+        Exploration.Structure = CreateStructure("Customers");
+        await AnalyzeAgainAsync(workspace);
+        Assert.True(workspace.IsEntireDatabase);
+        Assert.Equal(["No table of the perspective \"Billing\" exists any more. The entire database is shown."], Errors);
+
+        workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
+        Assert.Equal("No table of the perspective \"Billing\" exists in this database.", Errors[^1]);
+        Assert.True(workspace.IsEntireDatabase);
+    }
+
+    private async Task AnalyzeAgainAsync(WorkspaceAdapter workspace)
+    {
+        Structure = new TaskCompletionSource<IDatabaseStructure>();
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+    }
+
     // Table1 is referenced by Table2, then Table2 by Table3, and so on. Table1 is shown with one level.
     private async Task<ExplorableViewerStub> OpenOrdersAsync()
     {
@@ -468,7 +552,12 @@ public sealed class WorkspaceAdapterTests : IDisposable
         public IList<(string Diagram, string TableId)> Shown { get; set; } = [];
         public int DisposeCount { get; set; }
 
+        public IList<string>? SelectedTables { get; set; }
+
         public event Action<string>? TableClicked;
+        public event Action<string>? TableDragged;
+
+        public void Drag(string tableId) => TableDragged?.Invoke(tableId);
 
         public void Click(string tableId) => TableClicked?.Invoke(tableId);
         public void Show(string diagram, string tableId) => Shown.Add((diagram, tableId));
@@ -480,7 +569,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     {
         Exploration.Error = "The database is locked.";
         using var workspace = new WorkspaceAdapter(CreateDatabase(1), true, Analysis,
-            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()));
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()), new PerspectivesAdapterTests.ServiceStub(Perspectives));
         Assert.Equal("The database is locked.", await workspace.OpenAsync());
         Assert.False(workspace.HasStructure);
         Assert.Empty(Diagrams.Requested);
@@ -501,7 +590,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     private async Task<WorkspaceAdapter> OpenAsync(int id, bool isAnalyzed)
     {
         var workspace = new WorkspaceAdapter(CreateDatabase(id), isAnalyzed, Analysis,
-            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()));
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()), new PerspectivesAdapterTests.ServiceStub(Perspectives));
         workspace.DiagramFailed += Errors.Add;
         Assert.Null(await workspace.OpenAsync());
         return workspace;

@@ -87,7 +87,7 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void OriginalStructureIsNotChanged()
     {
-        CreateService().GetContent(Structure, CreateService().Start(Tables["Customer"], 1));
+        CreateService().GetContent(Structure, CreateService().Start([Tables["Customer"]], 1));
         Assert.Equal(["Invoice", "Product"], Tables["InvoiceLine"].ForeignKeys.Select(key => key.ReferencedTable.Name));
         Assert.Same(Tables["Customer"], Assert.Single(Tables["Invoice"].ForeignKeys).ReferencedTable);
     }
@@ -101,7 +101,7 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void TableAddsItsNeighborsThenRemovesThem()
     {
-        var start = CreateService().Start(Tables["Country"], 1);
+        var start = CreateService().Start([Tables["Country"]], 1);
         Assert.Equal("Customer Country", GetNames(start));
 
         var expanded = Toggle(start, Customer);
@@ -114,7 +114,7 @@ public class DatabaseExplorationServiceTests
     public void FoldedTableKeepsTheTablesBroughtByAnother()
     {
         // Customer and InvoiceLine are both neighbors of Invoice.
-        var exploration = Toggle(Toggle(CreateService().Start(Tables["Invoice"], 0), Invoice), InvoiceLine);
+        var exploration = Toggle(Toggle(CreateService().Start([Tables["Invoice"]], 0), Invoice), InvoiceLine);
         Assert.Equal("InvoiceLine Invoice Customer Product", GetNames(exploration));
 
         // InvoiceLine disappears with its own neighbors, even though it also brings Invoice.
@@ -123,7 +123,7 @@ public class DatabaseExplorationServiceTests
         Assert.Empty(exploration.ExpandedTables);
 
         // Customer is also a neighbor within the first level, so folding it only removes Country.
-        exploration = Toggle(CreateService().Start(Tables["Invoice"], 1), Customer);
+        exploration = Toggle(CreateService().Start([Tables["Invoice"]], 1), Customer);
         Assert.Equal("InvoiceLine Invoice Customer Country", GetNames(exploration));
         Assert.Equal("InvoiceLine Invoice Customer", GetNames(Toggle(exploration, Customer)));
     }
@@ -131,7 +131,7 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void OnlyTablesWithAnEffectAreExplorable()
     {
-        var exploration = CreateService().Start(Tables["Invoice"], 1);
+        var exploration = CreateService().Start([Tables["Invoice"]], 1);
         var content = CreateService().GetContent(Structure, exploration);
         Assert.Equal([InvoiceLine, Customer], content.ExplorableTables.Order());
         Assert.Equal("table2", content.TableIds.Single(item => item.Key.Name == "Invoice").Value);
@@ -153,7 +153,7 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void ExplorationContinuesAfterAnAnalysisWithoutTheMissingTables()
     {
-        var exploration = Toggle(Toggle(CreateService().Start(Tables["Country"], 1), Customer), Invoice);
+        var exploration = Toggle(Toggle(CreateService().Start([Tables["Country"]], 1), Customer), Invoice);
         Assert.Equal("InvoiceLine Invoice Customer Country", GetNames(exploration));
 
         // The new analysis creates other objects, and Invoice no longer exists.
@@ -163,9 +163,27 @@ public class DatabaseExplorationServiceTests
         var renewed = CreateService().Renew(structure, exploration);
 
         Assert.NotNull(renewed);
-        Assert.Same(country, renewed.StartTable);
+        Assert.Same(country, Assert.Single(renewed.StartTables));
         Assert.Same(customer, Assert.Single(renewed.ExpandedTables));
         Assert.Null(CreateService().Renew(Factory.CreateDatabaseStructure([]), exploration));
+    }
+
+    [Fact]
+    public void ChosenTablesAreShownWithoutTheirNeighborsThenExplored()
+    {
+        var exploration = CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]], 0);
+        var schema = Assert.Single(CreateService().GetContent(Structure, exploration).Structure.Schemas);
+        Assert.Equal("Invoice Customer Log", GetNames(exploration));
+        Assert.Equal("Invoice-Customer", Assert.Single(schema.Tables.SelectMany(table => table.ForeignKeys)).Name);
+
+        exploration = Toggle(exploration, Customer);
+        Assert.Equal("Invoice Customer Country Log", GetNames(exploration));
+        Assert.Equal("Invoice Customer Log", GetNames(Toggle(exploration, Customer)));
+
+        // The other tables stay when one of them no longer exists.
+        var log = Factory.CreateTable("dbo", "Log", [], null, []);
+        var renewed = CreateService().Renew(Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [log], [], [])]), exploration);
+        Assert.Same(log, Assert.Single(renewed!.StartTables));
     }
 
     private IExploration Toggle(IExploration exploration, string tableId)
@@ -192,7 +210,7 @@ public class DatabaseExplorationServiceTests
 
     private void Check(string start, int levels, string tables, string keys)
     {
-        var result = CreateService().GetContent(Structure, CreateService().Start(Tables[start], levels)).Structure;
+        var result = CreateService().GetContent(Structure, CreateService().Start([Tables[start]], levels)).Structure;
         var schema = Assert.Single(result.Schemas);
         Assert.Equal((1, "dbo", 0), (schema.Id, schema.Name, schema.Views.Count));
         Assert.Equal(tables, string.Join(' ', schema.Tables.Select(table => table.Name)));

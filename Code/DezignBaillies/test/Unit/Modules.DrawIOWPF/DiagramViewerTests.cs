@@ -165,6 +165,55 @@ public class DiagramViewerTests
         Assert.Equal("0", await EvaluateAsync(browser, "String(document.querySelectorAll('.added').length)"));
     });
 
+    [Fact]
+    public void TableIsDraggedOnlyWhileAListIsComposed() => Run(async window =>
+    {
+        var browser = await ShowAsync(window, CreateTables(("a", 0, 0), ("b", 300, 0)), "a");
+        var viewer = (DiagramViewer)window.Content;
+        var (clicked, dragged) = (new List<string>(), new List<string>());
+        viewer.TableClicked += clicked.Add;
+        viewer.TableDragged += dragged.Add;
+        await EvaluateAsync(browser, "host.postMessage('dragged a')");
+
+        viewer.SelectedTables = ["b", "unknown"];
+        while (await EvaluateAsync(browser, "String(document.querySelectorAll('.selected').length)") != "1")
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+
+        // The table is given to the application and the diagram does not move, even for a table without reaction to a click.
+        var (x, y) = await GetCenterAsync(browser, "b");
+        await PressAsync(browser, x, y);
+        await MoveAsync(browser, x + 30, y + 10, true);
+        await MoveAsync(browser, x + 60, y + 20, true);
+        await ReleaseAsync(browser, x + 60, y + 20);
+        Assert.Equal((x, y), await GetCenterAsync(browser, "b"));
+
+        // The browser would drag a selected text by itself, at the next press on it.
+        Assert.Equal("", await EvaluateAsync(browser, "getSelection().toString()"));
+
+        // The background still moves the diagram, and a click still explores.
+        await PressAsync(browser, 5, 5);
+        await MoveAsync(browser, 25, 15, true);
+        await MoveAsync(browser, 45, 25, true);
+        await ReleaseAsync(browser, 45, 25);
+        var moved = await GetCenterAsync(browser, "b");
+        Assert.Equal((Math.Round(x + 40, 3), Math.Round(y + 20, 3)), (Math.Round(moved.X, 3), Math.Round(moved.Y, 3)));
+        var first = await GetCenterAsync(browser, "a");
+        await PressAsync(browser, first.X, first.Y);
+        await ReleaseAsync(browser, first.X, first.Y);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(["b"], dragged);
+        Assert.Equal(["a"], clicked);
+
+        // The outline follows a new diagram, then disappears with the list.
+        viewer.Show(CreateTables(("a", 0, 0), ("b", 0, 200), ("c", 0, 400)), "a");
+        while (await EvaluateAsync(browser, "String(tables.has('c'))") != "true")
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal("196", await EvaluateAsync(browser, "String(Number(document.querySelector('.selected').getAttribute('y')) - tables.get('a').y)"));
+        viewer.SelectedTables = null;
+        while (await EvaluateAsync(browser, "String(document.querySelectorAll('.selected').length)") != "0")
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+    });
+
     private static string CreateTables(params (string Id, int X, int Y)[] tables) => $"""
         <mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
         {string.Concat(tables.Select(table => $"""<mxCell id="{table.Id}" value="{table.Id}" vertex="1" parent="1"><mxGeometry x="{table.X}" y="{table.Y}" width="120" height="40" as="geometry"/></mxCell>"""))}

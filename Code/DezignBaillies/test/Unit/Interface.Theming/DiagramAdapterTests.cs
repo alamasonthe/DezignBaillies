@@ -111,7 +111,9 @@ public class DiagramAdapterTests
 
         private DatabaseExplorationService Rules { get; set; } = new(null!, new EntityFactory(), null!);
 
-        public IExploration Start(ITable table, int levels) => Rules.Start(table, levels);
+        public IExploration Start(IList<ITable> tables, int levels) => Rules.Start(tables, levels);
+
+        public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) => Rules.GetTableIds(structure);
 
         public IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId) =>
             Rules.Toggle(structure, exploration, tableId);
@@ -123,7 +125,7 @@ public class DiagramAdapterTests
             if (exploration is null)
                 return new DiagramContent { Structure = structure };
 
-            Explored.Add((exploration.StartTable.Name, exploration.Levels));
+            Explored.Add((string.Join(' ', exploration.StartTables.Select(table => table.Name)), exploration.Levels));
             return new DiagramContent
             {
                 Structure = Neighborhood,

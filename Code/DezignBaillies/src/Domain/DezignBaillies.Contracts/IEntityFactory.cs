@@ -42,5 +42,7 @@ public interface IEntityFactory
         IList<IProcedureParameter> parameters,
         string? definition);
 
+    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables);
+
     public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction);
 }

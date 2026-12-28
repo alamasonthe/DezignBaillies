@@ -2,10 +2,10 @@ using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using PersistenceSqlite.Adapters;
 using PersistenceSqlite.Dtos;
+using PersistenceSqlite.EF;
 
 namespace PersistenceSqlite;
 
@@ -40,7 +40,7 @@ public class DatabaseRepository : IDatabaseRepository
         {
             await context.SaveChangesAsync();
         }
-        catch (DbUpdateException error) when (IsDuplicate(error))
+        catch (DbUpdateException error) when (error.IsDuplicate())
         {
             return false;
         }
@@ -103,12 +103,5 @@ public class DatabaseRepository : IDatabaseRepository
             _logger.Log(LogLevelEnum.Warning, $"The connection settings of '{dto.Name}' cannot be read. They were saved by another Windows account or on another computer.");
 
         return json;
-    }
-
-    private static bool IsDuplicate(DbUpdateException error)
-    {
-        var sqliteUniqueConstraint = 2067;
-        return error.InnerException is SqliteException sqliteError &&
-               sqliteError.SqliteExtendedErrorCode == sqliteUniqueConstraint;
     }
 }

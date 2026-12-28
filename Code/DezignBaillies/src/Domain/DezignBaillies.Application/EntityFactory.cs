@@ -126,6 +126,16 @@ public class EntityFactory : IEntityFactory
         };
     }
 
+    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables)
+    {
+        return new Perspective
+        {
+            Id = id,
+            Name = name,
+            Tables = new List<(string SchemaName, string TableName)>(tables)
+        };
+    }
+
     public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction)
     {
         return new ProcedureParameter

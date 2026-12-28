@@ -14,9 +14,9 @@ public class PageThemeTests
     [InlineData("#FFFFFF", "#000000", "light")]
     public void SchemeDependsOnTheColors(string background, string text, string scheme)
     {
-        var message = PageTheme.CreateMessage(Parse(background), Parse(text), Parse("#0A0B0C"));
+        var message = PageTheme.CreateMessage(Parse(background), Parse(text), Parse("#0A0B0C"), Parse("#0D0E0F"));
 
-        Assert.Equal($$"""{"scheme":"{{scheme}}","background":"{{background.ToLowerInvariant()}}","text":"{{text.ToLowerInvariant()}}","border":"#0a0b0c"}""", message);
+        Assert.Equal($$"""{"scheme":"{{scheme}}","background":"{{background.ToLowerInvariant()}}","text":"{{text.ToLowerInvariant()}}","border":"#0a0b0c","accent":"#0d0e0f"}""", message);
     }
 
     private static Color Parse(string code) => (Color)ColorConverter.ConvertFromString(code);

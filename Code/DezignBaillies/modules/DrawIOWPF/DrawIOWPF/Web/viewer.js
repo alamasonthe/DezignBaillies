@@ -15,6 +15,9 @@ let tables = new Map();
 let clickable = new Set();
 let hovered;
 
+// Tables outlined while the user composes a list. Without list, it is undefined and no table can be dragged.
+let selected;
+
 // Below this distance, in pixels, the mouse has not moved: it is a click.
 const clickTolerance = 4;
 
@@ -35,6 +38,7 @@ function draw(diagram) {
   drawing = container.querySelector('svg');
   bounds = graph.getGraphBounds();
   tables = new Map(graph.getChildVertices(graph.getDefaultParent()).map(cell => [cell.id, graph.view.getState(cell)]));
+  outline();
 }
 
 // The anchor is a table that stays at the same place of the window, with the same zoom.
@@ -59,21 +63,32 @@ function show(diagram, anchor) {
 }
 
 // Draws a rectangle around a table. It belongs to the page, never to the diagram.
-function frame(table, name) {
+function frame({ x, y, width, height }, name) {
   const rectangle = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-  for (const property of ['x', 'y', 'width', 'height'])
-    rectangle.setAttribute(property, table[property]);
+  for (const [property, value] of Object.entries({ x, y, width, height }))
+    rectangle.setAttribute(property, value);
   rectangle.setAttribute('class', name);
   drawing.append(rectangle);
   return rectangle;
 }
 
-function findClickableTable(event) {
+// The outline is outside the table, so it hides neither the text nor the frame of the table under the mouse.
+function outline() {
+  const gap = 4;
+  drawing?.querySelectorAll('.selected').forEach(rectangle => rectangle.remove());
+  for (const id of selected ?? []) {
+    const table = tables.get(id);
+    if (table)
+      frame({ x: table.x - gap, y: table.y - gap, width: table.width + 2 * gap, height: table.height + 2 * gap }, 'selected');
+  }
+}
+
+function findTable(event) {
   const x = view.left + event.clientX / view.scale;
   const y = view.top + event.clientY / view.scale;
-  return [...clickable].find(id => {
+  return [...tables.keys()].find(id => {
     const table = tables.get(id);
-    return table && x >= table.x && x <= table.x + table.width && y >= table.y && y <= table.y + table.height;
+    return x >= table.x && x <= table.x + table.width && y >= table.y && y <= table.y + table.height;
   });
 }
 
@@ -84,8 +99,9 @@ function hover(id) {
 
   hovered = id;
   drawing?.querySelector('.hovered')?.remove();
-  container.classList.toggle('clickable', id !== undefined);
-  if (id !== undefined)
+  container.classList.toggle('clickable', clickable.has(id));
+  container.classList.toggle('draggable', id !== undefined && selected !== undefined && !clickable.has(id));
+  if (clickable.has(id))
     frame(tables.get(id), 'hovered');
 }
 
@@ -116,23 +132,32 @@ function start() {
   let pressed;
   container.addEventListener('pointerdown', event => {
     container.setPointerCapture(event.pointerId);
-    pressed = event.button === 0 ? { x: event.clientX, y: event.clientY, id: findClickableTable(event) } : undefined;
+    pressed = event.button === 0 ? { x: event.clientX, y: event.clientY, id: findTable(event) } : undefined;
   });
   container.addEventListener('pointerup', event => {
-    if (pressed?.id !== undefined && pressed.id === findClickableTable(event))
+    if (clickable.has(pressed?.id) && pressed.id === findTable(event))
       host.postMessage(`clicked ${pressed.id}`);
     pressed = undefined;
   });
   container.addEventListener('pointerleave', () => hover(undefined));
   container.addEventListener('pointermove', event => {
     if (!container.hasPointerCapture(event.pointerId)) {
-      hover(findClickableTable(event));
+      hover(findTable(event));
       return;
     }
 
     if (pressed) {
       if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) <= clickTolerance)
         return;
+
+      // The application continues the drag of a table, so the page stops following the mouse.
+      if (selected && pressed.id !== undefined) {
+        container.releasePointerCapture(event.pointerId);
+        host.postMessage(`dragged ${pressed.id}`);
+        pressed = undefined;
+        hover(undefined);
+        return;
+      }
 
       // The diagram catches up with the mouse, then follows it.
       view.left -= (event.clientX - pressed.x - event.movementX) / view.scale;
@@ -158,6 +183,7 @@ function setTheme(theme) {
   style.setProperty('--background', theme.background);
   style.setProperty('--text', theme.text);
   style.setProperty('--border', theme.border);
+  style.setProperty('--accent', theme.accent);
 }
 
 // The theme is an object. The diagram is a text, never used as code or HTML.
@@ -167,9 +193,16 @@ host.addEventListener('message', event => {
     return;
   }
 
+  const [kind, ...lines] = event.data.split('\n');
+  if (kind === 'selection') {
+    selected = lines[0]?.split('\t');
+    outline();
+    return;
+  }
+
   try {
     const isFirst = !drawing;
-    const [anchor, ids, ...diagram] = event.data.split('\n');
+    const [anchor, ids, ...diagram] = lines;
     clickable = new Set(ids.split('\t'));
     show(diagram.join('\n'), anchor);
     if (isFirst) {

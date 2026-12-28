@@ -10,6 +10,7 @@ namespace DezignBaillies.Views.PageHost;
 public sealed partial class WorkspacePage : UserControl, IDisposable
 {
     private WorkspaceAdapter _workspace;
+    private Point _pressedPoint;
 
     public event Action? CloseRequested;
 
@@ -18,6 +19,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         InitializeComponent();
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
+        _workspace.TableDragged += DragFromDiagram;
         DataContext = workspace;
         Loaded += (_, _) => FocusSearch();
     }
@@ -29,9 +31,13 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
             SearchBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
+    /// <returns>False when the user wants to stay on the page to finish a perspective.</returns>
+    public bool ConfirmClose() => PerspectiveContent.ConfirmDiscard(Window.GetWindow(this)!);
+
     public void Dispose()
     {
         _workspace.DiagramFailed -= ShowDiagramError;
+        _workspace.TableDragged -= DragFromDiagram;
         _workspace.Dispose();
     }
 
@@ -42,8 +48,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
 
-    private void Table_Click(object sender, RoutedEventArgs e) =>
-        _workspace.Show((TableItemAdapter)((Button)sender).DataContext);
+    private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Show(GetTable(sender));
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
@@ -60,6 +65,86 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        CloseRequested?.Invoke();
+        if (ConfirmClose())
+            CloseRequested?.Invoke();
     }
+
+    #region Add tables to a perspective
+
+    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Add(GetTable(sender));
+
+    private static TableItemAdapter GetTable(object sender) => (TableItemAdapter)((FrameworkElement)sender).DataContext;
+
+    private void Table_MouseDown(object sender, MouseButtonEventArgs e) => _pressedPoint = e.GetPosition(this);
+
+    private void Table_MouseMove(object sender, MouseEventArgs e)
+    {
+        var distance = e.GetPosition(this) - _pressedPoint;
+        var hasMoved = Math.Abs(distance.X) > SystemParameters.MinimumHorizontalDragDistance
+            || Math.Abs(distance.Y) > SystemParameters.MinimumVerticalDragDistance;
+        if (e.LeftButton == MouseButtonState.Pressed && hasMoved && GetTable(sender).CanAdd)
+            Drag((FrameworkElement)sender, GetTable(sender));
+    }
+
+    private void DragFromDiagram(TableItemAdapter table)
+    {
+        // The user may have released the button in the meantime.
+        if (Mouse.LeftButton == MouseButtonState.Pressed)
+            Drag(Viewer, table);
+    }
+
+    // The table is an object of this application, so no other application can receive it.
+    private void Drag(FrameworkElement source, TableItemAdapter table)
+    {
+        DragText.Text = table.Name;
+        try
+        {
+            DragDrop.DoDragDrop(source, new DataObject(typeof(TableItemAdapter), table), DragDropEffects.Copy);
+        }
+        finally
+        {
+            DragLabel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void Page_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        if (!HasTable(e))
+            return;
+
+        var position = e.GetPosition(this);
+        Canvas.SetLeft(DragLabel, position.X + 14);
+        Canvas.SetTop(DragLabel, position.Y + 14);
+        DragLabel.Visibility = Visibility.Visible;
+    }
+
+    // Only the perspective accepts a table.
+    private void Page_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void PerspectivesTab_DragEnter(object sender, DragEventArgs e)
+    {
+        if (HasTable(e))
+            PerspectivesTab.IsSelected = true;
+    }
+
+    private void Perspective_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = HasTable(e) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Perspective_Drop(object sender, DragEventArgs e)
+    {
+        if (HasTable(e))
+            _workspace.Perspectives.Add((TableItemAdapter)e.Data.GetData(typeof(TableItemAdapter)));
+        e.Handled = true;
+    }
+
+    private static bool HasTable(DragEventArgs e) => e.Data.GetDataPresent(typeof(TableItemAdapter));
+
+    #endregion
 }

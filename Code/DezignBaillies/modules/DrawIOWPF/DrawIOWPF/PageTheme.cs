@@ -6,12 +6,12 @@ namespace DrawIOWPF;
 internal static class PageTheme
 {
     /// <returns>The JSON message expected by viewer.js.</returns>
-    internal static string CreateMessage(Color background, Color text, Color border)
+    internal static string CreateMessage(Color background, Color text, Color border, Color accent)
     {
         // draw.io adapts the colors of the diagram to a light or a dark page.
         var scheme = GetBrightness(background) < GetBrightness(text) ? "dark" : "light";
         return $$"""
-            {"scheme":"{{scheme}}","background":"{{GetCode(background)}}","text":"{{GetCode(text)}}","border":"{{GetCode(border)}}"}
+            {"scheme":"{{scheme}}","background":"{{GetCode(background)}}","text":"{{GetCode(text)}}","border":"{{GetCode(border)}}","accent":"{{GetCode(accent)}}"}
             """;
     }
 

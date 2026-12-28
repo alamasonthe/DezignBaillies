@@ -1,26 +1,25 @@
-using System.ComponentModel;
 using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Adapters;
 
-public class TableItemAdapter : INotifyPropertyChanged
+/// <summary>A table, whose name follows the name of its schema when the database has several schemas.</summary>
+public class TableItemAdapter : ListItemAdapter
 {
-    private bool _isSelected;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
+    private bool _canAdd;
 
     public required ITable Table { get; set; }
 
-    /// <summary>Name of the table, after the name of its schema when the database has several schemas.</summary>
-    public required string Name { get; set; }
+    /// <summary>Id of the table in the diagrams.</summary>
+    public required string Id { get; set; }
 
-    public bool IsSelected
+    /// <summary>Whether the table can be added to the perspective being created.</summary>
+    public bool CanAdd
     {
-        get => _isSelected;
+        get => _canAdd;
         set
         {
-            _isSelected = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            _canAdd = value;
+            NotifyChange(nameof(CanAdd));
         }
     }
 }

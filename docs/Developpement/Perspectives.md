@@ -12,39 +12,38 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 2. Régler les niveaux dans la barre d’action | Fait |
 | 3. Ouvrir une grande base sur l’exploration | Fait |
 | 4. Explorer en cliquant dans le diagramme | Fait |
-| 5. Garder des tables | À faire |
-| 6. Enregistrer et rouvrir une perspective | À faire |
-| 7. Gérer les perspectives | À faire |
+| 5. Créer et enregistrer une perspective | Fait |
+| 6. Ouvrir une perspective | Fait |
+| 7. Modifier, renommer, supprimer | À faire |
 | 8. Partir d’une vue SQL Server | À faire |
 | 9. Partir d’une vue SQLite | À faire |
 
-## Interaction : explorer ou garder
+## Interaction : explorer et composer
 
-Une table affichée est dans l’un de ces deux états :
-
-- **De passage** : l’exploration l’a amenée. Elle disparaît quand on repart d’une autre table.
-- **Gardée** (*Kept*) : l’utilisateur l’a choisie. Elle reste affichée, avec un contour marqué, et fera partie de la perspective.
+Un clic explore toujours. On compose une perspective à côté, dans l’onglet **Perspectives** du panneau de gauche.
 
 | Geste | Effet |
 |---|---|
 | Clic sur une table du diagramme | **Explorer** : ses voisines directes s’ajoutent |
-| Nouveau clic sur la même table | Les voisines qu’elle a amenées se replient, sauf les tables gardées et celles amenées aussi par une autre table |
-| Clic sur la **coche** dans le titre de la table | **Garder** la table, ou ne plus la garder |
-| Glisser | Déplacer le diagramme, comme aujourd’hui. Un clic n’est reconnu que si la souris n’a pas bougé |
-| Clic sur un nom dans le panneau | Repartir de cette table, avec le nombre de niveaux choisi. Les tables gardées restent |
-| Case à cocher dans le panneau | Même effet que la coche du diagramme |
+| Nouveau clic sur la même table | Les voisines qu’elle a amenées se replient, sauf celles amenées aussi par une autre table |
+| Clic sur un nom dans l’onglet **Tables** | Repartir de cette table, avec le nombre de niveaux choisi |
+| Glisser | Déplacer le diagramme |
+| **New perspective** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
+| Glisser une table du diagramme, pendant la création | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
+| Glisser une ligne de l’onglet **Tables**, pendant la création | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
+| **+** sur une ligne de l’onglet **Tables**, pendant la création | L’ajouter, à la souris ou au clavier |
+| Corbeille | Retirer la table de la liste, jamais de la base |
 
-- La coche est visible au survol, et toujours visible sur une table gardée. Pas de Ctrl+clic ni de double-clic comme seul moyen : ils ne se devinent pas.
-- **Save as perspective** enregistre seulement les tables gardées.
-- La coche et le contour sont ajoutés par le visualiseur, jamais dans le fichier enregistré par **Save**.
-- En mode base entière, un clic n’explore pas : tout est déjà affiché. La coche reste disponible.
+- Les tables de la liste sont entourées dans le diagramme, jamais dans le fichier enregistré par **Save**.
+- Une table n’est ajoutée qu’une fois. La liste reste ouverte quand on explore ou qu’on relance **Analyze**.
+- **Cancel**, le retour aux bases et la fermeture de l’application demandent une confirmation si un nom ou une table serait perdu.
 - Après un clic, la table cliquée reste au même endroit de l’écran, même si les autres tables sont replacées.
 
 ## Principe technique
 
 Une liste de tables donne une structure réduite, avec seulement les clés étrangères entre elles. Elle passe au générateur actuel. Changer de tables ne relance pas l’analyse.
 
-Pour le clic, le visualiseur doit prévenir l’application. Le contrat `IDiagramVisualization` évolue, sans rien connaître de Draw.io : table cliquée, table à garder, tables gardées à marquer, et nouveau diagramme montré dans le même visualiseur, sans page blanche. Le générateur doit identifier chaque table dans le diagramme. Un visualiseur qui ne sait pas le faire reste utilisable avec le panneau.
+Le visualiseur prévient l’application d’un clic ou d’un glissement avec `IExplorableViewer`, sans rien connaître de Draw.io. Un visualiseur qui ne sait pas le faire reste utilisable avec le panneau.
 
 ## Réglages
 
@@ -83,14 +82,15 @@ Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pa
 - **Analyze**, la disposition et **Types** gardent les tables dépliées. Un autre départ ou un autre niveau repart de zéro.
 - **À tester :** avancer de table en table, replier, déplacer le diagramme sans explorer par erreur.
 
-### 5. Garder des tables
-- Coche dans le titre des tables, case dans le panneau, contour des tables gardées et leur nombre.
-- **À tester :** garder des tables depuis plusieurs points de départ, puis en retirer.
+### 5. Créer et enregistrer une perspective
+- Nom unique dans la base et au moins une table. Sinon, **Save perspective** est désactivé et la raison est affichée.
+- **Save perspective** ferme la liste et dessine seulement ces tables, avec les liens entre elles. Un clic permet ensuite d’explorer, sans modifier la perspective.
+- Les tables sont enregistrées par schéma et nom, car chaque analyse recrée leurs identifiants.
+- **À tester :** ajouter depuis le diagramme, depuis l’onglet **Tables** et avec **+**, retirer, enregistrer.
 
-### 6. Enregistrer et rouvrir une perspective
-- Nom unique dans la base. Les perspectives apparaissent dans le panneau, au-dessus des tables.
-- Migration : `Perspectives` et `PerspectiveTables`. Les tables sont retrouvées par schéma et nom, car `SaveStructureAsync` recrée leurs identifiants à chaque analyse.
-- **À tester :** enregistrer, fermer l’application, rouvrir, relancer **Analyze**.
+### 6. Ouvrir une perspective
+- Un clic sur son nom la dessine, comme pour une table. Le nombre de tables disparues de la base est indiqué, par exemple « 5 tables, 2 missing ».
+- **À tester :** fermer l’application, rouvrir, choisir la perspective, relancer **Analyze**.
 
 ### 7. Gérer les perspectives
 - Modifier les tables, renommer, supprimer avec confirmation. Une table disparue de la base est signalée et reste dans la perspective.
@@ -98,7 +98,7 @@ Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pa
 
 ### 8. Partir d’une vue SQL Server
 - L’analyse lit `sys.sql_expression_dependencies` et suit les vues qui utilisent d’autres vues. `IView` reçoit ses tables, avec une migration.
-- Les vues sont dans le panneau. Un clic dessine leurs tables et les liens définis entre elles. On peut ensuite explorer, garder et enregistrer comme pour une table.
+- Les vues sont dans le panneau. Un clic dessine leurs tables et les liens définis entre elles. On peut ensuite explorer et créer une perspective comme pour une table.
 - **À tester :** **Analyze**, clic sur chacune des trois vues de la base de test, puis enregistrement d’une perspective.
 
 ### 9. Partir d’une vue SQLite

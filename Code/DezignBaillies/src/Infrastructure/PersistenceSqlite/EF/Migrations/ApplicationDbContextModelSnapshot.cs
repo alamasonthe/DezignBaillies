@@ -147,6 +147,56 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("ForeignKeys");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DatabaseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DatabaseId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Perspectives");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveTableDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PerspectiveId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SchemaName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TableName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PerspectiveId", "SchemaName", "TableName")
+                        .IsUnique();
+
+                    b.ToTable("PerspectiveTables");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.ProcedureParameterDto", b =>
                 {
                     b.Property<int>("Id")
@@ -366,6 +416,24 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Navigation("ReferencedTable");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
+                        .WithMany()
+                        .HasForeignKey("DatabaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveTableDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.PerspectiveDto", null)
+                        .WithMany("Tables")
+                        .HasForeignKey("PerspectiveId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.ProcedureParameterDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.StoredProcedureDto", null)
@@ -428,6 +496,11 @@ namespace PersistenceSqlite.EF.Migrations
             modelBuilder.Entity("PersistenceSqlite.Dtos.ForeignKeyDto", b =>
                 {
                     b.Navigation("ColumnPairs");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
+                {
+                    b.Navigation("Tables");
                 });
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.SchemaDto", b =>

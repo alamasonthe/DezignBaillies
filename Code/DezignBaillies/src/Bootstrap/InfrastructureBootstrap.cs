@@ -17,6 +17,7 @@ internal static class InfrastructureBootstrap
         services.AddSingleton<ApplicationStorage>();
         services.AddSingleton<IApplicationStorage>(provider => provider.GetRequiredService<ApplicationStorage>());
         services.AddSingleton<IDatabaseRepository, DatabaseRepository>();
+        services.AddSingleton<IPerspectiveRepository, PerspectiveRepository>();
         services.AddSingleton<IDiagramStorage, DiagramStorage>();
     }
 }

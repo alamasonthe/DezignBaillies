@@ -174,6 +174,8 @@ Un visualiseur peut aussi implémenter `IExplorableViewer`. Cette partie est fac
 |---|---|
 | `ClickableTables` | Identifiants des tables qui réagissent à un clic. |
 | `TableClicked` | Donne l’identifiant de la table cliquée. |
+| `SelectedTables` | Tables choisies pendant la création d’une perspective : elles sont entourées et chaque table peut être glissée. Vide (`null`) le reste du temps. |
+| `TableDragged` | Donne l’identifiant de la table que l’utilisateur commence à glisser. L’application continue le glisser-déposer. |
 | `Show` | Remplace le diagramme. Le zoom ne change pas et la table cliquée reste au même endroit de l’écran. |
 
 ## Module DrawIOMsagl
@@ -212,7 +214,8 @@ Ce module affiche le format `drawio` avec le visualiseur officiel de draw.io, da
 - **Hors ligne.** La page ne peut charger que les fichiers du module. Les autres adresses, les nouvelles fenêtres et les téléchargements sont bloqués. WebView2 peut toutefois contacter Microsoft de lui-même, en dehors de la page.
 - **Données.** Le diagramme est transmis comme du texte. Un nom de table contenant du code est affiché, jamais exécuté.
 - **Prérequis.** Le runtime Microsoft Edge WebView2 doit être installé. Ses fichiers de travail sont dans `%LocalAppData%\DezignBaillies\DrawIOWPF`.
-- **Clic.** La page n’envoie que l’identifiant d’une table annoncée comme cliquable, et le module le vérifie. Un clic est reconnu si la souris bouge de 4 pixels au plus. Le cadre au survol et celui des tables ajoutées appartiennent à la page, jamais au fichier.
+- **Clic.** La page n’envoie que l’identifiant d’une table annoncée comme cliquable, et le module le vérifie. Un clic est reconnu si la souris bouge de 4 pixels au plus. Les cadres appartiennent à la page, jamais au fichier.
+- **Glisser.** La page signale seulement la table, puis WPF prend la suite. Rien ne peut être déposé dans la page.
 - **Grandes bases.** Chaque diagramme est dessiné une seule fois. Le zoom et le déplacement changent seulement la partie visible.
 - **Thème.** La page reprend le fond, le texte et la bordure de l’application (`App.Background`, `App.Text`, `App.Border`), même si le thème change pendant l’affichage. Si le fond est plus foncé que le texte, draw.io adapte les couleurs du diagramme au mode sombre. Le fichier `.drawio` reste le même pour tous les thèmes.
 

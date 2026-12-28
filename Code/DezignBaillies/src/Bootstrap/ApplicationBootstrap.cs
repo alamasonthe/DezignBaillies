@@ -16,5 +16,6 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IDatabaseStructureService, DatabaseStructureService>();
         services.AddSingleton<IDatabaseExplorationService, DatabaseExplorationService>();
         services.AddSingleton<IDatabaseDiagramService, DatabaseDiagramService>();
+        services.AddSingleton<IPerspectiveService, PerspectiveService>();
     }
 }

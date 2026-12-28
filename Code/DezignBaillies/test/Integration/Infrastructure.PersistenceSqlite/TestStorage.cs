@@ -66,7 +66,11 @@ internal class FourthVersionMigration : AddViewsAndStoredProcedures;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261228105811_AddLastAnalysisDate")]
-internal class CurrentVersionMigration : AddLastAnalysisDate;
+internal class FifthVersionMigration : AddLastAnalysisDate;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261228175230_AddPerspectives")]
+internal class CurrentVersionMigration : AddPerspectives;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
