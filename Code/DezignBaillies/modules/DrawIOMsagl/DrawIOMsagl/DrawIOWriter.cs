@@ -66,17 +66,18 @@ internal class DrawIOWriter(DrawIOSettings settings)
                 new XAttribute("width", width), new XAttribute("height", height), new XAttribute("as", "geometry")));
     }
 
+    // The path was found from the foreign key, but the arrow goes from the referenced key to the foreign key.
     private XElement CreateLink(TableLink link, string id, IDictionary<TableBox, string> tableIds)
     {
         var geometry = new XElement("mxGeometry", new XAttribute("relative", "1"), new XAttribute("as", "geometry"));
         if (link.Bends.Count > 0)
             geometry.Add(new XElement("Array", new XAttribute("as", "points"),
-                link.Bends.Select(point => new XElement("mxPoint", new XAttribute("x", point.X), new XAttribute("y", point.Y)))));
+                link.Bends.Reverse().Select(point => new XElement("mxPoint", new XAttribute("x", point.X), new XAttribute("y", point.Y)))));
 
         return new XElement("mxCell", new XAttribute("id", id), new XAttribute("style", GetLinkStyle(link)),
             new XAttribute("edge", "1"), new XAttribute("parent", PageId),
-            new XAttribute("source", GetEndId(tableIds[link.Source], link.Source, link.SourceColumn)),
-            new XAttribute("target", GetEndId(tableIds[link.Target], link.Target, link.TargetColumn)), geometry);
+            new XAttribute("source", GetEndId(tableIds[link.Target], link.Target, link.TargetColumn)),
+            new XAttribute("target", GetEndId(tableIds[link.Source], link.Source, link.SourceColumn)), geometry);
     }
 
     private static string GetEndId(string tableId, TableBox box, IColumn? column)
@@ -97,8 +98,8 @@ internal class DrawIOWriter(DrawIOSettings settings)
             ? ""
             : $"jumpStyle={settings.LineJumps.ToString().ToLowerInvariant()};jumpSize=10;";
         return string.Create(CultureInfo.InvariantCulture,
-            $"{path}{corners}{jumps}endArrow=none;exitX={GetSide(link.LeavesFromRight)};exitY={GetHeight(link.Source, link.SourceColumn)};"
-            + $"entryX={GetSide(link.ArrivesOnRight)};entryY={GetHeight(link.Target, link.TargetColumn)};");
+            $"{path}{corners}{jumps}endArrow=classic;exitX={GetSide(link.ArrivesOnRight)};exitY={GetHeight(link.Target, link.TargetColumn)};"
+            + $"entryX={GetSide(link.LeavesFromRight)};entryY={GetHeight(link.Source, link.SourceColumn)};");
     }
 
     private static int GetSide(bool isRight) => isRight ? 1 : 0;

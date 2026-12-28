@@ -30,8 +30,32 @@ public class DiagramGenerationTests
         Assert.Equal(21, cells.Count(cell => Get(cell, "id").EndsWith(".name")));
         Assert.Equal(9, GetLinks(cells).Count);
         Assert.Contains(cells, cell => Get(cell, "id") == "table2.3.key" && Get(cell, "value") == "FK");
-        Assert.Contains(GetLinks(cells), link => Get(link, "source") == "table2.3" && Get(link, "target") == "table1.1");
-        Assert.All(GetLinks(cells), link => Assert.Contains("endArrow=none;", Get(link, "style")));
+        Assert.Contains(GetLinks(cells), link => Get(link, "source") == "table1.1" && Get(link, "target") == "table2.3");
+    }
+
+    [Theory]
+    [InlineData("Orthogonal")]
+    [InlineData("Straight")]
+    [InlineData("Curved")]
+    public async Task ArrowGoesFromThePrimaryKeyToTheForeignKey(string linkStyle)
+    {
+        var structure = TestStructure.Create("Invoices: InvoiceNumber", "InvoiceLines: Id, InvoiceNumber > Invoices, ParentId > InvoiceLines");
+        var links = GetLinks(GetCells(await GenerateAsync(structure, $$"""{"LinkStyle":"{{linkStyle}}"}""")));
+
+        Assert.Equal([("table1.1", "table2.2"), ("table2.1", "table2.3")], links.Select(link => (Get(link, "source"), Get(link, "target"))));
+        Assert.All(links, link => Assert.Contains("endArrow=classic;", Get(link, "style")));
+        Assert.All(links, link => Assert.DoesNotContain("startArrow", Get(link, "style")));
+    }
+
+    [Fact]
+    public async Task ArrowStartsAtTheReferencedColumnEvenOutsideThePrimaryKey()
+    {
+        var structure = TestStructure.Create("Countries: Id, Code", "Customers: Id, CountryCode");
+        var (countries, customers) = (structure.Schemas[0].Tables[0], structure.Schemas[0].Tables[1]);
+        customers.ForeignKeys.Add(new EntityFactory().CreateForeignKey("FK", countries, [(customers.Columns[1], countries.Columns[1])]));
+
+        var link = Assert.Single(GetLinks(GetCells(await GenerateAsync(structure))));
+        Assert.Equal(("table1.2", "table2.2"), (Get(link, "source"), Get(link, "target")));
     }
 
     [Theory]
@@ -89,7 +113,7 @@ public class DiagramGenerationTests
         var cells = GetCells(await GenerateAsync(structure));
 
         var link = Assert.Single(GetLinks(cells));
-        Assert.Equal(("table2.2", "table1.1"), (Get(link, "source"), Get(link, "target")));
+        Assert.Equal(("table1.1", "table2.2"), (Get(link, "source"), Get(link, "target")));
         Assert.Equal(2, cells.Count(cell => Get(cell, "value") == "FK"));
     }
 

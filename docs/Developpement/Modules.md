@@ -167,7 +167,7 @@ Ce module produit le format `drawio`. Il place les tables et trace les liens ave
 | `DrawIOWriter` | Écrit le fichier. |
 
 - Les tables liées vont de gauche à droite, de la table référencée vers celle qui la référence. Les tables sans lien sont rangées en dessous.
-- Un lien relie les deux colonnes. Une clé étrangère composite a un seul lien, sur sa première paire de colonnes.
+- Un lien est une flèche, de la colonne référencée vers la clé étrangère. Une clé étrangère composite a un seul lien, sur sa première paire de colonnes.
 - Avec `Orthogonal`, les liens contournent les tables. Avec `Curved`, l’arrondi peut mordre sur une table. Avec `Straight`, les liens vont tout droit et peuvent traverser des tables.
 - Le nom du schéma apparaît seulement si plusieurs schémas ont des tables. Les vues et les procédures ne sont pas dessinées.
 - La même structure donne toujours le même fichier.
