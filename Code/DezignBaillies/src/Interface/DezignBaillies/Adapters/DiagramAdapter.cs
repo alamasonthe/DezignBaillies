@@ -9,6 +9,8 @@ public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDi
 {
     public event Action<string>? StatusChanged;
 
+    public void ShowStatus(string status) => StatusChanged?.Invoke(status);
+
     public IList<int> AvailableLevels => exploration.AvailableLevels;
 
     /// <returns>The structure, whether it is large, the number of levels and the options of the settings, or the reason of the failure.</returns>

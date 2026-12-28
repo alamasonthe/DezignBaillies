@@ -179,7 +179,14 @@ internal static class WelcomePageChecks
         var add = (Button)GetFirstRow(Find<ItemsControl>(page, "TableList")).Children[0];
         Assert.Equal(Visibility.Visible, add.Visibility);
         add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal((Visibility.Collapsed, "Perspectives (1)"), (add.Visibility, ((TabItem)tabs.Items[1]).Header));
+        Assert.Equal(("ic_fluent_checkmark_20_regular", "Perspectives (1)"), (add.Content, ((TabItem)tabs.Items[1]).Header));
+
+        // The check mark removes the table, then the button adds it again.
+        Assert.StartsWith("Remove ", AutomationProperties.GetName(add));
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("ic_fluent_add_20_regular", add.Content);
+        Assert.StartsWith("Add ", AutomationProperties.GetName(add));
+        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal((true, ""), (save.IsEnabled, message.Text));
         Assert.Single(((ItemsControl)panel.FindName("ChosenTables")).Items);
         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

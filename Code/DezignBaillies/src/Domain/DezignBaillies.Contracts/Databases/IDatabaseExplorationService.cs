@@ -33,8 +33,15 @@ public interface IDatabaseExplorationService
     /// <returns>A new exploration, or null when this table has nothing to add or to remove.</returns>
     IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId);
 
+    /// <summary>
+    /// Changes the start tables and the kept tables. The other choices of the user stay,
+    /// except the expanded tables that nothing makes visible any more.
+    /// </summary>
+    /// <returns>A new exploration, or null when no table remains.</returns>
+    IExploration? ChangeTables(IDatabaseStructure structure, IExploration exploration, IList<ITable> startTables, IList<ITable> keptTables);
+
     /// <summary>Finds the same tables, by schema and name, in the structure of a new analysis.</summary>
-    /// <returns>The exploration without the missing tables, or null when all its start tables are missing.</returns>
+    /// <returns>The exploration without the missing tables, or null when all its start tables and kept tables are missing.</returns>
     IExploration? Renew(IDatabaseStructure structure, IExploration exploration);
 
     /// <summary>Returns the explored tables and the foreign keys between them, or the entire database without exploration.</summary>

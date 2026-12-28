@@ -26,17 +26,20 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 |---|---|
 | Clic sur une table du diagramme | **Explorer** : ses voisines directes s’ajoutent |
 | Nouveau clic sur la même table | Les voisines qu’elle a amenées se replient, sauf celles amenées aussi par une autre table |
-| Clic sur un nom dans l’onglet **Tables** | Repartir de cette table, avec le nombre de niveaux choisi |
+| Clic sur un nom dans l’onglet **Tables** | Repartir de cette table, avec le nombre de niveaux choisi. Pendant la création ou la modification, les tables de la perspective restent affichées |
 | Glisser | Déplacer le diagramme |
 | **New perspective** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
 | Stylo, à droite d’une perspective | Ouvrir la même liste, avec son nom et ses tables. La perspective est dessinée si elle ne l’est pas |
 | Corbeille, à droite d’une perspective | La supprimer, après confirmation |
 | Glisser une table du diagramme, pendant la création ou la modification | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
 | Glisser une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
-| **+** sur une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier |
+| **+** sur une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier. Une coche la remplace : un clic dessus retire la table |
 | Corbeille d’une table | Retirer la table de la liste, jamais de la base |
 
-- Les tables de la liste sont entourées dans le diagramme, jamais dans le fichier enregistré par **Save**.
+- Pendant la création ou la modification, le diagramme contient toujours les tables de la liste, en plus de ce qui est exploré. Une table ajoutée apparaît tout de suite, avec ses liens.
+- Une table retirée quitte le diagramme, sauf si l’exploration l’amène encore.
+- **Cancel** redessine la perspective telle qu’elle était enregistrée. Pour une nouvelle perspective, ce qui était exploré reste affiché.
+- Les tables de la liste sont entourées dans le diagramme. Le contour n’est jamais dans le fichier enregistré par **Save**.
 - Une table n’est ajoutée qu’une fois. La liste reste ouverte quand on explore ou qu’on relance **Analyze**.
 - **Cancel**, le retour aux bases et la fermeture de l’application demandent une confirmation si une modification serait perdue. La touche Entrée annule.
 - Après un clic, la table cliquée reste au même endroit de l’écran, même si les autres tables sont replacées.
@@ -100,6 +103,7 @@ Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pa
 - **Save perspective** remplace le nom et les tables en une seule transaction, puis dessine le résultat.
 - Une table disparue de la base reste dans la perspective avec la mention « missing ». Seul l’utilisateur la retire.
 - Supprimer la perspective affichée ramène à l’ouverture de la base : le diagramme entier, ou l’invitation à choisir une table au-delà de la limite. Les tables de la base ne changent jamais.
+- Le diagramme suit la liste pendant l’édition.
 - **À tester :** ajouter, retirer, renommer, annuler, supprimer, puis une table supprimée dans une base de test.
 
 ### 8. Partir d’une vue SQL Server

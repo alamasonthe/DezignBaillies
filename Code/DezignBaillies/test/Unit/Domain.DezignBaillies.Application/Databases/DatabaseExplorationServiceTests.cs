@@ -186,6 +186,33 @@ public class DatabaseExplorationServiceTests
         Assert.Same(log, Assert.Single(renewed!.StartTables));
     }
 
+    [Fact]
+    public void KeptTablesStayInAdditionToTheExploredOnes()
+    {
+        var service = CreateService();
+        IList<ITable> start = [Tables["Log"]];
+        var exploration = service.ChangeTables(Structure, service.Start(start, 1), start, [Tables["Customer"], Tables["Invoice"]])!;
+
+        // The level does not bring the neighbors of a kept table, but a click does.
+        var before = GetNames(exploration);
+        Assert.Equal(["Customer", "Invoice", "Log"], before.Split(' ').Order());
+        exploration = Toggle(exploration, Customer);
+        Assert.Contains("Country", GetNames(exploration));
+        Assert.Equal(2, exploration.KeptTables.Count);
+
+        // A removed table stays when the exploration still brings it. Otherwise, what it added leaves with it.
+        Assert.Contains("Invoice", GetNames(service.ChangeTables(Structure, exploration, start, [Tables["Customer"]])!));
+        exploration = service.ChangeTables(Structure, exploration, start, [Tables["Invoice"]])!;
+        Assert.Equal(["Invoice", "Log"], GetNames(exploration).Split(' ').Order());
+        Assert.Empty(exploration.ExpandedTables);
+
+        // The kept tables are enough, even after an analysis.
+        exploration = service.ChangeTables(Structure, exploration, [], [Tables["Invoice"]])!;
+        Assert.Equal("Invoice", GetNames(service.Renew(Structure, exploration)!));
+        Assert.Null(service.ChangeTables(Structure, exploration, [], []));
+        Assert.Null(service.Renew(Factory.CreateDatabaseStructure([]), exploration));
+    }
+
     private IExploration Toggle(IExploration exploration, string tableId)
     {
         var result = CreateService().Toggle(Structure, exploration, tableId);

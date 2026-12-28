@@ -176,7 +176,7 @@ Un visualiseur peut aussi implémenter `IExplorableViewer`. Cette partie est fac
 | `TableClicked` | Donne l’identifiant de la table cliquée. |
 | `SelectedTables` | Tables choisies pendant l’édition d’une perspective : elles sont entourées et chaque table peut être glissée. Vide (`null`) le reste du temps. |
 | `TableDragged` | Donne l’identifiant de la table que l’utilisateur commence à glisser. L’application continue le glisser-déposer. |
-| `Show` | Remplace le diagramme. Le zoom ne change pas et la table cliquée reste au même endroit de l’écran. |
+| `Show` | Remplace le diagramme sans changer le zoom. La table donnée reste en place. Si elle est nouvelle ou retirée, une table au centre reste en place, et la vue ne bouge que pour montrer la nouvelle. |
 
 ## Module DrawIOMsagl
 

@@ -105,7 +105,15 @@ public class PerspectivesAdapterTests
         perspectives.Items[0].IsSelected = true;
         perspectives.Edit(perspectives.Items[0]);
         Assert.Equal(2, Opened.Count);
+        perspectives.Toggle(tables[0]);
+        Assert.Equal((false, true), (tables[0].IsAdded, tables[0].CanAdd));
+        perspectives.Toggle(tables[0]);
+        Assert.Equal((true, false), (tables[0].IsAdded, tables[0].CanAdd));
+
+        // The saved version comes back.
         perspectives.Cancel();
+        Assert.Equal("Accounts", Opened[2]);
+        Assert.Equal((false, false), (tables[0].IsAdded, tables[0].CanAdd));
         perspectives.Start();
         Assert.Equal(("", 0, false), (perspectives.Name, perspectives.Tables.Count, perspectives.HasChanges));
         perspectives.Name = "Accounts";

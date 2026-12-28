@@ -101,6 +101,7 @@ public class DiagramAdapterTests
         public int DefaultLevels { get; set; } = 2;
         public bool IsLarge { get; set; }
         public string? Error { get; set; }
+        public IList<string> Visible { get; set; } = [];
 
         public Task<bool> IsLargeAsync(IDatabaseStructure structure) => Task.FromResult(IsLarge);
 
@@ -118,6 +119,9 @@ public class DiagramAdapterTests
         public IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId) =>
             Rules.Toggle(structure, exploration, tableId);
 
+        public IExploration? ChangeTables(IDatabaseStructure structure, IExploration exploration, IList<ITable> startTables, IList<ITable> keptTables) =>
+            Rules.ChangeTables(structure, exploration, startTables, keptTables);
+
         public IExploration? Renew(IDatabaseStructure structure, IExploration exploration) => Rules.Renew(structure, exploration);
 
         public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration)
@@ -126,11 +130,9 @@ public class DiagramAdapterTests
                 return new DiagramContent { Structure = structure };
 
             Explored.Add((string.Join(' ', exploration.StartTables.Select(table => table.Name)), exploration.Levels));
-            return new DiagramContent
-            {
-                Structure = Neighborhood,
-                ExplorableTables = Rules.GetContent(structure, exploration).ExplorableTables
-            };
+            var content = Rules.GetContent(structure, exploration);
+            Visible = content.TableIds.Keys.Select(table => table.Name).Order().ToList();
+            return new DiagramContent { Structure = Neighborhood, TableIds = content.TableIds, ExplorableTables = content.ExplorableTables };
         }
     }
 

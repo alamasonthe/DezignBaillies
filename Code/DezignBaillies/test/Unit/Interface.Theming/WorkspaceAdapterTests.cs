@@ -460,6 +460,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         workspace.Perspectives.Add(workspace.MatchingTables[4]);
         workspace.Perspectives.Add(workspace.MatchingTables[4]);
         Assert.Equal(["table3", "table5"], viewer.SelectedTables);
+        Assert.Equal(["table3", "table5"], viewer.Shown.Select(item => item.TableId));
 
         // The click still explores, and the outlines remain.
         viewer.Click("table2");
@@ -486,6 +487,113 @@ public sealed class WorkspaceAdapterTests : IDisposable
         workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
         Assert.Equal("Sales - Billing", workspace.DiagramName);
         Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task EditedTablesAreAlwaysInTheDiagram()
+    {
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        var tables = workspace.MatchingTables;
+        workspace.Perspectives.Start();
+        Assert.Empty(viewer.Shown);
+
+        // Table2 is already there, so nothing moves. Table5 is not.
+        workspace.Perspectives.Add(tables[1]);
+        Assert.Empty(viewer.Shown);
+        workspace.Perspectives.Add(tables[4]);
+        Assert.Equal("table5", Assert.Single(viewer.Shown).TableId);
+        Assert.Equal(["Table1", "Table2", "Table5"], GetVisible(workspace));
+        Assert.Equal("Sales - Table1", workspace.DiagramName);
+
+        // Another table of the panel, the levels and the options keep the list.
+        workspace.Show(tables[3]);
+        Assert.Equal(["Table2", "Table3", "Table4", "Table5"], GetVisible(workspace));
+        workspace.Levels = 2;
+        workspace.ShowTypes = false;
+        Assert.Equal(["Table2", "Table3", "Table4", "Table5"], GetVisible(workspace));
+        workspace.Levels = 1;
+
+        // Table5 is still a neighbor of Table4. Table2 leaves.
+        workspace.Perspectives.Remove(workspace.Perspectives.Tables[1]);
+        Assert.Contains("Table5", GetVisible(workspace));
+        workspace.Perspectives.Remove(workspace.Perspectives.Tables[0]);
+        Assert.Equal(["Table3", "Table4", "Table5"], GetVisible(workspace));
+
+        // What was explored stays after a cancellation.
+        workspace.Perspectives.Add(tables[0]);
+        workspace.Perspectives.Cancel();
+        Assert.Equal(["Table3", "Table4", "Table5"], GetVisible(workspace));
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task ModifiedPerspectiveIsDrawnLiveThenRestored()
+    {
+        Perspectives.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Table1"), ("dbo", "Table3"), ("dbo", "Gone")]));
+        var viewer = await OpenOrdersAsync();
+        using var workspace = viewer.Workspace;
+        var billing = workspace.Perspectives.Items[0];
+        workspace.Perspectives.Open(billing);
+        var count = Diagrams.Requested.Count;
+        workspace.Perspectives.Edit(billing);
+        Assert.Equal(count, Diagrams.Requested.Count);
+        Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.DiagramName, workspace.TableCount));
+
+        workspace.Perspectives.Add(workspace.MatchingTables[4]);
+        workspace.Perspectives.Remove(workspace.Perspectives.Tables[0]);
+        Assert.Equal(["Table3", "Table5"], GetVisible(workspace));
+        Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.DiagramName, workspace.TableCount));
+
+        // The same tables after an analysis, then an empty list, which does not open the entire database.
+        Exploration.Structure = CreateChain();
+        await AnalyzeAgainAsync(workspace);
+        Assert.Equal(["Table3", "Table5"], GetVisible(workspace));
+        while (workspace.Perspectives.Tables.Count > 0)
+            workspace.Perspectives.Remove(workspace.Perspectives.Tables[0]);
+        Assert.Equal((false, null), (workspace.IsEntireDatabase, workspace.Diagram));
+        workspace.Perspectives.Add(workspace.MatchingTables[1]);
+        Assert.Equal(["Table2"], GetVisible(workspace));
+        Assert.Equal("Sales", workspace.DiagramName);
+
+        workspace.Perspectives.Cancel();
+        Assert.Equal(["Table1", "Table3"], GetVisible(workspace));
+        Assert.Equal(("Sales - Billing", true), (workspace.DiagramName, billing.IsSelected));
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task PerspectiveOfALargeDatabaseStartsFromAnEmptyPage()
+    {
+        Exploration.IsLarge = true;
+        Exploration.Structure = CreateChain();
+        using var workspace = await OpenAsync(1, true);
+        workspace.Perspectives.Start();
+        Assert.Null(workspace.Diagram);
+        workspace.Perspectives.Add(workspace.MatchingTables[2]);
+        Assert.Equal(["Table3"], GetVisible(workspace));
+        Assert.NotNull(workspace.Diagram);
+        workspace.Perspectives.Cancel();
+        Assert.Equal((null, false), (workspace.Diagram, workspace.HasSelection));
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task EntireDatabaseDoesNotMoveDuringACreation()
+    {
+        Exploration.Structure = CreateChain();
+        using var workspace = await OpenAsync(1, true);
+        var count = Diagrams.Requested.Count;
+        workspace.Perspectives.Start();
+        workspace.Perspectives.Add(workspace.MatchingTables[2]);
+        workspace.Perspectives.Cancel();
+        Assert.Equal((count, true), (Diagrams.Requested.Count, workspace.IsEntireDatabase));
+    }
+
+    private IList<string> GetVisible(WorkspaceAdapter workspace)
+    {
+        Assert.NotNull(workspace.Diagram);
+        return Exploration.Visible;
     }
 
     [Fact]

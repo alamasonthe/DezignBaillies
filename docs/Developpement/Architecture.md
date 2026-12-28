@@ -130,7 +130,7 @@ Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la bas
 - Si `IsLargeAsync` répond oui, rien n’est généré avant que l’utilisateur choisisse une table ou la base entière.
 - Le service reçoit une structure et appelle le générateur en arrière-plan.
 - Le panneau de gauche liste les tables. Pour une table, `GetContent` crée une structure réduite : cette table, ses voisines et les clés étrangères entre elles. Le générateur la dessine comme une base entière.
-- `IExploration` décrit le chemin suivi : tables de départ, niveaux, puis tables dépliées une à une par un clic dans le diagramme. `Toggle` déplie ou replie une table. Après une analyse, `Renew` retrouve les mêmes tables par schéma et nom. Une perspective est une exploration qui part de plusieurs tables, sans niveau.
+- `IExploration` décrit le chemin suivi : tables de départ, niveaux, puis tables dépliées une à une par un clic dans le diagramme. `Toggle` déplie ou replie une table. Après une analyse, `Renew` retrouve les mêmes tables par schéma et nom. Une perspective est une exploration qui part de plusieurs tables, sans niveau. Pendant son édition, ses tables sont dans `KeptTables` : elles restent visibles quel que soit le départ.
 - `IPerspectiveService` contient les règles d’une perspective : nom unique, au moins une table. `PerspectivesAdapter` contient l’état de l’onglet. Ajouter un onglet au panneau de gauche demande un `TabItem` dans `WorkspacePage.xaml`.
 - La structure reste en mémoire tant que la page est ouverte. Choisir une table ne relit donc pas la base de l’application.
 - Il transmet ensuite le diagramme à une contribution de visualisation du même format. Elle renvoie un objet, que le service ne connaît pas.

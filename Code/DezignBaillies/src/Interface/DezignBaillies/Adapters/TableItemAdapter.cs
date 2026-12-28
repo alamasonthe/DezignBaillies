@@ -6,6 +6,7 @@ namespace DezignBaillies.Adapters;
 public class TableItemAdapter : ListItemAdapter
 {
     private bool _canAdd;
+    private bool _isAdded;
 
     public required ITable Table { get; set; }
 
@@ -20,6 +21,17 @@ public class TableItemAdapter : ListItemAdapter
         {
             _canAdd = value;
             NotifyChange(nameof(CanAdd));
+        }
+    }
+
+    /// <summary>Whether the table belongs to the perspective being edited.</summary>
+    public bool IsAdded
+    {
+        get => _isAdded;
+        set
+        {
+            _isAdded = value;
+            NotifyChange(nameof(IsAdded));
         }
     }
 }

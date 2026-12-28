@@ -41,25 +41,45 @@ function draw(diagram) {
   outline();
 }
 
-// The anchor is a table that stays at the same place of the window, with the same zoom.
-function show(diagram, anchor) {
+// The changed table stays at the same place of the window, with the same zoom. When it is new or removed, another table stays.
+function show(diagram, changed) {
   const previous = tables;
   hover(undefined);
   draw(diagram);
 
-  const [before, after] = [previous.get(anchor), tables.get(anchor)];
-  if (!before || !after) {
+  const anchor = previous.has(changed) && tables.has(changed) ? changed : findCentralTable(previous);
+  if (anchor === undefined) {
     fit();
     return;
   }
 
-  view.left += after.x - before.x;
-  view.top += after.y - before.y;
+  view.left += tables.get(anchor).x - previous.get(anchor).x;
+  view.top += tables.get(anchor).y - previous.get(anchor).y;
+  if (tables.has(changed) && !previous.has(changed))
+    reveal(tables.get(changed));
   update();
   for (const [id, table] of tables) {
     if (!previous.has(id))
       frame(table, 'added').addEventListener('animationend', event => event.target.remove());
   }
+}
+
+// Among the tables of both diagrams, returns the closest to the center of the window.
+function findCentralTable(previous) {
+  const x = view.left + container.clientWidth / view.scale / 2;
+  const y = view.top + container.clientHeight / view.scale / 2;
+  const distance = ({ x: left, y: top, width, height }) => Math.hypot(left + width / 2 - x, top + height / 2 - y);
+  return [...previous.keys()].filter(id => tables.has(id))
+    .sort((first, second) => distance(previous.get(first)) - distance(previous.get(second)))[0];
+}
+
+// Moves the view only as much as necessary to see a table.
+function reveal(table) {
+  const gap = margin / view.scale;
+  const move = (start, size, position, length) =>
+    Math.min(Math.max(start, position + length + gap - size / view.scale), position - gap);
+  view.left = move(view.left, container.clientWidth, table.x, table.width);
+  view.top = move(view.top, container.clientHeight, table.y, table.height);
 }
 
 // Draws a rectangle around a table. It belongs to the page, never to the diagram.

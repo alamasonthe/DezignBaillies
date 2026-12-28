@@ -60,8 +60,13 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var expanded = exploration.ExpandedTables.Contains(table)
             ? exploration.ExpandedTables.Where(item => item != table)
             : exploration.ExpandedTables.Append(table);
-        return Create(neighbors, exploration.StartTables, exploration.Levels, expanded);
+        return Create(neighbors, exploration.StartTables, exploration.Levels, exploration.KeptTables, expanded);
     }
+
+    public IExploration? ChangeTables(IDatabaseStructure structure, IExploration exploration, IList<ITable> startTables, IList<ITable> keptTables) =>
+        startTables.Count + keptTables.Count > 0
+            ? Create(GetNeighbors(structure), startTables, exploration.Levels, keptTables, exploration.ExpandedTables)
+            : null;
 
     public IExploration? Renew(IDatabaseStructure structure, IExploration exploration)
     {
@@ -69,10 +74,13 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         IList<ITable> Find(IList<ITable> previous) =>
             previous.Select(table => tables.GetValueOrDefault((table.SchemaName, table.Name))).OfType<ITable>().ToList();
 
-        var start = Find(exploration.StartTables);
-        return start.Count > 0
-            ? Create(GetNeighbors(structure), start, exploration.Levels, Find(exploration.ExpandedTables))
-            : null;
+        var renewed = new Exploration
+        {
+            StartTables = Find(exploration.StartTables),
+            Levels = exploration.Levels,
+            ExpandedTables = Find(exploration.ExpandedTables)
+        };
+        return ChangeTables(structure, renewed, renewed.StartTables, Find(exploration.KeptTables));
     }
 
     public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration)
@@ -110,9 +118,10 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     }
 
     // An expanded table that is no longer visible is forgotten.
-    private static Exploration Create(ILookup<ITable, ITable> neighbors, IList<ITable> start, int levels, IEnumerable<ITable> expanded)
+    private static Exploration Create(ILookup<ITable, ITable> neighbors, IList<ITable> start, int levels, IList<ITable> kept,
+        IEnumerable<ITable> expanded)
     {
-        var exploration = new Exploration { StartTables = start, Levels = levels, ExpandedTables = expanded.ToList() };
+        var exploration = new Exploration { StartTables = start, Levels = levels, KeptTables = kept, ExpandedTables = expanded.ToList() };
         var visible = FindVisibleTables(neighbors, exploration);
         exploration.ExpandedTables = exploration.ExpandedTables.Where(visible.Contains).ToList();
         return exploration;
@@ -124,6 +133,8 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var level = exploration.StartTables;
         for (var index = 0; index < exploration.Levels; index++)
             level = level.SelectMany(table => neighbors[table]).Where(visible.Add).ToList();
+
+        visible.UnionWith(exploration.KeptTables);
 
         // An expanded table counts only when something else makes it visible, even through other expanded tables.
         var waiting = exploration.ExpandedTables.ToList();

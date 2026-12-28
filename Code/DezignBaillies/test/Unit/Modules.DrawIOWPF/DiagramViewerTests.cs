@@ -166,6 +166,39 @@ public class DiagramViewerTests
     });
 
     [Fact]
+    public void AddedTableIsVisibleAndTheOthersStayInPlace() => Run(async window =>
+    {
+        var browser = await ShowAsync(window, CreateTables(("a", 0, 0), ("b", 300, 0)), "a");
+        var viewer = (DiagramViewer)window.Content;
+        var center = await GetCenterAsync(browser, "b");
+        var scale = await EvaluateAsync(browser, "String(view.scale)");
+
+        // The new table is inside the window: nothing moves.
+        await ShowNextAsync(CreateTables(("a", 0, 100), ("b", 300, 100), ("c", 300, 160)), "c", true);
+        Assert.Equal(center, await GetCenterAsync(browser, "b"));
+
+        // A far table is brought into view, with the same zoom.
+        await ShowNextAsync(CreateTables(("a", 0, 0), ("b", 300, 0), ("c", 300, 60), ("d", 5000, 4000)), "d", true);
+        Assert.Equal("true", await EvaluateAsync(browser, """
+            (t => String(t.x >= view.left && t.y >= view.top && t.x + t.width <= view.left + container.clientWidth / view.scale
+                && t.y + t.height <= view.top + container.clientHeight / view.scale))(tables.get('d'))
+            """));
+        Assert.Equal(scale, await EvaluateAsync(browser, "String(view.scale)"));
+
+        // A removed table does not move the ones that remain.
+        var last = await GetCenterAsync(browser, "d");
+        await ShowNextAsync(CreateTables(("a", 0, 0), ("b", 300, 0), ("d", 700, 0)), "c", false);
+        Assert.Equal(last, await GetCenterAsync(browser, "d"));
+
+        async Task ShowNextAsync(string diagram, string changed, bool isAdded)
+        {
+            viewer.Show(diagram, changed);
+            while (await EvaluateAsync(browser, $"String(tables.has('{changed}'))") != (isAdded ? "true" : "false"))
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+    });
+
+    [Fact]
     public void TableIsDraggedOnlyWhileAListIsComposed() => Run(async window =>
     {
         var browser = await ShowAsync(window, CreateTables(("a", 0, 0), ("b", 300, 0)), "a");

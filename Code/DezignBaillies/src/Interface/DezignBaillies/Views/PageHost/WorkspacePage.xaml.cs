@@ -71,7 +71,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     #region Add tables to a perspective
 
-    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Add(GetTable(sender));
+    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Toggle(GetTable(sender));
 
     private static TableItemAdapter GetTable(object sender) => (TableItemAdapter)((FrameworkElement)sender).DataContext;
 

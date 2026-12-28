@@ -22,8 +22,9 @@ public interface IExplorableViewer
     event Action<string>? TableDragged;
 
     /// <summary>
-    /// Replaces the diagram without changing the zoom. The given table stays at the same place of the screen,
-    /// and the tables that were not in the previous diagram are highlighted for a moment.
+    /// Replaces the diagram without changing the zoom. The given table stays at the same place of the screen.
+    /// When it is new or removed, a table at the center stays instead, and the view moves only if a new table would be hidden.
+    /// The tables that were not in the previous diagram are highlighted for a moment.
     /// </summary>
     void Show(string diagram, string tableId);
 }

@@ -27,6 +27,9 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
     /// <summary>Title of the tab. The number of tables is visible while the user adds them from another tab.</summary>
     public string Title => IsEditing ? $"Perspectives ({Tables.Count})" : "Perspectives";
 
+    /// <summary>The saved perspective that the user modifies, or null.</summary>
+    public PerspectiveItemAdapter? Edited => _edited;
+
     public IList<PerspectiveItemAdapter> Items { get; set; } = [];
 
     /// <summary>Text shown in place of an empty list.</summary>
@@ -98,20 +101,29 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         foreach (var (schemaName, tableName) in item.Perspective.Tables)
             Tables.Add(CreateTable(schemaName, tableName));
 
-        NotifySelection();
-        if (!item.IsSelected && Tables.Any(table => !table.IsMissing))
+        if (!item.IsSelected && Exists(item))
             Open(item);
+        NotifySelection();
     }
 
-    public void Cancel()
+    /// <summary>Forgets the changes. A modified perspective is shown again as it was saved.</summary>
+    public void Cancel() => Close(_edited is not null && Exists(_edited) ? _edited : null);
+
+    // The next perspective is opened first, so the diagram is not drawn without any table in the meantime.
+    private void Close(PerspectiveItemAdapter? next)
     {
         IsEditing = false;
         _edited = null;
         _name = "";
         _notice = null;
         Tables.Clear();
+        if (next is not null)
+            Open(next);
         NotifySelection();
     }
+
+    private bool Exists(PerspectiveItemAdapter item) =>
+        item.Perspective.Tables.Any(table => !CreateTable(table.SchemaName, table.TableName).IsMissing);
 
     public void Add(TableItemAdapter table)
     {
@@ -128,6 +140,15 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         Tables.Remove(table);
         _notice = null;
         NotifySelection();
+    }
+
+    /// <summary>Adds a table, or removes it when it is already added.</summary>
+    public void Toggle(TableItemAdapter table)
+    {
+        if (Tables.FirstOrDefault(item => item.Table == table) is { } added)
+            Remove(added);
+        else
+            Add(table);
     }
 
     public async Task SaveAsync()
@@ -156,8 +177,7 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
 
         var saved = CreateItem(perspective);
         ShowItems(Items.Where(item => item != _edited).Append(saved).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
-        Cancel();
-        Open(saved);
+        Close(saved);
     }
 
     /// <returns>The reason of the failure, or null when the perspective is deleted.</returns>
@@ -222,7 +242,11 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
     {
         var chosenTables = Tables.Select(table => table.Table).ToHashSet();
         foreach (var item in _allTables)
-            item.CanAdd = IsEditing && !chosenTables.Contains(item);
+        {
+            item.IsAdded = chosenTables.Contains(item);
+            item.CanAdd = IsEditing && !item.IsAdded;
+        }
+
 
         NotifyChange();
         SelectionChanged?.Invoke();
