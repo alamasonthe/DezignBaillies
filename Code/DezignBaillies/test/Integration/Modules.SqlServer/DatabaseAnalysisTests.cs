@@ -54,6 +54,9 @@ public class DatabaseAnalysisTests(TemporaryServer server)
         Assert.Equal("CustomerNames", view.Name);
         Assert.Equal(["Name", "Code", "Twice"], view.Columns.Select(column => column.Name));
         Assert.Null(view.Definition);
+        Assert.Null(view.Dependencies);
+        Assert.StartsWith("The login needs", view.DependenciesError);
+        Assert.Contains(Logger.Messages, message => message.Contains("tables used by the views cannot be read"));
         var procedure = Assert.Single(structure.Schemas.SelectMany(schema => schema.StoredProcedures));
         Assert.Equal("AddOrder", procedure.Name);
         Assert.Equal(5, procedure.Parameters.Count);
@@ -66,9 +69,51 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     }
 
     [Fact]
+    public async Task TablesAndViewsUsedByEachViewAreRead()
+    {
+        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Links").ToJson());
+
+        Assert.Equal("""
+            dbo.Bound: dbo.Orders
+            dbo.Broken: 
+            dbo.Constant: 
+            dbo.Direct: dbo.Customers, dbo.Orders
+            dbo.Functions: dbo.Orders
+            dbo.Methods: dbo.Orders
+            dbo.Nested: sales.Customers; dbo.Direct, sales.Names
+            dbo.OtherDatabase: 
+            dbo.SameDatabase: dbo.Orders
+            dbo.Synonyms: dbo.Customers
+            sales.Names: sales.Customers
+            """, string.Join("\n", structure.Schemas.SelectMany(schema => schema.Views).OrderBy(view => $"{view.SchemaName}.{view.Name}", StringComparer.Ordinal)
+                .Select(view => $"{view.SchemaName}.{view.Name}: {string.Join(", ", view.Dependencies!.Tables.Select(table => $"{table.SchemaName}.{table.Name}").Order())}"
+                    + (view.Dependencies.Views.Count == 0 ? "" : $"; {string.Join(", ", view.Dependencies.Views.Select(used => $"{used.SchemaName}.{used.Name}").Order())}"))),
+            ignoreLineEndingDifferences: true);
+
+        // The two references to the other database, the missing table and the function that returns a table.
+        Assert.Contains("(4)", Assert.Single(Logger.Messages, message => message.Contains("used by the views are ignored")));
+
+        // The links lead to the objects of the structure.
+        var nested = structure.Schemas.SelectMany(schema => schema.Views).Single(view => view.Name == "Nested");
+        Assert.All(nested.Dependencies!.Tables, table => Assert.Contains(table, structure.Schemas.SelectMany(schema => schema.Tables)));
+        Assert.All(nested.Dependencies.Views, view => Assert.Contains(view, structure.Schemas.SelectMany(schema => schema.Views)));
+    }
+
+    [Fact]
+    public async Task RefusedCatalogDoesNotStopTheAnalysis()
+    {
+        // This login has the VIEW DEFINITION permission, but cannot select the catalog of the dependencies.
+        var structure = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("Links").ToJson());
+
+        Assert.Equal(3, structure.Schemas.Sum(schema => schema.Tables.Count));
+        Assert.All(structure.Schemas.SelectMany(schema => schema.Views), view => Assert.StartsWith("The login needs", view.DependenciesError));
+        Assert.Single(Logger.Messages, message => message.Contains("tables used by the views cannot be read"));
+    }
+
+    [Fact]
     public async Task OnlyTheDatabasesOfTheLoginAreListed()
     {
-        Assert.Equal(["Shop"], await ServerConnection.GetDatabaseNamesAsync(server.CreateLimitedSettings().ToJson()));
+        Assert.Equal(["Links", "Shop"], await ServerConnection.GetDatabaseNamesAsync(server.CreateLimitedSettings().ToJson()));
     }
 
     [Fact]

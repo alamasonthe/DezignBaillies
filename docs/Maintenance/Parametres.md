@@ -11,9 +11,7 @@ Dans la session Windows de la personne concernée, saisissez `%AppData%\DezignBa
 
 L’absence du fichier utilisateur avant la première sauvegarde est normale. Le paramètre `DatabasePath` contient le chemin de la base. Les données restent dans un fichier distinct.
 
-Dans la section `DezignBaillies`, `NeighborLevels` donne le nombre de niveaux de tables voisines affichés autour d’une table à l’ouverture d’une base, de `"1"` à `"5"`. **Levels**, dans la barre d’action, le change ensuite sans modifier ce réglage. C’est un texte, donc entre guillemets. Une valeur absente ou invalide donne 2 niveaux.
-
-`FullDiagramTableLimit` donne le nombre de tables jusqu’auquel une base s’ouvre avec son diagramme complet. Au-delà, l’utilisateur choisit d’abord une table ou **Entire database**. `"0"` demande toujours ce choix. Une valeur absente ou invalide donne 50 tables.
+Dans la section `DezignBaillies`, `FullDiagramTableLimit` donne le nombre de tables jusqu’auquel une base s’ouvre avec son diagramme complet. Au-delà, l’utilisateur choisit d’abord une table ou **Entire database**. `"0"` demande toujours ce choix. C’est un texte, donc entre guillemets. Une valeur absente ou invalide donne 50 tables.
 
 Deux autres valeurs de cette section donnent l’affichage à l’ouverture d’une base : `DiagramLayout`, `"Horizontal"` ou `"Vertical"`, et `ShowTypes`, `"true"` ou `"false"`. La barre d’action les change ensuite sans modifier ces réglages. Une valeur absente ou invalide donne `"Horizontal"` et `"true"`.
 

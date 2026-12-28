@@ -7,15 +7,21 @@ namespace PersistenceSqlite.Adapters;
 internal class StructureDtoAdapter
 {
     private IDictionary<ITable, TableDto> _tables = new Dictionary<ITable, TableDto>(ReferenceEqualityComparer.Instance);
+    private IDictionary<IView, ViewDto> _views = new Dictionary<IView, ViewDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IColumn, ColumnDto> _columns = new Dictionary<IColumn, ColumnDto>(ReferenceEqualityComparer.Instance);
 
     internal IList<SchemaDto> ToDtos(IDatabaseStructure structure)
     {
         var schemas = structure.Schemas.Select(ToSchema).ToList();
 
-        // A foreign key can reference any table, so all tables must exist first.
+        // A foreign key or a view can reference any table, so all tables and views must exist first.
         foreach (var (table, dto) in _tables)
             dto.ForeignKeys = table.ForeignKeys.Select(ToForeignKey).ToList();
+        foreach (var (view, dto) in _views)
+        {
+            dto.AreDependenciesKnown = view.Dependencies is not null;
+            dto.Dependencies = ToDependencies(view.Dependencies);
+        }
 
         return schemas;
     }
@@ -32,13 +38,25 @@ internal class StructureDtoAdapter
         };
     }
 
-    private static ViewDto ToView(IView view, int position)
+    private IList<ViewDependencyDto> ToDependencies(IDependencies? dependencies)
     {
-        return new ViewDto
+        var tables = dependencies?.Tables.Select(table => new ViewDependencyDto { ReferencedTable = _tables[table] }) ?? [];
+        var views = dependencies?.Views.Select(view => new ViewDependencyDto { ReferencedView = _views[view] }) ?? [];
+        var dtos = tables.Concat(views).ToList();
+        foreach (var (position, dto) in dtos.Index())
+            dto.Position = position;
+
+        return dtos;
+    }
+
+    private ViewDto ToView(IView view, int position)
+    {
+        var dto = new ViewDto
         {
             Position = position,
             Name = view.Name,
             Definition = view.Definition,
+            DependenciesError = view.DependenciesError,
             Columns = view.Columns.Select((column, index) => new ViewColumnDto
             {
                 Position = index,
@@ -47,6 +65,8 @@ internal class StructureDtoAdapter
                 IsNullable = column.IsNullable
             }).ToList()
         };
+        _views.Add(view, dto);
+        return dto;
     }
 
     private static StoredProcedureDto ToStoredProcedure(IStoredProcedure procedure, int position)

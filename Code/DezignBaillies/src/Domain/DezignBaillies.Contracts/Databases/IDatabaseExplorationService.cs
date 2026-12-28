@@ -2,12 +2,6 @@ namespace DezignBaillies.Contracts.Databases;
 
 public interface IDatabaseExplorationService
 {
-    /// <summary>Numbers of levels that the user can choose.</summary>
-    IList<int> AvailableLevels { get; set; }
-
-    /// <summary>Returns the number of levels of the settings, or 2 when it is missing or invalid.</summary>
-    Task<int> GetDefaultLevelsAsync();
-
     /// <summary>Reads the saved structure of an analyzed database, without blocking the caller.</summary>
     Task<IDatabaseStructure> LoadStructureAsync(IDatabase database);
 
@@ -17,11 +11,15 @@ public interface IDatabaseExplorationService
     /// </summary>
     Task<bool> IsLargeAsync(IDatabaseStructure structure);
 
-    /// <summary>
-    /// Starts from some tables and their neighbors: the tables they reference and the tables that reference them,
-    /// up to a number of levels. Without level, only the given tables are shown.
-    /// </summary>
-    IExploration Start(IList<ITable> tables, int levels);
+    /// <summary>Starts from a table with its direct neighbors.</summary>
+    IExploration Start(ITable table);
+
+    /// <summary>Starts from some tables, without their neighbors.</summary>
+    IExploration Start(IList<ITable> tables);
+
+    /// <summary>Returns the tables that a view uses, directly or through other views.</summary>
+    /// <returns>Each table once, or null when the tables of one of these views are not known.</returns>
+    IList<ITable>? FindTables(IView view);
 
     /// <summary>Returns the id of each table in the diagrams of this structure.</summary>
     IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure);

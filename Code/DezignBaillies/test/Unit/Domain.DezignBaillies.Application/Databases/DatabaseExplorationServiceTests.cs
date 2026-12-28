@@ -35,33 +35,23 @@ public class DatabaseExplorationServiceTests
     }
 
     [Theory]
-    [InlineData(1, "InvoiceLine Invoice Customer", "InvoiceLine-Invoice Invoice-Customer")]
-    [InlineData(2, "InvoiceLine Invoice Customer Country Product", "InvoiceLine-Invoice InvoiceLine-Product Invoice-Customer Customer-Country")]
-    [InlineData(5, "InvoiceLine Invoice Customer Country Product", "InvoiceLine-Invoice InvoiceLine-Product Invoice-Customer Customer-Country")]
-    public void NeighborsAreFoundInBothDirectionsUpToTheLevel(int levels, string tables, string keys) =>
-        Check("Invoice", levels, tables, keys);
-
-    [Theory]
+    [InlineData("Invoice", "InvoiceLine Invoice Customer", "InvoiceLine-Invoice Invoice-Customer")]
     [InlineData("Employee", "Employee", "Employee-Employee")]
     [InlineData("Left", "Left Right", "Left-Right Right-Left")]
     [InlineData("Log", "Log", "")]
-    public void CyclesAndIsolatedTablesAreSupported(string start, string tables, string keys) =>
-        Check(start, 3, tables, keys);
-
-    [Theory]
-    [InlineData(null, 2)]
-    [InlineData("", 2)]
-    [InlineData("many", 2)]
-    [InlineData("0", 2)]
-    [InlineData("-1", 2)]
-    [InlineData("6", 2)]
-    [InlineData("1", 1)]
-    [InlineData("5", 5)]
-    public async Task MissingOrInvalidSettingGivesTwoLevels(string? setting, int levels)
+    public void TableIsShownWithItsDirectNeighborsInBothDirections(string start, string tables, string keys)
     {
-        if (setting is not null)
-            Settings.Values["NeighborLevels"] = setting;
-        Assert.Equal(levels, await CreateService().GetDefaultLevelsAsync());
+        var result = CreateService().GetContent(Structure, CreateService().Start(Tables[start])).Structure;
+        var schema = Assert.Single(result.Schemas);
+        Assert.Equal((1, "dbo", 0), (schema.Id, schema.Name, schema.Views.Count));
+        Assert.Equal(tables, string.Join(' ', schema.Tables.Select(table => table.Name)));
+
+        var links = schema.Tables.SelectMany(table => table.ForeignKeys).ToList();
+        Assert.Equal(keys, string.Join(' ', links.Select(key => key.Name)));
+
+        // A generator finds the box of a referenced table with this object.
+        Assert.All(links, key => Assert.Contains(key.ReferencedTable, schema.Tables));
+        Assert.All(schema.Tables, table => Assert.Same(Tables[table.Name].Columns[0], Assert.Single(table.Columns)));
     }
 
     [Theory]
@@ -87,7 +77,7 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void OriginalStructureIsNotChanged()
     {
-        CreateService().GetContent(Structure, CreateService().Start([Tables["Customer"]], 1));
+        CreateService().GetContent(Structure, CreateService().Start(Tables["Customer"]));
         Assert.Equal(["Invoice", "Product"], Tables["InvoiceLine"].ForeignKeys.Select(key => key.ReferencedTable.Name));
         Assert.Same(Tables["Customer"], Assert.Single(Tables["Invoice"].ForeignKeys).ReferencedTable);
     }
@@ -101,20 +91,24 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void TableAddsItsNeighborsThenRemovesThem()
     {
-        var start = CreateService().Start([Tables["Country"]], 1);
+        var start = CreateService().Start(Tables["Country"]);
         Assert.Equal("Customer Country", GetNames(start));
 
         var expanded = Toggle(start, Customer);
         Assert.Equal("Invoice Customer Country", GetNames(expanded));
         Assert.Equal("Customer Country", GetNames(start));
         Assert.Equal("Customer Country", GetNames(Toggle(expanded, Customer)));
+
+        // The start table folds too, with everything that it brought.
+        Assert.Equal("Country", GetNames(Toggle(expanded, Country)));
+        Assert.Equal("Customer Country", GetNames(Toggle(Toggle(expanded, Country), Country)));
     }
 
     [Fact]
     public void FoldedTableKeepsTheTablesBroughtByAnother()
     {
         // Customer and InvoiceLine are both neighbors of Invoice.
-        var exploration = Toggle(Toggle(CreateService().Start([Tables["Invoice"]], 0), Invoice), InvoiceLine);
+        var exploration = Toggle(CreateService().Start(Tables["Invoice"]), InvoiceLine);
         Assert.Equal("InvoiceLine Invoice Customer Product", GetNames(exploration));
 
         // InvoiceLine disappears with its own neighbors, even though it also brings Invoice.
@@ -122,8 +116,8 @@ public class DatabaseExplorationServiceTests
         Assert.Equal("Invoice", GetNames(exploration));
         Assert.Empty(exploration.ExpandedTables);
 
-        // Customer is also a neighbor within the first level, so folding it only removes Country.
-        exploration = Toggle(CreateService().Start([Tables["Invoice"]], 1), Customer);
+        // Invoice still brings Customer, so folding Customer only removes Country.
+        exploration = Toggle(CreateService().Start(Tables["Invoice"]), Customer);
         Assert.Equal("InvoiceLine Invoice Customer Country", GetNames(exploration));
         Assert.Equal("InvoiceLine Invoice Customer", GetNames(Toggle(exploration, Customer)));
     }
@@ -131,14 +125,18 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void OnlyTablesWithAnEffectAreExplorable()
     {
-        var exploration = CreateService().Start([Tables["Invoice"]], 1);
+        var exploration = CreateService().Start(Tables["Invoice"]);
         var content = CreateService().GetContent(Structure, exploration);
-        Assert.Equal([InvoiceLine, Customer], content.ExplorableTables.Order());
+        Assert.Equal([InvoiceLine, Invoice, Customer], content.ExplorableTables.Order());
         Assert.Equal("table2", content.TableIds.Single(item => item.Key.Name == "Invoice").Value);
 
-        // The start table has nothing to add, Country is hidden and the last one does not exist.
-        Assert.All(new[] { Invoice, Country, "table99" }, id => Assert.Null(CreateService().Toggle(Structure, exploration, id)));
+        // Country is hidden and the last one does not exist. A table without other neighbor has nothing to add or to fold.
+        Assert.All(new[] { Country, "table99" }, id => Assert.Null(CreateService().Toggle(Structure, exploration, id)));
         Assert.Contains(Customer, CreateService().GetContent(Structure, Toggle(exploration, Customer)).ExplorableTables);
+        Assert.All(new[] { "Employee", "Log" }, name =>
+            Assert.Empty(CreateService().GetContent(Structure, CreateService().Start(Tables[name])).ExplorableTables));
+        exploration = CreateService().Start([Tables["Country"], Tables["Customer"]]);
+        Assert.Equal([Customer], CreateService().GetContent(Structure, exploration).ExplorableTables);
     }
 
     [Fact]
@@ -153,7 +151,7 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void ExplorationContinuesAfterAnAnalysisWithoutTheMissingTables()
     {
-        var exploration = Toggle(Toggle(CreateService().Start([Tables["Country"]], 1), Customer), Invoice);
+        var exploration = Toggle(Toggle(CreateService().Start(Tables["Country"]), Customer), Invoice);
         Assert.Equal("InvoiceLine Invoice Customer Country", GetNames(exploration));
 
         // The new analysis creates other objects, and Invoice no longer exists.
@@ -164,14 +162,14 @@ public class DatabaseExplorationServiceTests
 
         Assert.NotNull(renewed);
         Assert.Same(country, Assert.Single(renewed.StartTables));
-        Assert.Same(customer, Assert.Single(renewed.ExpandedTables));
+        Assert.Equal([country, customer], renewed.ExpandedTables);
         Assert.Null(CreateService().Renew(Factory.CreateDatabaseStructure([]), exploration));
     }
 
     [Fact]
     public void ChosenTablesAreShownWithoutTheirNeighborsThenExplored()
     {
-        var exploration = CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]], 0);
+        var exploration = CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]]);
         var schema = Assert.Single(CreateService().GetContent(Structure, exploration).Structure.Schemas);
         Assert.Equal("Invoice Customer Log", GetNames(exploration));
         Assert.Equal("Invoice-Customer", Assert.Single(schema.Tables.SelectMany(table => table.ForeignKeys)).Name);
@@ -191,9 +189,9 @@ public class DatabaseExplorationServiceTests
     {
         var service = CreateService();
         IList<ITable> start = [Tables["Log"]];
-        var exploration = service.ChangeTables(Structure, service.Start(start, 1), start, [Tables["Customer"], Tables["Invoice"]])!;
+        var exploration = service.ChangeTables(Structure, service.Start(start), start, [Tables["Customer"], Tables["Invoice"]])!;
 
-        // The level does not bring the neighbors of a kept table, but a click does.
+        // The neighbors of a kept table appear only after a click.
         var before = GetNames(exploration);
         Assert.Equal(["Customer", "Invoice", "Log"], before.Split(' ').Order());
         exploration = Toggle(exploration, Customer);
@@ -211,6 +209,34 @@ public class DatabaseExplorationServiceTests
         Assert.Equal("Invoice", GetNames(service.Renew(Structure, exploration)!));
         Assert.Null(service.ChangeTables(Structure, exploration, [], []));
         Assert.Null(service.Renew(Factory.CreateDatabaseStructure([]), exploration));
+    }
+
+    [Fact]
+    public void TablesOfAViewAreFoundThroughTheOtherViews()
+    {
+        IView Create(string name, string[] tables, params IView[] views)
+        {
+            var view = Factory.CreateView("dbo", name, [], null);
+            view.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views);
+            return view;
+        }
+        string? Find(IView view) => CreateService().FindTables(view) is { } tables ? string.Join(' ', tables.Select(table => table.Name)) : null;
+
+        var customers = Create("Customers", ["Customer", "Country"]);
+        var invoices = Create("Invoices", ["Invoice", "Customer"], customers);
+        var sales = Create("Sales", ["Invoice", "Product"], invoices, customers);
+        Assert.Equal("Customer Country", Find(customers));
+        Assert.Equal("Invoice Product Customer Country", Find(sales));
+        Assert.Equal("", Find(Create("Constant", [])));
+
+        // Views that use each other, and a view that uses itself.
+        customers.Dependencies!.Views.Add(sales);
+        sales.Dependencies!.Views.Add(sales);
+        Assert.Equal("Customer Country Invoice Product", Find(customers));
+
+        // An incomplete list would be misleading.
+        customers.Dependencies.Views.Add(Factory.CreateView("dbo", "Unknown", [], null));
+        Assert.Null(Find(sales));
     }
 
     private IExploration Toggle(IExploration exploration, string tableId)
@@ -233,21 +259,6 @@ public class DatabaseExplorationServiceTests
         Repository.Structure = null;
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService().LoadStructureAsync(database));
         Assert.Equal("The database has not been analyzed.", error.Message);
-    }
-
-    private void Check(string start, int levels, string tables, string keys)
-    {
-        var result = CreateService().GetContent(Structure, CreateService().Start([Tables[start]], levels)).Structure;
-        var schema = Assert.Single(result.Schemas);
-        Assert.Equal((1, "dbo", 0), (schema.Id, schema.Name, schema.Views.Count));
-        Assert.Equal(tables, string.Join(' ', schema.Tables.Select(table => table.Name)));
-
-        var links = schema.Tables.SelectMany(table => table.ForeignKeys).ToList();
-        Assert.Equal(keys, string.Join(' ', links.Select(key => key.Name)));
-
-        // A generator finds the box of a referenced table with this object.
-        Assert.All(links, key => Assert.Contains(key.ReferencedTable, schema.Tables));
-        Assert.All(schema.Tables, table => Assert.Same(Tables[table.Name].Columns[0], Assert.Single(table.Columns)));
     }
 
     private DatabaseExplorationService CreateService() => new(Repository, Factory, Settings);

@@ -125,30 +125,38 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
     private bool Exists(PerspectiveItemAdapter item) =>
         item.Perspective.Tables.Any(table => !CreateTable(table.SchemaName, table.TableName).IsMissing);
 
-    public void Add(TableItemAdapter table)
+    public void Add(TableItemAdapter table) => Add([table]);
+
+    private void Add(IList<TableItemAdapter> tables)
     {
-        if (!table.CanAdd)
+        var newTables = tables.Where(table => table.CanAdd).ToList();
+        if (newTables.Count == 0)
             return;
 
-        Tables.Add(CreateTable(table.Table.SchemaName, table.Table.Name));
+        foreach (var table in newTables)
+            Tables.Add(CreateTable(table.Table.SchemaName, table.Table.Name));
         _notice = null;
         NotifySelection();
     }
 
-    public void Remove(PerspectiveTableAdapter table)
+    public void Remove(PerspectiveTableAdapter table) => Remove([table]);
+
+    private void Remove(IList<PerspectiveTableAdapter> tables)
     {
-        Tables.Remove(table);
+        foreach (var table in tables)
+            Tables.Remove(table);
         _notice = null;
         NotifySelection();
     }
 
-    /// <summary>Adds a table, or removes it when it is already added.</summary>
-    public void Toggle(TableItemAdapter table)
+    /// <summary>Adds a table, or all the tables of a view. When they are already added, removes them.</summary>
+    public void Toggle(AddableItemAdapter item)
     {
-        if (Tables.FirstOrDefault(item => item.Table == table) is { } added)
-            Remove(added);
+        var tables = item is ViewItemAdapter view ? view.Tables ?? [] : [(TableItemAdapter)item];
+        if (item.IsAdded)
+            Remove(Tables.Where(table => table.Table is not null && tables.Contains(table.Table)).ToList());
         else
-            Add(table);
+            Add(tables);
     }
 
     public async Task SaveAsync()
@@ -246,7 +254,6 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
             item.IsAdded = chosenTables.Contains(item);
             item.CanAdd = IsEditing && !item.IsAdded;
         }
-
 
         NotifyChange();
         SelectionChanged?.Invoke();

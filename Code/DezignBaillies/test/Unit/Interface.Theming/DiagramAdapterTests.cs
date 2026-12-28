@@ -96,23 +96,23 @@ public class DiagramAdapterTests
     {
         public IDatabaseStructure Structure { get; set; } = new DatabaseStructure();
         public IDatabaseStructure Neighborhood { get; set; } = new DatabaseStructure();
-        public IList<(string Table, int Levels)> Explored { get; set; } = [];
-        public IList<int> AvailableLevels { get; set; } = [1, 2, 3];
-        public int DefaultLevels { get; set; } = 2;
+        public IList<string> Explored { get; set; } = [];
         public bool IsLarge { get; set; }
         public string? Error { get; set; }
         public IList<string> Visible { get; set; } = [];
 
         public Task<bool> IsLargeAsync(IDatabaseStructure structure) => Task.FromResult(IsLarge);
 
-        public Task<int> GetDefaultLevelsAsync() => Task.FromResult(DefaultLevels);
-
         public Task<IDatabaseStructure> LoadStructureAsync(IDatabase database) =>
             Error is null ? Task.FromResult(Structure) : throw new InvalidOperationException(Error);
 
         private DatabaseExplorationService Rules { get; set; } = new(null!, new EntityFactory(), null!);
 
-        public IExploration Start(IList<ITable> tables, int levels) => Rules.Start(tables, levels);
+        public IExploration Start(ITable table) => Rules.Start(table);
+
+        public IExploration Start(IList<ITable> tables) => Rules.Start(tables);
+
+        public IList<ITable>? FindTables(IView view) => Rules.FindTables(view);
 
         public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) => Rules.GetTableIds(structure);
 
@@ -129,7 +129,7 @@ public class DiagramAdapterTests
             if (exploration is null)
                 return new DiagramContent { Structure = structure };
 
-            Explored.Add((string.Join(' ', exploration.StartTables.Select(table => table.Name)), exploration.Levels));
+            Explored.Add(string.Join(' ', exploration.StartTables.Select(table => table.Name)));
             var content = Rules.GetContent(structure, exploration);
             Visible = content.TableIds.Keys.Select(table => table.Name).Order().ToList();
             return new DiagramContent { Structure = Neighborhood, TableIds = content.TableIds, ExplorableTables = content.ExplorableTables };

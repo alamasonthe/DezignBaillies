@@ -338,13 +338,49 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("ViewColumns");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.ViewDependencyDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReferencedTableId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReferencedViewId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ViewId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferencedTableId");
+
+                    b.HasIndex("ReferencedViewId");
+
+                    b.HasIndex("ViewId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("ViewDependencies");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.ViewDto", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AreDependenciesKnown")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Definition")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DependenciesError")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
@@ -479,6 +515,29 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.ViewDependencyDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.TableDto", "ReferencedTable")
+                        .WithMany()
+                        .HasForeignKey("ReferencedTableId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("PersistenceSqlite.Dtos.ViewDto", "ReferencedView")
+                        .WithMany()
+                        .HasForeignKey("ReferencedViewId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("PersistenceSqlite.Dtos.ViewDto", null)
+                        .WithMany("Dependencies")
+                        .HasForeignKey("ViewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ReferencedTable");
+
+                    b.Navigation("ReferencedView");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.ViewDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.SchemaDto", null)
@@ -527,6 +586,8 @@ namespace PersistenceSqlite.EF.Migrations
             modelBuilder.Entity("PersistenceSqlite.Dtos.ViewDto", b =>
                 {
                     b.Navigation("Columns");
+
+                    b.Navigation("Dependencies");
                 });
 #pragma warning restore 612, 618
         }

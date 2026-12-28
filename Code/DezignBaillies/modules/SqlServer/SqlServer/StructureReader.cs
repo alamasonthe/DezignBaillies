@@ -12,6 +12,12 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private IDictionary<int, IView> Views { get; set; } = new Dictionary<int, IView>();
     private IDictionary<int, IStoredProcedure> StoredProcedures { get; set; } = new Dictionary<int, IStoredProcedure>();
     private int UnreadableDefinitionCount { get; set; }
+    private bool CanReadDefinitions { get; set; }
+
+    private static int PermissionDeniedError { get; set; } = 229;
+
+    // They return a value, so they do not add rows to a view.
+    private static IList<string> ScalarFunctionTypes { get; set; } = ["FN", "FS", "AF"];
 
     // The tools of SQL Server mark their own objects, for example "sysdiagrams", with an extended property.
     private static string UserObjectCondition { get; set; } = """
@@ -34,6 +40,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         await CheckPermissionAsync();
         await ReadTablesAsync();
         await ReadViewsAsync();
+        await ReadViewDependenciesAsync();
         await ReadColumnsAsync();
         await ReadPrimaryKeysAsync();
         await ReadForeignKeysAsync();
@@ -63,7 +70,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     {
         return ReadAsync("SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION')", row =>
         {
-            if (row.IsDBNull(0) || row.GetInt32(0) == 0)
+            CanReadDefinitions = !row.IsDBNull(0) && row.GetInt32(0) == 1;
+            if (!CanReadDefinitions)
                 logger.Log(LogLevelEnum.Warning,
                     $"The login does not have the VIEW DEFINITION permission on the database '{connection.Database}'. Some objects may be missing.");
         });
@@ -85,6 +93,74 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     {
         return ReadModulesAsync("sys.views", (id, schema, name, definition) =>
             Views.Add(id, factory.CreateView(schema, name, [], definition)));
+    }
+
+    private async Task ReadViewDependenciesAsync()
+    {
+        if (Views.Count == 0)
+            return;
+
+        // A method of a column, for example "Place.ToString()", looks like a function that does not exist.
+        // A view with SCHEMABINDING has one row for each column. A synonym is replaced by its object, when it is in this database.
+        var query = """
+            SELECT DISTINCT d.referencing_id, t.object_id, o.type
+            FROM sys.sql_expression_dependencies d
+            JOIN sys.views v ON v.object_id = d.referencing_id
+            LEFT JOIN sys.synonyms y ON y.object_id = d.referenced_id
+            CROSS APPLY (SELECT CASE
+                WHEN y.object_id IS NOT NULL THEN CASE
+                    WHEN PARSENAME(y.base_object_name, 4) IS NULL
+                        AND (PARSENAME(y.base_object_name, 3) IS NULL OR DB_ID(PARSENAME(y.base_object_name, 3)) = DB_ID())
+                    THEN OBJECT_ID(y.base_object_name) END
+                WHEN d.referenced_id IS NULL AND d.referenced_server_name IS NULL AND DB_ID(d.referenced_database_name) = DB_ID()
+                THEN OBJECT_ID(QUOTENAME(COALESCE(d.referenced_schema_name, 'dbo')) + '.' + QUOTENAME(d.referenced_entity_name))
+                ELSE d.referenced_id END AS object_id) t
+            LEFT JOIN sys.objects o ON o.object_id = t.object_id
+            WHERE d.referencing_class = 1 AND d.referenced_class = 1
+                AND (d.is_ambiguous = 0 OR d.referenced_id IS NOT NULL)
+            ORDER BY d.referencing_id, t.object_id
+            """;
+        var links = new List<(int ViewId, int? ObjectId, string? Type)>();
+        try
+        {
+            if (CanReadDefinitions)
+                await ReadAsync(query, row => links.Add((row.GetInt32(0), row.IsDBNull(1) ? null : row.GetInt32(1),
+                    row.IsDBNull(2) ? null : row.GetString(2).Trim())));
+        }
+        catch (SqlException error) when (error.Number == PermissionDeniedError)
+        {
+            CanReadDefinitions = false;
+        }
+
+        if (!CanReadDefinitions)
+        {
+            var reason = "The login needs the VIEW DEFINITION permission on the database and the SELECT permission on sys.sql_expression_dependencies.";
+            logger.Log(LogLevelEnum.Warning, $"The tables used by the views cannot be read. {reason}");
+            foreach (var view in Views.Values)
+                view.DependenciesError = reason;
+            return;
+        }
+
+        foreach (var view in Views.Values)
+            view.Dependencies = factory.CreateDependencies([], []);
+
+        var ignoredCount = 0;
+        foreach (var (viewId, objectId, type) in links)
+        {
+            if (!Views.TryGetValue(viewId, out var view))
+                continue;
+
+            if (Tables.TryGetValue(objectId ?? 0, out var table))
+                view.Dependencies!.Tables.Add(table);
+            else if (Views.TryGetValue(objectId ?? 0, out var used))
+                view.Dependencies!.Views.Add(used);
+            else if (type is null || !ScalarFunctionTypes.Contains(type))
+                ignoredCount++;
+        }
+
+        if (ignoredCount > 0)
+            logger.Log(LogLevelEnum.Warning,
+                $"Some objects used by the views are ignored ({ignoredCount}). They are missing, in another database, or functions that return a table.");
     }
 
     // Only the number 1 of the numbered procedures, a deprecated feature, is in this catalog view.

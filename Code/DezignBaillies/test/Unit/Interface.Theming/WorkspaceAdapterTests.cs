@@ -200,31 +200,6 @@ public sealed class WorkspaceAdapterTests : IDisposable
     }
 
     [Fact]
-    public async Task LevelsStartWithTheSettingAndRenewTheDiagram()
-    {
-        Exploration.Structure = CreateStructure("Orders", "Customers");
-        Exploration.Neighborhood = CreateStructure("Orders");
-        using var workspace = await OpenAsync(1, true);
-        Assert.Equal((2, false, "2 tables"), (workspace.Levels, workspace.CanChangeLevels, workspace.TableCount));
-
-        workspace.Show(workspace.MatchingTables[1]);
-        Assert.Equal((true, "1 table"), (workspace.CanChangeLevels, workspace.TableCount));
-        workspace.Levels = 3;
-        workspace.Show(workspace.MatchingTables[0]);
-        Assert.Equal([("Orders", 2), ("Orders", 3), ("Customers", 3)], Exploration.Explored);
-
-        Diagrams.Error = "Too large.";
-        workspace.Levels = 1;
-        Assert.Equal(3, workspace.Levels);
-        Assert.Equal(["The diagram for \"Customers\" could not be shown: Too large."], Errors);
-
-        Diagrams.Error = null;
-        Structure.SetResult(Exploration.Structure);
-        await workspace.AnalyzeAsync();
-        Assert.Equal(("Customers", 3), Exploration.Explored[^1]);
-    }
-
-    [Fact]
     public async Task OptionsStartWithTheSettingsAndRenewTheDiagramWithoutAnalysis()
     {
         Diagrams.DefaultOptions = new DiagramOptions { Layout = DiagramLayoutEnum.Vertical };
@@ -238,7 +213,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         workspace.ShowTypes = false;
         Assert.Equal([(DiagramLayoutEnum.Vertical, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, false)],
             Diagrams.RequestedOptions.Select(options => (options.Layout, options.ShowTypes)));
-        Assert.Equal([("Orders", 2), ("Orders", 2)], Exploration.Explored);
+        Assert.Equal(["Orders", "Orders"], Exploration.Explored);
 
         Diagrams.Error = "Too large.";
         workspace.ShowTypes = true;
@@ -299,14 +274,13 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Structure.SetResult(Exploration.Structure);
         using var workspace = await OpenAsync(1, isAnalyzed);
         await workspace.AnalyzeAsync();
-        workspace.Levels = 3;
         workspace.Layout = DiagramLayoutEnum.Vertical;
         workspace.ShowTypes = false;
 
         Assert.Empty(Diagrams.Requested);
         Assert.Equal("2 tables. Choose a table to explore its neighbors, or open the entire database.", workspace.Message);
-        Assert.Equal((false, false, false, false), (workspace.HasSelection, workspace.IsEntireDatabase, workspace.CanChangeLevels, workspace.CanSave));
-        Assert.Equal((2, DiagramLayoutEnum.Horizontal, true), (workspace.Levels, workspace.Layout, workspace.ShowTypes));
+        Assert.Equal((false, false, false), (workspace.HasSelection, workspace.IsEntireDatabase, workspace.CanSave));
+        Assert.Equal((DiagramLayoutEnum.Horizontal, true), (workspace.Layout, workspace.ShowTypes));
 
         workspace.Show(null);
         Assert.Equal((true, true, ""), (workspace.IsEntireDatabase, workspace.CanSave, workspace.Message));
@@ -357,14 +331,14 @@ public sealed class WorkspaceAdapterTests : IDisposable
     {
         var viewer = await OpenOrdersAsync();
         using var workspace = viewer.Workspace;
-        Assert.Equal(["table2"], viewer.ClickableTables);
+        Assert.Equal(["table1", "table2"], viewer.ClickableTables.Order());
 
         viewer.Click("table2");
         Assert.Equal(("diagram 3", "table2"), Assert.Single(viewer.Shown));
         Assert.Same(viewer, workspace.Viewer);
         Assert.Equal("diagram 3", workspace.Diagram!.Text);
         Assert.Equal(0, viewer.DisposeCount);
-        Assert.Equal(["table2", "table3"], viewer.ClickableTables.Order());
+        Assert.Equal(["table1", "table2", "table3"], viewer.ClickableTables.Order());
 
         // A new option draws the same tables in a new viewer.
         var next = new ExplorableViewerStub();
@@ -372,11 +346,13 @@ public sealed class WorkspaceAdapterTests : IDisposable
         workspace.ShowTypes = false;
         Assert.Same(next, workspace.Viewer);
         Assert.Equal(1, viewer.DisposeCount);
-        Assert.Equal(["table2", "table3"], next.ClickableTables.Order());
+        Assert.Equal(["table1", "table2", "table3"], next.ClickableTables.Order());
 
-        // A new level starts again from the table.
-        workspace.Levels = 2;
-        Assert.Equal(["table3"], next.ClickableTables);
+        // The table of the panel folds too, then the panel starts again from it.
+        next.Click("table1");
+        Assert.Equal(["Table1"], GetVisible(workspace));
+        workspace.Show(workspace.MatchingTables[0]);
+        Assert.Equal(["Table1", "Table2"], GetVisible(workspace));
     }
 
     [Fact]
@@ -392,7 +368,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         await workspace.AnalyzeAsync();
 
         Assert.Same(next, workspace.Viewer);
-        Assert.Equal(["table2", "table3"], next.ClickableTables.Order());
+        Assert.Equal(["table1", "table2", "table3"], next.ClickableTables.Order());
         Assert.Empty(Errors);
     }
 
@@ -471,11 +447,11 @@ public sealed class WorkspaceAdapterTests : IDisposable
         workspace.Perspectives.Name = "Billing";
         await workspace.Perspectives.SaveAsync();
 
-        Assert.Equal(("Table3 Table5", 0), Exploration.Explored[^1]);
+        Assert.Equal("Table3 Table5", Exploration.Explored[^1]);
         Assert.Same(next, workspace.Viewer);
         Assert.Null(next.SelectedTables);
         Assert.Equal(["table3", "table5"], next.ClickableTables.Order());
-        Assert.Equal(("Sales - Billing", false, false), (workspace.DiagramName, workspace.CanChangeLevels, workspace.IsEntireDatabase));
+        Assert.Equal(("Sales - Billing", false), (workspace.DiagramName, workspace.IsEntireDatabase));
         Assert.True(workspace.Perspectives.Items[0].IsSelected);
         Assert.DoesNotContain(workspace.MatchingTables, table => table.IsSelected);
         next.Click("table3");
@@ -506,13 +482,11 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Assert.Equal(["Table1", "Table2", "Table5"], GetVisible(workspace));
         Assert.Equal("Sales - Table1", workspace.DiagramName);
 
-        // Another table of the panel, the levels and the options keep the list.
+        // Another table of the panel and the options keep the list.
         workspace.Show(tables[3]);
         Assert.Equal(["Table2", "Table3", "Table4", "Table5"], GetVisible(workspace));
-        workspace.Levels = 2;
         workspace.ShowTypes = false;
         Assert.Equal(["Table2", "Table3", "Table4", "Table5"], GetVisible(workspace));
-        workspace.Levels = 1;
 
         // Table5 is still a neighbor of Table4. Table2 leaves.
         workspace.Perspectives.Remove(workspace.Perspectives.Tables[1]);
@@ -603,14 +577,14 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Exploration.Structure = CreateStructure("Orders", "Customers", "Lines");
         using var workspace = await OpenAsync(1, true);
         workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
-        Assert.Equal(("Orders Lines", 0), Exploration.Explored[^1]);
+        Assert.Equal("Orders Lines", Exploration.Explored[^1]);
         Assert.DoesNotContain("missing", workspace.TableCount);
 
         foreach (var (tables, explored, count) in new[] { ("Orders", "Orders", "0 tables, 1 missing"), ("Lines Orders", "Orders Lines", "0 tables") })
         {
             Exploration.Structure = CreateStructure(tables.Split(' '));
             await AnalyzeAgainAsync(workspace);
-            Assert.Equal((explored, 0), Exploration.Explored[^1]);
+            Assert.Equal(explored, Exploration.Explored[^1]);
             Assert.Equal(count, workspace.TableCount);
         }
 
@@ -654,16 +628,147 @@ public sealed class WorkspaceAdapterTests : IDisposable
         await workspace.AnalyzeAsync();
     }
 
-    // Table1 is referenced by Table2, then Table2 by Table3, and so on. Table1 is shown with one level.
+    // Table1 is referenced by Table2, then Table2 by Table3, and so on. Table1 is shown with Table2.
     private async Task<ExplorableViewerStub> OpenOrdersAsync()
     {
         Exploration.Structure = CreateChain();
-        Exploration.DefaultLevels = 1;
         var workspace = await OpenAsync(1, true);
         var viewer = new ExplorableViewerStub { Workspace = workspace };
         Diagrams.Viewer = viewer;
         workspace.Show(workspace.MatchingTables[0]);
         return viewer;
+    }
+
+    // Totals uses Table1 and Names, which uses Table4. Constant uses no table. Nobody knows what Old uses.
+    internal static IDatabaseStructure CreateChainWithViews()
+    {
+        var factory = new EntityFactory();
+        var structure = CreateChain();
+        var tables = structure.Schemas[0].Tables;
+        var views = new[] { "Totals", "Names", "Constant", "Old" }.Select(name => factory.CreateView("dbo", name, [], null)).ToList();
+        views[0].Dependencies = factory.CreateDependencies([tables[0]], [views[1]]);
+        views[1].Dependencies = factory.CreateDependencies([tables[3]], []);
+        views[2].Dependencies = factory.CreateDependencies([], []);
+        foreach (var view in views)
+            structure.Schemas[0].Views.Add(view);
+        return structure;
+    }
+
+    [Fact]
+    public async Task ViewShowsItsTablesThenTheUserExplores()
+    {
+        var viewer = new ExplorableViewerStub();
+        Diagrams.Viewer = viewer;
+        Exploration.Structure = CreateChainWithViews();
+        using var workspace = await OpenAsync(1, true);
+        var views = workspace.Views;
+        Assert.Equal((true, "The tables used by some views are not known. Select Analyze to read them."), (views.HasViews, views.Notice));
+        Assert.Equal("Constant Names Old Totals", string.Join(' ', views.MatchingItems.Select(item => item.Name)));
+        Assert.Equal([false, true, false, true], views.MatchingItems.Select(item => item.HasTables));
+        Assert.Equal(["This view uses no table of this database.", null, "The tables used by this view are not known. Select Analyze to read them.", null],
+            views.MatchingItems.Select(item => item.Notice));
+        views.Search = " TOT ";
+        var totals = Assert.Single(views.MatchingItems);
+        Assert.False(views.HasNoMatch);
+
+        viewer = new ExplorableViewerStub();
+        Diagrams.Viewer = viewer;
+        workspace.ShowView(totals);
+        Assert.Equal(["Table1", "Table4"], GetVisible(workspace));
+        Assert.Equal(("Table1 Table4", true), (Exploration.Explored[^1], totals.IsSelected));
+        Assert.Equal(("Sales - Totals", true, false), (workspace.DiagramName, workspace.HasSelection, workspace.IsEntireDatabase));
+
+        viewer.Click("table1");
+        Assert.Equal(["Table1", "Table2", "Table4"], GetVisible(workspace));
+        workspace.ShowTypes = false;
+        Assert.Equal(["Table1", "Table2", "Table4"], GetVisible(workspace));
+        workspace.Show(workspace.MatchingTables[4]);
+        Assert.False(totals.IsSelected);
+
+        // A view without known table changes nothing.
+        views.Search = "";
+        workspace.ShowView(views.MatchingItems[2]);
+        Assert.Equal("Sales - Table5", workspace.DiagramName);
+        views.Search = "unknown";
+        Assert.True(views.HasNoMatch);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task UnreadableViewGivesItsReasonInsteadOfAnotherAnalysis()
+    {
+        Exploration.Structure = CreateChainWithViews();
+        var views = Exploration.Structure.Schemas[0].Views;
+        views[3].DependenciesError = "no such table: Gone";
+        using var workspace = await OpenAsync(1, true);
+        Assert.Equal("The tables used by some views cannot be read. Point to a view to see the reason.", workspace.Views.Notice);
+        Assert.Equal("The tables used by this view cannot be read. no such table: Gone", workspace.Views.MatchingItems[2].Notice);
+
+        views[3].DependenciesError = null;
+        views[3].Dependencies = Factory.CreateDependencies([], []);
+        await AnalyzeAgainAsync(workspace);
+        Assert.Null(workspace.Views.Notice);
+    }
+
+    [Fact]
+    public async Task ChosenViewFollowsTheAnalysis()
+    {
+        Exploration.Structure = CreateChainWithViews();
+        using var workspace = await OpenAsync(1, true);
+        workspace.ShowView(workspace.Views.MatchingItems[3]);
+
+        // The same view now uses another table.
+        Exploration.Structure = CreateChainWithViews();
+        var schema = Exploration.Structure.Schemas[0];
+        schema.Views[0].Dependencies!.Tables.Add(schema.Tables[4]);
+        await AnalyzeAgainAsync(workspace);
+        Assert.Equal(["Table1", "Table4", "Table5"], GetVisible(workspace));
+        Assert.Equal((true, "Sales - Totals"), (workspace.Views.MatchingItems[3].IsSelected, workspace.DiagramName));
+        Assert.Empty(Errors);
+
+        Exploration.Structure = CreateChain();
+        await AnalyzeAgainAsync(workspace);
+        Assert.Equal((false, true), (workspace.Views.HasViews, workspace.IsEntireDatabase));
+        Assert.Equal(["View \"Totals\" no longer exists, or its tables are not known. The entire database is shown."], Errors);
+    }
+
+    [Fact]
+    public async Task ViewAddsAllItsTablesToThePerspective()
+    {
+        var viewer = new ExplorableViewerStub();
+        Diagrams.Viewer = viewer;
+        Exploration.IsLarge = true;
+        Exploration.Structure = CreateChainWithViews();
+        using var workspace = await OpenAsync(1, true);
+        var (constant, names, old, totals) = (workspace.Views.MatchingItems[0], workspace.Views.MatchingItems[1],
+            workspace.Views.MatchingItems[2], workspace.Views.MatchingItems[3]);
+        Assert.False(totals.CanAdd);
+        workspace.Perspectives.Start();
+        Assert.Equal((false, true, false, true), (constant.CanAdd, names.CanAdd, old.CanAdd, totals.CanAdd));
+
+        // Table4 is already added, so only Table1 is new.
+        workspace.Perspectives.Toggle(names);
+        Assert.Equal((true, false, false, true), (names.IsAdded, names.CanAdd, totals.IsAdded, totals.CanAdd));
+        workspace.Perspectives.Toggle(totals);
+        Assert.Equal((true, false), (totals.IsAdded, totals.CanAdd));
+        Assert.Equal(["Table4", "Table1"], workspace.Perspectives.Tables.Select(table => table.TableName));
+        Assert.Equal(["Table1", "Table4"], GetVisible(workspace));
+
+        // The tables of the perspective stay while another view is shown.
+        workspace.Perspectives.Remove(workspace.Perspectives.Tables[0]);
+        Assert.Equal((false, true), (totals.IsAdded, totals.CanAdd));
+        workspace.ShowView(names);
+        Assert.Equal(["Table1", "Table4"], GetVisible(workspace));
+        Assert.Equal(["table1"], viewer.SelectedTables);
+
+        // The check mark removes the tables of the view.
+        workspace.Perspectives.Toggle(totals);
+        workspace.Perspectives.Toggle(totals);
+        Assert.Empty(workspace.Perspectives.Tables);
+        workspace.Perspectives.Cancel();
+        Assert.Equal((false, false), (totals.CanAdd, totals.IsAdded));
+        Assert.Equal("Sales - Names", workspace.DiagramName);
+        Assert.Empty(Errors);
     }
 
     private static IDatabaseStructure CreateChain()

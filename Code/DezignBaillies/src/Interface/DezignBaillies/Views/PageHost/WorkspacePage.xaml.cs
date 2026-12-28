@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -20,6 +21,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
         _workspace.TableDragged += DragFromDiagram;
+        _workspace.Views.PropertyChanged += LeaveEmptyViews;
         DataContext = workspace;
         Loaded += (_, _) => FocusSearch();
     }
@@ -38,6 +40,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     {
         _workspace.DiagramFailed -= ShowDiagramError;
         _workspace.TableDragged -= DragFromDiagram;
+        _workspace.Views.PropertyChanged -= LeaveEmptyViews;
         _workspace.Dispose();
     }
 
@@ -49,6 +52,15 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
 
     private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Show(GetTable(sender));
+
+    private void View_Click(object sender, RoutedEventArgs e) => _workspace.ShowView((ViewItemAdapter)((FrameworkElement)sender).DataContext);
+
+    // The last view may disappear after an analysis, and its tab with it.
+    private void LeaveEmptyViews(object? sender, PropertyChangedEventArgs e)
+    {
+        if (ViewsTab.IsSelected && !_workspace.Views.HasViews)
+            PanelTabs.SelectedIndex = 0;
+    }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
@@ -71,7 +83,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     #region Add tables to a perspective
 
-    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Toggle(GetTable(sender));
+    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Toggle((AddableItemAdapter)((FrameworkElement)sender).DataContext);
 
     private static TableItemAdapter GetTable(object sender) => (TableItemAdapter)((FrameworkElement)sender).DataContext;
 

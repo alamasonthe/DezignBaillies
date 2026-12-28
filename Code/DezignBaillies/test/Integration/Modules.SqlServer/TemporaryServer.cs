@@ -32,14 +32,21 @@ public sealed class TemporaryServer : IAsyncLifetime
         }
 
         Folder = Directory.CreateTempSubdirectory("DezignBaillies_").FullName;
-        await ExecuteAsync("master", $"CREATE DATABASE Shop ON (NAME = Shop, FILENAME = '{Path.Combine(Folder, "Shop.mdf")}')");
+        foreach (var database in new[] { "Shop", "Links" })
+            await ExecuteAsync("master", $"CREATE DATABASE {database} ON (NAME = {database}, FILENAME = '{Path.Combine(Folder, $"{database}.mdf")}')");
         await ExecuteAsync("master", $"CREATE LOGIN {UserName} WITH PASSWORD = '{Password.Replace("'", "''")}'");
         await ExecuteAsync("Shop", $"CREATE USER {UserName}");
 
-        // The schemas and the views need their own batch.
-        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Shop.sql"));
+        await ExecuteScriptAsync("Shop");
+        await ExecuteScriptAsync("Links");
+    }
+
+    // The schemas and the views need their own batch.
+    private async Task ExecuteScriptAsync(string database)
+    {
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, $"{database}.sql"));
         foreach (var batch in script.ReplaceLineEndings("\n").Split("\nGO\n"))
-            await ExecuteAsync("Shop", batch);
+            await ExecuteAsync(database, batch);
     }
 
     public async ValueTask DisposeAsync()
@@ -59,9 +66,9 @@ public sealed class TemporaryServer : IAsyncLifetime
         return new ConnectionSettings { Server = Server, Database = database, TrustServerCertificate = true };
     }
 
-    public ConnectionSettings CreateLimitedSettings()
+    public ConnectionSettings CreateLimitedSettings(string database = "Shop")
     {
-        var settings = CreateSettings();
+        var settings = CreateSettings(database);
         settings.Authentication = AuthenticationEnum.SqlLogin;
         settings.UserName = UserName;
         settings.Password = Password;

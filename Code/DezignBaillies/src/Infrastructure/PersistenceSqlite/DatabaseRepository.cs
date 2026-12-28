@@ -86,6 +86,7 @@ public class DatabaseRepository : IDatabaseRepository
             .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.ForeignKeys)
                 .ThenInclude(foreignKey => foreignKey.ColumnPairs)
             .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Columns)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Dependencies)
             .Include(item => item.Schemas).ThenInclude(schema => schema.StoredProcedures).ThenInclude(procedure => procedure.Parameters)
             .SingleOrDefaultAsync(item => item.Id == databaseId && item.IsAnalyzed);
 

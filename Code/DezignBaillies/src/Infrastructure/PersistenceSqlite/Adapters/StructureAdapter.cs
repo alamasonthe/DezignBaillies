@@ -8,18 +8,22 @@ namespace PersistenceSqlite.Adapters;
 internal class StructureAdapter(IEntityFactory factory)
 {
     private IDictionary<int, ITable> _tables = new Dictionary<int, ITable>();
+    private IDictionary<int, IView> _views = new Dictionary<int, IView>();
     private IDictionary<int, IColumn> _columns = new Dictionary<int, IColumn>();
 
     internal IDatabaseStructure ToStructure(IList<SchemaDto> dtos)
     {
         var schemas = dtos.OrderBy(dto => dto.Position).Select(ToSchema).ToList();
 
-        // A foreign key can reference any table, so all tables must exist first.
+        // A foreign key or a view can reference any table, so all tables and views must exist first.
         foreach (var table in dtos.SelectMany(dto => dto.Tables))
         {
             foreach (var foreignKey in table.ForeignKeys.OrderBy(dto => dto.Position))
                 _tables[table.Id].ForeignKeys.Add(ToForeignKey(foreignKey));
         }
+
+        foreach (var view in dtos.SelectMany(dto => dto.Views).Where(view => view.AreDependenciesKnown))
+            _views[view.Id].Dependencies = ToDependencies(view);
 
         return factory.CreateDatabaseStructure(schemas);
     }
@@ -41,7 +45,18 @@ internal class StructureAdapter(IEntityFactory factory)
             .OrderBy(column => column.Position)
             .Select(column => factory.CreateColumn(column.Name, column.DataType, column.IsNullable))
             .ToList();
-        return factory.CreateView(schemaName, dto.Name, columns, dto.Definition);
+        var view = factory.CreateView(schemaName, dto.Name, columns, dto.Definition);
+        view.DependenciesError = dto.DependenciesError;
+        _views.Add(dto.Id, view);
+        return view;
+    }
+
+    private IDependencies ToDependencies(ViewDto dto)
+    {
+        var dependencies = dto.Dependencies.OrderBy(dependency => dependency.Position).ToList();
+        return factory.CreateDependencies(
+            dependencies.Select(dependency => dependency.ReferencedTableId).OfType<int>().Select(id => _tables[id]).ToList(),
+            dependencies.Select(dependency => dependency.ReferencedViewId).OfType<int>().Select(id => _views[id]).ToList());
     }
 
     private IStoredProcedure ToStoredProcedure(StoredProcedureDto dto, string schemaName)

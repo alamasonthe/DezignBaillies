@@ -254,7 +254,13 @@ Une exception fait échouer l’analyse et son message est affiché à l’utili
 
 Le module lit le nom et le texte SQL des vues dans `sqlite_schema`. SQLite évalue ensuite chaque vue pour donner ses colonnes. Il ne donne pas de type pour une expression et ne signale jamais une colonne comme obligatoire.
 
-Si une vue utilise une table ou une colonne disparue, le module la conserve sans colonnes et écrit un avertissement dans le journal.
+SQLite n’a pas de catalogue de dépendances. Le module prépare donc `SELECT * FROM` la vue, sans l’exécuter, et note chaque table que SQLite demande à lire avec `sqlite3_set_authorizer`. Les tables lues à travers d’autres vues sont comprises : `IDependencies.Tables` est complet et `IDependencies.Views` reste vide. Les tables système et les fonctions qui renvoient une table, comme `json_each`, sont ignorées.
+
+Si SQLite ne peut pas préparer une vue, par exemple parce qu’une table, une colonne ou une fonction n’existe pas, le module la conserve sans colonnes. Il met la raison dans `IView.DependenciesError` et écrit un avertissement dans le journal.
+
+Un module qui ne connaît pas les tables d’une vue laisse `IView.Dependencies` à `null` et donne la raison dans `DependenciesError`. Sans raison, l’application en met une par défaut.
+
+SQLite n’a pas de catalogue des tables utilisées par une vue. `IView.Dependencies` vaut donc `null`, ce qui veut dire « inconnu » et non « aucune table ».
 
 SQLite n’a pas de procédures stockées : la liste reste vide.
 
@@ -297,11 +303,13 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 
 | Objet | Contenu lu |
 |---|---|
-| Vue | Colonnes et texte SQL |
+| Vue | Colonnes, texte SQL, tables et vues utilisées directement |
 | Procédure stockée | Paramètres dans l’ordre et texte SQL |
 
 - **Sens des paramètres.** SQL Server ne distingue pas un paramètre de sortie d’un paramètre d’entrée et de sortie. Tout paramètre `OUTPUT` est donc enregistré comme `InputOutput`.
 - **Texte SQL illisible.** Il est chiffré, ou le compte n’a pas la permission `VIEW DEFINITION`. L’objet est conservé sans texte, et un seul avertissement donne le nombre d’objets concernés.
+- **Tables utilisées par une vue.** Elles viennent de `sys.sql_expression_dependencies`. Un synonyme est remplacé par son objet s’il est dans la même base. Un objet disparu ou d’une autre base, et une fonction qui renvoie une table, sont ignorés avec un seul avertissement. Les tables lues à l’intérieur d’une fonction ne sont pas suivies.
+- **Droits nécessaires pour ces tables.** `VIEW DEFINITION` sur la base et `SELECT` sur `sys.sql_expression_dependencies`. Sans eux, l’analyse continue, `Dependencies` vaut `null` et un avertissement l’explique.
 - **Procédures .NET (CLR).** Elles sont conservées avec leurs paramètres. Elles n’ont pas de texte SQL.
 - **Procédures numérotées.** Seule la première est lue. Cette fonction de SQL Server est dépréciée.
 

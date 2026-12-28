@@ -70,7 +70,15 @@ internal class FifthVersionMigration : AddLastAnalysisDate;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261228175230_AddPerspectives")]
-internal class CurrentVersionMigration : AddPerspectives;
+internal class SixthVersionMigration : AddPerspectives;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261228194017_AddViewDependencies")]
+internal class SeventhVersionMigration : AddViewDependencies;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261228205554_AddViewDependenciesError")]
+internal class CurrentVersionMigration : AddViewDependenciesError;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

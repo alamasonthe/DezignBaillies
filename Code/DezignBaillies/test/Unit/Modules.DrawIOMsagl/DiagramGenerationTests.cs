@@ -116,7 +116,7 @@ public class DiagramGenerationTests
     [Fact]
     public async Task TableKeepsItsIdWhenTheOthersAreHidden()
     {
-        var content = Exploration.GetContent(Shop, Exploration.Start([Shop.Schemas[0].Tables[5]], 1));
+        var content = Exploration.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]));
         var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, new DiagramOptions(), "{}"));
 
         Assert.Equal([("table1", "Countries"), ("table5", "Lines"), ("table6", "Products")],

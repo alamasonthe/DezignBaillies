@@ -11,21 +11,18 @@ public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDi
 
     public void ShowStatus(string status) => StatusChanged?.Invoke(status);
 
-    public IList<int> AvailableLevels => exploration.AvailableLevels;
-
-    /// <returns>The structure, whether it is large, the number of levels and the options of the settings, or the reason of the failure.</returns>
-    public async Task<(IDatabaseStructure? Structure, bool IsLarge, int Levels, IDiagramOptions? Options, string? Error)> LoadAsync(IDatabase database)
+    /// <returns>The structure, whether it is large and the options of the settings, or the reason of the failure.</returns>
+    public async Task<(IDatabaseStructure? Structure, bool IsLarge, IDiagramOptions? Options, string? Error)> LoadAsync(IDatabase database)
     {
         try
         {
             var structure = await exploration.LoadStructureAsync(database);
-            return (structure, await exploration.IsLargeAsync(structure), await exploration.GetDefaultLevelsAsync(),
-                await diagrams.GetDefaultOptionsAsync(), null);
+            return (structure, await exploration.IsLargeAsync(structure), await diagrams.GetDefaultOptionsAsync(), null);
         }
         catch (Exception error)
         {
             // Entity Framework reports a storage problem with several types of exception.
-            return (null, false, 0, null, error.Message);
+            return (null, false, null, error.Message);
         }
     }
 

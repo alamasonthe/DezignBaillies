@@ -8,4 +8,9 @@ public class ViewDto
     public required string Name { get; set; }
     public string? Definition { get; set; }
     public IList<ViewColumnDto> Columns { get; set; } = [];
+
+    // Distinguishes a view that uses nothing from a view whose dependencies were not read.
+    public bool AreDependenciesKnown { get; set; }
+    public string? DependenciesError { get; set; }
+    public IList<ViewDependencyDto> Dependencies { get; set; } = [];
 }

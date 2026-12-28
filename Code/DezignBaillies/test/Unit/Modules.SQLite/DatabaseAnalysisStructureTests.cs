@@ -93,6 +93,59 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.Contains("'First'", Logger.Messages[0]);
         Assert.Contains("'Second'", Logger.Messages[1]);
         Assert.DoesNotContain(Logger.Messages, message => message.Contains("SELECT"));
+
+        Assert.Equal([true, true, false], schema.Views.Select(view => view.Dependencies is null));
+        Assert.Contains("Missing", schema.Views[0].DependenciesError);
+        Assert.Contains("Unknown", schema.Views[1].DependenciesError);
+        Assert.Null(schema.Views[2].DependenciesError);
+    }
+
+    [Theory]
+    [InlineData("SELECT * FROM A x JOIN B y ON x.Id = y.Id", "A B")]
+    [InlineData("SELECT Id FROM a UNION ALL SELECT Id FROM B", "A B")]
+    [InlineData("SELECT COUNT(*) FROM A", "A")]
+    [InlineData("SELECT 1 FROM A, \"C d.[x]\"", "A C d.[x]")]
+    [InlineData("SELECT 1 WHERE EXISTS (SELECT 1 FROM A) AND 2 IN (SELECT Id FROM B)", "A B")]
+    [InlineData("SELECT A.Id FROM A LEFT JOIN B ON A.Id = B.Id", "A B")]
+    [InlineData("SELECT * FROM Both, \"C d.[x]\"", "A B C d.[x]")]
+    [InlineData("SELECT COUNT(*) FROM Counted", "A")]
+    [InlineData("WITH B AS (SELECT Id FROM A) SELECT Id FROM B", "A")]
+    [InlineData("WITH B AS (SELECT Id FROM A) SELECT 1 FROM B", "A")]
+    [InlineData("WITH Both AS (SELECT Id FROM A) SELECT COUNT(*) FROM Both", "A")]
+    [InlineData("WITH RECURSIVE N(I) AS (SELECT 1 UNION ALL SELECT I + 1 FROM N WHERE I < (SELECT MAX(Id) FROM A)) SELECT I FROM N", "A")]
+    [InlineData("SELECT T FROM F WHERE F MATCH 'word'", "F")]
+    [InlineData("SELECT value, name FROM json_each('[1]'), sqlite_schema", "")]
+    [InlineData("SELECT 1", "")]
+    public async Task ViewGivesTheTablesThatItUsesEvenThroughOtherViews(string sql, string expected)
+    {
+        var schema = await AnalyzeSchemaAsync($"""
+            CREATE TABLE A (Id INTEGER, Name TEXT);
+            CREATE TABLE B (Id INTEGER, Name TEXT);
+            CREATE TABLE "C d.[x]" ("we ird" TEXT);
+            CREATE VIRTUAL TABLE F USING fts5(T);
+            CREATE VIEW Both AS SELECT A.Id FROM A JOIN B ON A.Id = B.Id;
+            CREATE VIEW Counted AS SELECT COUNT(*) AS Total FROM A;
+            CREATE VIEW "The "" view" AS {sql};
+            """);
+
+        var view = schema.Views.Single(view => view.Name == "The \" view");
+        Assert.Null(view.DependenciesError);
+        Assert.Equal(expected, string.Join(' ', view.Dependencies!.Tables.Select(table => table.Name).Order()));
+        Assert.Empty(view.Dependencies.Views);
+        Assert.All(view.Dependencies.Tables, table => Assert.Contains(table, schema.Tables));
+        Assert.Empty(Logger.Messages);
+    }
+
+    [Theory]
+    [InlineData("SELECT Unregistered(Id) FROM A", "Unregistered")]
+    [InlineData("SELECT * FROM Loop", "circularly")]
+    public async Task ViewThatCannotBeCompiledGivesTheReason(string sql, string reason)
+    {
+        var schema = await AnalyzeSchemaAsync($"CREATE TABLE A (Id INTEGER); CREATE VIEW Loop AS {sql};");
+        var view = Assert.Single(schema.Views);
+        Assert.Null(view.Dependencies);
+        Assert.Contains(reason, view.DependenciesError);
+        Assert.Contains(reason, Assert.Single(Logger.Messages));
     }
 
     private static (string, string) GetNames((IColumn SourceColumn, IColumn ReferencedColumn) pair) =>

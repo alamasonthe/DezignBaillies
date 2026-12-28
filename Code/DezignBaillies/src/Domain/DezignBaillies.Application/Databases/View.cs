@@ -8,4 +8,6 @@ public class View : IView
     public required string Name { get; set; }
     public IList<IColumn> Columns { get; set; } = [];
     public string? Definition { get; set; }
+    public IDependencies? Dependencies { get; set; }
+    public string? DependenciesError { get; set; }
 }

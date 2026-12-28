@@ -43,6 +43,11 @@ public class DatabaseStructureService : IDatabaseStructureService
             ?? throw new InvalidOperationException("The connection settings are missing or cannot be read with this Windows account. Create the connection again.");
 
         var structure = await _analysis.ExtractStructureAsync(settings);
+
+        // Without a reason, the user would be invited to analyze again, which would change nothing.
+        foreach (var view in structure.Schemas.SelectMany(schema => schema.Views).Where(view => view.Dependencies is null))
+            view.DependenciesError ??= "This type of database does not provide them.";
+
         var analyzedAt = _time.GetUtcNow();
         await _repository.SaveStructureAsync(database, structure, analyzedAt, cancellationToken);
         database.LastAnalyzedAt = analyzedAt;

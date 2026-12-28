@@ -129,11 +129,7 @@ internal static class WelcomePageChecks
         var row = (Button)GetFirstRow(list).Children[1];
         Assert.Equal("Customers", row.Content);
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(("Customers", 2), Assert.Single(exploration.Explored));
-        var levels = Find<ListBox>(page, "LevelList");
-        Assert.Equal((true, 2), (levels.IsEnabled, levels.SelectedItem));
-        levels.SelectedItem = 3;
-        Assert.Equal(("Customers", 3), exploration.Explored[^1]);
+        Assert.Equal("Customers", Assert.Single(exploration.Explored));
         Assert.Equal((true, DiagramLayoutEnum.Horizontal, true), (layouts.IsEnabled, layouts.SelectedItem, types.IsChecked));
         layouts.SelectedItem = DiagramLayoutEnum.Vertical;
         types.IsChecked = false;
@@ -142,25 +138,65 @@ internal static class WelcomePageChecks
         Assert.False(workspace.IsEntireDatabase);
         Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.True(workspace.IsEntireDatabase);
-        Assert.False(levels.IsEnabled);
         Assert.Equal("2 tables", Find<TextBlock>(page, "TableCount").Text);
 
         Find<SearchField>(page, "SearchBox").Text = "unknown";
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
 
         await CheckPerspectivesAsync(page, workspace);
+        await CheckViewsAsync(page, workspace, exploration);
         viewer.DisposeCount = 0;
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
     }
 
+    private static async Task CheckViewsAsync(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
+    {
+        var tabs = Find<TabControl>(page, "PanelTabs");
+        var tab = Find<TabItem>(page, "ViewsTab");
+        Assert.Equal(Visibility.Collapsed, tab.Visibility);
+        workspace.Show(null);
+        exploration.Structure = WorkspaceAdapterTests.CreateChainWithViews();
+        await workspace.AnalyzeAsync();
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Equal(Visibility.Visible, tab.Visibility);
+
+        tab.IsSelected = true;
+        page.UpdateLayout();
+        Assert.Equal(Visibility.Visible, Find<TextBlock>(page, "ViewsNotice").Visibility);
+        var list = Find<ItemsControl>(page, "ViewList");
+        var constant = (Button)GetFirstRow(list).Children[1];
+        Assert.Equal(("Constant", false, "This view uses no table of this database."), (constant.Content, constant.IsEnabled, constant.ToolTip));
+        Find<SearchField>(page, "ViewSearchBox").Text = "totals";
+        page.UpdateLayout();
+        var row = GetFirstRow(list);
+        row.Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Table1 Table4", exploration.Explored[^1]);
+        Assert.Equal(Visibility.Collapsed, row.Children[0].Visibility);
+        workspace.Perspectives.Start();
+        Assert.Equal("Add Totals to the perspective", AutomationProperties.GetName(row.Children[0]));
+        row.Children[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Remove Totals from the perspective", AutomationProperties.GetName(row.Children[0]));
+        Assert.Equal(2, workspace.Perspectives.Tables.Count);
+        workspace.Perspectives.Cancel();
+        Find<SearchField>(page, "ViewSearchBox").Text = "nothing";
+        Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatchingView").Visibility));
+
+        // The tab leaves with the last view.
+        exploration.Structure = WorkspaceAdapterTests.CreateStructure("Orders");
+        workspace.Show(null);
+        await workspace.AnalyzeAsync();
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Equal((Visibility.Collapsed, 0), (tab.Visibility, tabs.SelectedIndex));
+    }
+
     private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceAdapter workspace)
     {
         var tabs = Find<TabControl>(page, "PanelTabs");
         var panel = Find<PerspectivePanel>(page, "PerspectiveContent");
-        Assert.Equal("Perspectives", ((TabItem)tabs.Items[1]).Header);
-        tabs.SelectedIndex = 1;
+        Assert.Equal("Perspectives", ((TabItem)tabs.Items[2]).Header);
+        tabs.SelectedIndex = 2;
         page.UpdateLayout();
         Assert.Equal("No perspectives yet.", ((TextBlock)panel.FindName("ListMessage")).Text);
         ((Button)panel.FindName("NewButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -179,7 +215,7 @@ internal static class WelcomePageChecks
         var add = (Button)GetFirstRow(Find<ItemsControl>(page, "TableList")).Children[0];
         Assert.Equal(Visibility.Visible, add.Visibility);
         add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(("ic_fluent_checkmark_20_regular", "Perspectives (1)"), (add.Content, ((TabItem)tabs.Items[1]).Header));
+        Assert.Equal(("ic_fluent_checkmark_20_regular", "Perspectives (1)"), (add.Content, ((TabItem)tabs.Items[2]).Header));
 
         // The check mark removes the table, then the button adds it again.
         Assert.StartsWith("Remove ", AutomationProperties.GetName(add));
@@ -196,7 +232,7 @@ internal static class WelcomePageChecks
         Assert.True(page.ConfirmClose());
 
         // The pen opens the same editor, already filled.
-        tabs.SelectedIndex = 1;
+        tabs.SelectedIndex = 2;
         page.UpdateLayout();
         var row = GetFirstRow((ItemsControl)panel.FindName("PerspectiveList"));
         Assert.Equal(["Delete the perspective Billing", "Edit the perspective Billing", "Billing"],

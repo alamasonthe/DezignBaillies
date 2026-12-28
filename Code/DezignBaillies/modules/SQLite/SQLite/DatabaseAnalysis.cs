@@ -4,6 +4,7 @@ using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using Microsoft.Data.Sqlite;
+using SQLitePCL;
 
 namespace SQLite
 {
@@ -107,14 +108,14 @@ namespace SQLite
                 ReadColumns(command, table);
             foreach (var table in tables.Values)
                 ReadForeignKeys(command, table, tables);
-            var views = ReadViews(command);
+            var views = ReadViews(command, tables);
 
             await transaction.CommitAsync();
             var schema = _factory.CreateSchema(null, "main", tables.Values.ToList(), views, []);
             return _factory.CreateDatabaseStructure([schema]);
         }
 
-        private IList<IView> ReadViews(SqliteCommand command)
+        private IList<IView> ReadViews(SqliteCommand command, Dictionary<string, ITable> tables)
         {
             var views = new List<IView>();
             command.CommandText = "SELECT name, sql FROM main.sqlite_schema WHERE type = 'view' ORDER BY name";
@@ -125,25 +126,59 @@ namespace SQLite
             }
 
             foreach (var view in views)
-                ReadViewColumns(command, view);
+            {
+                // SQLite compiles the view, which fails when a table, a column or a function does not exist.
+                try
+                {
+                    ReadViewColumns(command, view);
+                    view.Dependencies = ReadViewDependencies(command, view, tables);
+                }
+                catch (SqliteException error) when (error.SqliteErrorCode == raw.SQLITE_ERROR)
+                {
+                    view.DependenciesError = error.Message;
+                    _logger.Log(LogLevelEnum.Warning, $"The columns and the tables of view '{view.Name}' cannot be read: {error.Message}");
+                }
+            }
+
             return views;
         }
 
-        // SQLite evaluates the view to find its columns, which fails when a table or a column no longer exists.
         private void ReadViewColumns(SqliteCommand command, IView view)
         {
             command.Parameters["$name"].Value = view.Name;
             command.CommandText = "SELECT name, type, \"notnull\" FROM pragma_table_xinfo($name, 'main') ORDER BY cid";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                view.Columns.Add(_factory.CreateColumn(reader.GetString(0), reader.GetString(1), !reader.GetBoolean(2)));
+        }
+
+        // SQLite has no catalog of dependencies. While it prepares a query, it asks for the permission to read each table.
+        // The query is never executed. The tables read through other views are included, so these views are not listed.
+        private IDependencies ReadViewDependencies(SqliteCommand command, IView view, Dictionary<string, ITable> tables)
+        {
+            var names = new List<string>();
+            int Authorize(object data, int action, utf8z name, utf8z column, utf8z database, utf8z source)
+            {
+                if (action == raw.SQLITE_READ)
+                    names.Add(name.utf8_to_string());
+                return raw.SQLITE_OK;
+            }
+
+            var connection = command.Connection!.Handle;
+            raw.sqlite3_set_authorizer(connection, Authorize, null);
             try
             {
-                using var reader = command.ExecuteReader();
-                while (reader.Read())
-                    view.Columns.Add(_factory.CreateColumn(reader.GetString(0), reader.GetString(1), !reader.GetBoolean(2)));
+                command.CommandText = $"SELECT * FROM main.\"{view.Name.Replace("\"", "\"\"")}\"";
+                command.Prepare();
             }
-            catch (SqliteException error) when (error.SqliteErrorCode == 1) // SQLITE_ERROR
+            finally
             {
-                _logger.Log(LogLevelEnum.Warning, $"The columns of view '{view.Name}' cannot be read: {error.Message}");
+                raw.sqlite3_set_authorizer(connection, (delegate_authorizer?)null, null);
             }
+
+            // The view itself, the system tables and the functions that return a table are not in this list.
+            var used = names.Select(name => tables.GetValueOrDefault(name)).OfType<ITable>().Distinct().ToList();
+            return _factory.CreateDependencies(used, []);
         }
 
         private void ReadColumns(SqliteCommand command, ITable table)

@@ -8,8 +8,6 @@ namespace DezignBaillies.Application.Databases;
 
 public class DatabaseExplorationService : IDatabaseExplorationService
 {
-    private static string NeighborLevelsKey { get; set; } = "NeighborLevels";
-    private static int DefaultNeighborLevels { get; set; } = 2;
     private static string FullDiagramTableLimitKey { get; set; } = "FullDiagramTableLimit";
     private static int DefaultFullDiagramTableLimit { get; set; } = 50;
 
@@ -22,13 +20,6 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         _repository = repository;
         _factory = factory;
         _settings = settings;
-    }
-
-    public IList<int> AvailableLevels { get; set; } = [1, 2, 3, 4, 5];
-
-    public async Task<int> GetDefaultLevelsAsync()
-    {
-        return await GetNumberAsync(NeighborLevelsKey) is { } levels && AvailableLevels.Contains(levels) ? levels : DefaultNeighborLevels;
     }
 
     public async Task<bool> IsLargeAsync(IDatabaseStructure structure)
@@ -44,7 +35,28 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return structure ?? throw new InvalidOperationException("The database has not been analyzed.");
     }
 
-    public IExploration Start(IList<ITable> tables, int levels) => new Exploration { StartTables = tables, Levels = levels };
+    public IExploration Start(ITable table) => new Exploration { StartTables = [table], ExpandedTables = [table] };
+
+    public IExploration Start(IList<ITable> tables) => new Exploration { StartTables = tables };
+
+    public IList<ITable>? FindTables(IView view)
+    {
+        // Each view is read once, so views that use each other do not block.
+        var views = new HashSet<IView> { view };
+        var waiting = new Queue<IView>(views);
+        var tables = new HashSet<ITable>();
+        while (waiting.TryDequeue(out var current))
+        {
+            if (current.Dependencies is null)
+                return null;
+
+            tables.UnionWith(current.Dependencies.Tables);
+            foreach (var used in current.Dependencies.Views.Where(views.Add))
+                waiting.Enqueue(used);
+        }
+
+        return tables.ToList();
+    }
 
     public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) =>
         GetTables(structure).Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
@@ -60,12 +72,12 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var expanded = exploration.ExpandedTables.Contains(table)
             ? exploration.ExpandedTables.Where(item => item != table)
             : exploration.ExpandedTables.Append(table);
-        return Create(neighbors, exploration.StartTables, exploration.Levels, exploration.KeptTables, expanded);
+        return Create(neighbors, exploration.StartTables, exploration.KeptTables, expanded);
     }
 
     public IExploration? ChangeTables(IDatabaseStructure structure, IExploration exploration, IList<ITable> startTables, IList<ITable> keptTables) =>
         startTables.Count + keptTables.Count > 0
-            ? Create(GetNeighbors(structure), startTables, exploration.Levels, keptTables, exploration.ExpandedTables)
+            ? Create(GetNeighbors(structure), startTables, keptTables, exploration.ExpandedTables)
             : null;
 
     public IExploration? Renew(IDatabaseStructure structure, IExploration exploration)
@@ -77,7 +89,6 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var renewed = new Exploration
         {
             StartTables = Find(exploration.StartTables),
-            Levels = exploration.Levels,
             ExpandedTables = Find(exploration.ExpandedTables)
         };
         return ChangeTables(structure, renewed, renewed.StartTables, Find(exploration.KeptTables));
@@ -118,10 +129,9 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     }
 
     // An expanded table that is no longer visible is forgotten.
-    private static Exploration Create(ILookup<ITable, ITable> neighbors, IList<ITable> start, int levels, IList<ITable> kept,
-        IEnumerable<ITable> expanded)
+    private static Exploration Create(ILookup<ITable, ITable> neighbors, IList<ITable> start, IList<ITable> kept, IEnumerable<ITable> expanded)
     {
-        var exploration = new Exploration { StartTables = start, Levels = levels, KeptTables = kept, ExpandedTables = expanded.ToList() };
+        var exploration = new Exploration { StartTables = start, KeptTables = kept, ExpandedTables = expanded.ToList() };
         var visible = FindVisibleTables(neighbors, exploration);
         exploration.ExpandedTables = exploration.ExpandedTables.Where(visible.Contains).ToList();
         return exploration;
@@ -130,10 +140,6 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     private static HashSet<ITable> FindVisibleTables(ILookup<ITable, ITable> neighbors, IExploration exploration)
     {
         var visible = new HashSet<ITable>(exploration.StartTables);
-        var level = exploration.StartTables;
-        for (var index = 0; index < exploration.Levels; index++)
-            level = level.SelectMany(table => neighbors[table]).Where(visible.Add).ToList();
-
         visible.UnionWith(exploration.KeptTables);
 
         // An expanded table counts only when something else makes it visible, even through other expanded tables.
@@ -147,8 +153,9 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return visible;
     }
 
+    // A click has an effect when the table has a neighbor to add, or is already expanded.
     private static bool IsExplorable(ITable table, ILookup<ITable, ITable> neighbors, HashSet<ITable> visible, IExploration exploration) =>
-        exploration.ExpandedTables.Contains(table) || neighbors[table].Any(neighbor => !visible.Contains(neighbor));
+        neighbors[table].Any(neighbor => neighbor != table && (exploration.ExpandedTables.Contains(table) || !visible.Contains(neighbor)));
 
     // The tables are copied, because the foreign keys toward the other tables are removed.
     private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables)

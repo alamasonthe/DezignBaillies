@@ -9,14 +9,14 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | Incrément | État |
 |---|---|
 | 1. Partir d’une table | Fait |
-| 2. Régler les niveaux dans la barre d’action | Fait |
+| 2. Régler l’affichage dans la barre d’action | Fait |
 | 3. Ouvrir une grande base sur l’exploration | Fait |
 | 4. Explorer en cliquant dans le diagramme | Fait |
 | 5. Créer et enregistrer une perspective | Fait |
 | 6. Ouvrir une perspective | Fait |
 | 7. Modifier, renommer, supprimer | Fait |
-| 8. Partir d’une vue SQL Server | À faire |
-| 9. Partir d’une vue SQLite | À faire |
+| 8. Partir d’une vue SQL Server | Fait |
+| 9. Partir d’une vue SQLite | Fait |
 
 ## Interaction : explorer et composer
 
@@ -24,9 +24,10 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 
 | Geste | Effet |
 |---|---|
-| Clic sur une table du diagramme | **Explorer** : ses voisines directes s’ajoutent |
+| Clic sur une table du diagramme | **Explorer** : ses voisines directes s’ajoutent. |
 | Nouveau clic sur la même table | Les voisines qu’elle a amenées se replient, sauf celles amenées aussi par une autre table |
-| Clic sur un nom dans l’onglet **Tables** | Repartir de cette table, avec le nombre de niveaux choisi. Pendant la création ou la modification, les tables de la perspective restent affichées |
+| Clic sur un nom dans l’onglet **Tables** | Repartir de cette table et de ses voisines directes. Pendant la création ou la modification, les tables de la perspective restent affichées |
+| Clic sur un nom dans l’onglet **Views** | Afficher les tables utilisées par la vue, même à travers d’autres vues. Pendant la création ou la modification, les tables de la perspective restent affichées |
 | Glisser | Déplacer le diagramme |
 | **New perspective** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
 | Stylo, à droite d’une perspective | Ouvrir la même liste, avec son nom et ses tables. La perspective est dessinée si elle ne l’est pas |
@@ -34,6 +35,7 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 | Glisser une table du diagramme, pendant la création ou la modification | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
 | Glisser une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
 | **+** sur une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier. Une coche la remplace : un clic dessus retire la table |
+| **+** sur une ligne de l’onglet **Views**, pendant la création ou la modification | Ajouter toutes ses tables. La coche apparaît quand elles y sont toutes : un clic dessus les retire, même si une autre vue les utilise |
 | Corbeille d’une table | Retirer la table de la liste, jamais de la base |
 
 - Pendant la création ou la modification, le diagramme contient toujours les tables de la liste, en plus de ce qui est exploré. Une table ajoutée apparaît tout de suite, avec ses liens.
@@ -56,12 +58,9 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 
 | Clé | Défaut | Rôle | Incrément |
 |---|---|---|---|
-| `NeighborLevels` | `"2"` | Niveaux proposés à l’ouverture d’une base, de 1 à 5. La barre d’action les change ensuite pour cette base, sans modifier le réglage | 1 |
 | `DiagramLayout` | `"Horizontal"` | Disposition à l’ouverture d’une base : `Horizontal` ou `Vertical`. La barre d’action la change ensuite pour cette base | 2 |
 | `ShowTypes` | `"true"` | Affiche le type des colonnes à l’ouverture d’une base. La barre d’action le change ensuite pour cette base | 2 |
 | `FullDiagramTableLimit` | `"50"` | Nombre de tables au-delà duquel la page s’ouvre sur l’exploration | 3 |
-
-Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pas.
 
 ## Les incréments
 
@@ -69,22 +68,23 @@ Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pa
 - Panneau à gauche : liste des tables avec recherche, et **Entire database** en haut. Un clic sur un nom dessine la table et ses voisines.
 - **À tester :** choisir une table, vérifier les tables et les liens, revenir à la base entière, enregistrer avec **Save**.
 
-### 2. Régler les niveaux dans la barre d’action
-- **Levels** change la profondeur. Le nombre de tables affichées est visible. **Analyze** garde le choix en cours. Si la table a disparu, un message le dit.
+### 2. Régler l’affichage dans la barre d’action
+- Un réglage **Levels**, de 1 à 5 niveaux de voisines, a existé puis a été supprimé : au-delà d’un niveau, trop de tables apparaissaient. L’application montre partout les voisines directes.
+- Le nombre de tables affichées est visible. **Analyze** garde le choix en cours. Si la table a disparu, un message le dit.
 - **Horizontal** remplit la largeur de l’écran, **Vertical** garde une colonne par rang. **Types** affiche ou masque le type des colonnes. Les deux redessinent sans relancer l’analyse.
-- **À tester :** passer de 1 à 3 niveaux, changer la disposition, masquer les types, relancer **Analyze**.
+- **À tester :** changer la disposition, masquer les types, relancer **Analyze**.
 
 ### 3. Ouvrir une grande base sur l’exploration
 - Au-delà de la limite, aucun diagramme n’est généré : la page invite à choisir une table. **Entire database** reste à un clic.
 - **Analyze** garde le choix en cours. Sans choix, ou si la table choisie a disparu, l’invitation reste affichée.
-- **Levels**, la disposition, **Types** et **Save** sont désactivés tant que rien n’est choisi.
+- La disposition, **Types** et **Save** sont désactivés tant que rien n’est choisi.
 - **À tester :** une petite base s’ouvre comme aujourd’hui. Baisser la limite pour voir l’autre cas.
 
 ### 4. Explorer en cliquant dans le diagramme
 - Clic pour ajouter les voisines directes, nouveau clic pour les replier.
 - Au survol, un cadre et le curseur montrent les tables qui ont quelque chose à ajouter ou à replier. Les tables ajoutées sont entourées pendant 3 secondes.
 - Replier une table retire aussi ce que ses voisines avaient déplié, si rien d’autre ne les amène.
-- **Analyze**, la disposition et **Types** gardent les tables dépliées. Un autre départ ou un autre niveau repart de zéro.
+- **Analyze**, la disposition et **Types** gardent les tables dépliées. Un autre départ repart de zéro. La table de départ se replie comme les autres.
 - **À tester :** avancer de table en table, replier, déplacer le diagramme sans explorer par erreur.
 
 ### 5. Créer et enregistrer une perspective
@@ -107,10 +107,15 @@ Un clic dans le diagramme ajoute toujours un seul niveau, pour avancer pas à pa
 - **À tester :** ajouter, retirer, renommer, annuler, supprimer, puis une table supprimée dans une base de test.
 
 ### 8. Partir d’une vue SQL Server
-- L’analyse lit `sys.sql_expression_dependencies` et suit les vues qui utilisent d’autres vues. `IView` reçoit ses tables, avec une migration.
-- Les vues sont dans le panneau. Un clic dessine leurs tables et les liens définis entre elles. On peut ensuite explorer et créer une perspective comme pour une table.
-- **À tester :** **Analyze**, clic sur chacune des trois vues de la base de test, puis enregistrement d’une perspective.
+- L’onglet **Views** apparaît seulement si l’analyse a trouvé des vues. Il a sa propre recherche, comme **Tables**.
+- Un clic dessine les tables de la vue et les liens définis entre elles, sans leurs voisines. Un clic dans le diagramme permet ensuite d’explorer.
+- Le parcours suit les vues utilisées par la vue, à n’importe quelle profondeur. Chaque table apparaît une fois.
+- **Analyze** garde la vue choisie et relit ses tables. Si elle a disparu, un message le dit.
+- Une vue sans table, par exemple une constante, est grisée. Son infobulle donne la raison.
+- Une vue dont les tables ne sont pas connues est grisée aussi, et un texte l’explique au-dessus de la liste. **Analyze** est proposé seulement si la base a été analysée avant cette version. Sinon, l’infobulle de la vue donne la raison, par exemple une permission SQL Server manquante ou une table disparue.
+- **À tester :** **Analyze**, clic sur plusieurs vues, exploration, puis ajout d’une vue à une perspective avec **+**.
 
 ### 9. Partir d’une vue SQLite
-- SQLite n’a pas de catalogue de dépendances. Première action : vérifier que son mécanisme d’autorisation donne les tables lues par une vue. Sinon, revenir vers François avant de coder autre chose.
+- SQLite n’a pas de catalogue de dépendances. Quand il prépare une requête sur la vue, il demande l’autorisation de lire chaque table : le module note ces tables. La requête n’est jamais exécutée.
+- Une vue que SQLite ne peut pas préparer est grisée, avec la raison donnée par SQLite. C’est le cas si une table a disparu, ou si la vue utilise une fonction ajoutée par un autre outil.
 - **À tester :** la même chose avec une base SQLite.

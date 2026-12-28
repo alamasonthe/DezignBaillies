@@ -1,7 +1,6 @@
 {
   "DezignBaillies": {
     "DatabasePath": "%AppData%\\DezignBaillies\\DezignBaillies.db",
-    "NeighborLevels": "2",
     "FullDiagramTableLimit": "50",
     "DiagramLayout": "Horizontal",
     "ShowTypes": "true"
