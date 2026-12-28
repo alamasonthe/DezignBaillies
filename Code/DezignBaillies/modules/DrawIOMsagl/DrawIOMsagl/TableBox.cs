@@ -2,7 +2,7 @@ using DezignBaillies.Contracts.Databases;
 
 namespace DrawIOMsagl;
 
-/// <summary>Rectangle of a table: a title, then one row per column with its key, name and type.</summary>
+/// <summary>Rectangle of a table: a title, then one row per column with its key, name and, if shown, type.</summary>
 internal class TableBox
 {
     // The generator has no screen to measure the text, so its width is estimated.
@@ -23,14 +23,20 @@ internal class TableBox
     internal double Width => KeyWidth + NameWidth + TypeWidth;
     internal double Height => TitleHeight + Table.Columns.Count * RowHeight;
 
-    internal TableBox(ITable table, string title)
+    internal TableBox(ITable table, string title, bool showTypes)
     {
         Table = table;
         Title = title;
         KeyWidth = GetWidth(table.Columns.Select(GetKeyText));
         NameWidth = GetWidth(table.Columns.Select(column => column.Name));
-        TypeWidth = Math.Max(GetWidth(table.Columns.Select(column => column.DataType)),
-            GetWidth([title]) - KeyWidth - NameWidth);
+        TypeWidth = showTypes ? GetWidth(table.Columns.Select(column => column.DataType)) : 0;
+
+        // The last cell of the rows takes the space of a long title.
+        var missingWidth = Math.Max(0, GetWidth([title]) - Width);
+        if (showTypes)
+            TypeWidth += missingWidth;
+        else
+            NameWidth += missingWidth;
     }
 
     internal string GetKeyText(IColumn column)

@@ -1,6 +1,7 @@
 using DezignBaillies.Adapters;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Databases;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using Xunit;
 
@@ -12,6 +13,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     private EntityFactory Factory { get; set; } = new();
     private AnalysisAdapterTests.StructuresStub Structures { get; set; }
     private DiagramAdapterTests.DiagramsStub Diagrams { get; set; } = new() { Viewer = new ViewerStub() };
+    private DiagramAdapterTests.ExplorationStub Exploration { get; set; } = new();
     private TaskCompletionSource<IDatabaseStructure> Structure { get; set; } = new();
     private AnalysisAdapter Analysis { get; set; }
     private IList<string> Errors { get; set; } = [];
@@ -135,12 +137,247 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Assert.Equal(2, Diagrams.Requested.Count);
     }
 
+    [Fact]
+    public async Task TablesAreSortedAndSearched()
+    {
+        Exploration.Structure = CreateStructure("orders", "Customers", "Countries");
+        using var workspace = await OpenAsync(1, true);
+        Assert.Equal("Countries Customers orders", GetNames(workspace));
+
+        workspace.Search = " ORD ";
+        Assert.Equal("orders", GetNames(workspace));
+        Assert.False(workspace.HasNoMatch);
+        workspace.Search = "unknown";
+        Assert.True(workspace.HasNoMatch);
+    }
+
+    [Fact]
+    public async Task SchemaIsShownWhenThereAreSeveral()
+    {
+        Exploration.Structure = Factory.CreateDatabaseStructure([
+            .. CreateStructure("Orders").Schemas, Factory.CreateSchema(null, "empty", [], [], [])]);
+        using var single = await OpenAsync(1, true);
+        Assert.Equal("Orders", GetNames(single));
+
+        Exploration.Structure.Schemas[1].Tables.Add(Factory.CreateTable("empty", "Orders", [], null, []));
+        using var several = await OpenAsync(1, true);
+        Assert.Equal("dbo.Orders empty.Orders", GetNames(several));
+    }
+
+    [Fact]
+    public async Task SelectedTableReplacesTheDiagramThenTheEntireDatabaseReturns()
+    {
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using var workspace = await OpenAsync(1, true);
+        Assert.True(workspace.IsEntireDatabase);
+        Assert.Equal("Sales", workspace.DiagramName);
+
+        var orders = workspace.MatchingTables[1];
+        workspace.Show(orders);
+        Assert.True(orders.IsSelected);
+        Assert.False(workspace.IsEntireDatabase);
+        Assert.Equal("Sales - Orders", workspace.DiagramName);
+
+        workspace.Show(null);
+        Assert.False(orders.IsSelected);
+        Assert.Equal("Sales", workspace.DiagramName);
+        Assert.Equal([Exploration.Structure, Exploration.Neighborhood, Exploration.Structure], Diagrams.Requested);
+    }
+
+    [Fact]
+    public async Task FailureReturnsToTheShownTable()
+    {
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using var workspace = await OpenAsync(1, true);
+        workspace.Show(workspace.MatchingTables[0]);
+        Diagrams.Error = "Too large.";
+        workspace.Show(workspace.MatchingTables[1]);
+
+        Assert.Equal(["The diagram for \"Orders\" could not be shown: Too large."], Errors);
+        Assert.Equal((true, false), (workspace.MatchingTables[0].IsSelected, workspace.MatchingTables[1].IsSelected));
+        Assert.Equal("Sales - Customers", workspace.DiagramName);
+    }
+
+    [Fact]
+    public async Task LevelsStartWithTheSettingAndRenewTheDiagram()
+    {
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        Exploration.Neighborhood = CreateStructure("Orders");
+        using var workspace = await OpenAsync(1, true);
+        Assert.Equal((2, false, "2 tables"), (workspace.Levels, workspace.CanChangeLevels, workspace.TableCount));
+
+        workspace.Show(workspace.MatchingTables[1]);
+        Assert.Equal((true, "1 table"), (workspace.CanChangeLevels, workspace.TableCount));
+        workspace.Levels = 3;
+        workspace.Show(workspace.MatchingTables[0]);
+        Assert.Equal([("Orders", 2), ("Orders", 3), ("Customers", 3)], Exploration.Explored);
+
+        Diagrams.Error = "Too large.";
+        workspace.Levels = 1;
+        Assert.Equal(3, workspace.Levels);
+        Assert.Equal(["The diagram for \"Customers\" could not be shown: Too large."], Errors);
+
+        Diagrams.Error = null;
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+        Assert.Equal(("Customers", 3), Exploration.Explored[^1]);
+    }
+
+    [Fact]
+    public async Task OptionsStartWithTheSettingsAndRenewTheDiagramWithoutAnalysis()
+    {
+        Diagrams.DefaultOptions = new DiagramOptions { Layout = DiagramLayoutEnum.Vertical };
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using var workspace = await OpenAsync(1, true);
+        Assert.Equal((DiagramLayoutEnum.Vertical, true), (workspace.Layout, workspace.ShowTypes));
+
+        workspace.Layout = DiagramLayoutEnum.Horizontal;
+        workspace.Show(workspace.MatchingTables[1]);
+        workspace.ShowTypes = false;
+        workspace.ShowTypes = false;
+        Assert.Equal([(DiagramLayoutEnum.Vertical, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, false)],
+            Diagrams.RequestedOptions.Select(options => (options.Layout, options.ShowTypes)));
+        Assert.Equal([("Orders", 2), ("Orders", 2)], Exploration.Explored);
+
+        Diagrams.Error = "Too large.";
+        workspace.ShowTypes = true;
+        Assert.False(workspace.ShowTypes);
+        Assert.Equal(["The diagram for \"Orders\" could not be shown: Too large."], Errors);
+
+        Diagrams.Error = null;
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+        Assert.Equal((DiagramLayoutEnum.Horizontal, false), (Diagrams.RequestedOptions[^1].Layout, Diagrams.RequestedOptions[^1].ShowTypes));
+    }
+
+    [Fact]
+    public async Task OnlyTheLastSelectedTableIsShown()
+    {
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using var workspace = await OpenAsync(1, true);
+        var slow = new TaskCompletionSource<IDatabaseDiagram>();
+        Diagrams.Opening = () => slow.Task;
+        workspace.Show(workspace.MatchingTables[0]);
+        Diagrams.Opening = null;
+        Diagrams.Viewer = new ViewerStub();
+        workspace.Show(workspace.MatchingTables[1]);
+
+        var late = new ViewerStub();
+        slow.SetResult(new DatabaseDiagram { Viewer = late });
+        Assert.Same(Diagrams.Viewer, workspace.Viewer);
+        Assert.Equal("Sales - Orders", workspace.DiagramName);
+        Assert.Equal(1, late.DisposeCount);
+    }
+
+    [Theory]
+    [InlineData("Orders", "Sales - Orders")]
+    [InlineData("Products", "Sales", "Table \"Orders\" no longer exists. The entire database is shown.")]
+    public async Task AnalysisKeepsTheSelectedTableWhileItExists(string table, string diagramName, params string[] messages)
+    {
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using var workspace = await OpenAsync(1, true);
+        workspace.Show(workspace.MatchingTables[1]);
+
+        Exploration.Structure = CreateStructure(table);
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+
+        Assert.Equal(table, GetNames(workspace));
+        Assert.Equal(diagramName, workspace.DiagramName);
+        Assert.Equal(messages, Errors);
+        Assert.Equal(diagramName != "Sales", workspace.MatchingTables[0].IsSelected);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LargeDatabaseWaitsForAChoice(bool isAnalyzed)
+    {
+        Exploration.IsLarge = true;
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        Structure.SetResult(Exploration.Structure);
+        using var workspace = await OpenAsync(1, isAnalyzed);
+        await workspace.AnalyzeAsync();
+        workspace.Levels = 3;
+        workspace.Layout = DiagramLayoutEnum.Vertical;
+        workspace.ShowTypes = false;
+
+        Assert.Empty(Diagrams.Requested);
+        Assert.Equal("2 tables. Choose a table to explore its neighbors, or open the entire database.", workspace.Message);
+        Assert.Equal((false, false, false, false), (workspace.HasSelection, workspace.IsEntireDatabase, workspace.CanChangeLevels, workspace.CanSave));
+        Assert.Equal((2, DiagramLayoutEnum.Horizontal, true), (workspace.Levels, workspace.Layout, workspace.ShowTypes));
+
+        workspace.Show(null);
+        Assert.Equal((true, true, ""), (workspace.IsEntireDatabase, workspace.CanSave, workspace.Message));
+        await workspace.AnalyzeAsync();
+        Assert.True(workspace.IsEntireDatabase);
+        Assert.Equal([Exploration.Structure, Exploration.Structure], Diagrams.Requested);
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task MissingTableOfALargeDatabaseDoesNotOpenTheEntireDatabase()
+    {
+        Exploration.IsLarge = true;
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using var workspace = await OpenAsync(1, true);
+        workspace.Show(workspace.MatchingTables[1]);
+        var viewer = (ViewerStub)workspace.Viewer!;
+
+        Exploration.Structure = CreateStructure("Customers");
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+
+        Assert.Equal(["Table \"Orders\" no longer exists. Choose another table."], Errors);
+        Assert.Single(Diagrams.Requested);
+        Assert.Equal((null, 1, false), (workspace.Viewer, viewer.DisposeCount, workspace.CanSave));
+        Assert.StartsWith("1 table. Choose a table", workspace.Message);
+    }
+
+    [Fact]
+    public async Task FailureOfTheFirstChoiceReturnsToTheInvitation()
+    {
+        Exploration.IsLarge = true;
+        Exploration.Structure = CreateStructure("Orders");
+        using var workspace = await OpenAsync(1, true);
+        var diagram = new TaskCompletionSource<IDatabaseDiagram>();
+        Diagrams.Opening = () => diagram.Task;
+        workspace.Show(null);
+        Assert.Equal("The diagram is being generated...", workspace.Message);
+
+        diagram.SetException(new InvalidOperationException("Too large."));
+        Assert.Equal(["The diagram for \"Sales\" could not be shown: Too large."], Errors);
+        Assert.False(workspace.HasSelection);
+        Assert.StartsWith("1 table. Choose a table", workspace.Message);
+    }
+
+    [Fact]
+    public async Task UnreadableStructureIsExplained()
+    {
+        Exploration.Error = "The database is locked.";
+        using var workspace = new WorkspaceAdapter(CreateDatabase(1), true, Analysis,
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()));
+        Assert.Equal("The database is locked.", await workspace.OpenAsync());
+        Assert.False(workspace.HasStructure);
+        Assert.Empty(Diagrams.Requested);
+    }
+
+    internal static IDatabaseStructure CreateStructure(params string[] tables)
+    {
+        var factory = new EntityFactory();
+        return factory.CreateDatabaseStructure([factory.CreateSchema(null, "dbo",
+            [.. tables.Select(name => factory.CreateTable("dbo", name, [], null, []))], [], [])]);
+    }
+
+    private static string GetNames(WorkspaceAdapter workspace) => string.Join(' ', workspace.MatchingTables.Select(item => item.Name));
+
     private IDatabase CreateDatabase(int id) =>
         Factory.CreateDatabase(id, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
 
     private async Task<WorkspaceAdapter> OpenAsync(int id, bool isAnalyzed)
     {
-        var workspace = new WorkspaceAdapter(CreateDatabase(id), isAnalyzed, Analysis, new DiagramAdapter(Diagrams, new DiagramAdapterTests.StorageStub()));
+        var workspace = new WorkspaceAdapter(CreateDatabase(id), isAnalyzed, Analysis,
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()));
         workspace.DiagramFailed += Errors.Add;
         Assert.Null(await workspace.OpenAsync());
         return workspace;

@@ -1,4 +1,5 @@
 using DezignBaillies.Contracts.Catalog;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
@@ -16,13 +17,13 @@ public class DiagramGenerationService : IDiagramGenerationService
         _settings = settings;
     }
 
-    public async Task<string> GenerateDiagramAsync(string contributionId, IDatabaseStructure structure)
+    public async Task<string> GenerateDiagramAsync(string contributionId, IDatabaseStructure structure, IDiagramOptions options)
     {
         if (!_catalog.DiagramGenerators.TryGetValue(contributionId, out var entry))
             throw new InvalidOperationException($"Diagram generator '{contributionId}' is unavailable.");
 
         // The catalog only accepts generators with a format. Only the generator understands the settings.
         var settings = await _settings.GetJsonSectionSettings(entry.ContributionInfo.Format!) ?? "{}";
-        return await entry.Instance.GenerateDiagramAsync(structure, settings);
+        return await entry.Instance.GenerateDiagramAsync(structure, options, settings);
     }
 }

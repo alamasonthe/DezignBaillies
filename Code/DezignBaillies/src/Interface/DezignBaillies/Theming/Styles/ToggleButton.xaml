@@ -44,6 +44,10 @@
                             <Setter TargetName="ButtonBorder" Property="Background" Value="{DynamicResource App.Border}" />
                         </Trigger>
 
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ButtonBorder" Property="BorderBrush" Value="{DynamicResource App.Accent}" />
+                        </Trigger>
+
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
                         </Trigger>

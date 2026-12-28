@@ -153,6 +153,17 @@ Les valeurs par défaut se trouvent dans `src/Interface/DezignBaillies/settings.
 
 Une valeur absente garde sa valeur par défaut. Une valeur invalide fait échouer la génération, avec un message qui nomme le réglage.
 
+## Options communes aux formats
+
+`GenerateDiagramAsync` reçoit aussi `IDiagramOptions`, les choix faits dans la barre d’action. Ils valent pour tous les formats, contrairement aux réglages. Un générateur ignore ceux qu’il ne sait pas appliquer.
+
+| Option | Effet |
+|---|---|
+| `Layout` | `Vertical` : une colonne de tables par rang. `Horizontal` : une colonne trop haute est répartie sur plusieurs, pour remplir un écran 16:9. |
+| `ShowTypes` | Affiche ou masque le type des colonnes. |
+
+`DatabaseDiagramService` donne leurs valeurs de départ, lues dans les paramètres de l’application.
+
 ## Module DrawIOMsagl
 
 Ce module produit le format `drawio`. Il place les tables et trace les liens avec [MSAGL](https://github.com/microsoft/automatic-graph-layout), une bibliothèque de Microsoft qui calcule des positions sans rien dessiner. Chaque classe a un rôle :
@@ -163,6 +174,7 @@ Ce module produit le format `drawio`. Il place les tables et trace les liens ave
 | `DrawIOSettings` | Lit et contrôle les réglages. |
 | `TableBox`, `TableLink` | Rectangle d’une table et ligne d’une clé étrangère. |
 | `TablePlacement` | Place les tables. |
+| `ColumnSpreading` | Répartit les colonnes trop hautes avec `Horizontal`. |
 | `LinkRouting` | Fait passer les liens autour des tables. |
 | `DrawIOWriter` | Écrit le fichier. |
 

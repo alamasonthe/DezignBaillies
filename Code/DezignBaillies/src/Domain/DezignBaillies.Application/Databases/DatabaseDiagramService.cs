@@ -1,29 +1,45 @@
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
-using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Application.Databases;
 
 public class DatabaseDiagramService : IDatabaseDiagramService
 {
-    private IDatabaseRepository _repository;
+    private static string LayoutKey { get; set; } = "DiagramLayout";
+    private static string ShowTypesKey { get; set; } = "ShowTypes";
+
     private IFeatureCatalog _catalog;
     private IDiagramGenerationService _generation;
     private IDiagramVisualizationService _visualization;
+    private ISettingsService _settings;
 
-    public DatabaseDiagramService(IDatabaseRepository repository, IFeatureCatalog catalog,
-        IDiagramGenerationService generation, IDiagramVisualizationService visualization)
+    public DatabaseDiagramService(IFeatureCatalog catalog, IDiagramGenerationService generation,
+        IDiagramVisualizationService visualization, ISettingsService settings)
     {
-        _repository = repository;
         _catalog = catalog;
         _generation = generation;
         _visualization = visualization;
+        _settings = settings;
     }
 
-    public async Task<IDatabaseDiagram> OpenAsync(IDatabase database)
+    public async Task<IDiagramOptions> GetDefaultOptionsAsync()
+    {
+        var options = new DiagramOptions();
+        if (Enum.TryParse<DiagramLayoutEnum>(await _settings.GetSetting(LayoutKey), out var layout) && Enum.IsDefined(layout))
+            options.Layout = layout;
+        if (bool.TryParse(await _settings.GetSetting(ShowTypesKey), out var showTypes))
+            options.ShowTypes = showTypes;
+        return options;
+    }
+
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) =>
+        new DiagramOptions { Layout = layout, ShowTypes = showTypes };
+
+    public async Task<IDatabaseDiagram> OpenAsync(IDatabaseStructure structure, IDiagramOptions options)
     {
         // The user cannot choose yet, so the first generator and the first viewer of its format are used.
         var generator = GetFirst(_catalog.DiagramGenerators.Values)
@@ -31,8 +47,8 @@ public class DatabaseDiagramService : IDatabaseDiagramService
         var viewer = GetFirst(_catalog.DiagramViewers.Values.Where(entry => entry.ContributionInfo.Format == generator.Format))
             ?? throw new InvalidOperationException($"No viewer is available for the format '{generator.Format}'.");
 
-        // Modules and persistence may work synchronously, so the generation runs in the background.
-        var text = await Task.Run(() => GenerateAsync(database, generator.Id));
+        // Modules may work synchronously, so the generation runs in the background.
+        var text = await Task.Run(() => _generation.GenerateDiagramAsync(generator.Id, structure, options));
         return new DatabaseDiagram
         {
             Text = text,
@@ -42,15 +58,6 @@ public class DatabaseDiagramService : IDatabaseDiagramService
             Viewer = await _visualization.GetViewerAsync(viewer.Id, text)
                 ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.")
         };
-    }
-
-    private async Task<string> GenerateAsync(IDatabase database, string generatorId)
-    {
-        var structure = database.Id is { } id ? await _repository.GetStructureAsync(id) : null;
-        if (structure is null)
-            throw new InvalidOperationException("The database has not been analyzed.");
-
-        return await _generation.GenerateDiagramAsync(generatorId, structure);
     }
 
     private static IContributionInfo? GetFirst<T>(IEnumerable<ICatalogEntry<T>> entries)

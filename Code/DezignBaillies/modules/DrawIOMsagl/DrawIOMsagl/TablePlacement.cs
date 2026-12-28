@@ -1,3 +1,4 @@
+using DezignBaillies.Contracts.Contributions;
 using Microsoft.Msagl.Core.Geometry;
 using Microsoft.Msagl.Core.Geometry.Curves;
 using Microsoft.Msagl.Core.Layout;
@@ -9,14 +10,18 @@ namespace DrawIOMsagl;
 /// Places each group of linked tables with MSAGL, from left to right, then puts the groups side by side.
 /// The tables without link come last.
 /// </summary>
-internal class TablePlacement(double spacing)
+internal class TablePlacement(double spacing, DiagramLayoutEnum layout)
 {
     internal void Place(IList<TableBox> boxes, IList<TableLink> links)
     {
         var groups = GetGroups(boxes, links);
         var linked = groups.Where(group => group.Count > 1).ToList();
         foreach (var group in linked)
+        {
             PlaceGroup(group, links);
+            if (layout == DiagramLayoutEnum.Horizontal)
+                new ColumnSpreading(spacing).Spread(group);
+        }
 
         var maximumWidth = GetMaximumWidth(groups);
         var bottom = PlaceInRows(linked, 0, maximumWidth);

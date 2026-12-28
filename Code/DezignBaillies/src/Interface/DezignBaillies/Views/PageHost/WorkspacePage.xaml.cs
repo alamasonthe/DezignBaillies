@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using DezignBaillies.Adapters;
 using DezignBaillies.Views.DialogHost;
 
@@ -18,6 +19,14 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
         DataContext = workspace;
+        Loaded += (_, _) => FocusSearch();
+    }
+
+    // Without diagram, the user first chooses a table.
+    private void FocusSearch()
+    {
+        if (_workspace.HasStructure && !_workspace.HasSelection)
+            SearchBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
     public void Dispose()
@@ -31,13 +40,18 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
 
+    private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
+
+    private void Table_Click(object sender, RoutedEventArgs e) =>
+        _workspace.Show((TableItemAdapter)((Button)sender).DataContext);
+
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
         var window = Window.GetWindow(this)!;
 
         // An analysis may replace the diagram while the dialog is open.
         var diagram = _workspace.Diagram!;
-        if (DiagramPathAdapter.Browse(window, _workspace.Name, diagram) is not { } path)
+        if (DiagramPathAdapter.Browse(window, _workspace.DiagramName, diagram) is not { } path)
             return;
 
         if (await _workspace.SaveAsync(diagram, path) is { } error)

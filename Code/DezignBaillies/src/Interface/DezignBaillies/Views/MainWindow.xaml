@@ -5,7 +5,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Background="{DynamicResource App.Background}"
         Icon="/DezignBaillies;component/DezignBaillies.ico"
-        Title="Dézign’Baillies" Height="450" Width="800">
+        Title="Dézign’Baillies" Height="450" Width="800" MinHeight="360" MinWidth="480">
 
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="40"

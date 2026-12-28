@@ -52,8 +52,9 @@ internal class DrawIOWriter(DrawIOSettings settings)
                 0, 0, box.KeyWidth, TableBox.RowHeight);
             yield return CreateShape($"{rowId}.name", rowId, column.Name, CellStyle,
                 box.KeyWidth, 0, box.NameWidth, TableBox.RowHeight);
-            yield return CreateShape($"{rowId}.type", rowId, column.DataType, CellStyle,
-                box.KeyWidth + box.NameWidth, 0, box.TypeWidth, TableBox.RowHeight);
+            if (box.TypeWidth > 0)
+                yield return CreateShape($"{rowId}.type", rowId, column.DataType, CellStyle,
+                    box.KeyWidth + box.NameWidth, 0, box.TypeWidth, TableBox.RowHeight);
         }
     }
 

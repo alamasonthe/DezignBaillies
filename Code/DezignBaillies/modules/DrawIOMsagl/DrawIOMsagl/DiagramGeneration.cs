@@ -7,25 +7,25 @@ public class DiagramGeneration : IDiagramGeneration
 {
     public object? GetSettingsPage(string settingsJson) => null;
 
-    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, string settingsJson)
+    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDiagramOptions options, string settingsJson)
     {
         var settings = DrawIOSettings.Parse(settingsJson);
-        var boxes = CreateBoxes(structure);
+        var boxes = CreateBoxes(structure, options.ShowTypes);
         var links = CreateLinks(boxes);
 
-        new TablePlacement(settings.TableSpacing).Place(boxes, links);
+        new TablePlacement(settings.TableSpacing, options.Layout).Place(boxes, links);
         if (settings.LinkStyle != LinkStyleEnum.Straight)
             new LinkRouting(settings.TableSpacing).Route(boxes, links);
 
         return Task.FromResult(new DrawIOWriter(settings).Write(boxes, links));
     }
 
-    private static IList<TableBox> CreateBoxes(IDatabaseStructure structure)
+    private static IList<TableBox> CreateBoxes(IDatabaseStructure structure, bool showTypes)
     {
         var showSchema = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
         return structure.Schemas
             .SelectMany(schema => schema.Tables)
-            .Select(table => new TableBox(table, showSchema ? $"{table.SchemaName}.{table.Name}" : table.Name))
+            .Select(table => new TableBox(table, showSchema ? $"{table.SchemaName}.{table.Name}" : table.Name, showTypes))
             .ToList();
     }
 

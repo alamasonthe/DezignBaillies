@@ -80,7 +80,7 @@ public partial class WelcomePage : UserControl
 
     #region Search
 
-    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    private void SearchBox_TextChanged()
     {
         ShowMatchingDatabases();
     }
@@ -139,7 +139,7 @@ public partial class WelcomePage : UserControl
         if (database is null)
             return;
 
-        SearchBox.Clear();
+        SearchBox.Text = "";
         await RefreshAsync();
         await Analysis.AnalyzeAsync(database);
     }

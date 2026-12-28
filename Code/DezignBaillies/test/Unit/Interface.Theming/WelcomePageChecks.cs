@@ -1,12 +1,15 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DezignBaillies.Adapters;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Views.Controls;
 using DezignBaillies.Views.PageHost;
 using Xunit;
 
@@ -34,7 +37,7 @@ internal static class WelcomePageChecks
         CheckList(page, "Archives", "Sales");
         await CheckDiagramAsync(page, databases);
 
-        var search = Find<TextBox>(page, "SearchBox");
+        var search = Find<SearchField>(page, "SearchBox");
         search.Text = " sal ";
         CheckList(page, "Sales");
         Assert.Equal(Visibility.Collapsed, Find<TextBlock>(page, "NoMatch").Visibility);
@@ -53,7 +56,7 @@ internal static class WelcomePageChecks
     {
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramAdapterTests.DiagramsStub();
-        page.Diagrams = new DiagramAdapter(diagrams, new DiagramAdapterTests.StorageStub());
+        page.Diagrams = new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), diagrams, new DiagramAdapterTests.StorageStub());
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         page.Analysis = analysis;
         WorkspaceAdapter? opened = null;
@@ -73,7 +76,7 @@ internal static class WelcomePageChecks
         Assert.Equal("sqlite  ·  3 tables", AutomationProperties.GetHelpText(rows[0]));
 
         rows[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Sales", Assert.Single(diagrams.Requested));
+        Assert.Single(diagrams.Requested);
         Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Viewer));
 
         rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -89,8 +92,10 @@ internal static class WelcomePageChecks
         var structure = new TaskCompletionSource<IDatabaseStructure>();
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => structure.Task });
         var viewer = new WorkspaceAdapterTests.ViewerStub();
+        var diagrams = new DiagramAdapterTests.DiagramsStub { Viewer = viewer };
+        var exploration = new DiagramAdapterTests.ExplorationStub { Structure = WorkspaceAdapterTests.CreateStructure("Orders", "Customers") };
         var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramAdapter(new DiagramAdapterTests.DiagramsStub { Viewer = viewer }, new DiagramAdapterTests.StorageStub()));
+            false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub()));
         var page = new WorkspacePage(workspace);
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
@@ -100,8 +105,13 @@ internal static class WelcomePageChecks
 
         var button = Find<Button>(page, "AnalyzeButton");
         var save = Find<Button>(page, "SaveButton");
+        var panel = Find<Border>(page, "TablePanel");
+        Assert.Equal(Visibility.Collapsed, panel.Visibility);
         Assert.True(button.IsEnabled);
         Assert.False(save.IsEnabled);
+        var layouts = Find<ListBox>(page, "LayoutList");
+        var types = Find<ToggleButton>(page, "TypesButton");
+        Assert.Equal((false, false), (layouts.IsEnabled, types.IsEnabled));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(button.IsEnabled);
         structure.SetResult(factory.CreateDatabaseStructure([]));
@@ -111,6 +121,32 @@ internal static class WelcomePageChecks
         Assert.Equal("", Find<TextBlock>(page, "Message").Text);
         Assert.True(save.IsEnabled);
 
+        Assert.Equal(Visibility.Visible, panel.Visibility);
+        page.UpdateLayout();
+        var list = Find<ItemsControl>(page, "TableList");
+        var row = (Button)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(0), 0);
+        Assert.Equal("Customers", row.Content);
+        row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(("Customers", 2), Assert.Single(exploration.Explored));
+        var levels = Find<ListBox>(page, "LevelList");
+        Assert.Equal((true, 2), (levels.IsEnabled, levels.SelectedItem));
+        levels.SelectedItem = 3;
+        Assert.Equal(("Customers", 3), exploration.Explored[^1]);
+        Assert.Equal((true, DiagramLayoutEnum.Horizontal, true), (layouts.IsEnabled, layouts.SelectedItem, types.IsChecked));
+        layouts.SelectedItem = DiagramLayoutEnum.Vertical;
+        types.IsChecked = false;
+        Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
+        Assert.Equal("0 tables", Find<TextBlock>(page, "TableCount").Text);
+        Assert.False(workspace.IsEntireDatabase);
+        Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(workspace.IsEntireDatabase);
+        Assert.False(levels.IsEnabled);
+        Assert.Equal("2 tables", Find<TextBlock>(page, "TableCount").Text);
+
+        Find<SearchField>(page, "SearchBox").Text = "unknown";
+        Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
+
+        viewer.DisposeCount = 0;
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);

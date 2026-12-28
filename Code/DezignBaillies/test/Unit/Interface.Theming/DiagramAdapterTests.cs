@@ -2,6 +2,7 @@ using System.IO;
 using DezignBaillies.Adapters;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Databases;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
 using Xunit;
@@ -54,19 +55,17 @@ public class DiagramAdapterTests
     private static async Task<(string? Error, IList<string> Statuses)> SaveAsync(StorageStub storage)
     {
         var statuses = new List<string>();
-        var adapter = new DiagramAdapter(new DiagramsStub(), storage);
+        var adapter = new DiagramAdapter(new ExplorationStub(), new DiagramsStub(), storage);
         adapter.StatusChanged += statuses.Add;
         return (await adapter.SaveAsync(new DatabaseDiagram { Text = "text\n" }, "C:\\Diagrams\\Sales.mmd"), statuses);
     }
 
     private static async Task<(object? Viewer, string? Error, IList<string> Statuses)> OpenAsync(DiagramsStub diagrams)
     {
-        var factory = new EntityFactory();
         var statuses = new List<string>();
-        var adapter = new DiagramAdapter(diagrams, new StorageStub());
+        var adapter = new DiagramAdapter(new ExplorationStub(), diagrams, new StorageStub());
         adapter.StatusChanged += statuses.Add;
-        var database = factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([]));
-        var (diagram, error) = await adapter.OpenAsync(database);
+        var (diagram, error) = await adapter.OpenAsync("Sales", new DatabaseStructure(), new DiagramOptions());
         return (diagram?.Viewer, error, statuses);
     }
 
@@ -82,16 +81,48 @@ public class DiagramAdapterTests
         }
     }
 
+    internal class ExplorationStub : IDatabaseExplorationService
+    {
+        public IDatabaseStructure Structure { get; set; } = new DatabaseStructure();
+        public IDatabaseStructure Neighborhood { get; set; } = new DatabaseStructure();
+        public IList<(string Table, int Levels)> Explored { get; set; } = [];
+        public IList<int> AvailableLevels { get; set; } = [1, 2, 3];
+        public int DefaultLevels { get; set; } = 2;
+        public bool IsLarge { get; set; }
+        public string? Error { get; set; }
+
+        public Task<bool> IsLargeAsync(IDatabaseStructure structure) => Task.FromResult(IsLarge);
+
+        public Task<int> GetDefaultLevelsAsync() => Task.FromResult(DefaultLevels);
+
+        public Task<IDatabaseStructure> LoadStructureAsync(IDatabase database) =>
+            Error is null ? Task.FromResult(Structure) : throw new InvalidOperationException(Error);
+
+        public IDatabaseStructure GetNeighborhood(IDatabaseStructure structure, ITable table, int levels)
+        {
+            Explored.Add((table.Name, levels));
+            return Neighborhood;
+        }
+    }
+
     internal class DiagramsStub : IDatabaseDiagramService
     {
-        public IList<string> Requested { get; set; } = [];
+        public IDiagramOptions DefaultOptions { get; set; } = new DiagramOptions();
+        public IList<IDiagramOptions> RequestedOptions { get; set; } = [];
+        public IList<IDatabaseStructure> Requested { get; set; } = [];
         public object Viewer { get; set; } = new();
         public string? Error { get; set; }
         public Func<Task<IDatabaseDiagram>>? Opening { get; set; }
 
-        Task<IDatabaseDiagram> IDatabaseDiagramService.OpenAsync(IDatabase database)
+        public Task<IDiagramOptions> GetDefaultOptionsAsync() => Task.FromResult(DefaultOptions);
+
+        public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) =>
+            new DiagramOptions { Layout = layout, ShowTypes = showTypes };
+
+        Task<IDatabaseDiagram> IDatabaseDiagramService.OpenAsync(IDatabaseStructure structure, IDiagramOptions options)
         {
-            Requested.Add(database.Name);
+            RequestedOptions.Add(options);
+            Requested.Add(structure);
             if (Opening is not null)
                 return Opening();
 

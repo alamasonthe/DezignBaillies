@@ -1,6 +1,10 @@
 {
   "DezignBaillies": {
-    "DatabasePath": "%AppData%\\DezignBaillies\\DezignBaillies.db"
+    "DatabasePath": "%AppData%\\DezignBaillies\\DezignBaillies.db",
+    "NeighborLevels": "2",
+    "FullDiagramTableLimit": "50",
+    "DiagramLayout": "Horizontal",
+    "ShowTypes": "true"
   },
   "drawio": {
     "TableSpacing": 80,

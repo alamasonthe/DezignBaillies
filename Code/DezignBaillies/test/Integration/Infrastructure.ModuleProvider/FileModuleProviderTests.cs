@@ -1,6 +1,7 @@
 using System.Runtime.Loader;
 using Bootstrap;
 using DezignBaillies.Application.Catalog;
+using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
@@ -71,7 +72,7 @@ public class FileModuleProviderTests
         var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
         var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children], [], [])]);
 
-        var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, structure);
+        var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, structure, new DiagramOptions());
         Assert.StartsWith("<mxfile>", diagram);
         Assert.Contains("table2.1", diagram);
     }
@@ -100,7 +101,7 @@ public class FileModuleProviderTests
 
         Assert.NotEmpty(services.GetRequiredService<IDatabaseAnalysisService>()
             .CreateConnectionSettings("all.analysis").ConnectionSettingsJson);
-        var diagram = await generation.GenerateDiagramAsync("all.generation", structure);
+        var diagram = await generation.GenerateDiagramAsync("all.generation", structure, new DiagramOptions());
         var generator = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].ContributionInfo;
         Assert.Equal(("test", "txt"), (generator.Format, generator.FileExtension));
         Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));

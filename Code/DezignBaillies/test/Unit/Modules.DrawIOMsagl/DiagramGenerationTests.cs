@@ -1,5 +1,7 @@
 using System.Xml.Linq;
 using DezignBaillies.Application;
+using DezignBaillies.Application.Databases;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DrawIOMsagl;
 using Xunit;
@@ -18,6 +20,10 @@ public class DiagramGenerationTests
         "Products: Id, Name, CountryId > Countries",
         "Logs: Id, Text",
         "Versions: Id");
+
+    /// <summary>One table referenced by many others.</summary>
+    private IDatabaseStructure Star { get; set; } = TestStructure.Create(
+        ["Products: Id", .. Enumerable.Range(1, 30).Select(index => $"Table{index}: Id, ProductId > Products")]);
 
     [Fact]
     public async Task EveryTableColumnAndLinkIsWrittenOnce()
@@ -59,12 +65,16 @@ public class DiagramGenerationTests
     }
 
     [Theory]
-    [InlineData(40)]
-    [InlineData(80)]
-    [InlineData(200)]
-    public async Task TablesKeepTheirDistanceAndLinksGoAroundThem(int spacing)
+    [InlineData(40, DiagramLayoutEnum.Horizontal)]
+    [InlineData(80, DiagramLayoutEnum.Horizontal)]
+    [InlineData(200, DiagramLayoutEnum.Horizontal)]
+    [InlineData(40, DiagramLayoutEnum.Vertical)]
+    [InlineData(80, DiagramLayoutEnum.Vertical)]
+    [InlineData(200, DiagramLayoutEnum.Vertical)]
+    public async Task TablesKeepTheirDistanceAndLinksGoAroundThem(int spacing, DiagramLayoutEnum layout)
     {
-        var cells = GetCells(await GenerateAsync(Shop, $$"""{"TableSpacing":{{spacing}}}"""));
+        var options = new DiagramOptions { Layout = layout };
+        var cells = GetCells(await GenerateAsync(Shop, $$"""{"TableSpacing":{{spacing}}}""", options));
         var boxes = GetTables(cells).ToDictionary(cell => Get(cell, "id"), GetBox);
 
         foreach (var first in boxes)
@@ -100,6 +110,59 @@ public class DiagramGenerationTests
     public async Task SameStructureGivesTheSameDiagram()
     {
         Assert.Equal(await GenerateAsync(Shop), await GenerateAsync(Shop));
+        Assert.Equal(await GenerateAsync(Star), await GenerateAsync(Star));
+    }
+
+    [Fact]
+    public async Task HorizontalLayoutSpreadsAHighColumnToTheRightOfItsReferencedTable()
+    {
+        var vertical = GetTables(GetCells(await GenerateAsync(Star, options: new DiagramOptions { Layout = DiagramLayoutEnum.Vertical }))).Select(GetBox).ToList();
+        var horizontal = GetTables(GetCells(await GenerateAsync(Star))).Select(GetBox).ToList();
+
+        Assert.Equal(2, vertical.Select(box => Math.Round(box.Left)).Distinct().Count());
+        Assert.True(GetRatio(vertical) < 0.3);
+        Assert.InRange(GetRatio(horizontal), 1, 3);
+        Assert.All(horizontal.Skip(1), box => Assert.True(box.Left > horizontal[0].Right));
+    }
+
+    [Fact]
+    public async Task HorizontalLayoutKeepsADiagramThatIsAlreadyWide()
+    {
+        var chain = TestStructure.Create("A: Id", "B: Id, AId > A", "C: Id, BId > B", "D: Id, CId > C");
+        Assert.Equal(await GenerateAsync(chain, options: new DiagramOptions { Layout = DiagramLayoutEnum.Vertical }), await GenerateAsync(chain));
+    }
+
+    [Theory]
+    [InlineData(DiagramLayoutEnum.Horizontal)]
+    [InlineData(DiagramLayoutEnum.Vertical)]
+    public async Task HiddenTypesMakeTheTablesNarrower(DiagramLayoutEnum layout)
+    {
+        var shown = GetCells(await GenerateAsync(Shop, options: new DiagramOptions { Layout = layout }));
+        var hidden = GetCells(await GenerateAsync(Shop, options: new DiagramOptions { Layout = layout, ShowTypes = false }));
+
+        Assert.Contains(shown, cell => Get(cell, "id").EndsWith(".type"));
+        Assert.DoesNotContain(hidden, cell => Get(cell, "id").EndsWith(".type"));
+        Assert.Equal(21, hidden.Count(cell => Get(cell, "id").EndsWith(".key")));
+        Assert.Equal(GetLinks(shown).Select(link => (Get(link, "source"), Get(link, "target"))),
+            GetLinks(hidden).Select(link => (Get(link, "source"), Get(link, "target"))));
+
+        // The cells of a row always fill the table, even under a long title.
+        foreach (var (before, after) in GetTables(shown).Zip(GetTables(hidden)))
+        {
+            Assert.True(GetWidth(after) < GetWidth(before));
+            var row = Get(after, "id") + ".1";
+            Assert.Equal(GetWidth(after), hidden.Where(cell => Get(cell, "parent") == row).Sum(GetWidth), 3);
+        }
+    }
+
+    [Fact]
+    public async Task LongTitleWidensTheNamesWhenTypesAreHidden()
+    {
+        var cells = GetCells(await GenerateAsync(TestStructure.Create("AVeryLongTableNameForOneShortColumn: Id"), options: new DiagramOptions { ShowTypes = false }));
+        var table = Assert.Single(GetTables(cells));
+
+        Assert.True(GetWidth(table) > 35 * 7);
+        Assert.Equal(GetWidth(table), cells.Where(cell => Get(cell, "parent") == "table1.1").Sum(GetWidth), 3);
     }
 
     [Fact]
@@ -162,8 +225,8 @@ public class DiagramGenerationTests
         Assert.Equal(2, GetCells(await GenerateAsync(new EntityFactory().CreateDatabaseStructure([]))).Count);
     }
 
-    private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}") =>
-        new DiagramGeneration().GenerateDiagramAsync(structure, settings);
+    private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}", IDiagramOptions? options = null) =>
+        new DiagramGeneration().GenerateDiagramAsync(structure, options ?? new DiagramOptions(), settings);
 
     #region Reading of the diagram
 
@@ -183,6 +246,11 @@ public class DiagramGenerationTests
         double Read(string name) => (double)geometry.Attribute(name)!;
         return (Read("x"), Read("y"), Read("x") + Read("width"), Read("y") + Read("height"));
     }
+
+    private static double GetWidth(XElement cell) => (double)cell.Element("mxGeometry")!.Attribute("width")!;
+
+    private static double GetRatio(IList<(double Left, double Top, double Right, double Bottom)> boxes) =>
+        (boxes.Max(box => box.Right) - boxes.Min(box => box.Left)) / (boxes.Max(box => box.Bottom) - boxes.Min(box => box.Top));
 
     private static double GetDistance((double Left, double Top, double Right, double Bottom) first,
         (double Left, double Top, double Right, double Bottom) second)

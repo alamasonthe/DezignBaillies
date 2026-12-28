@@ -1,27 +1,53 @@
 using System.IO;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Adapters;
 
-public class DiagramAdapter(IDatabaseDiagramService diagrams, IDiagramStorage storage)
+public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams, IDiagramStorage storage)
 {
     public event Action<string>? StatusChanged;
 
-    /// <returns>The diagram, or the reason of the failure.</returns>
-    public async Task<(IDatabaseDiagram? Diagram, string? Error)> OpenAsync(IDatabase database)
+    public IList<int> AvailableLevels => exploration.AvailableLevels;
+
+    /// <returns>The structure, whether it is large, the number of levels and the options of the settings, or the reason of the failure.</returns>
+    public async Task<(IDatabaseStructure? Structure, bool IsLarge, int Levels, IDiagramOptions? Options, string? Error)> LoadAsync(IDatabase database)
     {
-        StatusChanged?.Invoke($"Generating diagram for \"{database.Name}\"...");
         try
         {
-            var diagram = await diagrams.OpenAsync(database);
-            StatusChanged?.Invoke($"Diagram for \"{database.Name}\" generated.");
+            var structure = await exploration.LoadStructureAsync(database);
+            return (structure, await exploration.IsLargeAsync(structure), await exploration.GetDefaultLevelsAsync(),
+                await diagrams.GetDefaultOptionsAsync(), null);
+        }
+        catch (Exception error)
+        {
+            // Entity Framework reports a storage problem with several types of exception.
+            return (null, false, 0, null, error.Message);
+        }
+    }
+
+    /// <summary>Returns the table and its neighbors.</summary>
+    public IDatabaseStructure GetNeighborhood(IDatabaseStructure structure, ITable table, int levels) =>
+        exploration.GetNeighborhood(structure, table, levels);
+
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) => diagrams.CreateOptions(layout, showTypes);
+
+    /// <param name="name">Name shown to the user.</param>
+    /// <returns>The diagram, or the reason of the failure.</returns>
+    public async Task<(IDatabaseDiagram? Diagram, string? Error)> OpenAsync(string name, IDatabaseStructure structure, IDiagramOptions options)
+    {
+        StatusChanged?.Invoke($"Generating diagram for \"{name}\"...");
+        try
+        {
+            var diagram = await diagrams.OpenAsync(structure, options);
+            StatusChanged?.Invoke($"Diagram for \"{name}\" generated.");
             return (diagram, null);
         }
         catch (Exception error)
         {
             // The generator and the viewer come from modules, so any exception is possible.
-            StatusChanged?.Invoke($"Diagram for \"{database.Name}\" failed.");
+            StatusChanged?.Invoke($"Diagram for \"{name}\" failed.");
             return (null, error.Message);
         }
     }

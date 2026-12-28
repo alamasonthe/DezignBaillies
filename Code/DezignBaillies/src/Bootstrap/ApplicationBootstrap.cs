@@ -14,6 +14,7 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IDatabaseService, DatabaseService>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDatabaseStructureService, DatabaseStructureService>();
+        services.AddSingleton<IDatabaseExplorationService, DatabaseExplorationService>();
         services.AddSingleton<IDatabaseDiagramService, DatabaseDiagramService>();
     }
 }

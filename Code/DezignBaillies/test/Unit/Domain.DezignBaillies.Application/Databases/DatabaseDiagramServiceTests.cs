@@ -1,4 +1,3 @@
-using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Application.ModuleFeatures.DiagramGeneration;
@@ -6,7 +5,6 @@ using DezignBaillies.Application.ModuleFeatures.DiagramVisualization;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.Persistence;
 using Xunit;
 
 namespace Unit;
@@ -15,7 +13,8 @@ namespace Unit;
 public class DatabaseDiagramServiceTests
 {
     private FeatureCatalog Catalog { get; set; } = new();
-    private RepositoryStub Repository { get; set; } = new() { Structure = new DatabaseStructure() };
+    private IDiagramOptions Options { get; set; } = new DiagramOptions();
+    private IDatabaseStructure Structure { get; set; } = new DatabaseStructure();
 
     [Fact]
     public async Task FirstGeneratorAndFirstViewerOfItsFormatAreUsed()
@@ -33,7 +32,8 @@ public class DatabaseDiagramServiceTests
         Assert.Same(viewer.View, diagram.Viewer);
         Assert.Equal(("diagram", "drawio", "xml"), (diagram.Text, diagram.Format, diagram.FileExtension));
 
-        Assert.Same(Repository.Structure, generator.ReceivedStructure);
+        Assert.Same(Structure, generator.ReceivedStructure);
+        Assert.Same(Options, generator.ReceivedOptions);
         Assert.Equal("diagram", viewer.ReceivedDiagram);
         Assert.Null(otherGenerator.ReceivedStructure);
         Assert.Null(wrongFormat.ReceivedDiagram);
@@ -41,7 +41,7 @@ public class DatabaseDiagramServiceTests
     }
 
     [Fact]
-    public async Task MissingGeneratorViewerOrStructureIsExplained()
+    public async Task MissingGeneratorOrViewerIsExplained()
     {
         await CheckErrorAsync("No diagram generator is available.");
 
@@ -49,10 +49,23 @@ public class DatabaseDiagramServiceTests
         Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "Text viewer", "text");
         await CheckErrorAsync("No viewer is available for the format 'drawio'.");
         Assert.Null(generator.ReceivedStructure);
+    }
 
-        Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "Viewer", "drawio");
-        Repository.Structure = null;
-        await CheckErrorAsync("The database has not been analyzed.");
+    [Theory]
+    [InlineData(null, null, DiagramLayoutEnum.Horizontal, true)]
+    [InlineData("Vertical", "false", DiagramLayoutEnum.Vertical, false)]
+    [InlineData("Horizontal", "True", DiagramLayoutEnum.Horizontal, true)]
+    [InlineData("7", "maybe", DiagramLayoutEnum.Horizontal, true)]
+    public async Task DefaultOptionsComeFromTheSettings(string? layout, string? showTypes, DiagramLayoutEnum expectedLayout, bool expectedTypes)
+    {
+        var settings = new TestSettingsService();
+        if (layout is not null)
+            settings.Values["DiagramLayout"] = layout;
+        if (showTypes is not null)
+            settings.Values["ShowTypes"] = showTypes;
+
+        var options = await CreateService(settings).GetDefaultOptionsAsync();
+        Assert.Equal((expectedLayout, expectedTypes), (options.Layout, options.ShowTypes));
     }
 
     private async Task CheckErrorAsync(string message)
@@ -72,24 +85,8 @@ public class DatabaseDiagramServiceTests
         return instance;
     }
 
-    private Task<IDatabaseDiagram> OpenAsync()
-    {
-        var factory = new EntityFactory();
-        var service = new DatabaseDiagramService(Repository, Catalog,
-            new DiagramGenerationService(Catalog, new TestSettingsService()), new DiagramVisualizationService(Catalog));
-        return service.OpenAsync(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])));
-    }
+    private Task<IDatabaseDiagram> OpenAsync() => CreateService(new TestSettingsService()).OpenAsync(Structure, Options);
 
-    private class RepositoryStub : IDatabaseRepository
-    {
-        public IDatabaseStructure? Structure { get; set; }
-
-        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => Task.FromResult(Structure);
-
-        public Task<IList<IDatabase>> GetAllAsync() => throw new NotSupportedException();
-        public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
-        public Task<bool> AddAsync(IDatabase database) => throw new NotSupportedException();
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-    }
+    private DatabaseDiagramService CreateService(TestSettingsService settings) =>
+        new(Catalog, new DiagramGenerationService(Catalog, settings), new DiagramVisualizationService(Catalog), settings);
 }

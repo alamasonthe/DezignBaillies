@@ -56,12 +56,12 @@ public class ModuleFeatureServicesTests
         var service = new DiagramGenerationService(Catalog, new TestSettingsService());
         var structure = new DatabaseStructure();
 
-        Assert.Equal("diagram", await service.GenerateDiagramAsync("selected", structure));
+        Assert.Equal("diagram", await service.GenerateDiagramAsync("selected", structure, new DiagramOptions()));
         Assert.Equal("{}", selected.ReceivedSettings);
         Assert.Same(structure, selected.ReceivedStructure);
         Assert.Null(other.ReceivedStructure);
         await Assert.ThrowsAsync<InvalidOperationException>(
-            async () => await service.GenerateDiagramAsync("missing", structure));
+            async () => await service.GenerateDiagramAsync("missing", structure, new DiagramOptions()));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class ModuleFeatureServicesTests
         var service = new DiagramGenerationService(Catalog, new TestSettingsService { Sections = { ["drawio"] = json } });
 
         foreach (var id in Catalog.DiagramGenerators.Keys)
-            await service.GenerateDiagramAsync(id, new DatabaseStructure());
+            await service.GenerateDiagramAsync(id, new DatabaseStructure(), new DiagramOptions());
 
         Assert.Equal(json, first.ReceivedSettings);
         Assert.Equal(json, second.ReceivedSettings);
