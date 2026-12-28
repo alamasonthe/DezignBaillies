@@ -61,6 +61,18 @@ public class FileModuleProviderTests
     }
 
     [Fact]
+    public async Task ViewerModuleIsLoadedWithTheFormatOfTheGenerator()
+    {
+        using var services = CreateServices("DiagramModules");
+        await services.InitializeModulesAsync();
+
+        var catalog = services.GetRequiredService<IFeatureCatalog>();
+        var viewer = Assert.Single(catalog.DiagramViewers).Value;
+        Assert.Equal("drawio-wpf.diagram-visualization", viewer.ContributionInfo.Id);
+        Assert.Equal(Assert.Single(catalog.DiagramGenerators).Value.ContributionInfo.Format, viewer.ContributionInfo.Format);
+    }
+
+    [Fact]
     public async Task ThreeContributionTypesAreLoadedAndUsable()
     {
         using var services = CreateServices("TestModules/AllTypes");

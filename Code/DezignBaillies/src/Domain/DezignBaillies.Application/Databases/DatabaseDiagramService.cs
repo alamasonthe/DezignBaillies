@@ -1,6 +1,8 @@
 using DezignBaillies.Contracts.Catalog;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
+using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
 using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Application.Databases;
@@ -10,36 +12,44 @@ public class DatabaseDiagramService : IDatabaseDiagramService
     private IDatabaseRepository _repository;
     private IFeatureCatalog _catalog;
     private IDiagramGenerationService _generation;
-    private IDiagramStorage _storage;
+    private IDiagramVisualizationService _visualization;
 
     public DatabaseDiagramService(IDatabaseRepository repository, IFeatureCatalog catalog,
-        IDiagramGenerationService generation, IDiagramStorage storage)
+        IDiagramGenerationService generation, IDiagramVisualizationService visualization)
     {
         _repository = repository;
         _catalog = catalog;
         _generation = generation;
-        _storage = storage;
+        _visualization = visualization;
     }
 
-    public Task<string> GenerateAsync(IDatabase database)
+    public async Task<object> OpenAsync(IDatabase database)
     {
-        // Modules and persistence may work synchronously, so everything runs in the background.
-        return Task.Run(() => GenerateAndSaveAsync(database));
-    }
-
-    private async Task<string> GenerateAndSaveAsync(IDatabase database)
-    {
-        // The user cannot choose a generator yet, so the first one by label is used.
-        var generator = _catalog.DiagramGenerators.Values
-            .Select(entry => entry.ContributionInfo)
-            .OrderBy(info => info.Label, StringComparer.Ordinal)
-            .FirstOrDefault()
+        // The user cannot choose yet, so the first generator and the first viewer of its format are used.
+        var generator = GetFirst(_catalog.DiagramGenerators.Values)
             ?? throw new InvalidOperationException("No diagram generator is available.");
+        var viewer = GetFirst(_catalog.DiagramViewers.Values.Where(entry => entry.ContributionInfo.Format == generator.Format))
+            ?? throw new InvalidOperationException($"No viewer is available for the format '{generator.Format}'.");
+
+        // Modules and persistence may work synchronously, so the generation runs in the background.
+        var diagram = await Task.Run(() => GenerateAsync(database, generator.Id));
+        return await _visualization.GetViewerAsync(viewer.Id, diagram)
+            ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.");
+    }
+
+    private async Task<string> GenerateAsync(IDatabase database, string generatorId)
+    {
         var structure = database.Id is { } id ? await _repository.GetStructureAsync(id) : null;
         if (structure is null)
             throw new InvalidOperationException("The database has not been analyzed.");
 
-        var diagram = await _generation.GenerateDiagramAsync(generator.Id, structure);
-        return await _storage.SaveAsync(database.Name, generator.Format!, diagram);
+        return await _generation.GenerateDiagramAsync(generatorId, structure);
+    }
+
+    private static IContributionInfo? GetFirst<T>(IEnumerable<ICatalogEntry<T>> entries)
+    {
+        return entries.Select(entry => entry.ContributionInfo)
+            .OrderBy(info => info.Label, StringComparer.Ordinal)
+            .FirstOrDefault();
     }
 }

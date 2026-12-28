@@ -47,7 +47,7 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
 |---|---|---|
 | `id` | Oui | Unique dans toute l’application. Il sert de clé dans le catalogue. |
 | `type` | Oui | Nom exact d’une valeur de `ContributionTypeEnum`. |
-| `format` | Pour `DiagramGeneration` | Format du diagramme produit, en minuscules, par exemple `drawio`. |
+| `format` | Pour `DiagramGeneration` et `DiagramVisualization` | Format du diagramme produit ou affiché, en minuscules, par exemple `drawio`. |
 | `label`, `description` | Oui | Textes en anglais, affichés dans l’application. |
 | `entryPoints` | Oui | Un point d’entrée par type d’interface pris en charge. |
 | `active` | Non | Seules les contributions dont la valeur est `true` sont chargées. |
@@ -113,7 +113,7 @@ Une contribution en erreur est écartée seule. Les autres contributions du modu
 - Son type ou un type d’interface est inconnu.
 - La liste de ses points d’entrée est vide, ou contient deux fois le même type d’interface.
 - Son identifiant, son libellé ou sa description manque.
-- Elle génère un diagramme sans indiquer son `format`.
+- Elle génère ou affiche un diagramme sans indiquer son `format`.
 - Sa DLL ou sa classe est introuvable, ou sa création échoue.
 - Sa classe n’implémente pas le contrat de son type.
 - Son identifiant est déjà utilisé. La première contribution chargée est gardée.
@@ -169,6 +169,25 @@ Ce module produit le format `drawio`. Il place les tables et trace les liens ave
 - Avec `Orthogonal`, les liens contournent les tables. Avec `Curved`, l’arrondi peut mordre sur une table. Avec `Straight`, les liens vont tout droit et peuvent traverser des tables.
 - Le nom du schéma apparaît seulement s’il y en a plusieurs.
 - La même structure donne toujours le même fichier.
+
+## Module DrawIOWPF
+
+Ce module affiche le format `drawio` avec le visualiseur officiel de draw.io, dans un navigateur intégré (WebView2). Le diagramme est en lecture seule, avec zoom et déplacement.
+
+| Élément | Rôle |
+|---|---|
+| `DiagramVisualization` | Point d’entrée : crée le visualiseur. |
+| `DiagramViewer` | Contrôle WPF qui contient le navigateur, ou le message d’erreur. |
+| `PageTheme` | Transmet à la page les couleurs de l’application. |
+| `OfflineBrowser` | Prépare le navigateur et limite la page aux fichiers du module. |
+| `Web` | Page affichée : dessine le diagramme et gère le zoom. |
+
+- **Visualiseur officiel.** `Web/drawio/viewer-static.min.js` vient de [jgraph/drawio](https://github.com/jgraph/drawio), version 33.0.9, sous licence Apache 2.0. Pour le mettre à jour, remplacer ce fichier et `LICENSE` par ceux d’une autre version, sans les modifier.
+- **Hors ligne.** La page ne peut charger que les fichiers du module. Les autres adresses, les nouvelles fenêtres et les téléchargements sont bloqués. WebView2 peut toutefois contacter Microsoft de lui-même, en dehors de la page.
+- **Données.** Le diagramme est transmis comme du texte. Un nom de table contenant du code est affiché, jamais exécuté.
+- **Prérequis.** Le runtime Microsoft Edge WebView2 doit être installé. Ses fichiers de travail sont dans `%LocalAppData%\DezignBaillies\DrawIOWPF`.
+- **Grandes bases.** Le diagramme est dessiné une seule fois. Le zoom et le déplacement changent seulement la partie visible.
+- **Thème.** La page reprend le fond, le texte et la bordure de l’application (`App.Background`, `App.Text`, `App.Border`), même si le thème change pendant l’affichage. Si le fond est plus foncé que le texte, draw.io adapte les couleurs du diagramme au mode sombre. Le fichier `.drawio` reste le même pour tous les thèmes.
 
 ## Page de connexion
 

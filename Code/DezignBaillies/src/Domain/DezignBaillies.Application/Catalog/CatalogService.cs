@@ -93,7 +93,8 @@ public class CatalogService
             return;
         }
 
-        if (info.Type == ContributionTypeEnum.DiagramGeneration && string.IsNullOrWhiteSpace(info.Format))
+        if (info.Type is ContributionTypeEnum.DiagramGeneration or ContributionTypeEnum.DiagramVisualization
+            && string.IsNullOrWhiteSpace(info.Format))
         {
             Reject(contribution, "The diagram format is missing.");
             return;

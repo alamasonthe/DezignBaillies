@@ -17,6 +17,9 @@ public partial class WelcomePage : UserControl
     public AnalysisAdapter Analysis { get; set; } = null!;
     public DiagramAdapter Diagrams { get; set; } = null!;
 
+    /// <summary>Gives the name of the database and the viewer of its diagram.</summary>
+    public event Action<string, object>? DiagramOpened;
+
     public WelcomePage()
     {
         InitializeComponent();
@@ -95,17 +98,18 @@ public partial class WelcomePage : UserControl
 
     private async void Database_Click(object sender, RoutedEventArgs e)
     {
-        var row = (Button)sender;
-        var database = ((DatabaseItemAdapter)row.DataContext).Database;
+        var database = ((DatabaseItemAdapter)((Button)sender).DataContext).Database;
         var window = Window.GetWindow(this);
 
-        // A second click would write the same file at the same time.
-        row.IsHitTestVisible = false;
-        var error = await Diagrams.GenerateAsync(database);
-        row.IsHitTestVisible = true;
+        // Only one diagram can be opened at a time.
+        DatabaseList.IsEnabled = false;
+        var (viewer, error) = await Diagrams.OpenAsync(database);
+        DatabaseList.IsEnabled = true;
 
-        if (error is not null)
-            ShowError("Diagram", $"The diagram for \"{database.Name}\" could not be generated: {error}",
+        if (viewer is not null)
+            DiagramOpened?.Invoke(database.Name, viewer);
+        else
+            ShowError("Diagram", $"The diagram for \"{database.Name}\" could not be opened: {error}",
                 DialogService.GetFrontWindow(window));
     }
 

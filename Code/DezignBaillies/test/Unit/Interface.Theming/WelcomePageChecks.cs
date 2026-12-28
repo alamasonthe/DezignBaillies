@@ -48,6 +48,8 @@ internal static class WelcomePageChecks
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramAdapterTests.DiagramsStub();
         page.Diagrams = new DiagramAdapter(diagrams);
+        (string Name, object Viewer)? opened = null;
+        page.DiagramOpened += (name, viewer) => opened = (name, viewer);
         await page.LoadAsync();
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
@@ -62,7 +64,28 @@ internal static class WelcomePageChecks
 
         rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Sales", Assert.Single(diagrams.Requested));
+        Assert.Equal(("Sales", diagrams.Viewer), opened);
+        Assert.True(list.IsEnabled);
         databases.TableCounts = new Dictionary<int, int>();
+    }
+
+    internal static void CheckWorkspace()
+    {
+        var viewer = new ViewerStub();
+        var page = new WorkspacePage("Sales", viewer);
+        Assert.Equal("Sales", Find<TextBlock>(page, "DatabaseName").Text);
+        Assert.Same(viewer, Find<ContentPresenter>(page, "Viewer").Content);
+
+        page.Dispose();
+        page.Dispose();
+        Assert.Equal(1, viewer.DisposeCount);
+    }
+
+    private sealed class ViewerStub : ContentControl, IDisposable
+    {
+        public int DisposeCount { get; set; }
+
+        public void Dispose() => DisposeCount++;
     }
 
     internal static void Run(Func<Task> check)

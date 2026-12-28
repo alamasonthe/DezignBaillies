@@ -1,0 +1,23 @@
+{
+  "name": "Draw.io viewer",
+  "version": "1.0.0",
+  "author": "Alamasonthe",
+  "description": "Shows draw.io diagrams with the official draw.io viewer. Works offline.",
+  "contributions": [
+    {
+      "id": "drawio-wpf.diagram-visualization",
+      "type": "DiagramVisualization",
+      "format": "drawio",
+      "label": "Draw.io viewer",
+      "description": "Shows a diagram with zoom and pan.",
+      "entryPoints": [
+        {
+          "interface": "Wpf",
+          "assembly": "DrawIOWPF.dll",
+          "className": "DrawIOWPF.DiagramVisualization"
+        }
+      ],
+      "active": true
+    }
+  ]
+}

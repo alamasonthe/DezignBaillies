@@ -6,21 +6,21 @@ public class DiagramAdapter(IDatabaseDiagramService diagrams)
 {
     public event Action<string>? StatusChanged;
 
-    /// <returns>The reason of the failure, or null when the diagram is saved.</returns>
-    public async Task<string?> GenerateAsync(IDatabase database)
+    /// <returns>The viewer of the diagram, or the reason of the failure.</returns>
+    public async Task<(object? Viewer, string? Error)> OpenAsync(IDatabase database)
     {
         StatusChanged?.Invoke($"Generating diagram for \"{database.Name}\"...");
         try
         {
-            var path = await diagrams.GenerateAsync(database);
-            StatusChanged?.Invoke($"Diagram saved: {path}");
-            return null;
+            var viewer = await diagrams.OpenAsync(database);
+            StatusChanged?.Invoke($"Diagram for \"{database.Name}\" generated.");
+            return (viewer, null);
         }
         catch (Exception error)
         {
-            // The generator comes from a module, so any exception is possible.
+            // The generator and the viewer come from modules, so any exception is possible.
             StatusChanged?.Invoke($"Diagram for \"{database.Name}\" failed.");
-            return error.Message;
+            return (null, error.Message);
         }
     }
 }

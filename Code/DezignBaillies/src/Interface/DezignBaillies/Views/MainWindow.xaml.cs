@@ -1,6 +1,7 @@
 using System.Windows;
 using DezignBaillies.Adapters;
 using DezignBaillies.Views.DialogHost;
+using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
 using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DesignSystem.Themes;
@@ -26,8 +27,13 @@ namespace DezignBaillies.Views
             Welcome.Diagrams = diagrams;
             analysis.StatusChanged += status => StatusText.Text = status;
             diagrams.StatusChanged += status => StatusText.Text = status;
+            Welcome.DiagramOpened += ShowDiagram;
             ThemeService.ThemeChanged += UpdateThemeButton;
-            Closed += (_, _) => ThemeService.ThemeChanged -= UpdateThemeButton;
+            Closed += (_, _) =>
+            {
+                ThemeService.ThemeChanged -= UpdateThemeButton;
+                CloseDiagram();
+            };
         }
 
         internal void SetModalBackground(bool visible)
@@ -50,6 +56,19 @@ namespace DezignBaillies.Views
         }
 
         internal Task LoadDatabasesAsync() => Welcome.LoadAsync();
+
+        private void ShowDiagram(string databaseName, object viewer)
+        {
+            var page = new WorkspacePage(databaseName, viewer);
+            page.CloseRequested += CloseDiagram;
+            PageHost.Content = page;
+        }
+
+        private void CloseDiagram()
+        {
+            (PageHost.Content as WorkspacePage)?.Dispose();
+            PageHost.Content = Welcome;
+        }
 
         private void UpdateThemeButton(string theme)
         {

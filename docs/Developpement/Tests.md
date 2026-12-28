@@ -11,7 +11,6 @@ test
 ├── Architecture
 │   └── DezignBaillies.ArchitectureTests
 ├── Integration
-│   ├── Infrastructure.DiagramFiles
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
 │   └── Infrastructure.SettingsJson
@@ -20,6 +19,7 @@ test
     ├── Infrastructure.SettingsJson
     ├── Interface.Theming
     ├── Modules.DrawIOMsagl
+    ├── Modules.DrawIOWPF
     └── Modules.SQLite
 ```
 
@@ -46,7 +46,11 @@ Chacun produit `Infrastructure.SettingsJson.dll` dans son propre répertoire de 
 
 ### Modules de test
 
-Le projet `Integration/Infrastructure.ModuleProvider` charge les vrais modules SQLite et DrawIOMsagl, et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
+Le projet `Integration/Infrastructure.ModuleProvider` charge les vrais modules SQLite, DrawIOMsagl et DrawIOWPF, et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
+
+### Visualiseur Draw.io
+
+Le projet `Unit/Modules.DrawIOWPF` utilise le vrai navigateur WebView2, dans une fenêtre placée hors de l’écran. Le runtime WebView2 doit donc être installé.
 
 ### Base de données de test
 
@@ -68,8 +72,6 @@ Architecture
     ├── ModuleTests
     └── SolutionTests
 Integration
-├── Infrastructure.DiagramFiles
-│   └── DiagramStorageTests
 ├── Infrastructure.ModuleProvider
 │   └── FileModuleProviderTests
 ├── Infrastructure.PersistenceSqlite
@@ -100,6 +102,9 @@ Unit
 ├── Modules.DrawIOMsagl
 │   ├── DiagramGenerationTests
 │   └── DrawIOSettingsTests
+├── Modules.DrawIOWPF
+│   ├── DiagramViewerTests
+│   └── PageThemeTests
 └── Modules.SQLite
     ├── ConnectionPageTests
     ├── DatabaseAnalysisConnectionTests

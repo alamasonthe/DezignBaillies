@@ -20,6 +20,7 @@
     <ProjectReference Include="../../../src/Infrastructure/ModuleProvider/ModuleProvider.csproj" />
     <ProjectReference Include="../../../src/Bootstrap/Bootstrap.csproj" />
     <ProjectReference Include="../../../modules/DrawIOMsagl/DrawIOMsagl/DrawIOMsagl.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../modules/DrawIOWPF/DrawIOWPF/DrawIOWPF.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="../../../modules/SQLite/SQLiteWPF/SQLiteWPF.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
@@ -27,14 +28,16 @@
     <None Update="TestModules/**/module.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The test modules use the classes of this test assembly. SQLite and DrawIOMsagl are the real modules. -->
+  <!-- The test modules use the classes of this test assembly. SQLite, DrawIOMsagl and DrawIOWPF are the real modules. -->
   <Target Name="CopyModulesForTests" AfterTargets="Build">
     <ItemGroup>
       <SQLiteFile Include="../../../modules/SQLite/SQLiteWPF/bin/$(Configuration)/$(TargetFramework)/**/*" />
       <SQLiteCoreFile Include="../../../modules/SQLite/SQLite/bin/$(Configuration)/net10.0/**/*" />
       <SQLiteManifest Include="../../../modules/SQLite/module.json" />
       <DrawIOFile Include="../../../modules/DrawIOMsagl/DrawIOMsagl/bin/$(Configuration)/net10.0/**/*;../../../modules/DrawIOMsagl/module.json" />
+      <ViewerFile Include="../../../modules/DrawIOWPF/DrawIOWPF/bin/$(Configuration)/net10.0-windows10.0.17763.0/**/*;../../../modules/DrawIOWPF/module.json" />
     </ItemGroup>
+    <Copy SourceFiles="@(ViewerFile)" DestinationFolder="$(TargetDir)DiagramModules/DrawIOWPF/%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DrawIOFile)" DestinationFolder="$(TargetDir)DiagramModules/DrawIOMsagl/%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(SQLiteFile)" DestinationFolder="$(TargetDir)Modules/SQLite/%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(SQLiteCoreFile)" DestinationFolder="$(TargetDir)TestModules/SQLiteCore/%(RecursiveDir)" SkipUnchangedFiles="true" />

@@ -1,0 +1,60 @@
+/* viewer.js sets these colors from the theme of the application. */
+:root {
+  --background: transparent;
+  --text: gray;
+  --border: gray;
+}
+
+html, body, #diagram {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--background);
+}
+
+#diagram {
+  cursor: grab;
+}
+
+#diagram:active {
+  cursor: grabbing;
+}
+
+#diagram > svg {
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+
+#progress {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: 20px;
+  text-align: center;
+  color: var(--text);
+  font: 14px "Segoe UI", sans-serif;
+}
+
+#controls {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 4px;
+}
+
+#controls button {
+  min-width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font: 14px "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+#controls button:hover {
+  background: color-mix(in srgb, var(--text) 15%, var(--background));
+}

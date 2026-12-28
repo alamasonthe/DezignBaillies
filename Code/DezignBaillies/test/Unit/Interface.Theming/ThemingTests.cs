@@ -69,6 +69,7 @@ public class ThemingTests
                         new DiagramAdapter(provider.GetRequiredService<IDatabaseDiagramService>()), modules);
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
+                    WelcomePageChecks.CheckWorkspace();
                     var modulesPage = new ModulesPage(modules);
                     var modulesDialog = new ModalDialog("Modules", modulesPage, "ic_fluent_puzzle_piece_24_regular");
                     var grid = Assert.IsType<System.Windows.Controls.DataGrid>(modulesPage.FindName("ModuleList"));

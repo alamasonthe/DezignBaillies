@@ -61,18 +61,22 @@ public class CatalogServiceTests
     [Theory]
     [InlineData(null)]
     [InlineData(" ")]
-    public async Task OnlyGeneratorsNeedAFormat(string? format)
+    public async Task OnlyDiagramContributionsNeedAFormat(string? format)
     {
         var broken = Create("broken", DiagramGeneration, new TestDiagramGeneration());
         broken.ContributionInfo.Format = format;
+        var viewer = Create("viewer", DiagramVisualization, new TestDiagramVisualization());
+        viewer.ContributionInfo.Format = format;
         var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
         analysis.ContributionInfo.Format = format;
 
-        await BuildAsync(CreateModule(broken, analysis));
+        await BuildAsync(CreateModule(broken, viewer, analysis));
 
         Assert.Equal(LoadStatusEnum.NotLoaded, broken.Status);
         Assert.Equal("The diagram format is missing.", broken.ErrorMessage);
+        Assert.Equal("The diagram format is missing.", viewer.ErrorMessage);
         Assert.Empty(Catalog.DiagramGenerators);
+        Assert.Empty(Catalog.DiagramViewers);
         Assert.Single(Catalog.DatabaseAnalyses);
     }
 

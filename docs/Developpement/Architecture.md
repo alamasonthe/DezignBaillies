@@ -120,14 +120,14 @@ Après l’enregistrement d’une nouvelle base, l’interface appelle `IDatabas
 - `AnalysisAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison et la base reste dans la liste.
 - La fermeture de l’application arrête l’analyse. Aucune structure partielle n’est enregistrée.
 
-## Génération d’un diagramme
+## Affichage d’un diagramme
 
-Un clic sur une base analysée, dans la page d’accueil, appelle `IDatabaseDiagramService.GenerateAsync` :
+Un clic sur une base analysée, dans la page d’accueil, appelle `IDatabaseDiagramService.OpenAsync` :
 
-- Le service relit la structure enregistrée, appelle le générateur, puis confie le résultat à `IDiagramStorage`. Tout se fait en arrière-plan.
-- S’il existe plusieurs générateurs, le premier par ordre de libellé est utilisé.
-- `DiagramAdapter` affiche l’avancement puis le chemin du fichier dans la barre de statut. En cas d’échec, un message donne la raison.
-
-L’enregistrement dans un fichier est **temporaire**, en attendant la visualisation. Le projet `DiagramFiles` écrit `%AppData%\DezignBaillies\Diagrams\<nom de la base>.<format>` et remplace le fichier précédent. Pour le retirer, supprimer ce projet, le contrat `IDiagramStorage`, son enregistrement dans Bootstrap et son appel dans `DatabaseDiagramService`.
+- Le service relit la structure enregistrée et appelle le générateur en arrière-plan.
+- Il transmet ensuite le diagramme à une contribution de visualisation du même format. Elle renvoie un objet, que le service ne connaît pas.
+- S’il existe plusieurs générateurs ou visualiseurs, le premier par ordre de libellé est utilisé.
+- `WorkspacePage` affiche cet objet. En quittant la page, elle le libère s’il implémente `IDisposable`.
+- `DiagramAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

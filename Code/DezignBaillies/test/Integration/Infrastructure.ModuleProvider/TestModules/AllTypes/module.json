@@ -24,6 +24,7 @@
     {
       "id": "all.visualization",
       "type": "DiagramVisualization",
+      "format": "test",
       "label": "all.visualization",
       "description": "Test contribution.",
       "entryPoints": [ { "interface": "Wpf", "assembly": "Infrastructure.ModuleProvider.dll", "className": "Integration.TestDiagramVisualization" } ],
