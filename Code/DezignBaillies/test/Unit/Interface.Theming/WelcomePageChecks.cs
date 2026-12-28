@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -9,8 +10,10 @@ using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Theming;
 using DezignBaillies.Views.Controls;
 using DezignBaillies.Views.PageHost;
+using DesignSystem.Icons;
 using Xunit;
 
 namespace Unit;
@@ -144,24 +147,46 @@ internal static class WelcomePageChecks
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
 
         await CheckPerspectivesAsync(page, workspace);
-        await CheckViewsAndProceduresAsync(page, workspace, exploration);
+        await CheckViewsProceduresAndFunctionsAsync(page, workspace, exploration);
         viewer.DisposeCount = 0;
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
     }
 
-    private static async Task CheckViewsAndProceduresAsync(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
+    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
     {
         var tabs = Find<TabControl>(page, "PanelTabs");
         var tab = Find<TabItem>(page, "ViewsTab");
         var procedures = Find<TabItem>(page, "ProceduresTab");
-        Assert.Equal((Visibility.Collapsed, Visibility.Collapsed), (tab.Visibility, procedures.Visibility));
+        var functions = Find<TabItem>(page, "FunctionsTab");
+        Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
         workspace.Show(null);
-        exploration.Structure = WorkspaceAdapterTests.CreateChainWithViewsAndProcedures();
+        exploration.Structure = WorkspaceAdapterTests.CreateChainWithViewsProceduresAndFunctions();
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.Equal((Visibility.Visible, Visibility.Visible), (tab.Visibility, procedures.Visibility));
+        Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Visible, item.Visibility));
+
+        // The icons stay on one line, even with the number of tables of the edited perspective.
+        workspace.Perspectives.Start();
+        page.UpdateLayout();
+        var items = tabs.Items.Cast<TabItem>().ToList();
+        Assert.Single(items.Select(item => item.TranslatePoint(new Point(), tabs).Y).Distinct());
+        Assert.Equal(5, items.Select(PanelTab.GetIconName).Distinct().Count());
+        Assert.All(items, item => Assert.NotNull(new IconService().FindIcon(PanelTab.GetIconName(item))));
+        Assert.Equal((null, "0"), (PanelTab.GetBadge(tab), PanelTab.GetBadge(items[^1])));
+        workspace.Perspectives.Cancel();
+        Assert.Null(PanelTab.GetBadge(items[^1]));
+
+        // The name of a tab is its tooltip, its accessible name and the title of its content.
+        foreach (var item in items)
+        {
+            item.IsSelected = true;
+            page.UpdateLayout();
+            Assert.Equal(item.Header, item.ToolTip);
+            Assert.Equal(item.Header, new TabItemAutomationPeer(item, new TabControlAutomationPeer(tabs)).GetName());
+            Assert.Equal(item.Header, ((TextBlock)tabs.Template.FindName("SelectedHeader", tabs)).Text);
+        }
 
         tab.IsSelected = true;
         page.UpdateLayout();
@@ -192,12 +217,20 @@ internal static class WelcomePageChecks
         GetFirstRow(Find<ItemsControl>(panel, "List")).Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Table1 Table2 Table4 Table5", string.Join(' ', exploration.Explored[^1].Split(' ').Order()));
 
-        // The tabs leave with the last view and the last procedure.
+        functions.IsSelected = true;
+        page.UpdateLayout();
+        panel = Find<DependentPanel>(page, "FunctionsContent");
+        Assert.Equal("Search functions", Find<SearchField>(panel, "SearchBox").Label);
+        GetFirstRow(Find<ItemsControl>(panel, "List")).Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Table3", exploration.Explored[^1]);
+
+        // The tabs leave with the last object of their kind.
         exploration.Structure = WorkspaceAdapterTests.CreateStructure("Orders");
         workspace.Show(null);
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.Equal((Visibility.Collapsed, Visibility.Collapsed, 0), (tab.Visibility, procedures.Visibility, tabs.SelectedIndex));
+        Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
+        Assert.Equal(0, tabs.SelectedIndex);
     }
 
     private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceAdapter workspace)

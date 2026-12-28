@@ -89,6 +89,7 @@ public class DatabaseRepository : IDatabaseRepository
             .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Dependencies)
             .Include(item => item.Schemas).ThenInclude(schema => schema.StoredProcedures).ThenInclude(procedure => procedure.Parameters)
             .Include(item => item.Schemas).ThenInclude(schema => schema.StoredProcedures).ThenInclude(procedure => procedure.Dependencies)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Functions).ThenInclude(function => function.Dependencies)
             .SingleOrDefaultAsync(item => item.Id == databaseId && item.IsAnalyzed);
 
         return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto.Schemas);

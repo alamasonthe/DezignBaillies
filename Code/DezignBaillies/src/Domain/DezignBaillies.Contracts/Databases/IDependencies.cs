@@ -10,4 +10,7 @@ public interface IDependencies
 
     /// <summary>These procedures use other tables in turn. A procedure can call itself.</summary>
     IList<IStoredProcedure> StoredProcedures { get; set; }
+
+    /// <summary>These functions use other tables in turn. A function can call itself.</summary>
+    IList<IFunction> Functions { get; set; }
 }

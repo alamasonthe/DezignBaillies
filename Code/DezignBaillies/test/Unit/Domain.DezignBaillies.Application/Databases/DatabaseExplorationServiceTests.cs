@@ -30,8 +30,8 @@ public class DatabaseExplorationServiceTests
         }
 
         Structure = Factory.CreateDatabaseStructure([
-            Factory.CreateSchema(1, "dbo", [.. Tables.Values], [Factory.CreateView("dbo", "Totals", [], null)], []),
-            Factory.CreateSchema(2, "empty", [], [], [])]);
+            Factory.CreateSchema(1, "dbo", [.. Tables.Values], [Factory.CreateView("dbo", "Totals", [], null)], [], []),
+            Factory.CreateSchema(2, "empty", [], [], [], [])]);
     }
 
     [Theory]
@@ -69,8 +69,8 @@ public class DatabaseExplorationServiceTests
 
         // The tables of every schema are counted.
         var tables = Enumerable.Range(1, tableCount).Select(index => Factory.CreateTable("dbo", $"Table{index}", [], null, [])).ToList();
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", tables.Take(1).ToList(), [], []),
-            Factory.CreateSchema(null, "sales", tables.Skip(1).ToList(), [], [])]);
+        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", tables.Take(1).ToList(), [], [], []),
+            Factory.CreateSchema(null, "sales", tables.Skip(1).ToList(), [], [], [])]);
         Assert.Equal(expected, await CreateService().IsLargeAsync(structure));
     }
 
@@ -157,7 +157,7 @@ public class DatabaseExplorationServiceTests
         // The new analysis creates other objects, and Invoice no longer exists.
         var country = Factory.CreateTable("dbo", "Country", [], null, []);
         var customer = Factory.CreateTable("dbo", "Customer", [], null, [Factory.CreateForeignKey("key", country, [])]);
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [country, customer], [], [])]);
+        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [country, customer], [], [], [])]);
         var renewed = CreateService().Renew(structure, exploration);
 
         Assert.NotNull(renewed);
@@ -180,7 +180,7 @@ public class DatabaseExplorationServiceTests
 
         // The other tables stay when one of them no longer exists.
         var log = Factory.CreateTable("dbo", "Log", [], null, []);
-        var renewed = CreateService().Renew(Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [log], [], [])]), exploration);
+        var renewed = CreateService().Renew(Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [log], [], [], [])]), exploration);
         Assert.Same(log, Assert.Single(renewed!.StartTables));
     }
 
@@ -217,7 +217,7 @@ public class DatabaseExplorationServiceTests
         IView Create(string name, string[] tables, params IView[] views)
         {
             var view = Factory.CreateView("dbo", name, [], null);
-            view.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, []);
+            view.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, [], []);
             return view;
         }
         string? Find(IView view) => CreateService().FindTables(view) is { } tables ? string.Join(' ', tables.Select(table => table.Name)) : null;
@@ -245,14 +245,14 @@ public class DatabaseExplorationServiceTests
         IStoredProcedure Create(string name, string[] tables, IList<IView> views, params IStoredProcedure[] procedures)
         {
             var procedure = Factory.CreateStoredProcedure("dbo", name, [], null);
-            procedure.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, procedures);
+            procedure.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, procedures, []);
             return procedure;
         }
         string? Find(IStoredProcedure procedure) =>
             CreateService().FindTables(procedure) is { } tables ? string.Join(' ', tables.Select(table => table.Name)) : null;
 
         var customers = Factory.CreateView("dbo", "Customers", [], null);
-        customers.Dependencies = Factory.CreateDependencies([Tables["Customer"], Tables["Country"]], [], []);
+        customers.Dependencies = Factory.CreateDependencies([Tables["Customer"], Tables["Country"]], [], [], []);
         var addLog = Create("AddLog", ["Log"], []);
         var addInvoice = Create("AddInvoice", ["Invoice"], [customers], addLog);
         var import = Create("Import", [], [], addInvoice);
@@ -265,6 +265,38 @@ public class DatabaseExplorationServiceTests
         Assert.Equal("Log Invoice Customer Country", Find(addLog));
 
         addLog.Dependencies.StoredProcedures.Add(Factory.CreateStoredProcedure("dbo", "Unknown", [], null));
+        Assert.Null(Find(import));
+    }
+
+    [Fact]
+    public void TablesAreFoundThroughTheFunctions()
+    {
+        IFunction Create(string name, string[] tables, IList<IView> views, params IFunction[] functions)
+        {
+            var function = Factory.CreateFunction("dbo", name, null);
+            function.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, [], functions);
+            return function;
+        }
+        string? Find(IDependentObject source) =>
+            CreateService().FindTables(source) is { } tables ? string.Join(' ', tables.Select(table => table.Name)) : null;
+
+        var getCountry = Create("GetCountry", ["Country"], []);
+        var customers = Factory.CreateView("dbo", "Customers", [], null);
+        customers.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [], [], [getCountry]);
+        var getInvoices = Create("GetInvoices", ["Invoice"], [customers]);
+        var import = Factory.CreateStoredProcedure("dbo", "Import", [], null);
+        import.Dependencies = Factory.CreateDependencies([Tables["Log"]], [], [], [getInvoices]);
+        Assert.Equal("Customer Country", Find(customers));
+        Assert.Equal("Invoice Customer Country", Find(getInvoices));
+        Assert.Equal("Log Invoice Customer Country", Find(import));
+        Assert.Equal("", Find(Create("Twice", [], [])));
+
+        // A function that uses its caller, and one that uses itself.
+        getCountry.Dependencies!.Functions.Add(getInvoices);
+        getCountry.Dependencies.Functions.Add(getCountry);
+        Assert.Equal("Country Invoice Customer", Find(getCountry));
+
+        getCountry.Dependencies.Functions.Add(Factory.CreateFunction("dbo", "Unknown", null));
         Assert.Null(Find(import));
     }
 

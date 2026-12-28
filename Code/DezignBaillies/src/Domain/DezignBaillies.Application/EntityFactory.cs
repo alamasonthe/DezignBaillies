@@ -39,7 +39,8 @@ public class EntityFactory : IEntityFactory
         string name,
         IList<ITable> tables,
         IList<IView> views,
-        IList<IStoredProcedure> storedProcedures)
+        IList<IStoredProcedure> storedProcedures,
+        IList<IFunction> functions)
     {
         return new Schema
         {
@@ -47,7 +48,8 @@ public class EntityFactory : IEntityFactory
             Name = name,
             Tables = new List<ITable>(tables),
             Views = new List<IView>(views),
-            StoredProcedures = new List<IStoredProcedure>(storedProcedures)
+            StoredProcedures = new List<IStoredProcedure>(storedProcedures),
+            Functions = new List<IFunction>(functions)
         };
     }
 
@@ -100,13 +102,18 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IDependencies CreateDependencies(IList<ITable> tables, IList<IView> views, IList<IStoredProcedure> storedProcedures)
+    public IDependencies CreateDependencies(
+        IList<ITable> tables,
+        IList<IView> views,
+        IList<IStoredProcedure> storedProcedures,
+        IList<IFunction> functions)
     {
         return new Dependencies
         {
             Tables = new List<ITable>(tables),
             Views = new List<IView>(views),
-            StoredProcedures = new List<IStoredProcedure>(storedProcedures)
+            StoredProcedures = new List<IStoredProcedure>(storedProcedures),
+            Functions = new List<IFunction>(functions)
         };
     }
 
@@ -134,6 +141,11 @@ public class EntityFactory : IEntityFactory
             Parameters = new List<IProcedureParameter>(parameters),
             Definition = definition
         };
+    }
+
+    public IFunction CreateFunction(string schemaName, string name, string? definition)
+    {
+        return new Function { SchemaName = schemaName, Name = name, Definition = definition };
     }
 
     public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables)

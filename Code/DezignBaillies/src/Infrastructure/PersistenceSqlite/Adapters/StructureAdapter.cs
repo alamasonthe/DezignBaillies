@@ -10,13 +10,14 @@ internal class StructureAdapter(IEntityFactory factory)
     private IDictionary<int, ITable> _tables = new Dictionary<int, ITable>();
     private IDictionary<int, IView> _views = new Dictionary<int, IView>();
     private IDictionary<int, IStoredProcedure> _storedProcedures = new Dictionary<int, IStoredProcedure>();
+    private IDictionary<int, IFunction> _functions = new Dictionary<int, IFunction>();
     private IDictionary<int, IColumn> _columns = new Dictionary<int, IColumn>();
 
     internal IDatabaseStructure ToStructure(IList<SchemaDto> dtos)
     {
         var schemas = dtos.OrderBy(dto => dto.Position).Select(ToSchema).ToList();
 
-        // A foreign key, a view or a procedure can reference any object, so all of them must exist first.
+        // A foreign key, a view, a procedure or a function can reference any object, so all of them must exist first.
         foreach (var table in dtos.SelectMany(dto => dto.Tables))
         {
             foreach (var foreignKey in table.ForeignKeys.OrderBy(dto => dto.Position))
@@ -27,6 +28,8 @@ internal class StructureAdapter(IEntityFactory factory)
             _views[view.Id].Dependencies = ToDependencies(view.Dependencies);
         foreach (var procedure in dtos.SelectMany(dto => dto.StoredProcedures).Where(procedure => procedure.AreDependenciesKnown))
             _storedProcedures[procedure.Id].Dependencies = ToDependencies(procedure.Dependencies);
+        foreach (var function in dtos.SelectMany(dto => dto.Functions).Where(function => function.AreDependenciesKnown))
+            _functions[function.Id].Dependencies = ToDependencies(function.Dependencies);
 
         return factory.CreateDatabaseStructure(schemas);
     }
@@ -39,7 +42,8 @@ internal class StructureAdapter(IEntityFactory factory)
             .OrderBy(procedure => procedure.Position)
             .Select(procedure => ToStoredProcedure(procedure, dto.Name))
             .ToList();
-        return factory.CreateSchema(dto.Id, dto.Name, tables, views, storedProcedures);
+        var functions = dto.Functions.OrderBy(function => function.Position).Select(function => ToFunction(function, dto.Name)).ToList();
+        return factory.CreateSchema(dto.Id, dto.Name, tables, views, storedProcedures, functions);
     }
 
     private IView ToView(ViewDto dto, string schemaName)
@@ -61,7 +65,8 @@ internal class StructureAdapter(IEntityFactory factory)
             dependencies.Select(dependency => dependency.ReferencedTableId).OfType<int>().Select(id => _tables[id]).ToList(),
             dependencies.Select(dependency => dependency.ReferencedViewId).OfType<int>().Select(id => _views[id]).ToList(),
             dependencies.OfType<StoredProcedureDependencyDto>().Select(dependency => dependency.ReferencedStoredProcedureId).OfType<int>()
-                .Select(id => _storedProcedures[id]).ToList());
+                .Select(id => _storedProcedures[id]).ToList(),
+            dependencies.Select(dependency => dependency.ReferencedFunctionId).OfType<int>().Select(id => _functions[id]).ToList());
     }
 
     private IStoredProcedure ToStoredProcedure(StoredProcedureDto dto, string schemaName)
@@ -74,6 +79,14 @@ internal class StructureAdapter(IEntityFactory factory)
         procedure.DependenciesError = dto.DependenciesError;
         _storedProcedures.Add(dto.Id, procedure);
         return procedure;
+    }
+
+    private IFunction ToFunction(FunctionDto dto, string schemaName)
+    {
+        var function = factory.CreateFunction(schemaName, dto.Name, dto.Definition);
+        function.DependenciesError = dto.DependenciesError;
+        _functions.Add(dto.Id, function);
+        return function;
     }
 
     private ITable ToTable(TableDto dto, string schemaName)

@@ -16,7 +16,8 @@ public interface IEntityFactory
         string name,
         IList<ITable> tables,
         IList<IView> views,
-        IList<IStoredProcedure> storedProcedures);
+        IList<IStoredProcedure> storedProcedures,
+        IList<IFunction> functions);
 
     public ITable CreateTable(
         string schemaName,
@@ -36,13 +37,19 @@ public interface IEntityFactory
 
     public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition);
 
-    public IDependencies CreateDependencies(IList<ITable> tables, IList<IView> views, IList<IStoredProcedure> storedProcedures);
+    public IDependencies CreateDependencies(
+        IList<ITable> tables,
+        IList<IView> views,
+        IList<IStoredProcedure> storedProcedures,
+        IList<IFunction> functions);
 
     public IStoredProcedure CreateStoredProcedure(
         string schemaName,
         string name,
         IList<IProcedureParameter> parameters,
         string? definition);
+
+    public IFunction CreateFunction(string schemaName, string name, string? definition);
 
     public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables);
 

@@ -147,6 +147,74 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("ForeignKeys");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.FunctionDependencyDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FunctionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReferencedFunctionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReferencedTableId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReferencedViewId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReferencedFunctionId");
+
+                    b.HasIndex("ReferencedTableId");
+
+                    b.HasIndex("ReferencedViewId");
+
+                    b.HasIndex("FunctionId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("FunctionDependencies");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.FunctionDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("AreDependenciesKnown")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Definition")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DependenciesError")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SchemaId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SchemaId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Functions");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
                 {
                     b.Property<int>("Id")
@@ -262,6 +330,9 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ReferencedFunctionId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("ReferencedStoredProcedureId")
                         .HasColumnType("INTEGER");
 
@@ -275,6 +346,8 @@ namespace PersistenceSqlite.EF.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReferencedFunctionId");
 
                     b.HasIndex("ReferencedStoredProcedureId");
 
@@ -388,6 +461,9 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ReferencedFunctionId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("ReferencedTableId")
                         .HasColumnType("INTEGER");
 
@@ -398,6 +474,8 @@ namespace PersistenceSqlite.EF.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReferencedFunctionId");
 
                     b.HasIndex("ReferencedTableId");
 
@@ -493,6 +571,45 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Navigation("ReferencedTable");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.FunctionDependencyDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.FunctionDto", null)
+                        .WithMany("Dependencies")
+                        .HasForeignKey("FunctionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersistenceSqlite.Dtos.FunctionDto", "ReferencedFunction")
+                        .WithMany()
+                        .HasForeignKey("ReferencedFunctionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("PersistenceSqlite.Dtos.TableDto", "ReferencedTable")
+                        .WithMany()
+                        .HasForeignKey("ReferencedTableId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("PersistenceSqlite.Dtos.ViewDto", "ReferencedView")
+                        .WithMany()
+                        .HasForeignKey("ReferencedViewId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("ReferencedFunction");
+
+                    b.Navigation("ReferencedTable");
+
+                    b.Navigation("ReferencedView");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.FunctionDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.SchemaDto", null)
+                        .WithMany("Functions")
+                        .HasForeignKey("SchemaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
@@ -531,6 +648,11 @@ namespace PersistenceSqlite.EF.Migrations
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.StoredProcedureDependencyDto", b =>
                 {
+                    b.HasOne("PersistenceSqlite.Dtos.FunctionDto", "ReferencedFunction")
+                        .WithMany()
+                        .HasForeignKey("ReferencedFunctionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("PersistenceSqlite.Dtos.StoredProcedureDto", "ReferencedStoredProcedure")
                         .WithMany()
                         .HasForeignKey("ReferencedStoredProcedureId")
@@ -551,6 +673,8 @@ namespace PersistenceSqlite.EF.Migrations
                         .HasForeignKey("StoredProcedureId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ReferencedFunction");
 
                     b.Navigation("ReferencedStoredProcedure");
 
@@ -588,6 +712,11 @@ namespace PersistenceSqlite.EF.Migrations
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.ViewDependencyDto", b =>
                 {
+                    b.HasOne("PersistenceSqlite.Dtos.FunctionDto", "ReferencedFunction")
+                        .WithMany()
+                        .HasForeignKey("ReferencedFunctionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("PersistenceSqlite.Dtos.TableDto", "ReferencedTable")
                         .WithMany()
                         .HasForeignKey("ReferencedTableId")
@@ -603,6 +732,8 @@ namespace PersistenceSqlite.EF.Migrations
                         .HasForeignKey("ViewId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ReferencedFunction");
 
                     b.Navigation("ReferencedTable");
 
@@ -628,6 +759,11 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Navigation("ColumnPairs");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.FunctionDto", b =>
+                {
+                    b.Navigation("Dependencies");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
                 {
                     b.Navigation("Tables");
@@ -635,6 +771,8 @@ namespace PersistenceSqlite.EF.Migrations
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.SchemaDto", b =>
                 {
+                    b.Navigation("Functions");
+
                     b.Navigation("StoredProcedures");
 
                     b.Navigation("Tables");

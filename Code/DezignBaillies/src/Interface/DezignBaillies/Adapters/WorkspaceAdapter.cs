@@ -49,6 +49,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _diagrams = diagrams;
         Views = new DependentListAdapter("view", schema => schema.Views, diagrams.Exploration);
         StoredProcedures = new DependentListAdapter("procedure", schema => schema.StoredProcedures, diagrams.Exploration);
+        Functions = new DependentListAdapter("function", schema => schema.Functions, diagrams.Exploration);
         Perspectives = new PerspectivesAdapter(database, perspectives);
         Perspectives.Opened += Show;
         Perspectives.Deleted += Leave;
@@ -61,6 +62,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public DependentListAdapter Views { get; set; }
 
     public DependentListAdapter StoredProcedures { get; set; }
+
+    public DependentListAdapter Functions { get; set; }
 
     public PerspectivesAdapter Perspectives { get; set; }
 
@@ -161,7 +164,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         ShowSelection();
     }
 
-    /// <summary>Shows the tables that a view or a stored procedure uses and the links between them, without their neighbors.</summary>
+    /// <summary>Shows the tables that a view, a stored procedure or a function uses and the links between them, without their neighbors.</summary>
     public void ShowTables(DependentItemAdapter item)
     {
         if (!item.HasTables)
@@ -174,8 +177,13 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     private static IList<ITable> GetTables(DependentItemAdapter? item) => item?.Tables?.Select(table => table.Table).ToList() ?? [];
 
-    // Finds the same view or the same procedure in the last analysis.
-    private DependentItemAdapter? Find(DependentItemAdapter item) => (item.Source is IView ? Views : StoredProcedures).Find(item);
+    // Finds the same view, procedure or function in the last analysis.
+    private DependentItemAdapter? Find(DependentItemAdapter item) => item.Source switch
+    {
+        IView => Views.Find(item),
+        IFunction => Functions.Find(item),
+        _ => StoredProcedures.Find(item)
+    };
 
     private void Show(PerspectiveItemAdapter perspective)
     {
@@ -212,6 +220,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             KeepEditedTables(_structure);
         Views.FollowTables();
         StoredProcedures.FollowTables();
+        Functions.FollowTables();
         ShowSelectedTables();
     }
 
@@ -315,6 +324,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
         Views.Renew(structure, _tables);
         StoredProcedures.Renew(structure, _tables);
+        Functions.Renew(structure, _tables);
 
         // A table of the perspective may exist again, and a view or a procedure may use other tables.
         if (_exploration is not null && _selectedItem is PerspectiveItemAdapter perspective && perspective != Perspectives.Edited)
@@ -448,7 +458,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     {
         null => null,
         PerspectiveItemAdapter => $"No table of the perspective \"{_selectedItem.Name}\" exists any more.",
-        DependentItemAdapter item => $"{(item.Source is IView ? "View" : "Procedure")} \"{item.Name}\" no longer exists, or its tables are not known.",
+        DependentItemAdapter item => $"The {item.Kind} \"{item.Name}\" no longer exists, or its tables are not known.",
         _ => $"Table \"{_selectedItem.Name}\" no longer exists."
     };
 

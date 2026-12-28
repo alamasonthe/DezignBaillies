@@ -81,10 +81,12 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 | `ForeignKeyColumns` | Les paires de colonnes d’une clé étrangère. | Rang dans la clé |
 | `Views` | Les vues d’un schéma et leur texte SQL. | Nom dans le schéma |
 | `ViewColumns` | Les colonnes d’une vue : type et valeur nulle acceptée. | Nom dans la vue |
-| `ViewDependencies` | Les tables et les vues utilisées par une vue. | Rang dans la vue |
+| `ViewDependencies` | Les tables, les vues et les fonctions utilisées par une vue. | Rang dans la vue |
 | `StoredProcedures` | Les procédures stockées d’un schéma et leur texte SQL. | Nom dans le schéma |
-| `StoredProcedureDependencies` | Les tables, les vues et les procédures utilisées par une procédure. | Rang dans la procédure |
+| `StoredProcedureDependencies` | Les tables, les vues, les procédures et les fonctions utilisées par une procédure. | Rang dans la procédure |
 | `ProcedureParameters` | Les paramètres d’une procédure : type et sens. | Nom dans la procédure |
+| `Functions` | Les fonctions d’un schéma et leur texte SQL. | Nom dans le schéma |
+| `FunctionDependencies` | Les tables, les vues et les fonctions utilisées par une fonction. | Rang dans la fonction |
 
 La colonne `Position` conserve l’ordre reçu du module. Supprimer une base supprime toute sa structure.
 
@@ -92,7 +94,9 @@ La colonne `Position` conserve l’ordre reçu du module. Supprimer une base sup
 
 Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse. De même, `AreDependenciesKnown` vaut faux pour les vues analysées avant l’ajout de `ViewDependencies` et les procédures analysées avant l’ajout de `StoredProcedureDependencies` : leurs tables sont inconnues jusqu’à une nouvelle analyse. Si l’analyse n’a pas pu lire ces tables, `DependenciesError` contient la raison.
 
-Le texte SQL d’une vue ou d’une procédure est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion.
+Une base analysée avant l’ajout de `Functions` n’a pas de fonctions. Une vue ou une procédure qui en utilise garde ses autres tables, mais il lui manque celles des fonctions jusqu’à une nouvelle analyse. L’application ne le signale pas.
+
+Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion.
 
 `GetTableCountsAsync` compte les tables sans charger les structures.
 

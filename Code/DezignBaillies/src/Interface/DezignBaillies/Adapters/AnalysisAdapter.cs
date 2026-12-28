@@ -58,17 +58,20 @@ public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDis
 
     internal static string GetTableText(int count) => GetCountText(count, "table");
 
-    // Views and stored procedures are mentioned only when there are some.
+    // Views, stored procedures and functions are mentioned only when there are some.
     private static string GetSummary(IDatabaseStructure structure)
     {
         var views = structure.Schemas.Sum(schema => schema.Views.Count);
         var storedProcedures = structure.Schemas.Sum(schema => schema.StoredProcedures.Count);
+        var functions = structure.Schemas.Sum(schema => schema.Functions.Count);
 
         var summary = GetTableText(structure.Schemas.Sum(schema => schema.Tables.Count));
         if (views > 0)
             summary += $", {GetCountText(views, "view")}";
         if (storedProcedures > 0)
             summary += $", {GetCountText(storedProcedures, "stored procedure")}";
+        if (functions > 0)
+            summary += $", {GetCountText(functions, "function")}";
         return summary;
     }
 

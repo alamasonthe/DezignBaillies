@@ -86,6 +86,23 @@ CREATE PROCEDURE dbo.RecursiveCaller AS EXEC dbo.Recursive 0; SELECT Id FROM dbo
 GO
 CREATE PROCEDURE dbo.OtherPlaces AS SELECT Number FROM Shop.sales.Orders; EXEC Shop.sales.AddOrder; EXEC RunElsewhere; EXEC Links..Leaf; SELECT Id FROM Links..Orders
 GO
+CREATE FUNCTION sales.CountCustomers () RETURNS int AS BEGIN RETURN (SELECT COUNT(*) FROM Customers) END
+GO
+CREATE FUNCTION dbo.Found () RETURNS @Result TABLE (Id int) AS BEGIN
+DECLARE @Read TABLE (Id int); INSERT @Read SELECT Id FROM dbo.Direct; INSERT @Result SELECT Id FROM @Read; INSERT @Result SELECT Id FROM dbo.Lines(1); RETURN END
+GO
+CREATE FUNCTION dbo.Loops (@Level int) RETURNS int WITH ENCRYPTION AS BEGIN IF @Level > 0 RETURN dbo.Loops(0); RETURN (SELECT COUNT(*) FROM dbo.Target) END
+GO
+CREATE FUNCTION dbo.Outside () RETURNS int AS BEGIN RETURN dbo.NeverCreated() END
+GO
+CREATE SYNONYM dbo.CountAlias FOR sales.CountCustomers
+GO
+CREATE VIEW dbo.UsesFunctions AS SELECT f.Id, dbo.CountAlias() AS Number, dbo.Loops(o.Id) AS Level FROM dbo.Orders o CROSS JOIN dbo.Found() f CROSS JOIN STRING_SPLIT('a', ',') s
+GO
+CREATE PROCEDURE dbo.CallsFunctions AS DECLARE @Number int = dbo.Twice(1); EXEC @Number = Loops 1; SELECT Id FROM dbo.LateLines()
+GO
+CREATE FUNCTION dbo.LateLines () RETURNS TABLE AS RETURN SELECT Id FROM dbo.Later
+GO
 CREATE PROCEDURE dbo.System AS SELECT name FROM sys.tables; EXEC sp_who
 GO
 CREATE USER limited

@@ -3,7 +3,7 @@ using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Adapters;
 
-/// <summary>The views or the stored procedures of an opened database. The user chooses one to see its tables.</summary>
+/// <summary>The views, the stored procedures or the functions of an opened database. The user chooses one to see its tables.</summary>
 public sealed class DependentListAdapter(
     string kind, Func<ISchema, IEnumerable<IDependentObject>> getObjects, IDatabaseExplorationService exploration) : INotifyPropertyChanged
 {

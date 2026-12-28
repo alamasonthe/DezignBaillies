@@ -55,8 +55,7 @@
                     </WrapPanel>
                 </DockPanel>
             </Border>
-            <!-- The four tabs stay on one line, even with the number of tables of the edited perspective. -->
-            <Border x:Name="TablePanel" DockPanel.Dock="Left" Width="280" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0">
+            <Border x:Name="TablePanel" DockPanel.Dock="Left" Width="260" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Style.Triggers>
@@ -68,7 +67,7 @@
                 </Border.Style>
                 <TabControl x:Name="PanelTabs" Style="{StaticResource App.Controls.TabControl}" BorderThickness="0"
                             ItemContainerStyle="{StaticResource App.PanelTabItem}">
-                    <TabItem Header="Tables">
+                    <TabItem Header="Tables" icons:PanelTab.IconName="ic_fluent_table_20_regular">
                         <DockPanel>
                             <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search tables" Margin="10" Text="{Binding Search}" />
                             <Button x:Name="EntireDatabaseButton" DockPanel.Dock="Top" Content="Entire database" Click="EntireDatabase_Click">
@@ -110,13 +109,17 @@
                             </Grid>
                         </DockPanel>
                     </TabItem>
-                    <TabItem x:Name="ViewsTab" Header="Views" DataContext="{Binding Views}" Style="{StaticResource OptionalTab}">
+                    <TabItem x:Name="ViewsTab" Header="Views" icons:PanelTab.IconName="ic_fluent_eye_20_regular" DataContext="{Binding Views}" Style="{StaticResource OptionalTab}">
                         <pages:DependentPanel x:Name="ViewsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
                     </TabItem>
-                    <TabItem x:Name="ProceduresTab" Header="Procedures" DataContext="{Binding StoredProcedures}" Style="{StaticResource OptionalTab}">
+                    <TabItem x:Name="ProceduresTab" Header="Procedures" icons:PanelTab.IconName="ic_fluent_script_20_regular" DataContext="{Binding StoredProcedures}" Style="{StaticResource OptionalTab}">
                         <pages:DependentPanel x:Name="ProceduresContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
                     </TabItem>
+                    <TabItem x:Name="FunctionsTab" Header="Functions" icons:PanelTab.IconName="ic_fluent_math_formula_20_regular" DataContext="{Binding Functions}" Style="{StaticResource OptionalTab}">
+                        <pages:DependentPanel x:Name="FunctionsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
+                    </TabItem>
                     <TabItem x:Name="PerspectivesTab" Header="{Binding Perspectives.Title, Mode=OneWay}" AllowDrop="True"
+                             icons:PanelTab.IconName="ic_fluent_bookmark_20_regular" icons:PanelTab.Badge="{Binding Perspectives.Badge, Mode=OneWay}"
                              DragEnter="PerspectivesTab_DragEnter" DragOver="Perspective_DragOver" Drop="Perspective_Drop">
                         <pages:PerspectivePanel x:Name="PerspectiveContent" DataContext="{Binding Perspectives}" AllowDrop="True"
                                                 DragOver="Perspective_DragOver" Drop="Perspective_Drop" />

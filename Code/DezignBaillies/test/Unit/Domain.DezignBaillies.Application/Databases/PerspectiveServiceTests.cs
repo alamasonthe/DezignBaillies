@@ -61,8 +61,8 @@ public class PerspectiveServiceTests
     public void TablesAreFoundBySchemaAndNameInTheChosenOrder()
     {
         var structure = Factory.CreateDatabaseStructure([
-            Factory.CreateSchema(1, "dbo", [Factory.CreateTable("dbo", "Orders", [], null, []), Factory.CreateTable("dbo", "Lines", [], null, [])], [], []),
-            Factory.CreateSchema(2, "old", [Factory.CreateTable("old", "Orders", [], null, [])], [], [])]);
+            Factory.CreateSchema(1, "dbo", [Factory.CreateTable("dbo", "Orders", [], null, []), Factory.CreateTable("dbo", "Lines", [], null, [])], [], [], []),
+            Factory.CreateSchema(2, "old", [Factory.CreateTable("old", "Orders", [], null, [])], [], [], [])]);
         var perspective = Factory.CreatePerspective(1, "Billing", [("old", "Orders"), ("dbo", "Missing"), ("dbo", "Lines")]);
 
         Assert.Equal([structure.Schemas[1].Tables[0], structure.Schemas[0].Tables[1]], Service.FindTables(structure, perspective));

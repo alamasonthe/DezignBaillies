@@ -4,7 +4,7 @@ Liste du 28 décembre 2026.
 
 À FAIRE EN PREMIER
 
-1. Fonctions
+1. Fonctions (FAIT)
    Suivre les tables lues dans les fonctions utilisées
    par les vues et les procédures.
 

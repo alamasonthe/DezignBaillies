@@ -9,4 +9,6 @@ public abstract class DependencyDto
     public TableDto? ReferencedTable { get; set; }
     public int? ReferencedViewId { get; set; }
     public ViewDto? ReferencedView { get; set; }
+    public int? ReferencedFunctionId { get; set; }
+    public FunctionDto? ReferencedFunction { get; set; }
 }

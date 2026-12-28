@@ -17,7 +17,7 @@ public interface IDatabaseExplorationService
     /// <summary>Starts from some tables, without their neighbors.</summary>
     IExploration Start(IList<ITable> tables);
 
-    /// <summary>Returns the tables that a view or a stored procedure uses, directly or through the views and procedures that it uses.</summary>
+    /// <summary>Returns the tables that a view, a stored procedure or a function uses, directly or through the other objects that it uses.</summary>
     /// <returns>Each table once, or null when the tables of one of these objects are not known.</returns>
     IList<ITable>? FindTables(IDependentObject source);
 

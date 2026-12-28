@@ -41,7 +41,7 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     public IList<ITable>? FindTables(IDependentObject source)
     {
-        // Each object is read once, so procedures that call each other do not block.
+        // Each object is read once, so objects that call each other do not block.
         var objects = new HashSet<IDependentObject> { source };
         var waiting = new Queue<IDependentObject>(objects);
         var tables = new HashSet<ITable>();
@@ -51,7 +51,9 @@ public class DatabaseExplorationService : IDatabaseExplorationService
                 return null;
 
             tables.UnionWith(current.Dependencies.Tables);
-            var usedObjects = current.Dependencies.Views.Concat<IDependentObject>(current.Dependencies.StoredProcedures);
+            var usedObjects = current.Dependencies.Views
+                .Concat<IDependentObject>(current.Dependencies.StoredProcedures)
+                .Concat(current.Dependencies.Functions);
             foreach (var used in usedObjects.Where(objects.Add))
                 waiting.Enqueue(used);
         }
@@ -176,7 +178,7 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     {
         return _factory.CreateDatabaseStructure(structure.Schemas
             .Select(schema => _factory.CreateSchema(schema.Id, schema.Name,
-                schema.Tables.Where(copies.ContainsKey).Select(table => copies[table]).ToList(), [], []))
+                schema.Tables.Where(copies.ContainsKey).Select(table => copies[table]).ToList(), [], [], []))
             .Where(schema => schema.Tables.Count > 0)
             .ToList());
     }

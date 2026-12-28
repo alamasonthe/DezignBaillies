@@ -23,6 +23,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _workspace.TableDragged += DragFromDiagram;
         _workspace.Views.PropertyChanged += LeaveEmptyTab;
         _workspace.StoredProcedures.PropertyChanged += LeaveEmptyTab;
+        _workspace.Functions.PropertyChanged += LeaveEmptyTab;
         DataContext = workspace;
         Loaded += (_, _) => FocusSearch();
     }
@@ -43,6 +44,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _workspace.TableDragged -= DragFromDiagram;
         _workspace.Views.PropertyChanged -= LeaveEmptyTab;
         _workspace.StoredProcedures.PropertyChanged -= LeaveEmptyTab;
+        _workspace.Functions.PropertyChanged -= LeaveEmptyTab;
         _workspace.Dispose();
     }
 
@@ -59,7 +61,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void Dependent_Toggled(DependentItemAdapter item) => _workspace.Perspectives.Toggle(item);
 
-    // The last view or procedure may disappear after an analysis, and its tab with it.
+    // The last view, procedure or function may disappear after an analysis, and its tab with it.
     private void LeaveEmptyTab(object? sender, PropertyChangedEventArgs e)
     {
         if (PanelTabs.SelectedItem is TabItem { DataContext: DependentListAdapter { HasItems: false } })

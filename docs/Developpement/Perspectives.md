@@ -18,6 +18,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 8. Partir d’une vue SQL Server | Fait |
 | 9. Partir d’une vue SQLite | Fait |
 | 10. Partir d’une procédure stockée | Fait |
+| 11. Partir d’une fonction | Fait |
 
 ## Interaction : explorer et composer
 
@@ -28,8 +29,9 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 | Clic sur une table du diagramme | **Explorer** : ses voisines directes s’ajoutent. |
 | Nouveau clic sur la même table | Les voisines qu’elle a amenées se replient, sauf celles amenées aussi par une autre table |
 | Clic sur un nom dans l’onglet **Tables** | Repartir de cette table et de ses voisines directes. Pendant la création ou la modification, les tables de la perspective restent affichées |
-| Clic sur un nom dans l’onglet **Views** | Afficher les tables utilisées par la vue, même à travers d’autres vues. Pendant la création ou la modification, les tables de la perspective restent affichées |
-| Clic sur un nom dans l’onglet **Procedures** | La même chose avec les tables utilisées par la procédure, même à travers des vues ou d’autres procédures |
+| Clic sur un nom dans l’onglet **Views** | Afficher les tables utilisées par la vue, même à travers d’autres vues ou des fonctions. Pendant la création ou la modification, les tables de la perspective restent affichées |
+| Clic sur un nom dans l’onglet **Procedures** | La même chose avec les tables utilisées par la procédure, même à travers des vues, des fonctions ou d’autres procédures |
+| Clic sur un nom dans l’onglet **Functions** | La même chose avec les tables utilisées par la fonction |
 | Glisser | Déplacer le diagramme |
 | **New perspective** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
 | Stylo, à droite d’une perspective | Ouvrir la même liste, avec son nom et ses tables. La perspective est dessinée si elle ne l’est pas |
@@ -37,7 +39,7 @@ Un clic explore toujours. On compose une perspective à côté, dans l’onglet 
 | Glisser une table du diagramme, pendant la création ou la modification | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
 | Glisser une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
 | **+** sur une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier. Une coche la remplace : un clic dessus retire la table |
-| **+** sur une ligne de l’onglet **Views** ou **Procedures**, pendant la création ou la modification | Ajouter toutes ses tables. La coche apparaît quand elles y sont toutes : un clic dessus les retire, même si une autre ligne les utilise |
+| **+** sur une ligne de l’onglet **Views**, **Procedures** ou **Functions**, pendant la création ou la modification | Ajouter toutes ses tables. La coche apparaît quand elles y sont toutes : un clic dessus les retire, même si une autre ligne les utilise |
 | Corbeille d’une table | Retirer la table de la liste, jamais de la base |
 
 - Pendant la création ou la modification, le diagramme contient toujours les tables de la liste, en plus de ce qui est exploré. Une table ajoutée apparaît tout de suite, avec ses liens.
@@ -125,7 +127,14 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 ### 10. Partir d’une procédure stockée
 - L’onglet **Procedures** apparaît seulement si l’analyse a trouvé des procédures. Il se comporte comme **Views** : même recherche, même clic, même **+**. SQLite n’a pas de procédures, donc pas d’onglet.
 - Le parcours suit les vues utilisées et les procédures appelées, à n’importe quelle profondeur, même si une procédure s’appelle elle-même. Les tables lues et modifiées sont affichées.
-- Une procédure sans table connue est grisée. Son infobulle rappelle que le texte SQL construit pendant l’exécution n’est pas analysé.
+- Une procédure sans table connue est grisée. Son infobulle donne la raison.
 - **Limite :** le SQL dynamique est invisible pour SQL Server. Une procédure qui en utilise peut avoir d’autres tables, sans que l’application puisse le signaler.
-- Les quatre onglets tiennent sur une ligne, même à la largeur minimale de la fenêtre. Le panneau mesure 280 pixels.
 - **À tester :** **Analyze**, clic sur plusieurs procédures, exploration, puis ajout d’une procédure à une perspective avec **+**.
+
+### 11. Partir d’une fonction
+- L’onglet **Functions** apparaît seulement si l’analyse a trouvé des fonctions. Il se comporte comme **Views** et **Procedures**. Les fonctions de SQLite ne sont pas dans la base, donc il n’a pas cet onglet.
+- Une vue ou une procédure affiche aussi les tables lues par les fonctions qu’elle utilise. Il faut relancer **Analyze** une fois sur les bases déjà analysées.
+- Beaucoup de fonctions ne lisent aucune table, par exemple un calcul. Elles sont grisées, avec la raison dans l’infobulle.
+- **Limite :** SQL Server ne connaît pas les tables lues par une fonction écrite en .NET. Une vue qui en utilise une peut avoir d’autres tables : seul le journal le signale.
+- L’entête de chaque onglet est une icône, pour que les cinq tiennent sur une ligne dans un panneau de 260 pixels. Le nom de l’onglet est au-dessus de son contenu et dans l’infobulle de l’icône. Pendant l’édition d’une perspective, le nombre de ses tables reste visible à côté de son icône.
+- **À tester :** **Analyze**, clic sur une fonction, puis sur une vue et une procédure qui en utilisent.

@@ -71,7 +71,7 @@ public class FileModuleProviderTests
         var parents = factory.CreateTable("main", "Parents", [id], factory.CreatePrimaryKey(null, [id]), []);
         var parentId = factory.CreateColumn("ParentId", "INTEGER", false);
         var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
-        var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children], [], [])]);
+        var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children], [], [], [])]);
 
         var content = services.GetRequiredService<IDatabaseExplorationService>().GetContent(structure, null);
         var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, content, new DiagramOptions());

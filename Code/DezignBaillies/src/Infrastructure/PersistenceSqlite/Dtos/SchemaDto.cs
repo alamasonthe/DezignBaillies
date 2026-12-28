@@ -9,4 +9,5 @@ public class SchemaDto
     public IList<TableDto> Tables { get; set; } = [];
     public IList<ViewDto> Views { get; set; } = [];
     public IList<StoredProcedureDto> StoredProcedures { get; set; } = [];
+    public IList<FunctionDto> Functions { get; set; } = [];
 }

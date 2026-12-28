@@ -24,8 +24,11 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
     /// <summary>The edition starts, ends, or its tables change.</summary>
     public event Action? SelectionChanged;
 
-    /// <summary>Title of the tab. The number of tables is visible while the user adds them from another tab.</summary>
-    public string Title => IsEditing ? $"Perspectives ({Tables.Count})" : "Perspectives";
+    /// <summary>Name of the tab, with the number of tables during the edition.</summary>
+    public string Title => IsEditing ? $"Perspectives ({Badge})" : "Perspectives";
+
+    /// <summary>The number of tables stays visible while the user adds them from another tab. Null without edition.</summary>
+    public string? Badge => IsEditing ? $"{Tables.Count}" : null;
 
     /// <summary>The saved perspective that the user modifies, or null.</summary>
     public PerspectiveItemAdapter? Edited => _edited;

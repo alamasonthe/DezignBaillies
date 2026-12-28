@@ -67,6 +67,10 @@ public sealed class DatabaseStructureTests : IDisposable
         var procedures = saved.Schemas.SelectMany(schema => schema.StoredProcedures).ToList();
         Assert.Equal([procedures[0], procedures[2]], procedures[2].Dependencies!.StoredProcedures);
         Assert.Same(views[0], Assert.Single(procedures[2].Dependencies!.Views));
+        var functions = saved.Schemas.SelectMany(schema => schema.Functions).ToList();
+        Assert.Equal([functions[0], functions[2]], functions[2].Dependencies!.Functions);
+        Assert.Same(functions[0], Assert.Single(procedures[2].Dependencies!.Functions));
+        Assert.Same(functions[2], Assert.Single(views[0].Dependencies!.Functions));
     }
 
     [Fact]
@@ -78,6 +82,7 @@ public sealed class DatabaseStructureTests : IDisposable
         structure.Schemas[0].Views.RemoveAt(0);
         structure.Schemas[1].Views.RemoveAt(0);
         structure.Schemas[1].StoredProcedures[0].Dependencies!.Views.Clear();
+        structure.Schemas[1].Functions[0].Dependencies!.Views.Clear();
         structure.Schemas[1].StoredProcedures[0].Name = "Renamed";
 
         await SaveAsync(database, structure, AnalyzedAt.AddDays(1));
@@ -86,7 +91,8 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal(Describe(structure), Describe((await Repository.GetStructureAsync(database.Id!.Value))!));
         Assert.Equal(1L, Read("SELECT COUNT(*) FROM Views"));
         Assert.Equal(3L, Read("SELECT COUNT(*) FROM StoredProcedures"));
-        Assert.Equal(4L, Read("SELECT COUNT(*) FROM StoredProcedureDependencies"));
+        Assert.Equal(5L, Read("SELECT COUNT(*) FROM StoredProcedureDependencies"));
+        Assert.Equal(3L, Read("SELECT COUNT(*) FROM Functions"));
     }
 
     [Fact]
@@ -108,7 +114,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var empty = await AddDatabaseAsync("Empty");
         var full = await AddDatabaseAsync("Full");
         var neverAnalyzed = await AddDatabaseAsync("Never analyzed");
-        await SaveAsync(empty, Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "main", [], [], [])]));
+        await SaveAsync(empty, Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "main", [], [], [], [])]));
         await SaveAsync(full, CreateStructure());
 
         var counts = await Repository.GetTableCountsAsync();
@@ -204,6 +210,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal("Orders", Assert.Single(schema.Tables).Name);
         Assert.Empty(schema.Views);
         Assert.Empty(schema.StoredProcedures);
+        Assert.Empty(schema.Functions);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
 
@@ -277,8 +284,15 @@ public sealed class DatabaseStructureTests : IDisposable
         var broken = Factory.CreateView("main", "Broken", [], null);
         broken.DependenciesError = "no such table";
         var both = Factory.CreateView("archive", "Both", [], null);
-        names.Dependencies = Factory.CreateDependencies([customers, archives], [both], []);
-        both.Dependencies = Factory.CreateDependencies([], [], []);
+        // Two functions that use each other, and one of them uses itself.
+        var getTotal = Factory.CreateFunction("archive", "GetTotal", "CREATE FUNCTION");
+        var twice = Factory.CreateFunction("main", "Twice", null);
+        var native = Factory.CreateFunction("main", "Native", null);
+        native.DependenciesError = "no text";
+        getTotal.Dependencies = Factory.CreateDependencies([orders], [both], [], [twice, getTotal]);
+        twice.Dependencies = Factory.CreateDependencies([], [], [], [getTotal]);
+        names.Dependencies = Factory.CreateDependencies([customers, archives], [both], [], [getTotal]);
+        both.Dependencies = Factory.CreateDependencies([], [], [], []);
         var refresh = Factory.CreateStoredProcedure("archive", "Refresh",
             [
                 Factory.CreateProcedureParameter("@Year", "smallint", ParameterDirectionEnum.Input),
@@ -290,11 +304,11 @@ public sealed class DatabaseStructureTests : IDisposable
         compiled.DependenciesError = "no text";
 
         // Two procedures that call each other, and one of them calls itself.
-        refresh.Dependencies = Factory.CreateDependencies([orders], [names], [start, refresh]);
-        start.Dependencies = Factory.CreateDependencies([], [], [refresh]);
+        refresh.Dependencies = Factory.CreateDependencies([orders], [names], [start, refresh], [twice]);
+        start.Dependencies = Factory.CreateDependencies([], [], [refresh], []);
 
         return Factory.CreateDatabaseStructure(
-            [Factory.CreateSchema(null, "main", [orders, customers], [names, broken], [start, compiled]), Factory.CreateSchema(null, "archive", [archives, notes], [both], [refresh])]);
+            [Factory.CreateSchema(null, "main", [orders, customers], [names, broken], [start, compiled], [twice, native]), Factory.CreateSchema(null, "archive", [archives, notes], [both], [refresh], [getTotal])]);
     }
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
@@ -306,14 +320,17 @@ public sealed class DatabaseStructureTests : IDisposable
             .. structure.Schemas.SelectMany(schema => schema.StoredProcedures, (schema, procedure) =>
                 $"{schema.Name}/{procedure.SchemaName}.{procedure.Name} {procedure.Definition}"
                 + string.Concat(procedure.Parameters.Select(parameter => $" {parameter.Name} {parameter.DataType} {parameter.Direction}"))
-                + DescribeDependencies(procedure))
+                + DescribeDependencies(procedure)),
+            .. structure.Schemas.SelectMany(schema => schema.Functions, (schema, function) =>
+                $"{schema.Name}/{function.SchemaName}.{function.Name} {function.Definition}{DescribeDependencies(function)}")
         ]);
 
     private static string DescribeDependencies(IDependentObject source) => source.Dependencies is not { } dependencies
         ? $" unknown {source.DependenciesError}"
         : string.Concat(dependencies.Tables.Select(table => $" {table.SchemaName}.{table.Name}"))
             + string.Concat(dependencies.Views.Select(used => $" view {used.SchemaName}.{used.Name}"))
-            + string.Concat(dependencies.StoredProcedures.Select(used => $" procedure {used.SchemaName}.{used.Name}"));
+            + string.Concat(dependencies.StoredProcedures.Select(used => $" procedure {used.SchemaName}.{used.Name}"))
+            + string.Concat(dependencies.Functions.Select(used => $" function {used.SchemaName}.{used.Name}"));
 
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from schema in structure.Schemas
@@ -340,7 +357,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
     private void CheckNothingIsSaved()
     {
-        foreach (var table in new[] { "Schemas", "Tables", "Columns", "ForeignKeys", "ForeignKeyColumns", "Views", "ViewColumns", "ViewDependencies", "StoredProcedures", "ProcedureParameters", "StoredProcedureDependencies" })
+        foreach (var table in new[] { "Schemas", "Tables", "Columns", "ForeignKeys", "ForeignKeyColumns", "Views", "ViewColumns", "ViewDependencies", "StoredProcedures", "ProcedureParameters", "StoredProcedureDependencies", "Functions", "FunctionDependencies" })
             Assert.Equal(0L, Read($"SELECT COUNT(*) FROM {table}"));
     }
 

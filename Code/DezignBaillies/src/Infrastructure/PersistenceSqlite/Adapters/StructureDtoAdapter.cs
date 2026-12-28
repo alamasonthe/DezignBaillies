@@ -10,13 +10,14 @@ internal class StructureDtoAdapter
     private IDictionary<IView, ViewDto> _views = new Dictionary<IView, ViewDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IStoredProcedure, StoredProcedureDto> _storedProcedures =
         new Dictionary<IStoredProcedure, StoredProcedureDto>(ReferenceEqualityComparer.Instance);
+    private IDictionary<IFunction, FunctionDto> _functions = new Dictionary<IFunction, FunctionDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IColumn, ColumnDto> _columns = new Dictionary<IColumn, ColumnDto>(ReferenceEqualityComparer.Instance);
 
     internal IList<SchemaDto> ToDtos(IDatabaseStructure structure)
     {
         var schemas = structure.Schemas.Select(ToSchema).ToList();
 
-        // A foreign key, a view or a procedure can reference any object, so all of them must exist first.
+        // A foreign key, a view, a procedure or a function can reference any object, so all of them must exist first.
         foreach (var (table, dto) in _tables)
             dto.ForeignKeys = table.ForeignKeys.Select(ToForeignKey).ToList();
         foreach (var (view, dto) in _views)
@@ -31,6 +32,11 @@ internal class StructureDtoAdapter
             dto.AreDependenciesKnown = procedure.Dependencies is not null;
             dto.Dependencies = ToDependencies(procedure.Dependencies, calls);
         }
+        foreach (var (function, dto) in _functions)
+        {
+            dto.AreDependenciesKnown = function.Dependencies is not null;
+            dto.Dependencies = ToDependencies<FunctionDependencyDto>(function.Dependencies);
+        }
 
         return schemas;
     }
@@ -43,7 +49,8 @@ internal class StructureDtoAdapter
             Name = schema.Name,
             Tables = schema.Tables.Select(ToTable).ToList(),
             Views = schema.Views.Select(ToView).ToList(),
-            StoredProcedures = schema.StoredProcedures.Select(ToStoredProcedure).ToList()
+            StoredProcedures = schema.StoredProcedures.Select(ToStoredProcedure).ToList(),
+            Functions = schema.Functions.Select(ToFunction).ToList()
         };
     }
 
@@ -51,7 +58,8 @@ internal class StructureDtoAdapter
     {
         var tables = dependencies?.Tables.Select(table => new T { ReferencedTable = _tables[table] }) ?? [];
         var views = dependencies?.Views.Select(view => new T { ReferencedView = _views[view] }) ?? [];
-        var dtos = tables.Concat(views).Concat(others).ToList();
+        var functions = dependencies?.Functions.Select(function => new T { ReferencedFunction = _functions[function] }) ?? [];
+        var dtos = tables.Concat(views).Concat(functions).Concat(others).ToList();
         foreach (var (position, dto) in dtos.Index())
             dto.Position = position;
 
@@ -95,6 +103,19 @@ internal class StructureDtoAdapter
             }).ToList()
         };
         _storedProcedures.Add(procedure, dto);
+        return dto;
+    }
+
+    private FunctionDto ToFunction(IFunction function, int position)
+    {
+        var dto = new FunctionDto
+        {
+            Position = position,
+            Name = function.Name,
+            Definition = function.Definition,
+            DependenciesError = function.DependenciesError
+        };
+        _functions.Add(function, dto);
         return dto;
     }
 
