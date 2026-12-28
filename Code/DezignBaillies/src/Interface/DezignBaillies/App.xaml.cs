@@ -27,6 +27,9 @@ namespace DezignBaillies
 
             ServiceProvider serviceProvider = services.BuildServiceProvider();
             _serviceProvider = serviceProvider;
+
+            // The first use of Entity Framework is slow, so it does not wait for the modules and the window.
+            var preparation = serviceProvider.GetRequiredService<DatabasesAdapter>().PrepareStorageAsync();
             await serviceProvider.InitializeModulesAsync();
 
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
@@ -34,7 +37,7 @@ namespace DezignBaillies
 
             await mainWindow.LoadThemeAsync();
             mainWindow.Show();
-            await mainWindow.LoadDatabasesAsync();
+            await mainWindow.LoadDatabasesAsync(preparation);
         }
 
         protected override void OnExit(ExitEventArgs e)

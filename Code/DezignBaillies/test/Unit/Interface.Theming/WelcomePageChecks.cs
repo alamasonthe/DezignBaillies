@@ -19,14 +19,17 @@ internal static class WelcomePageChecks
     {
         var databases = new DatabasesAdapterTests.DatabasesStub();
         var page = new WelcomePage { Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog(), TimeProvider.System) };
+        var preparation = new TaskCompletionSource<string?>();
+        var loading = page.LoadAsync(preparation.Task);
         CheckPanels(page, null);
 
-        await page.LoadAsync();
+        preparation.SetResult(null);
+        await loading;
         CheckPanels(page, "EmptyPanel");
 
         databases.Add("Sales", "sqlite");
         databases.Add("Archives", "sqlite");
-        await page.LoadAsync();
+        await page.LoadAsync(page.Databases.PrepareStorageAsync());
         CheckPanels(page, "ListPanel");
         CheckList(page, "Archives", "Sales");
         await CheckDiagramAsync(page, databases);
@@ -41,7 +44,7 @@ internal static class WelcomePageChecks
         CheckPanels(page, "ListPanel");
 
         databases.StorageError = "The database is locked.";
-        await page.LoadAsync();
+        await page.LoadAsync(page.Databases.PrepareStorageAsync());
         CheckPanels(page, "ErrorPanel");
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
     }
@@ -55,7 +58,7 @@ internal static class WelcomePageChecks
         page.Analysis = analysis;
         WorkspaceAdapter? opened = null;
         page.DatabaseOpened += workspace => opened = workspace;
-        await page.LoadAsync();
+        await page.LoadAsync(page.Databases.PrepareStorageAsync());
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
         page.UpdateLayout();
@@ -127,6 +130,7 @@ internal static class WelcomePageChecks
     {
         foreach (var name in new[] { "ListPanel", "EmptyPanel", "ErrorPanel" })
             Assert.Equal(name == visiblePanel ? Visibility.Visible : Visibility.Collapsed, Find<StackPanel>(page, name).Visibility);
+        Assert.Equal(visiblePanel is null ? Visibility.Visible : Visibility.Collapsed, Find<TextBlock>(page, "LoadingText").Visibility);
     }
 
     private static void CheckList(WelcomePage page, params string[] names)

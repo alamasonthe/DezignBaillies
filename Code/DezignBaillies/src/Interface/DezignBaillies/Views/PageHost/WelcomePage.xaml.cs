@@ -25,10 +25,11 @@ public partial class WelcomePage : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Prepares the application database, then shows the saved databases or the reason why they are unavailable.</summary>
-    public async Task LoadAsync()
+    /// <summary>Shows the saved databases, or the reason why they are unavailable.</summary>
+    /// <param name="preparation">Preparation of the application database, already started. It gives the reason of its failure, or null.</param>
+    public async Task LoadAsync(Task<string?> preparation)
     {
-        var storageError = await Databases.PrepareStorageAsync();
+        var storageError = await preparation;
         if (storageError is null)
             await RefreshAsync();
         else
@@ -52,6 +53,7 @@ public partial class WelcomePage : UserControl
     {
         _databases = databases;
         StorageError.Text = storageError ?? "";
+        LoadingText.Visibility = Visibility.Collapsed;
         ErrorPanel.Visibility = GetVisibility(storageError is not null);
         EmptyPanel.Visibility = GetVisibility(storageError is null && _databases.Count == 0);
         ListPanel.Visibility = GetVisibility(_databases.Count > 0);

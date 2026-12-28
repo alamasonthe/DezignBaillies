@@ -47,6 +47,9 @@
             <TextBlock Text="Explore your database schemas" HorizontalAlignment="Center"
                        Margin="0,3,0,16" Style="{StaticResource App.MutedSubtitleTextBlock}" />
 
+            <TextBlock x:Name="LoadingText" Text="Loading databases..." HorizontalAlignment="Center"
+                       Style="{StaticResource App.MutedTextBlock}" />
+
             <StackPanel x:Name="ListPanel" Visibility="Collapsed">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource NewConnectionStyle}"

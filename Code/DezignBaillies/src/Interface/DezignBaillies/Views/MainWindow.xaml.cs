@@ -57,7 +57,7 @@ namespace DezignBaillies.Views
             ThemeService.ApplyTheme(theme);
         }
 
-        internal Task LoadDatabasesAsync() => Welcome.LoadAsync();
+        internal Task LoadDatabasesAsync(Task<string?> preparation) => Welcome.LoadAsync(preparation);
 
         // The user may be on any page when an analysis ends.
         private async void ShowAnalysisResult(IDatabase database, string? error)
@@ -138,7 +138,7 @@ namespace DezignBaillies.Views
             dialog.ShowDialog();
 
             // The database location may have changed.
-            await LoadDatabasesAsync();
+            await LoadDatabasesAsync(Welcome.Databases.PrepareStorageAsync());
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)

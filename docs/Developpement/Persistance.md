@@ -27,7 +27,7 @@ Le domaine, l’interface et les modules ne changent pas. Les données existante
 
 ## Préparation au démarrage
 
-`ApplicationStorage.PrepareAsync` est appelé au démarrage, puis à chaque fermeture de **Settings**, car l’emplacement peut avoir changé.
+`ApplicationStorage.PrepareAsync` est appelé au démarrage, puis à chaque fermeture de **Settings**, car l’emplacement peut avoir changé. Au démarrage, il s’exécute en arrière-plan pendant le chargement des modules et de la fenêtre, car la première utilisation d’Entity Framework est lente. La page d’accueil affiche « Loading databases... » en attendant.
 
 | État du fichier | Résultat |
 |---|---|
