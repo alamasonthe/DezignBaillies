@@ -25,7 +25,7 @@
         </Style>
 
         <DataTemplate x:Key="DatabaseRow">
-            <Button Style="{StaticResource App.ListRowButton}" IsEnabled="{Binding IsAnalyzed}" Click="Database_Click"
+            <Button Style="{StaticResource App.ListRowButton}" Click="Database_Click"
                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Details}">
                 <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="16,8,10,8">
                     <DockPanel>

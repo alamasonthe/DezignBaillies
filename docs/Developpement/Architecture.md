@@ -117,19 +117,21 @@ Après l’enregistrement d’une nouvelle base, l’interface appelle `IDatabas
 
 - La lecture par le module et l’enregistrement se font en arrière-plan. Un module peut donc travailler de façon synchrone sans bloquer l’interface.
 - Les analyses s’exécutent une par une, dans l’ordre des ajouts. L’échec de l’une n’empêche pas la suivante.
-- `AnalysisAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison et la base reste dans la liste.
+- `AnalysisAdapter` affiche l’avancement dans la barre de statut et n’analyse jamais deux fois la même base en même temps. Son événement `Completed` donne le résultat, quelle que soit la page affichée.
+- À la fin d’une analyse, la fenêtre principale actualise la liste. En cas d’échec, un message donne la raison. La structure, la date et le diagramme précédents restent.
 - La fermeture de l’application arrête l’analyse. Aucune structure partielle n’est enregistrée.
 
 La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabasesAdapter` contient ce tri et affiche la date en heure locale, au format régional de Windows.
 
 ## Affichage d’un diagramme
 
-Un clic sur une base analysée, dans la page d’accueil, appelle `IDatabaseDiagramService.OpenAsync` :
+Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la base est analysée, `WorkspaceAdapter` appelle d’abord `IDatabaseDiagramService.OpenAsync` :
 
 - Le service relit la structure enregistrée et appelle le générateur en arrière-plan.
 - Il transmet ensuite le diagramme à une contribution de visualisation du même format. Elle renvoie un objet, que le service ne connaît pas.
 - S’il existe plusieurs générateurs ou visualiseurs, le premier par ordre de libellé est utilisé.
 - `WorkspacePage` affiche cet objet. En quittant la page, elle le libère s’il implémente `IDisposable`.
+- Le bouton **Analyze** de la barre d’action relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceAdapter` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
 - `DiagramAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

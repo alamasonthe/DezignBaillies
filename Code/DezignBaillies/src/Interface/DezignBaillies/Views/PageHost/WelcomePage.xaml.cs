@@ -17,8 +17,8 @@ public partial class WelcomePage : UserControl
     public AnalysisAdapter Analysis { get; set; } = null!;
     public DiagramAdapter Diagrams { get; set; } = null!;
 
-    /// <summary>Gives the name of the database and the viewer of its diagram.</summary>
-    public event Action<string, object>? DiagramOpened;
+    /// <summary>Gives the database to show. The receiver disposes it.</summary>
+    public event Action<WorkspaceAdapter>? DatabaseOpened;
 
     public WelcomePage()
     {
@@ -35,7 +35,8 @@ public partial class WelcomePage : UserControl
             Show([], storageError);
     }
 
-    private async Task RefreshAsync()
+    /// <summary>Shows the databases saved at this moment.</summary>
+    public async Task RefreshAsync()
     {
         try
         {
@@ -94,23 +95,27 @@ public partial class WelcomePage : UserControl
 
     #endregion
 
-    #region Diagram
+    #region Database
 
     private async void Database_Click(object sender, RoutedEventArgs e)
     {
-        var database = ((DatabaseItemAdapter)((Button)sender).DataContext).Database;
+        var item = (DatabaseItemAdapter)((Button)sender).DataContext;
         var window = Window.GetWindow(this);
+        var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams);
 
-        // Only one diagram can be opened at a time.
+        // Only one database can be opened at a time.
         DatabaseList.IsEnabled = false;
-        var (viewer, error) = await Diagrams.OpenAsync(database);
+        var error = await workspace.OpenAsync();
         DatabaseList.IsEnabled = true;
 
-        if (viewer is not null)
-            DiagramOpened?.Invoke(database.Name, viewer);
-        else
-            ShowError("Diagram", $"The diagram for \"{database.Name}\" could not be opened: {error}",
-                DialogService.GetFrontWindow(window));
+        if (error is null)
+        {
+            DatabaseOpened?.Invoke(workspace);
+            return;
+        }
+
+        workspace.Dispose();
+        DialogService.ShowError(window!, "Diagram", $"The diagram for \"{item.Name}\" could not be opened: {error}");
     }
 
     #endregion
@@ -134,13 +139,7 @@ public partial class WelcomePage : UserControl
 
         SearchBox.Clear();
         await RefreshAsync();
-
-        var error = await Analysis.AnalyzeAsync(database);
-        await RefreshAsync();
-
-        // The user may have opened another dialog during the analysis.
-        if (error is not null)
-            ShowError("Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}", DialogService.GetFrontWindow(window));
+        await Analysis.AnalyzeAsync(database);
     }
 
     // Returns null when the user cancels or when the database could not be saved.
@@ -156,21 +155,16 @@ public partial class WelcomePage : UserControl
 
             var (database, refusal) = await Databases.AddAsync(name, settings);
             if (refusal is not null)
-                ShowError("New connection", $"The connection '{item.Label}' could not be created: {refusal}", owner);
+                DialogService.ShowError(owner, "New connection", $"The connection '{item.Label}' could not be created: {refusal}");
 
             return database;
         }
         catch (Exception error)
         {
             // The page comes from a module, so any exception is possible.
-            ShowError("New connection", $"The connection '{item.Label}' could not be created: {error.Message}", owner);
+            DialogService.ShowError(owner, "New connection", $"The connection '{item.Label}' could not be created: {error.Message}");
             return null;
         }
-    }
-
-    private static void ShowError(string title, string message, Window owner)
-    {
-        DialogService.ShowMessage(owner, title, message, "ic_fluent_error_circle_24_regular", "App.Danger");
     }
 
     // Cancel, Close and a click outside the dialog all return false.

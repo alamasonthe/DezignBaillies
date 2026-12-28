@@ -43,10 +43,14 @@ public class DiagramAdapterTests
         public IList<string> Requested { get; set; } = [];
         public object Viewer { get; set; } = new();
         public string? Error { get; set; }
+        public Func<Task<object>>? Opening { get; set; }
 
         Task<object> IDatabaseDiagramService.OpenAsync(IDatabase database)
         {
             Requested.Add(database.Name);
+            if (Opening is not null)
+                return Opening();
+
             return Error is null ? Task.FromResult(Viewer) : throw new InvalidOperationException(Error);
         }
     }

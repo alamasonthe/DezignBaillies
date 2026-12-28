@@ -5,11 +5,41 @@ namespace DezignBaillies.Adapters;
 public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDisposable
 {
     private CancellationTokenSource _closing = new();
+    private ISet<int?> _running = new HashSet<int?>();
 
     public event Action<string>? StatusChanged;
 
-    /// <returns>The reason of the failure, or null when the analysis is finished or stopped.</returns>
-    public async Task<string?> AnalyzeAsync(IDatabase database)
+    /// <summary>Gives the analyzed database and the reason of the failure, or null after a success.</summary>
+    public event Action<IDatabase, string?>? Completed;
+
+    /// <summary>Tells whether the analysis of a database is waiting or in progress.</summary>
+    public bool IsRunning(IDatabase database) => _running.Contains(database.Id);
+
+    /// <summary>Analyzes a database, unless its analysis is already running. The result is given by Completed.</summary>
+    public async Task AnalyzeAsync(IDatabase database)
+    {
+        if (!_running.Add(database.Id))
+            return;
+
+        string? error;
+        try
+        {
+            error = await RunAsync(database);
+        }
+        catch (OperationCanceledException)
+        {
+            // The application is closing.
+            return;
+        }
+        finally
+        {
+            _running.Remove(database.Id);
+        }
+
+        Completed?.Invoke(database, error);
+    }
+
+    private async Task<string?> RunAsync(IDatabase database)
     {
         try
         {
@@ -18,11 +48,7 @@ public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDis
             StatusChanged?.Invoke($"Database \"{database.Name}\" analyzed: {GetSummary(structure)}.");
             return null;
         }
-        catch (OperationCanceledException)
-        {
-            return null;
-        }
-        catch (Exception error)
+        catch (Exception error) when (error is not OperationCanceledException || !_closing.IsCancellationRequested)
         {
             // The analysis comes from a module, so any exception is possible.
             StatusChanged?.Invoke($"Analysis of database \"{database.Name}\" failed.");

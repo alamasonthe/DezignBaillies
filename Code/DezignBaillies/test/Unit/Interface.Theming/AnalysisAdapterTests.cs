@@ -30,11 +30,21 @@ public class AnalysisAdapterTests
     }
 
     [Fact]
-    public async Task StoppedAnalysisIsNotAFailure()
+    public async Task ClosingTheApplicationIsNotAFailure()
     {
-        var (error, statuses) = await AnalyzeAsync(() => throw new OperationCanceledException());
-        Assert.Null(error);
-        Assert.Single(statuses);
+        var structures = new StructuresStub { Analysis = () => throw new OperationCanceledException() };
+        var adapter = new AnalysisAdapter(structures);
+        structures.Started = adapter.Dispose;
+        adapter.Completed += (_, _) => Assert.Fail("A stopped analysis has no result.");
+
+        await adapter.AnalyzeAsync(CreateDatabase());
+    }
+
+    [Fact]
+    public async Task OperationCancelledByTheModuleIsAFailure()
+    {
+        var (error, _) = await AnalyzeAsync(() => throw new OperationCanceledException("Sign-in cancelled."));
+        Assert.Equal("Sign-in cancelled.", error);
     }
 
     private static IDatabaseStructure CreateStructure(int tables, int views, int storedProcedures)
@@ -48,21 +58,32 @@ public class AnalysisAdapterTests
 
     private static async Task<(string? Error, IList<string> Statuses)> AnalyzeAsync(Func<Task<IDatabaseStructure>> analysis)
     {
-        var factory = new EntityFactory();
-        var database = factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([]));
         var statuses = new List<string>();
         using var adapter = new AnalysisAdapter(new StructuresStub { Analysis = analysis });
         adapter.StatusChanged += statuses.Add;
-        return (await adapter.AnalyzeAsync(database), statuses);
+        var results = new List<string?>();
+        adapter.Completed += (_, error) => results.Add(error);
+        await adapter.AnalyzeAsync(CreateDatabase());
+        return (Assert.Single(results), statuses);
+    }
+
+    private static IDatabase CreateDatabase()
+    {
+        var factory = new EntityFactory();
+        return factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([]));
     }
 
     internal class StructuresStub : IDatabaseStructureService
     {
         public required Func<Task<IDatabaseStructure>> Analysis { get; set; }
+        public Action? Started { get; set; }
+        public int CallCount { get; set; }
 
         public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
         {
+            CallCount++;
             started();
+            Started?.Invoke();
             return Analysis();
         }
     }

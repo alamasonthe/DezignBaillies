@@ -1,5 +1,6 @@
 using System.Windows;
 using DezignBaillies.Adapters;
+using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
@@ -27,12 +28,13 @@ namespace DezignBaillies.Views
             Welcome.Diagrams = diagrams;
             analysis.StatusChanged += status => StatusText.Text = status;
             diagrams.StatusChanged += status => StatusText.Text = status;
-            Welcome.DiagramOpened += ShowDiagram;
+            analysis.Completed += ShowAnalysisResult;
+            Welcome.DatabaseOpened += ShowWorkspace;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closed += (_, _) =>
             {
                 ThemeService.ThemeChanged -= UpdateThemeButton;
-                CloseDiagram();
+                CloseWorkspace();
             };
         }
 
@@ -57,14 +59,22 @@ namespace DezignBaillies.Views
 
         internal Task LoadDatabasesAsync() => Welcome.LoadAsync();
 
-        private void ShowDiagram(string databaseName, object viewer)
+        // The user may be on any page when an analysis ends.
+        private async void ShowAnalysisResult(IDatabase database, string? error)
         {
-            var page = new WorkspacePage(databaseName, viewer);
-            page.CloseRequested += CloseDiagram;
+            await Welcome.RefreshAsync();
+            if (error is not null)
+                DialogService.ShowError(this, "Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
+        }
+
+        private void ShowWorkspace(WorkspaceAdapter workspace)
+        {
+            var page = new WorkspacePage(workspace);
+            page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
         }
 
-        private void CloseDiagram()
+        private void CloseWorkspace()
         {
             (PageHost.Content as WorkspacePage)?.Dispose();
             PageHost.Content = Welcome;
@@ -96,8 +106,7 @@ namespace DezignBaillies.Views
             }
 
             if (!saved && IsVisible)
-                DialogService.ShowMessage(this, "Theme", "The theme preference could not be saved.",
-                    "ic_fluent_error_circle_24_regular", "App.Danger");
+                DialogService.ShowError(this, "Theme", "The theme preference could not be saved.");
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)

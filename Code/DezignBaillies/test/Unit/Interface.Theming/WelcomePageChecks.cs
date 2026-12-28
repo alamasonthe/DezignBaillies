@@ -4,7 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DezignBaillies.Adapters;
+using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
+using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Views.PageHost;
 using Xunit;
 
@@ -49,8 +51,10 @@ internal static class WelcomePageChecks
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramAdapterTests.DiagramsStub();
         page.Diagrams = new DiagramAdapter(diagrams);
-        (string Name, object Viewer)? opened = null;
-        page.DiagramOpened += (name, viewer) => opened = (name, viewer);
+        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
+        page.Analysis = analysis;
+        WorkspaceAdapter? opened = null;
+        page.DatabaseOpened += workspace => opened = workspace;
         await page.LoadAsync();
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
@@ -63,33 +67,47 @@ internal static class WelcomePageChecks
             .ToList();
         // The analyzed database is now the first one.
         CheckList(page, "Sales", "Archives");
-        Assert.Equal([true, false], rows.Select(row => row.IsEnabled));
         Assert.Equal("sqlite  ·  3 tables", AutomationProperties.GetHelpText(rows[0]));
 
         rows[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Sales", Assert.Single(diagrams.Requested));
-        Assert.Equal(("Sales", diagrams.Viewer), opened);
+        Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Viewer));
+
+        rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(("Archives", null), (opened.Name, opened.Viewer));
+        Assert.Single(diagrams.Requested);
         Assert.True(list.IsEnabled);
         databases.TableCounts = new Dictionary<int, int>();
     }
 
-    internal static void CheckWorkspace()
+    internal static async Task CheckWorkspaceAsync()
     {
-        var viewer = new ViewerStub();
-        var page = new WorkspacePage("Sales", viewer);
+        var factory = new EntityFactory();
+        var structure = new TaskCompletionSource<IDatabaseStructure>();
+        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => structure.Task });
+        var viewer = new WorkspaceAdapterTests.ViewerStub();
+        var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
+            false, analysis, new DiagramAdapter(new DiagramAdapterTests.DiagramsStub { Viewer = viewer }));
+        var page = new WorkspacePage(workspace);
+        page.Measure(new Size(800, 600));
+        page.Arrange(new Rect(0, 0, 800, 600));
+        await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Equal("Sales", Find<TextBlock>(page, "DatabaseName").Text);
+        Assert.Contains("Select Analyze", Find<TextBlock>(page, "Message").Text);
+
+        var button = Find<Button>(page, "AnalyzeButton");
+        Assert.True(button.IsEnabled);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.False(button.IsEnabled);
+        structure.SetResult(factory.CreateDatabaseStructure([]));
+        while (!button.IsEnabled || workspace.Viewer is null)
+            await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Same(viewer, Find<ContentPresenter>(page, "Viewer").Content);
+        Assert.Equal("", Find<TextBlock>(page, "Message").Text);
 
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
-    }
-
-    private sealed class ViewerStub : ContentControl, IDisposable
-    {
-        public int DisposeCount { get; set; }
-
-        public void Dispose() => DisposeCount++;
     }
 
     internal static void Run(Func<Task> check)
