@@ -16,14 +16,14 @@ public class DatabaseStructureService : IDatabaseStructureService
         _repository = repository;
     }
 
-    public Task<int> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
+    public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
     {
         var analysis = RunAfterAsync(_previous, database, started, cancellationToken);
         _previous = analysis;
         return analysis;
     }
 
-    private async Task<int> RunAfterAsync(Task previous, IDatabase database, Action started,
+    private async Task<IDatabaseStructure> RunAfterAsync(Task previous, IDatabase database, Action started,
         CancellationToken cancellationToken)
     {
         // The failure of one analysis does not prevent the next one.
@@ -35,13 +35,13 @@ public class DatabaseStructureService : IDatabaseStructureService
         return await Task.Run(() => ExtractAndSaveAsync(database, cancellationToken), cancellationToken);
     }
 
-    private async Task<int> ExtractAndSaveAsync(IDatabase database, CancellationToken cancellationToken)
+    private async Task<IDatabaseStructure> ExtractAndSaveAsync(IDatabase database, CancellationToken cancellationToken)
     {
         var settings = database.ConnectionSettings
             ?? throw new InvalidOperationException("The connection settings are missing or cannot be read with this Windows account. Create the connection again.");
 
         var structure = await _analysis.ExtractStructureAsync(settings);
         await _repository.SaveStructureAsync(database, structure, cancellationToken);
-        return structure.Schemas.Sum(schema => schema.Tables.Count);
+        return structure;
     }
 }

@@ -77,10 +77,18 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 | `Columns` | Les colonnes d’une table : type, valeur nulle acceptée et rang dans la clé primaire. | Nom dans la table |
 | `ForeignKeys` | Les clés étrangères d’une table et la table référencée. | Nom dans la table |
 | `ForeignKeyColumns` | Les paires de colonnes d’une clé étrangère. | Rang dans la clé |
+| `Views` | Les vues d’un schéma et leur texte SQL. | Nom dans le schéma |
+| `ViewColumns` | Les colonnes d’une vue : type et valeur nulle acceptée. | Nom dans la vue |
+| `StoredProcedures` | Les procédures stockées d’un schéma et leur texte SQL. | Nom dans le schéma |
+| `ProcedureParameters` | Les paramètres d’une procédure : type et sens. | Nom dans la procédure |
 
 La colonne `Position` conserve l’ordre reçu du module. Supprimer une base supprime toute sa structure.
 
-`SaveStructureAsync` enregistre la structure en une seule transaction : elle est complète ou absente. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
+`SaveStructureAsync` enregistre la structure en une seule transaction : elle est complète ou absente. Une nouvelle structure remplace la précédente. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
+
+Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse.
+
+Le texte SQL d’une vue ou d’une procédure est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion.
 
 `GetTableCountsAsync` compte les tables sans charger les structures.
 

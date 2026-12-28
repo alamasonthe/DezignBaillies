@@ -12,6 +12,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<ColumnDto> Columns { get; set; }
     public DbSet<ForeignKeyDto> ForeignKeys { get; set; }
     public DbSet<ForeignKeyColumnDto> ForeignKeyColumns { get; set; }
+    public DbSet<ViewDto> Views { get; set; }
+    public DbSet<ViewColumnDto> ViewColumns { get; set; }
+    public DbSet<StoredProcedureDto> StoredProcedures { get; set; }
+    public DbSet<ProcedureParameterDto> ProcedureParameters { get; set; }
 
     public ApplicationDbContext(DbContextOptions options) : base(options)
     {
@@ -36,11 +40,22 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<TableDto>().HasMany(item => item.ForeignKeys).WithOne().HasForeignKey(item => item.TableId);
         modelBuilder.Entity<ForeignKeyDto>().HasOne(item => item.ReferencedTable).WithMany();
         modelBuilder.Entity<ForeignKeyDto>().HasMany(item => item.ColumnPairs).WithOne().HasForeignKey(item => item.ForeignKeyId);
+        modelBuilder.Entity<SchemaDto>().HasMany(item => item.Views).WithOne().HasForeignKey(item => item.SchemaId);
+        modelBuilder.Entity<ViewDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.ViewId);
+        modelBuilder.Entity<SchemaDto>().HasMany(item => item.StoredProcedures).WithOne().HasForeignKey(item => item.SchemaId);
+        modelBuilder.Entity<StoredProcedureDto>().HasMany(item => item.Parameters).WithOne().HasForeignKey(item => item.StoredProcedureId);
+
+        // A readable text that does not depend on the order of the enumeration.
+        modelBuilder.Entity<ProcedureParameterDto>().Property(item => item.Direction).HasConversion<string>();
 
         modelBuilder.Entity<SchemaDto>().HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique();
         modelBuilder.Entity<TableDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
         modelBuilder.Entity<ColumnDto>().HasIndex(item => new { item.TableId, item.Name }).IsUnique();
         modelBuilder.Entity<ForeignKeyDto>().HasIndex(item => new { item.TableId, item.Name }).IsUnique();
         modelBuilder.Entity<ForeignKeyColumnDto>().HasIndex(item => new { item.ForeignKeyId, item.Position }).IsUnique();
+        modelBuilder.Entity<ViewDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
+        modelBuilder.Entity<ViewColumnDto>().HasIndex(item => new { item.ViewId, item.Name }).IsUnique();
+        modelBuilder.Entity<StoredProcedureDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
+        modelBuilder.Entity<ProcedureParameterDto>().HasIndex(item => new { item.StoredProcedureId, item.Name }).IsUnique();
     }
 }

@@ -2,6 +2,8 @@ CREATE SCHEMA sales
 GO
 CREATE SCHEMA archive
 GO
+CREATE SCHEMA reports
+GO
 CREATE TYPE dbo.Code FROM nvarchar(12) NOT NULL
 GO
 CREATE TABLE sales.Customers
@@ -45,7 +47,29 @@ CREATE TABLE dbo.Prices
 CREATE TABLE dbo.sysdiagrams (Id int)
 EXEC sys.sp_addextendedproperty 'microsoft_database_tools_support', 1, 'SCHEMA', 'dbo', 'TABLE', 'sysdiagrams'
 GO
-CREATE VIEW dbo.CustomerNames AS SELECT Name FROM sales.Customers
+CREATE VIEW dbo.CustomerNames AS SELECT Name, Code, Id * 2 AS Twice FROM sales.Customers
 GO
+CREATE VIEW reports.Secret WITH ENCRYPTION AS SELECT Number FROM sales.Orders
+GO
+CREATE TYPE dbo.Lines AS TABLE (Id int)
+GO
+CREATE PROCEDURE sales.AddOrder
+    @Code dbo.Code,
+    @Price decimal(10, 2),
+    @Lines dbo.Lines READONLY,
+    @Number int OUTPUT,
+    @Rows cursor VARYING OUTPUT
+AS SELECT 1
+GO
+CREATE PROCEDURE sales.AddOrder;2 @Other int AS SELECT 2
+GO
+CREATE PROCEDURE reports.Hidden WITH ENCRYPTION AS SELECT 1
+GO
+CREATE PROCEDURE dbo.sp_creatediagram AS SELECT 1
+GO
+EXEC sys.sp_addextendedproperty 'microsoft_database_tools_support', 1, 'SCHEMA', 'dbo', 'PROCEDURE', 'sp_creatediagram'
+GO
+GRANT EXECUTE ON sales.AddOrder TO limited
+GRANT SELECT ON dbo.CustomerNames TO limited
 GRANT SELECT ON sales.Orders TO limited
 GRANT SELECT ON archive.Customers TO limited

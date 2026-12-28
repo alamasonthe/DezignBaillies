@@ -11,7 +11,12 @@ public interface IEntityFactory
 
     public IDatabaseStructure CreateDatabaseStructure(IList<ISchema> schemas);
 
-    public ISchema CreateSchema(int? id, string name, IList<ITable> tables);
+    public ISchema CreateSchema(
+        int? id,
+        string name,
+        IList<ITable> tables,
+        IList<IView> views,
+        IList<IStoredProcedure> storedProcedures);
 
     public ITable CreateTable(
         string schemaName,
@@ -28,4 +33,14 @@ public interface IEntityFactory
         string name,
         ITable referencedTable,
         IList<(IColumn SourceColumn, IColumn ReferencedColumn)> columnPairs);
+
+    public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition);
+
+    public IStoredProcedure CreateStoredProcedure(
+        string schemaName,
+        string name,
+        IList<IProcedureParameter> parameters,
+        string? definition);
+
+    public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction);
 }

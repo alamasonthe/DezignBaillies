@@ -27,7 +27,30 @@ internal class StructureAdapter(IEntityFactory factory)
     private ISchema ToSchema(SchemaDto dto)
     {
         var tables = dto.Tables.OrderBy(table => table.Position).Select(table => ToTable(table, dto.Name)).ToList();
-        return factory.CreateSchema(dto.Id, dto.Name, tables);
+        var views = dto.Views.OrderBy(view => view.Position).Select(view => ToView(view, dto.Name)).ToList();
+        var storedProcedures = dto.StoredProcedures
+            .OrderBy(procedure => procedure.Position)
+            .Select(procedure => ToStoredProcedure(procedure, dto.Name))
+            .ToList();
+        return factory.CreateSchema(dto.Id, dto.Name, tables, views, storedProcedures);
+    }
+
+    private IView ToView(ViewDto dto, string schemaName)
+    {
+        var columns = dto.Columns
+            .OrderBy(column => column.Position)
+            .Select(column => factory.CreateColumn(column.Name, column.DataType, column.IsNullable))
+            .ToList();
+        return factory.CreateView(schemaName, dto.Name, columns, dto.Definition);
+    }
+
+    private IStoredProcedure ToStoredProcedure(StoredProcedureDto dto, string schemaName)
+    {
+        var parameters = dto.Parameters
+            .OrderBy(parameter => parameter.Position)
+            .Select(parameter => factory.CreateProcedureParameter(parameter.Name, parameter.DataType, parameter.Direction))
+            .ToList();
+        return factory.CreateStoredProcedure(schemaName, dto.Name, parameters, dto.Definition);
     }
 
     private ITable ToTable(TableDto dto, string schemaName)

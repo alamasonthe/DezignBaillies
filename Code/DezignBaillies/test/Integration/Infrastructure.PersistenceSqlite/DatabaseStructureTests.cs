@@ -63,12 +63,28 @@ public sealed class DatabaseStructureTests : IDisposable
     }
 
     [Fact]
+    public async Task NewStructureReplacesThePreviousOne()
+    {
+        var database = await AddDatabaseAsync("Sales");
+        await SaveAsync(database, CreateStructure());
+        var structure = CreateStructure();
+        structure.Schemas[0].Views.RemoveAt(0);
+        structure.Schemas[1].StoredProcedures[0].Name = "Renamed";
+
+        await SaveAsync(database, structure);
+
+        Assert.Equal(Describe(structure), Describe((await Repository.GetStructureAsync(database.Id!.Value))!));
+        Assert.Equal(1L, Read("SELECT COUNT(*) FROM Views"));
+        Assert.Equal(1L, Read("SELECT COUNT(*) FROM StoredProcedures"));
+    }
+
+    [Fact]
     public async Task DatabaseWithoutTablesDiffersFromADatabaseNeverAnalyzed()
     {
         var empty = await AddDatabaseAsync("Empty");
         var full = await AddDatabaseAsync("Full");
         var neverAnalyzed = await AddDatabaseAsync("Never analyzed");
-        await SaveAsync(empty, Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "main", [])]));
+        await SaveAsync(empty, Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "main", [], [], [])]));
         await SaveAsync(full, CreateStructure());
 
         var counts = await Repository.GetTableCountsAsync();
@@ -143,6 +159,29 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal(4, (await Repository.GetTableCountsAsync())[database.Id!.Value]);
     }
 
+    [Fact]
+    public async Task StructureOfThePreviousVersionIsKeptWithoutViews()
+    {
+        await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options))
+        {
+            await context.Database.MigrateAsync("20261228004234_ProtectConnectionSettings", TestContext.Current.CancellationToken);
+        }
+        Read("""
+            INSERT INTO Databases (Id, Name, IsAnalyzed) VALUES (1, 'Sales', 1);
+            INSERT INTO Schemas (Id, DatabaseId, Position, Name) VALUES (1, 1, 0, 'main');
+            INSERT INTO Tables (SchemaId, Position, Name) VALUES (1, 0, 'Orders');
+            """);
+
+        await PrepareAsync();
+
+        var schema = Assert.Single((await Repository.GetStructureAsync(1))!.Schemas);
+        Assert.Equal("Orders", Assert.Single(schema.Tables).Name);
+        Assert.Empty(schema.Views);
+        Assert.Empty(schema.StoredProcedures);
+        Assert.Single(Directory.GetFiles(Folder, "*.bak"));
+    }
+
     // Composite keys in another order than the columns, a self reference, a cycle and a link between schemas.
     private IDatabaseStructure CreateStructure()
     {
@@ -167,11 +206,31 @@ public sealed class DatabaseStructureTests : IDisposable
         customers.ForeignKeys.Add(Factory.CreateForeignKey("FK_Favorite", orders, [(favorite, number)]));
         archives.ForeignKeys.Add(Factory.CreateForeignKey("FK_Origin", customers, [(archived, customerId)]));
 
+        var names = Factory.CreateView("main", "Names",
+            [Factory.CreateColumn("Label", "TEXT", true), Factory.CreateColumn("Code", "INTEGER", false)], "CREATE VIEW Names\r\nAS 'été'");
+        var broken = Factory.CreateView("main", "Broken", [], null);
+        var refresh = Factory.CreateStoredProcedure("archive", "Refresh",
+            [
+                Factory.CreateProcedureParameter("@Year", "smallint", ParameterDirectionEnum.Input),
+                Factory.CreateProcedureParameter("@Count", "int", ParameterDirectionEnum.InputOutput),
+                Factory.CreateProcedureParameter("@Code", "int", ParameterDirectionEnum.Output)
+            ], "CREATE PROCEDURE");
+
         return Factory.CreateDatabaseStructure(
-            [Factory.CreateSchema(null, "main", [orders, customers]), Factory.CreateSchema(null, "archive", [archives, notes])]);
+            [Factory.CreateSchema(null, "main", [orders, customers], [names, broken], []), Factory.CreateSchema(null, "archive", [archives, notes], [], [refresh])]);
     }
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
+        [
+            DescribeTables(structure),
+            .. structure.Schemas.SelectMany(schema => schema.Views, (schema, view) => $"{schema.Name}/{view.SchemaName}.{view.Name} {view.Definition}"
+                + string.Concat(view.Columns.Select(column => $" {column.Name} {column.DataType} {column.IsNullable}"))),
+            .. structure.Schemas.SelectMany(schema => schema.StoredProcedures, (schema, procedure) =>
+                $"{schema.Name}/{procedure.SchemaName}.{procedure.Name} {procedure.Definition}"
+                + string.Concat(procedure.Parameters.Select(parameter => $" {parameter.Name} {parameter.DataType} {parameter.Direction}")))
+        ]);
+
+    private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from schema in structure.Schemas
         from table in schema.Tables
         select $"{schema.Name}/{table.SchemaName}.{table.Name}"
@@ -196,7 +255,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
     private void CheckNothingIsSaved()
     {
-        foreach (var table in new[] { "Schemas", "Tables", "Columns", "ForeignKeys", "ForeignKeyColumns" })
+        foreach (var table in new[] { "Schemas", "Tables", "Columns", "ForeignKeys", "ForeignKeyColumns", "Views", "ViewColumns", "StoredProcedures", "ProcedureParameters" })
             Assert.Equal(0L, Read($"SELECT COUNT(*) FROM {table}"));
     }
 

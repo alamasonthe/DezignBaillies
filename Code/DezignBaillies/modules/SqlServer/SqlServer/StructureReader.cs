@@ -9,21 +9,53 @@ namespace SqlServer;
 internal class StructureReader(SqlConnection connection, IEntityFactory factory, ILogger logger)
 {
     private IDictionary<int, ITable> Tables { get; set; } = new Dictionary<int, ITable>();
+    private IDictionary<int, IView> Views { get; set; } = new Dictionary<int, IView>();
+    private IDictionary<int, IStoredProcedure> StoredProcedures { get; set; } = new Dictionary<int, IStoredProcedure>();
+    private int UnreadableDefinitionCount { get; set; }
+
+    // The tools of SQL Server mark their own objects, for example "sysdiagrams", with an extended property.
+    private static string UserObjectCondition { get; set; } = """
+        o.is_ms_shipped = 0 AND NOT EXISTS
+            (SELECT 1 FROM sys.extended_properties p
+             WHERE p.class = 1 AND p.major_id = o.object_id AND p.minor_id = 0
+               AND p.name = 'microsoft_database_tools_support')
+        """;
+
+    // The name of a user-defined type is hidden without permission. Its base type is then shown.
+    private static string GetTypeColumns(string alias) => $"""
+        COALESCE(TYPE_NAME({alias}.user_type_id), TYPE_NAME({alias}.system_type_id), 'unknown'),
+        CAST({alias}.max_length AS int), CAST({alias}.precision AS int), CAST({alias}.scale AS int)
+        """;
+
     private IDictionary<(int TableId, int ColumnId), IColumn> Columns { get; set; } = new Dictionary<(int, int), IColumn>();
 
     internal async Task<IDatabaseStructure> ReadAsync()
     {
         await CheckPermissionAsync();
         await ReadTablesAsync();
+        await ReadViewsAsync();
         await ReadColumnsAsync();
         await ReadPrimaryKeysAsync();
         await ReadForeignKeysAsync();
+        await ReadStoredProceduresAsync();
+        await ReadParametersAsync();
+        ReportUnreadableDefinitions();
 
-        var schemas = Tables.Values
-            .GroupBy(table => table.SchemaName)
-            .Select(tables => factory.CreateSchema(null, tables.Key, tables.ToList()))
+        return factory.CreateDatabaseStructure(CreateSchemas());
+    }
+
+    private IList<ISchema> CreateSchemas()
+    {
+        var tables = Tables.Values.ToLookup(table => table.SchemaName);
+        var views = Views.Values.ToLookup(view => view.SchemaName);
+        var storedProcedures = StoredProcedures.Values.ToLookup(procedure => procedure.SchemaName);
+
+        return tables.Select(schema => schema.Key)
+            .Union(views.Select(schema => schema.Key))
+            .Union(storedProcedures.Select(schema => schema.Key))
+            .Select(name => factory.CreateSchema(null, name,
+                tables[name].ToList(), views[name].ToList(), storedProcedures[name].ToList()))
             .ToList();
-        return factory.CreateDatabaseStructure(schemas);
     }
 
     // SQL Server hides the objects that the login is not allowed to see, without any error.
@@ -33,47 +65,107 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         {
             if (row.IsDBNull(0) || row.GetInt32(0) == 0)
                 logger.Log(LogLevelEnum.Warning,
-                    $"The login does not have the VIEW DEFINITION permission on the database '{connection.Database}'. Some tables or links may be missing.");
+                    $"The login does not have the VIEW DEFINITION permission on the database '{connection.Database}'. Some objects may be missing.");
         });
     }
 
     private Task ReadTablesAsync()
     {
-        // The tools of SQL Server mark their own tables, for example "sysdiagrams", with an extended property.
-        var query = """
-            SELECT t.object_id, s.name, t.name
-            FROM sys.tables t JOIN sys.schemas s ON s.schema_id = t.schema_id
-            WHERE t.is_ms_shipped = 0 AND NOT EXISTS
-                (SELECT 1 FROM sys.extended_properties p
-                 WHERE p.class = 1 AND p.major_id = t.object_id AND p.minor_id = 0
-                   AND p.name = 'microsoft_database_tools_support')
-            ORDER BY s.name, t.name
+        var query = $"""
+            SELECT o.object_id, s.name, o.name
+            FROM sys.tables o JOIN sys.schemas s ON s.schema_id = o.schema_id
+            WHERE {UserObjectCondition}
+            ORDER BY s.name, o.name
             """;
         return ReadAsync(query, row =>
             Tables.Add(row.GetInt32(0), factory.CreateTable(row.GetString(1), row.GetString(2), [], null, [])));
     }
 
+    private Task ReadViewsAsync()
+    {
+        return ReadModulesAsync("sys.views", (id, schema, name, definition) =>
+            Views.Add(id, factory.CreateView(schema, name, [], definition)));
+    }
+
+    // Only the number 1 of the numbered procedures, a deprecated feature, is in this catalog view.
+    private Task ReadStoredProceduresAsync()
+    {
+        return ReadModulesAsync("sys.procedures", (id, schema, name, definition) =>
+            StoredProcedures.Add(id, factory.CreateStoredProcedure(schema, name, [], definition)));
+    }
+
+    private Task ReadModulesAsync(string catalogView, Action<int, string, string, string?> add)
+    {
+        // A procedure written in .NET has no row in sys.sql_modules, because it has no SQL text.
+        var query = $"""
+            SELECT o.object_id, s.name, o.name, m.definition, m.object_id
+            FROM {catalogView} o JOIN sys.schemas s ON s.schema_id = o.schema_id
+            LEFT JOIN sys.sql_modules m ON m.object_id = o.object_id
+            WHERE {UserObjectCondition}
+            ORDER BY s.name, o.name
+            """;
+        return ReadAsync(query, row =>
+        {
+            var definition = row.IsDBNull(3) ? null : row.GetString(3);
+            if (definition is null && !row.IsDBNull(4))
+                UnreadableDefinitionCount++;
+
+            add(row.GetInt32(0), row.GetString(1), row.GetString(2), definition);
+        });
+    }
+
+    private void ReportUnreadableDefinitions()
+    {
+        if (UnreadableDefinitionCount > 0)
+            logger.Log(LogLevelEnum.Warning,
+                $"The SQL text of some views or stored procedures cannot be read ({UnreadableDefinitionCount}). It is encrypted, or the login does not have the VIEW DEFINITION permission.");
+    }
+
+    private Task ReadParametersAsync()
+    {
+        // SQL Server does not distinguish an output parameter from an input and output one.
+        var query = $"""
+            SELECT a.object_id, a.name, a.is_output, a.is_cursor_ref, {GetTypeColumns("a")}
+            FROM sys.parameters a JOIN sys.procedures o ON o.object_id = a.object_id
+            ORDER BY a.object_id, a.parameter_id
+            """;
+        return ReadAsync(query, row =>
+        {
+            if (!StoredProcedures.TryGetValue(row.GetInt32(0), out var procedure))
+                return;
+
+            var type = row.GetBoolean(3) ? "cursor" : ReadType(row, 4);
+            var direction = row.GetBoolean(2) ? ParameterDirectionEnum.InputOutput : ParameterDirectionEnum.Input;
+            procedure.Parameters.Add(factory.CreateProcedureParameter(row.GetString(1), type, direction));
+        });
+    }
+
     private Task ReadColumnsAsync()
     {
-        // The name of a user-defined type is hidden without permission. Its base type is then shown.
-        var query = """
-            SELECT c.object_id, c.column_id, c.name,
-                COALESCE(TYPE_NAME(c.user_type_id), TYPE_NAME(c.system_type_id), 'unknown'),
-                CAST(c.max_length AS int), CAST(c.precision AS int), CAST(c.scale AS int), c.is_nullable
-            FROM sys.columns c JOIN sys.tables t ON t.object_id = c.object_id
+        var query = $"""
+            SELECT c.object_id, c.column_id, c.name, c.is_nullable, {GetTypeColumns("c")}
+            FROM sys.columns c JOIN sys.objects o ON o.object_id = c.object_id
+            WHERE o.type IN ('U', 'V')
             ORDER BY c.object_id, c.column_id
             """;
         return ReadAsync(query, row =>
         {
-            if (!Tables.TryGetValue(row.GetInt32(0), out var table))
-                return;
-
-            var type = ColumnTypeText.Create(row.GetString(3), row.GetInt32(4), row.GetInt32(5), row.GetInt32(6));
-            var column = factory.CreateColumn(row.GetString(2), type, row.GetBoolean(7));
-            table.Columns.Add(column);
-            Columns.Add((row.GetInt32(0), row.GetInt32(1)), column);
+            var id = row.GetInt32(0);
+            var column = factory.CreateColumn(row.GetString(2), ReadType(row, 4), row.GetBoolean(3));
+            if (Views.TryGetValue(id, out var view))
+            {
+                view.Columns.Add(column);
+            }
+            else if (Tables.TryGetValue(id, out var table))
+            {
+                table.Columns.Add(column);
+                Columns.Add((id, row.GetInt32(1)), column);
+            }
         });
     }
+
+    private static string ReadType(SqlDataReader row, int index) =>
+        ColumnTypeText.Create(row.GetString(index), row.GetInt32(index + 1), row.GetInt32(index + 2), row.GetInt32(index + 3));
 
     private async Task ReadPrimaryKeysAsync()
     {

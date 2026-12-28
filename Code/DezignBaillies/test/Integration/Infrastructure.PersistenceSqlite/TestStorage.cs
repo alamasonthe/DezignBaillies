@@ -58,7 +58,11 @@ internal class SecondVersionMigration : AddStructure;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261228004234_ProtectConnectionSettings")]
-internal class CurrentVersionMigration : ProtectConnectionSettings;
+internal class ThirdVersionMigration : ProtectConnectionSettings;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261228084933_AddViewsAndStoredProcedures")]
+internal class CurrentVersionMigration : AddViewsAndStoredProcedures;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

@@ -31,7 +31,7 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
             Database = database,
             Name = database.Name,
             Source = GetSource(database.ConnectionSettings),
-            Analysis = isAnalyzed ? AnalysisAdapter.GetCountText(tableCount) : "Not analyzed",
+            Analysis = isAnalyzed ? AnalysisAdapter.GetTableText(tableCount) : "Not analyzed",
             IsAnalyzed = isAnalyzed
         };
     }

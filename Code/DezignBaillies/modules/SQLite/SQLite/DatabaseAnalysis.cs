@@ -107,10 +107,43 @@ namespace SQLite
                 ReadColumns(command, table);
             foreach (var table in tables.Values)
                 ReadForeignKeys(command, table, tables);
+            var views = ReadViews(command);
 
             await transaction.CommitAsync();
-            var schema = _factory.CreateSchema(null, "main", tables.Values.ToList());
+            var schema = _factory.CreateSchema(null, "main", tables.Values.ToList(), views, []);
             return _factory.CreateDatabaseStructure([schema]);
+        }
+
+        private IList<IView> ReadViews(SqliteCommand command)
+        {
+            var views = new List<IView>();
+            command.CommandText = "SELECT name, sql FROM main.sqlite_schema WHERE type = 'view' ORDER BY name";
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                    views.Add(_factory.CreateView("main", reader.GetString(0), [], reader.GetString(1)));
+            }
+
+            foreach (var view in views)
+                ReadViewColumns(command, view);
+            return views;
+        }
+
+        // SQLite evaluates the view to find its columns, which fails when a table or a column no longer exists.
+        private void ReadViewColumns(SqliteCommand command, IView view)
+        {
+            command.Parameters["$name"].Value = view.Name;
+            command.CommandText = "SELECT name, type, \"notnull\" FROM pragma_table_xinfo($name, 'main') ORDER BY cid";
+            try
+            {
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                    view.Columns.Add(_factory.CreateColumn(reader.GetString(0), reader.GetString(1), !reader.GetBoolean(2)));
+            }
+            catch (SqliteException error) when (error.SqliteErrorCode == 1) // SQLITE_ERROR
+            {
+                _logger.Log(LogLevelEnum.Warning, $"The columns of view '{view.Name}' cannot be read: {error.Message}");
+            }
         }
 
         private void ReadColumns(SqliteCommand command, ITable table)

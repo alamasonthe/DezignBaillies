@@ -167,7 +167,7 @@ Ce module produit le format `drawio`. Il place les tables et trace les liens ave
 - Les tables liées vont de gauche à droite, de la table référencée vers celle qui la référence. Les tables sans lien sont rangées en dessous.
 - Un lien relie les deux colonnes. Une clé étrangère composite a un seul lien, sur sa première paire de colonnes.
 - Avec `Orthogonal`, les liens contournent les tables. Avec `Curved`, l’arrondi peut mordre sur une table. Avec `Straight`, les liens vont tout droit et peuvent traverser des tables.
-- Le nom du schéma apparaît seulement s’il y en a plusieurs.
+- Le nom du schéma apparaît seulement si plusieurs schémas ont des tables. Les vues et les procédures ne sont pas dessinées.
 - La même structure donne toujours le même fichier.
 
 ## Module DrawIOWPF
@@ -220,6 +220,14 @@ L’application appelle ensuite `ExtractStructureAsync` en arrière-plan, hors d
 
 Une exception fait échouer l’analyse et son message est affiché à l’utilisateur. Un détail inutilisable ne doit pas faire perdre le reste : le module l’ignore et l’écrit dans le journal avec `ILogger`, reçu dans le constructeur de son point d’entrée. SQLite accepte par exemple une clé étrangère vers une table absente ; le module SQLite ignore ce lien et conserve la table.
 
+### Vues SQLite
+
+Le module lit le nom et le texte SQL des vues dans `sqlite_schema`. SQLite évalue ensuite chaque vue pour donner ses colonnes. Il ne donne pas de type pour une expression et ne signale jamais une colonne comme obligatoire.
+
+Si une vue utilise une table ou une colonne disparue, le module la conserve sans colonnes et écrit un avertissement dans le journal.
+
+SQLite n’a pas de procédures stockées : la liste reste vide.
+
 ## Module SQL Server
 
 Le module `SqlServer` suit la même organisation que `SQLite`. Il utilise le pilote officiel `Microsoft.Data.SqlClient` et fonctionne avec SQL Server et Azure SQL.
@@ -257,4 +265,14 @@ Deux modes du pilote sont absents. `ActiveDirectoryPassword` est obsolète et in
 
 Le module lit seulement les vues du catalogue, avec une requête par type d’objet. Il ne lit aucune ligne des tables. Les tables système et celles des outils de SQL Server sont exclues. Les tables d’historique sont conservées.
 
-SQL Server cache sans erreur les objets que le compte n’a pas le droit de voir. Sans la permission `VIEW DEFINITION`, le module écrit donc un avertissement dans le journal : des tables ou des liens peuvent manquer.
+| Objet | Contenu lu |
+|---|---|
+| Vue | Colonnes et texte SQL |
+| Procédure stockée | Paramètres dans l’ordre et texte SQL |
+
+- **Sens des paramètres.** SQL Server ne distingue pas un paramètre de sortie d’un paramètre d’entrée et de sortie. Tout paramètre `OUTPUT` est donc enregistré comme `InputOutput`.
+- **Texte SQL illisible.** Il est chiffré, ou le compte n’a pas la permission `VIEW DEFINITION`. L’objet est conservé sans texte, et un seul avertissement donne le nombre d’objets concernés.
+- **Procédures .NET (CLR).** Elles sont conservées avec leurs paramètres. Elles n’ont pas de texte SQL.
+- **Procédures numérotées.** Seule la première est lue. Cette fonction de SQL Server est dépréciée.
+
+SQL Server cache sans erreur les objets que le compte n’a pas le droit de voir. Sans la permission `VIEW DEFINITION`, le module écrit donc un avertissement dans le journal : des objets peuvent manquer.

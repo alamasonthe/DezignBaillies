@@ -26,7 +26,43 @@ internal class StructureDtoAdapter
         {
             Position = position,
             Name = schema.Name,
-            Tables = schema.Tables.Select(ToTable).ToList()
+            Tables = schema.Tables.Select(ToTable).ToList(),
+            Views = schema.Views.Select(ToView).ToList(),
+            StoredProcedures = schema.StoredProcedures.Select(ToStoredProcedure).ToList()
+        };
+    }
+
+    private static ViewDto ToView(IView view, int position)
+    {
+        return new ViewDto
+        {
+            Position = position,
+            Name = view.Name,
+            Definition = view.Definition,
+            Columns = view.Columns.Select((column, index) => new ViewColumnDto
+            {
+                Position = index,
+                Name = column.Name,
+                DataType = column.DataType,
+                IsNullable = column.IsNullable
+            }).ToList()
+        };
+    }
+
+    private static StoredProcedureDto ToStoredProcedure(IStoredProcedure procedure, int position)
+    {
+        return new StoredProcedureDto
+        {
+            Position = position,
+            Name = procedure.Name,
+            Definition = procedure.Definition,
+            Parameters = procedure.Parameters.Select((parameter, index) => new ProcedureParameterDto
+            {
+                Position = index,
+                Name = parameter.Name,
+                DataType = parameter.DataType,
+                Direction = parameter.Direction
+            }).ToList()
         };
     }
 

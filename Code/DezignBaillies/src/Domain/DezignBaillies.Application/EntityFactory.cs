@@ -33,13 +33,20 @@ public class EntityFactory : IEntityFactory
         return new DatabaseStructure { Schemas = new List<ISchema>(schemas) };
     }
 
-    public ISchema CreateSchema(int? id, string name, IList<ITable> tables)
+    public ISchema CreateSchema(
+        int? id,
+        string name,
+        IList<ITable> tables,
+        IList<IView> views,
+        IList<IStoredProcedure> storedProcedures)
     {
         return new Schema
         {
             Id = id,
             Name = name,
-            Tables = new List<ITable>(tables)
+            Tables = new List<ITable>(tables),
+            Views = new List<IView>(views),
+            StoredProcedures = new List<IStoredProcedure>(storedProcedures)
         };
     }
 
@@ -89,6 +96,42 @@ public class EntityFactory : IEntityFactory
             Name = name,
             ReferencedTable = referencedTable,
             ColumnPairs = new List<(IColumn SourceColumn, IColumn ReferencedColumn)>(columnPairs)
+        };
+    }
+
+    public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition)
+    {
+        return new View
+        {
+            SchemaName = schemaName,
+            Name = name,
+            Columns = new List<IColumn>(columns),
+            Definition = definition
+        };
+    }
+
+    public IStoredProcedure CreateStoredProcedure(
+        string schemaName,
+        string name,
+        IList<IProcedureParameter> parameters,
+        string? definition)
+    {
+        return new StoredProcedure
+        {
+            SchemaName = schemaName,
+            Name = name,
+            Parameters = new List<IProcedureParameter>(parameters),
+            Definition = definition
+        };
+    }
+
+    public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction)
+    {
+        return new ProcedureParameter
+        {
+            Name = name,
+            DataType = dataType,
+            Direction = direction
         };
     }
 }

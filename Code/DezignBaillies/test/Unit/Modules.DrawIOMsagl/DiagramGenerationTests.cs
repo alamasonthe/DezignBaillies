@@ -111,10 +111,24 @@ public class DiagramGenerationTests
         var factory = new EntityFactory();
         var structure = factory.CreateDatabaseStructure(
             [.. new[] { "main", "archive" }.Select(schema => factory.CreateSchema(null, schema,
-                [factory.CreateTable(schema, "Orders", [], null, [])]))]);
+                [factory.CreateTable(schema, "Orders", [], null, [])], [], []))]);
 
         Assert.Equal(["main.Orders", "archive.Orders"],
             GetTables(GetCells(await GenerateAsync(structure))).Select(cell => Get(cell, "value")));
+    }
+
+    [Fact]
+    public async Task ViewsAndStoredProceduresDoNotChangeTheDiagram()
+    {
+        var factory = new EntityFactory();
+        var structure = TestStructure.Create("Orders: Id");
+        var expected = await GenerateAsync(structure);
+
+        structure.Schemas[0].Views.Add(factory.CreateView("main", "Names", [factory.CreateColumn("Id", "int", false)], "SELECT 1"));
+        structure.Schemas.Add(factory.CreateSchema(null, "reports", [], [factory.CreateView("reports", "Totals", [], null)],
+            [factory.CreateStoredProcedure("reports", "Refresh", [], null)]));
+
+        Assert.Equal(expected, await GenerateAsync(structure));
     }
 
     [Fact]

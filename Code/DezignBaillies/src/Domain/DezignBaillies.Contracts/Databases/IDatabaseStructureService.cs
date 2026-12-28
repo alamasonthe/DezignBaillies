@@ -7,6 +7,6 @@ public interface IDatabaseStructureService
     /// Analyses run one after the other, in the order of the calls.
     /// </summary>
     /// <param name="started">Called when the analysis leaves the queue.</param>
-    /// <returns>The number of tables.</returns>
-    Task<int> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken);
+    /// <returns>The saved structure.</returns>
+    Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken);
 }

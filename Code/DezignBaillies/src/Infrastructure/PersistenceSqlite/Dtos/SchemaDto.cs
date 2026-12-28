@@ -7,4 +7,6 @@ public class SchemaDto
     public int Position { get; set; }
     public required string Name { get; set; }
     public IList<TableDto> Tables { get; set; } = [];
+    public IList<ViewDto> Views { get; set; } = [];
+    public IList<StoredProcedureDto> StoredProcedures { get; set; } = [];
 }

@@ -148,7 +148,8 @@ public class DiagramViewerTests
         var viewer = await OpenAsync(window, diagram);
         var browser = Assert.IsType<WebView2CompositionControl>(viewer.Content);
         await WaitAsync(() => browser.CoreWebView2 is not null);
-        while (await EvaluateAsync(browser, "String(document.readyState === 'complete' && !document.getElementById('progress'))") != "true")
+        // The browser starts with an empty page, which does not contain the diagram.
+        while (await EvaluateAsync(browser, "String(document.getElementById('diagram') !== null && !document.getElementById('progress'))") != "true")
             await Task.Delay(50, TestContext.Current.CancellationToken);
 
         return browser;

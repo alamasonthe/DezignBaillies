@@ -26,7 +26,7 @@ internal static class TestStructure
             }
         }
 
-        return factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", created.Values.ToList())]);
+        return factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", created.Values.ToList(), [], [])]);
     }
 
     private static IEnumerable<string[]> GetColumns(string[] parts) =>

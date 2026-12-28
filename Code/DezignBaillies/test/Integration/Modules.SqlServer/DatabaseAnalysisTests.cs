@@ -27,9 +27,20 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             sales.Order ]lines: OrderNumber int, OrderYear smallint, Line int
               FK_Lines_Orders -> sales.Orders (OrderYear = Year, OrderNumber = Number)
             sales.Orders: Number int, Year smallint, Price decimal(10,2), Tax numeric(12,3)?, Place geography?, CreatedAt datetime2(3); key Year, Number
+            view dbo.CustomerNames: Name nvarchar(50), Code Code, Twice int?
+            view reports.Secret: Number int
+            procedure reports.Hidden: 
+            procedure sales.AddOrder: @Code Code Input, @Price decimal(10,2) Input, @Lines Lines Input, @Number int InputOutput, @Rows cursor InputOutput
             """, Describe(structure), ignoreLineEndingDifferences: true);
         Assert.Equal("PK_Orders", structure.Schemas.Single(schema => schema.Name == "sales").Tables.Single(table => table.Name == "Orders").PrimaryKey!.Name);
-        Assert.Empty(Logger.Messages);
+        Assert.Equal(["archive", "dbo", "sales", "reports"], structure.Schemas.Select(schema => schema.Name));
+        Assert.Equal("CREATE VIEW dbo.CustomerNames AS SELECT Name, Code, Id * 2 AS Twice FROM sales.Customers",
+            structure.Schemas.SelectMany(schema => schema.Views).Single(view => view.Name == "CustomerNames").Definition);
+        Assert.StartsWith("CREATE PROCEDURE sales.AddOrder",
+            structure.Schemas.SelectMany(schema => schema.StoredProcedures).Single(procedure => procedure.Name == "AddOrder").Definition);
+
+        // The two encrypted definitions give one message.
+        Assert.Contains("cannot be read (2)", Assert.Single(Logger.Messages));
     }
 
     [Fact]
@@ -39,7 +50,17 @@ public class DatabaseAnalysisTests(TemporaryServer server)
 
         Assert.Equal(["archive.Customers", "sales.Orders"],
             structure.Schemas.SelectMany(schema => schema.Tables).Select(table => $"{table.SchemaName}.{table.Name}"));
-        Assert.Contains(Logger.Messages, message => message.Contains("VIEW DEFINITION"));
+        var view = Assert.Single(structure.Schemas.SelectMany(schema => schema.Views));
+        Assert.Equal("CustomerNames", view.Name);
+        Assert.Equal(["Name", "Code", "Twice"], view.Columns.Select(column => column.Name));
+        Assert.Null(view.Definition);
+        var procedure = Assert.Single(structure.Schemas.SelectMany(schema => schema.StoredProcedures));
+        Assert.Equal("AddOrder", procedure.Name);
+        Assert.Equal(5, procedure.Parameters.Count);
+        Assert.Null(procedure.Definition);
+
+        Assert.Contains(Logger.Messages, message => message.Contains("Some objects may be missing"));
+        Assert.Contains(Logger.Messages, message => message.Contains("cannot be read (2)"));
         Assert.Contains(Logger.Messages, message => message.Contains("'FK_Origin' of table 'Customers' ignored"));
         Assert.DoesNotContain(Logger.Messages, message => message.Contains(server.Password));
     }
@@ -90,10 +111,23 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     }
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
+        [
+            DescribeTables(structure),
+            .. structure.Schemas.SelectMany(schema => schema.Views).Select(view => $"view {view.SchemaName}.{view.Name}: {Describe(view.Columns)}"),
+            .. structure.Schemas.SelectMany(schema => schema.StoredProcedures)
+                .OrderBy(procedure => procedure.SchemaName)
+                .Select(procedure => $"procedure {procedure.SchemaName}.{procedure.Name}: "
+                    + string.Join(", ", procedure.Parameters.Select(parameter => $"{parameter.Name} {parameter.DataType} {parameter.Direction}")))
+        ]);
+
+    private static string Describe(IList<IColumn> columns) =>
+        string.Join(", ", columns.Select(column => $"{column.Name} {column.DataType}{(column.IsNullable ? "?" : "")}"));
+
+    private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from schema in structure.Schemas
         from table in schema.Tables
         select $"{schema.Name}.{table.Name}: "
-            + string.Join(", ", table.Columns.Select(column => $"{column.Name} {column.DataType}{(column.IsNullable ? "?" : "")}"))
+            + Describe(table.Columns)
             + (table.PrimaryKey is null ? "" : $"; key {string.Join(", ", table.PrimaryKey.Columns.Select(column => column.Name))}")
             + string.Concat(table.ForeignKeys.Select(key => $"\n  {key.Name} -> {key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
                 + $" ({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.SourceColumn.Name} = {pair.ReferencedColumn.Name}"))})")));

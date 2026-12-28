@@ -64,9 +64,11 @@ public class DatabaseRepository : IDatabaseRepository
 
         // The location of the application database may have changed during the analysis.
         var dto = await context.Databases
+            .Include(item => item.Schemas)
             .SingleOrDefaultAsync(item => item.Id == database.Id && item.Name == database.Name, cancellationToken)
             ?? throw new InvalidOperationException("The database is no longer in the application database.");
 
+        // The previous schemas are deleted with their content, because they no longer belong to the database.
         dto.IsAnalyzed = true;
         dto.Schemas = new StructureDtoAdapter().ToDtos(structure);
         await context.SaveChangesAsync(cancellationToken);
@@ -81,6 +83,8 @@ public class DatabaseRepository : IDatabaseRepository
             .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.Columns)
             .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.ForeignKeys)
                 .ThenInclude(foreignKey => foreignKey.ColumnPairs)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Columns)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.StoredProcedures).ThenInclude(procedure => procedure.Parameters)
             .SingleOrDefaultAsync(item => item.Id == databaseId && item.IsAnalyzed);
 
         return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto.Schemas);

@@ -24,11 +24,11 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     public void Dispose() => Analysis.Release.Dispose();
 
     [Fact]
-    public async Task StructureIsSavedAndItsTablesAreCounted()
+    public async Task SavedStructureIsReturned()
     {
         Analysis.Release.Set();
-        Assert.Equal(2, await AnalyzeAsync("Sales"));
-        Assert.Equal(["Sales"], Repository.Saved);
+        var structure = await AnalyzeAsync("Sales");
+        Assert.Same(structure, Repository.Saved["Sales"]);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         await Task.WhenAll(first, second);
 
         Assert.Equal(["First", "Second"], Started);
-        Assert.Equal(["First", "Second"], Repository.Saved);
+        Assert.Equal(["First", "Second"], Repository.Saved.Keys);
         Assert.Equal(1, Analysis.MaximumSimultaneousCalls);
     }
 
@@ -57,8 +57,9 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Analysis.Release.Set();
 
         Assert.Equal("Unreadable.", (await Assert.ThrowsAsync<InvalidDataException>(() => first)).Message);
-        Assert.Equal(2, await second);
-        Assert.Equal(["Second"], Repository.Saved);
+        var structure = await second;
+        Assert.Same(structure, Repository.Saved["Second"]);
+        Assert.Equal(["Second"], Repository.Saved.Keys);
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Assert.Empty(Repository.Saved);
     }
 
-    private Task<int> AnalyzeAsync(string name, CancellationToken? cancellationToken = null)
+    private Task<IDatabaseStructure> AnalyzeAsync(string name, CancellationToken? cancellationToken = null)
     {
         var factory = new EntityFactory();
         var database = factory.CreateDatabase(1, name, null, factory.CreateConnectionSettings("test", name),
@@ -103,7 +104,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
             var factory = new EntityFactory();
             ITable CreateTable(string name) => factory.CreateTable("main", name, [], null, []);
             return Task.FromResult(factory.CreateDatabaseStructure(
-                [factory.CreateSchema(null, "main", [CreateTable("A")]), factory.CreateSchema(null, "other", [CreateTable("B")])]));
+                [factory.CreateSchema(null, "main", [CreateTable("A")], [], []), factory.CreateSchema(null, "other", [CreateTable("B")], [], [])]));
         }
 
         public IConnectionSettings CreateConnectionSettings(string contributionId) => throw new NotSupportedException();
@@ -113,12 +114,12 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 
     private class RepositoryStub : IDatabaseRepository
     {
-        public IList<string> Saved { get; set; } = [];
+        public IDictionary<string, IDatabaseStructure> Saved { get; set; } = new Dictionary<string, IDatabaseStructure>();
 
         public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Saved.Add(database.Name);
+            Saved.Add(database.Name, structure);
             return Task.CompletedTask;
         }
 

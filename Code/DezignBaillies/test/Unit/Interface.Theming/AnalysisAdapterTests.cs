@@ -9,12 +9,14 @@ namespace Unit;
 public class AnalysisAdapterTests
 {
     [Theory]
-    [InlineData(0, "0 tables")]
-    [InlineData(1, "1 table")]
-    [InlineData(2, "2 tables")]
-    public async Task ProgressAndResultAreShown(int count, string text)
+    [InlineData(0, 0, 0, "0 tables")]
+    [InlineData(1, 0, 0, "1 table")]
+    [InlineData(2, 1, 0, "2 tables, 1 view")]
+    [InlineData(2, 0, 1, "2 tables, 1 stored procedure")]
+    [InlineData(1, 2, 3, "1 table, 2 views, 3 stored procedures")]
+    public async Task ProgressAndResultAreShown(int tables, int views, int storedProcedures, string text)
     {
-        var (error, statuses) = await AnalyzeAsync(() => Task.FromResult(count));
+        var (error, statuses) = await AnalyzeAsync(() => Task.FromResult(CreateStructure(tables, views, storedProcedures)));
         Assert.Null(error);
         Assert.Equal(["Analyzing database \"Sales\"...", $"Database \"Sales\" analyzed: {text}."], statuses);
     }
@@ -35,7 +37,16 @@ public class AnalysisAdapterTests
         Assert.Single(statuses);
     }
 
-    private static async Task<(string? Error, IList<string> Statuses)> AnalyzeAsync(Func<Task<int>> analysis)
+    private static IDatabaseStructure CreateStructure(int tables, int views, int storedProcedures)
+    {
+        var factory = new EntityFactory();
+        return factory.CreateDatabaseStructure([factory.CreateSchema(null, "main",
+            [.. Enumerable.Range(0, tables).Select(index => factory.CreateTable("main", $"T{index}", [], null, []))],
+            [.. Enumerable.Range(0, views).Select(index => factory.CreateView("main", $"V{index}", [], null))],
+            [.. Enumerable.Range(0, storedProcedures).Select(index => factory.CreateStoredProcedure("main", $"P{index}", [], null))])]);
+    }
+
+    private static async Task<(string? Error, IList<string> Statuses)> AnalyzeAsync(Func<Task<IDatabaseStructure>> analysis)
     {
         var factory = new EntityFactory();
         var database = factory.CreateDatabase(1, "Sales", null, null, factory.CreateDatabaseStructure([]));
@@ -47,9 +58,9 @@ public class AnalysisAdapterTests
 
     internal class StructuresStub : IDatabaseStructureService
     {
-        public required Func<Task<int>> Analysis { get; set; }
+        public required Func<Task<IDatabaseStructure>> Analysis { get; set; }
 
-        public Task<int> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
+        public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
         {
             started();
             return Analysis();
