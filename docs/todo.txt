@@ -1,0 +1,87 @@
+DÉSIGN'BAILLIES : À FAIRE
+Liste du 28 décembre 2026.
+
+
+À FAIRE EN PREMIER
+
+1. Fonctions
+   Suivre les tables lues dans les fonctions utilisées
+   par les vues et les procédures.
+
+2. Recherche inverse
+   Pour une table, lister les vues, les procédures
+   et les fonctions qui l'utilisent.
+
+3. Bases enregistrées
+   Modifier une connexion, par exemple après
+   un changement de mot de passe.
+   Renommer et retirer une base.
+
+4. Documentation
+   Mettre à jour le guide utilisateur :
+   exploration, perspectives, vues, procédures.
+   Ajouter un README.
+
+
+EXPLORATION
+
+5. Voisines cachées
+   Afficher sur une table le nombre de voisines non dessinées.
+
+6. Triggers
+   Les signaler sur leur table, avec les tables qu'ils modifient.
+
+
+DIAGRAMME
+
+7. Cardinalités
+   Distinguer un à un et un à plusieurs.
+   Lire d'abord les contraintes d'unicité.
+
+8. Réglages dans la barre d'action
+   Ajouter l'espacement et le type de liens.
+   Corriger le style Straight, qui traverse les tables.
+
+9. Couleurs réglables
+
+10. Filtres et qualité du placement
+    À préciser.
+
+11. Export PNG et PDF
+
+12. Autres formats
+    Par exemple Mermaid.
+
+
+TECHNIQUE
+
+13. Textes SQL des vues et des procédures
+    Les chiffrer dans la base de l'application.
+
+14. Connexions SQL Server
+    Essayer Entra ID, Azure SQL et un serveur distant.
+
+15. Démarrage
+    Utiliser un modèle EF compilé.
+
+16. Affichage
+    Vérifier une mise à l'échelle autre que 100 %.
+
+17. WebView2
+    Vérifier le message sur un PC où le runtime est absent.
+
+18. Lecteurs d'écran
+    Corriger les noms qui perdent leur premier « _ ».
+
+
+GIT
+
+19. Fusionner dev dans main
+    Vues et procédures.
+
+
+À SURVEILLER
+
+- Arrêt de l'application pendant un glisser-déposer.
+  La cause probable est corrigée.
+  Le problème n'a jamais été reproduit.
