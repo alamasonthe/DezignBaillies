@@ -14,8 +14,8 @@ public interface IDatabaseRepository
     /// <returns>False when the name is already used.</returns>
     Task<bool> AddAsync(IDatabase database);
 
-    /// <summary>Saves the first structure of a database, completely or not at all.</summary>
-    Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken);
+    /// <summary>Replaces the structure of a database and the date of its analysis, completely or not at all.</summary>
+    Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken);
 
     /// <summary>Returns the saved structure of a database, or null when it was never analyzed.</summary>
     Task<IDatabaseStructure?> GetStructureAsync(int databaseId);

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -15,7 +16,7 @@ internal static class WelcomePageChecks
     internal static async Task CheckAsync()
     {
         var databases = new DatabasesAdapterTests.DatabasesStub();
-        var page = new WelcomePage { Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog()) };
+        var page = new WelcomePage { Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog(), TimeProvider.System) };
         CheckPanels(page, null);
 
         await page.LoadAsync();
@@ -60,9 +61,12 @@ internal static class WelcomePageChecks
             .Select(item => (ContentPresenter)list.ItemContainerGenerator.ContainerFromItem(item))
             .Select(container => Assert.IsType<Button>(VisualTreeHelper.GetChild(container, 0)))
             .ToList();
-        Assert.Equal([false, true], rows.Select(row => row.IsEnabled));
+        // The analyzed database is now the first one.
+        CheckList(page, "Sales", "Archives");
+        Assert.Equal([true, false], rows.Select(row => row.IsEnabled));
+        Assert.Equal("sqlite  ·  3 tables", AutomationProperties.GetHelpText(rows[0]));
 
-        rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        rows[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Sales", Assert.Single(diagrams.Requested));
         Assert.Equal(("Sales", diagrams.Viewer), opened);
         Assert.True(list.IsEnabled);

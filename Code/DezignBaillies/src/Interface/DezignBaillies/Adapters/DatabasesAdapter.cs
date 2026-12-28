@@ -1,10 +1,11 @@
+using System.Globalization;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Adapters;
 
-public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService databases, IFeatureCatalog catalog)
+public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService databases, IFeatureCatalog catalog, TimeProvider time)
 {
     /// <returns>The reason why databases cannot be saved, or null when everything is ready.</returns>
     public Task<string?> PrepareStorageAsync()
@@ -16,25 +17,39 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
     public async Task<IList<DatabaseItemAdapter>> GetDatabasesAsync()
     {
         var tableCounts = await databases.GetTableCountsAsync();
+
+        // The last analysis first. The analyzed databases without a known date come next, then the others.
         return (await databases.GetAllAsync())
+            .OrderByDescending(database => database.LastAnalyzedAt)
+            .ThenByDescending(database => IsAnalyzed(database, tableCounts))
+            .ThenByDescending(database => database.Id)
             .Select(database => CreateItem(database, tableCounts))
-            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
+    private static bool IsAnalyzed(IDatabase database, IDictionary<int, int> tableCounts) =>
+        database.Id is { } id && tableCounts.ContainsKey(id);
+
     private DatabaseItemAdapter CreateItem(IDatabase database, IDictionary<int, int> tableCounts)
     {
-        var tableCount = 0;
-        var isAnalyzed = database.Id is { } id && tableCounts.TryGetValue(id, out tableCount);
+        var isAnalyzed = IsAnalyzed(database, tableCounts);
+        var details = new List<string> { GetSource(database.ConnectionSettings) };
+        details.Add(isAnalyzed ? AnalysisAdapter.GetTableText(tableCounts[database.Id!.Value]) : "Not analyzed");
+        if (database.LastAnalyzedAt is { } date)
+            details.Add($"Analyzed {GetLocalText(date)}");
+
         return new DatabaseItemAdapter
         {
             Database = database,
             Name = database.Name,
-            Source = GetSource(database.ConnectionSettings),
-            Analysis = isAnalyzed ? AnalysisAdapter.GetTableText(tableCount) : "Not analyzed",
+            Details = string.Join("  ·  ", details),
             IsAnalyzed = isAnalyzed
         };
     }
+
+    // Short date and time, in the regional format of Windows.
+    private string GetLocalText(DateTimeOffset date) =>
+        TimeZoneInfo.ConvertTime(date, time.LocalTimeZone).ToString("g", CultureInfo.CurrentCulture);
 
     public Task<IDatabaseNaming> GetNamingAsync() => databases.GetNamingAsync();
 

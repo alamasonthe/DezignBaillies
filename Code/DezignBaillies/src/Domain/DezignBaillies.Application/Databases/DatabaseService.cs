@@ -32,7 +32,7 @@ public class DatabaseService : IDatabaseService
             return (null, error);
 
         var database = _factory.CreateDatabase(null, name.Trim(), null, connectionSettings,
-            _factory.CreateDatabaseStructure([]));
+            null, _factory.CreateDatabaseStructure([]));
 
         return await _repository.AddAsync(database)
             ? (database, null)

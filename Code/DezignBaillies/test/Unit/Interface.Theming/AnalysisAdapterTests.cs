@@ -49,7 +49,7 @@ public class AnalysisAdapterTests
     private static async Task<(string? Error, IList<string> Statuses)> AnalyzeAsync(Func<Task<IDatabaseStructure>> analysis)
     {
         var factory = new EntityFactory();
-        var database = factory.CreateDatabase(1, "Sales", null, null, factory.CreateDatabaseStructure([]));
+        var database = factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([]));
         var statuses = new List<string>();
         using var adapter = new AnalysisAdapter(new StructuresStub { Analysis = analysis });
         adapter.StatusChanged += statuses.Add;

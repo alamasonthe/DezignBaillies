@@ -18,7 +18,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 
     public DatabaseStructureServiceTests()
     {
-        Service = new DatabaseStructureService(Analysis, Repository);
+        Service = new DatabaseStructureService(Analysis, Repository, new FixedTime());
     }
 
     public void Dispose() => Analysis.Release.Dispose();
@@ -29,6 +29,28 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Analysis.Release.Set();
         var structure = await AnalyzeAsync("Sales");
         Assert.Same(structure, Repository.Saved["Sales"]);
+    }
+
+    [Fact]
+    public async Task DateChangesOnlyAfterASavedAnalysis()
+    {
+        Analysis.Release.Set();
+        var database = CreateDatabase("Sales");
+        await Service.AnalyzeAsync(database, () => { }, TestContext.Current.CancellationToken);
+        Assert.Equal(FixedTime.Now, database.LastAnalyzedAt);
+        Assert.Equal(FixedTime.Now, Repository.AnalyzedAt);
+
+        var previous = FixedTime.Now.AddDays(-1);
+        database.LastAnalyzedAt = previous;
+        Analysis.FailingSettings = "Sales";
+        await Assert.ThrowsAsync<InvalidDataException>(() => Service.AnalyzeAsync(database, () => { }, TestContext.Current.CancellationToken));
+        Assert.Equal(previous, database.LastAnalyzedAt);
+
+        Analysis.FailingSettings = null;
+        using var closing = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service.AnalyzeAsync(database, closing.Cancel, closing.Token));
+        Assert.Equal(previous, database.LastAnalyzedAt);
+        Assert.Single(Repository.Saved);
     }
 
     [Fact]
@@ -77,12 +99,22 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Assert.Empty(Repository.Saved);
     }
 
-    private Task<IDatabaseStructure> AnalyzeAsync(string name, CancellationToken? cancellationToken = null)
+    private static IDatabase CreateDatabase(string name)
     {
         var factory = new EntityFactory();
-        var database = factory.CreateDatabase(1, name, null, factory.CreateConnectionSettings("test", name),
-            factory.CreateDatabaseStructure([]));
-        return Service.AnalyzeAsync(database, () => Started.Add(name), cancellationToken ?? TestContext.Current.CancellationToken);
+        return factory.CreateDatabase(1, name, null, factory.CreateConnectionSettings("test", name), null, factory.CreateDatabaseStructure([]));
+    }
+
+    private Task<IDatabaseStructure> AnalyzeAsync(string name, CancellationToken? cancellationToken = null)
+    {
+        return Service.AnalyzeAsync(CreateDatabase(name), () => Started.Add(name), cancellationToken ?? TestContext.Current.CancellationToken);
+    }
+
+    private class FixedTime : TimeProvider
+    {
+        public static DateTimeOffset Now { get; set; } = new(2026, 12, 28, 10, 42, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private class AnalysisStub : IDatabaseAnalysisService
@@ -115,10 +147,12 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     private class RepositoryStub : IDatabaseRepository
     {
         public IDictionary<string, IDatabaseStructure> Saved { get; set; } = new Dictionary<string, IDatabaseStructure>();
+        public DateTimeOffset? AnalyzedAt { get; set; }
 
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken)
+        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            AnalyzedAt = analyzedAt;
             Saved.Add(database.Name, structure);
             return Task.CompletedTask;
         }

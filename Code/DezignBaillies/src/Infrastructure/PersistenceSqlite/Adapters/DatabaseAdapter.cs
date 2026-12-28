@@ -25,7 +25,7 @@ internal static class DatabaseAdapter
             ? null
             : factory.CreateConnectionSettings(dto.ContributionId, connectionSettingsJson);
 
-        return factory.CreateDatabase(dto.Id, dto.Name, dto.Description, settings,
+        return factory.CreateDatabase(dto.Id, dto.Name, dto.Description, settings, dto.LastAnalyzedAt,
             factory.CreateDatabaseStructure([]));
     }
 }

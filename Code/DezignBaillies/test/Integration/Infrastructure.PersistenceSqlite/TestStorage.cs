@@ -62,7 +62,11 @@ internal class ThirdVersionMigration : ProtectConnectionSettings;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261228084933_AddViewsAndStoredProcedures")]
-internal class CurrentVersionMigration : AddViewsAndStoredProcedures;
+internal class FourthVersionMigration : AddViewsAndStoredProcedures;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261228105811_AddLastAnalysisDate")]
+internal class CurrentVersionMigration : AddLastAnalysisDate;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

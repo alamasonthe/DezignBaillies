@@ -120,6 +120,8 @@ Après l’enregistrement d’une nouvelle base, l’interface appelle `IDatabas
 - `AnalysisAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison et la base reste dans la liste.
 - La fermeture de l’application arrête l’analyse. Aucune structure partielle n’est enregistrée.
 
+La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabasesAdapter` contient ce tri et affiche la date en heure locale, au format régional de Windows.
+
 ## Affichage d’un diagramme
 
 Un clic sur une base analysée, dans la page d’accueil, appelle `IDatabaseDiagramService.OpenAsync` :

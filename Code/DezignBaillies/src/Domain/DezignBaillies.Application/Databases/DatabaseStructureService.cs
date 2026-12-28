@@ -8,12 +8,14 @@ public class DatabaseStructureService : IDatabaseStructureService
 {
     private IDatabaseAnalysisService _analysis;
     private IDatabaseRepository _repository;
+    private TimeProvider _time;
     private Task _previous = Task.CompletedTask;
 
-    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseRepository repository)
+    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseRepository repository, TimeProvider time)
     {
         _analysis = analysis;
         _repository = repository;
+        _time = time;
     }
 
     public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
@@ -41,7 +43,9 @@ public class DatabaseStructureService : IDatabaseStructureService
             ?? throw new InvalidOperationException("The connection settings are missing or cannot be read with this Windows account. Create the connection again.");
 
         var structure = await _analysis.ExtractStructureAsync(settings);
-        await _repository.SaveStructureAsync(database, structure, cancellationToken);
+        var analyzedAt = _time.GetUtcNow();
+        await _repository.SaveStructureAsync(database, structure, analyzedAt, cancellationToken);
+        database.LastAnalyzedAt = analyzedAt;
         return structure;
     }
 }

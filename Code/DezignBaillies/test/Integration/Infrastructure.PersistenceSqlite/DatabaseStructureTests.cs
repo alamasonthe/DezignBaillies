@@ -18,6 +18,7 @@ public sealed class DatabaseStructureTests : IDisposable
     private string Folder { get; set; } = Path.Combine(Path.GetTempPath(), $"DezignBaillies_{Guid.NewGuid():N}");
     private string DatabasePath => Path.Combine(Folder, "application.db");
     private ServiceProvider Services { get; set; }
+    private DateTimeOffset AnalyzedAt { get; set; } = new(2026, 12, 28, 10, 42, 7, 123, TimeSpan.Zero);
     private IDatabaseRepository Repository => Services.GetRequiredService<IDatabaseRepository>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
@@ -71,11 +72,25 @@ public sealed class DatabaseStructureTests : IDisposable
         structure.Schemas[0].Views.RemoveAt(0);
         structure.Schemas[1].StoredProcedures[0].Name = "Renamed";
 
-        await SaveAsync(database, structure);
+        await SaveAsync(database, structure, AnalyzedAt.AddDays(1));
 
+        Assert.Equal(AnalyzedAt.AddDays(1), Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt);
         Assert.Equal(Describe(structure), Describe((await Repository.GetStructureAsync(database.Id!.Value))!));
         Assert.Equal(1L, Read("SELECT COUNT(*) FROM Views"));
         Assert.Equal(1L, Read("SELECT COUNT(*) FROM StoredProcedures"));
+    }
+
+    [Fact]
+    public async Task DateOfTheAnalysisIsReadInUniversalTime()
+    {
+        var database = await AddDatabaseAsync("Sales");
+        Assert.Null(Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt);
+
+        await SaveAsync(database, CreateStructure());
+
+        var saved = Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt;
+        Assert.Equal(AnalyzedAt, saved);
+        Assert.Equal(TimeSpan.Zero, saved!.Value.Offset);
     }
 
     [Fact]
@@ -105,6 +120,7 @@ public sealed class DatabaseStructureTests : IDisposable
         await Assert.ThrowsAsync<DbUpdateException>(() => SaveAsync(database, structure));
 
         CheckNothingIsSaved();
+        Assert.Null(Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt);
         Assert.Empty(await Repository.GetTableCountsAsync());
     }
 
@@ -114,7 +130,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var database = await AddDatabaseAsync("Sales");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => Repository.SaveStructureAsync(database, CreateStructure(), new CancellationToken(true)));
+            () => Repository.SaveStructureAsync(database, CreateStructure(), AnalyzedAt, new CancellationToken(true)));
 
         CheckNothingIsSaved();
         Assert.Single(await Repository.GetAllAsync());
@@ -182,6 +198,23 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
 
+    [Fact]
+    public async Task DatabaseAnalyzedBeforeTheDateWasSavedStaysAnalyzed()
+    {
+        await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options))
+        {
+            await context.Database.MigrateAsync("20261228084933_AddViewsAndStoredProcedures", TestContext.Current.CancellationToken);
+        }
+        Read("INSERT INTO Databases (Id, Name, IsAnalyzed) VALUES (1, 'Sales', 1)");
+
+        await PrepareAsync();
+
+        Assert.Null(Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt);
+        Assert.Equal(0, (await Repository.GetTableCountsAsync())[1]);
+        Assert.Single(Directory.GetFiles(Folder, "*.bak"));
+    }
+
     // Composite keys in another order than the columns, a self reference, a cycle and a link between schemas.
     private IDatabaseStructure CreateStructure()
     {
@@ -242,7 +275,7 @@ public sealed class DatabaseStructureTests : IDisposable
     private async Task<IDatabase> AddDatabaseAsync(string name)
     {
         await PrepareAsync();
-        var database = Factory.CreateDatabase(null, name, null, null, Factory.CreateDatabaseStructure([]));
+        var database = Factory.CreateDatabase(null, name, null, null, null, Factory.CreateDatabaseStructure([]));
         Assert.True(await Repository.AddAsync(database));
         return database;
     }
@@ -250,8 +283,8 @@ public sealed class DatabaseStructureTests : IDisposable
     private async Task PrepareAsync() =>
         Assert.Null(await Services.GetRequiredService<IApplicationStorage>().PrepareAsync());
 
-    private Task SaveAsync(IDatabase database, IDatabaseStructure structure) =>
-        Repository.SaveStructureAsync(database, structure, TestContext.Current.CancellationToken);
+    private Task SaveAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset? analyzedAt = null) =>
+        Repository.SaveStructureAsync(database, structure, analyzedAt ?? AnalyzedAt, TestContext.Current.CancellationToken);
 
     private void CheckNothingIsSaved()
     {

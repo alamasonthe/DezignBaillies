@@ -58,7 +58,8 @@ public class DatabaseRepository : IDatabaseRepository
             .ToDictionaryAsync(item => item.Id, item => item.Count);
     }
 
-    public async Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken)
+    public async Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt,
+        CancellationToken cancellationToken)
     {
         await using var context = _storage.OpenContext();
 
@@ -70,6 +71,7 @@ public class DatabaseRepository : IDatabaseRepository
 
         // The previous schemas are deleted with their content, because they no longer belong to the database.
         dto.IsAnalyzed = true;
+        dto.LastAnalyzedAt = analyzedAt;
         dto.Schemas = new StructureDtoAdapter().ToDtos(structure);
         await context.SaveChangesAsync(cancellationToken);
     }

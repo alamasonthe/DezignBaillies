@@ -72,7 +72,7 @@ public class DatabaseDiagramServiceTests
         var factory = new EntityFactory();
         var service = new DatabaseDiagramService(Repository, Catalog,
             new DiagramGenerationService(Catalog, new TestSettingsService()), new DiagramVisualizationService(Catalog));
-        return service.OpenAsync(factory.CreateDatabase(1, "Sales", null, null, factory.CreateDatabaseStructure([])));
+        return service.OpenAsync(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])));
     }
 
     private class RepositoryStub : IDatabaseRepository
@@ -84,7 +84,7 @@ public class DatabaseDiagramServiceTests
         public Task<IList<IDatabase>> GetAllAsync() => throw new NotSupportedException();
         public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
         public Task<bool> AddAsync(IDatabase database) => throw new NotSupportedException();
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken) =>
+        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }

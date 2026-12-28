@@ -33,7 +33,7 @@ public class DiagramAdapterTests
         var statuses = new List<string>();
         var adapter = new DiagramAdapter(diagrams);
         adapter.StatusChanged += statuses.Add;
-        var database = factory.CreateDatabase(1, "Sales", null, null, factory.CreateDatabaseStructure([]));
+        var database = factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([]));
         var (viewer, error) = await adapter.OpenAsync(database);
         return (viewer, error, statuses);
     }

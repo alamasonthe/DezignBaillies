@@ -15,5 +15,8 @@ public class DatabaseDto
 
     // An analyzed database can have no table.
     public bool IsAnalyzed { get; set; }
+
+    // Unknown for the databases analyzed by the versions that did not save it.
+    public DateTimeOffset? LastAnalyzedAt { get; set; }
     public IList<SchemaDto> Schemas { get; set; } = [];
 }

@@ -63,7 +63,7 @@ public class ThemingTests
                     var connections = new ConnectionsAdapter(provider.GetRequiredService<IFeatureCatalog>(),
                         provider.GetRequiredService<IDatabaseAnalysisService>());
                     var databases = new DatabasesAdapter(provider.GetRequiredService<IApplicationStorage>(),
-                        provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IFeatureCatalog>());
+                        provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IFeatureCatalog>(), TimeProvider.System);
                     using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
                     var main = new MainWindow(settings, connections, databases, analysis,
                         new DiagramAdapter(provider.GetRequiredService<IDatabaseDiagramService>()), modules);

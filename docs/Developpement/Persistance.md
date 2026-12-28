@@ -53,6 +53,7 @@ Changer d’emplacement ouvre ou crée la base au nouvel endroit. L’ancien fic
 | `ProtectedConnectionSettings` | Paramètres de connexion protégés, sans être interprétés. |
 | `ConnectionSettingsJson` | Paramètres lisibles des premières versions. Vide après le démarrage. |
 | `IsAnalyzed` | Vrai lorsque la structure est enregistrée. Distingue une base sans table d’une base jamais analysée. |
+| `LastAnalyzedAt` | Fin de la dernière analyse réussie, en temps universel. Vide pour une base analysée avant l’ajout de cette colonne. |
 
 Seul le module connaît le format des paramètres de connexion. Les migrations n’y touchent pas : un module qui change son format doit continuer à lire l’ancien.
 
@@ -84,7 +85,7 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 
 La colonne `Position` conserve l’ordre reçu du module. Supprimer une base supprime toute sa structure.
 
-`SaveStructureAsync` enregistre la structure en une seule transaction : elle est complète ou absente. Une nouvelle structure remplace la précédente. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
+`SaveStructureAsync` enregistre la structure en une seule transaction : elle est complète ou absente. Une nouvelle structure remplace la précédente et la date de l’analyse. Un échec ou un arrêt ne change ni l’une ni l’autre. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
 
 Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse.
 

@@ -79,7 +79,7 @@ public class DatabaseServiceTests
 
         public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
         public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => throw new NotSupportedException();
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, CancellationToken cancellationToken) =>
+        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 }
