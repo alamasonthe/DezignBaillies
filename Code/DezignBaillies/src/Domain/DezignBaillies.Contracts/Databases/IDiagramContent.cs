@@ -5,7 +5,8 @@ public interface IDiagramContent
 {
     /// <summary>
     /// The tables contain only the columns to show. A foreign key keeps its columns even when they are not shown,
-    /// so its link is still drawn, from table to table.
+    /// so its link is still drawn, from table to table. A foreign key can reference a table that this structure
+    /// does not contain: its columns are marked, but it has no link to draw.
     /// </summary>
     IDatabaseStructure Structure { get; set; }
 

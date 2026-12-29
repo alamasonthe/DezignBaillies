@@ -46,7 +46,10 @@ public class DatabaseExplorationServiceTests
         Assert.Equal((1, "dbo", 0), (schema.Id, schema.Name, schema.Views.Count));
         Assert.Equal(tables, string.Join(' ', schema.Tables.Select(table => table.Name)));
 
-        var links = schema.Tables.SelectMany(table => table.ForeignKeys).ToList();
+        // The other foreign keys stay too, so their columns are marked.
+        Assert.All(schema.Tables, table => Assert.Equal(Tables[table.Name].ForeignKeys.Count, table.ForeignKeys.Count));
+        var links = schema.Tables.SelectMany(table => table.ForeignKeys)
+            .Where(key => schema.Tables.Any(table => table.Name == key.ReferencedTable.Name)).ToList();
         Assert.Equal(keys, string.Join(' ', links.Select(key => key.Name)));
 
         // A generator finds the box of a referenced table with this object.
@@ -172,7 +175,7 @@ public class DatabaseExplorationServiceTests
         var exploration = CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]]);
         var schema = Assert.Single(CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.All).Structure.Schemas);
         Assert.Equal("Invoice Customer Log", GetNames(exploration));
-        Assert.Equal("Invoice-Customer", Assert.Single(schema.Tables.SelectMany(table => table.ForeignKeys)).Name);
+        Assert.Equal("Invoice-Customer", Assert.Single(schema.Tables.SelectMany(table => table.ForeignKeys), key => schema.Tables.Contains(key.ReferencedTable)).Name);
 
         exploration = Toggle(exploration, Customer);
         Assert.Equal("Invoice Customer Country Log", GetNames(exploration));
@@ -354,7 +357,8 @@ public class DatabaseExplorationServiceTests
         var hidden = CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.None);
         static IList<ITable> GetTables(IDiagramContent content) => content.Structure.Schemas.SelectMany(schema => schema.Tables).ToList();
         static IEnumerable<string> GetLinks(IDiagramContent content) => GetTables(content)
-            .SelectMany(table => table.ForeignKeys, (table, key) => $"{content.TableIds[table]} {content.TableIds[key.ReferencedTable]} {key.ColumnPairs.Count}");
+            .SelectMany(table => table.ForeignKeys.Where(key => content.TableIds.ContainsKey(key.ReferencedTable)),
+                (table, key) => $"{content.TableIds[table]} {content.TableIds[key.ReferencedTable]} {key.ColumnPairs.Count}");
 
         Assert.NotEmpty(GetLinks(hidden));
         Assert.Equal(GetLinks(shown), GetLinks(hidden));

@@ -200,7 +200,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 
 ### 18. Montrer seulement les clés
 - Le choix **Keys only** montre les colonnes de la clé primaire et des clés étrangères, dans l’ordre de la table.
-- Une clé étrangère vers une table absente du diagramme reste montrée. Comme avec tous les champs, elle n’a alors pas la marque **FK**.
+- Une clé étrangère vers une table absente du diagramme reste montrée, sans lien. Sa marque **FK** est présente, comme avec tous les champs.
 - Un lien peut partir d’une colonne unique qui n’est pas une clé. Elle est montrée si ce lien est dessiné.
 - Une table sans clé est un rectangle avec son nom. **Types** reste utilisable.
 - **À tester :** les trois choix sur une table, une vue et une perspective.

@@ -203,6 +203,19 @@ public class DiagramGenerationTests
         Assert.True(Math.Abs(GetPath(self, boxes)[0].Y - GetPath(self, boxes)[^1].Y) > 7);
     }
 
+    [Theory]
+    [InlineData(ColumnDisplayEnum.All)]
+    [InlineData(ColumnDisplayEnum.Keys)]
+    public async Task ForeignKeyTowardATableOutsideTheDiagramIsMarkedWithoutLink(ColumnDisplayEnum columns)
+    {
+        var structure = TestStructure.Create("Customers: Id", "Orders: Id, CustomerId > Customers");
+        var content = Exploration.GetContent(structure, Exploration.Start([structure.Schemas[0].Tables[1]]), columns);
+        var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, new DiagramOptions(), "{}"));
+        Assert.Single(GetTables(cells));
+        Assert.Equal(["PK", "FK"], cells.Where(cell => Get(cell, "id").EndsWith(".key")).Select(cell => Get(cell, "value")));
+        Assert.Empty(GetLinks(cells));
+    }
+
     [Fact]
     public async Task LinksKeepTheirColumnsWhenOnlyTheKeysAreShown()
     {

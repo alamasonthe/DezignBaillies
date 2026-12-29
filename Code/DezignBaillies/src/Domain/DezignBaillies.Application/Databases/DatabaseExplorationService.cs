@@ -204,7 +204,7 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     private static bool IsKey(ITable table, IColumn column) => table.PrimaryKey?.Columns.Contains(column) == true
         || table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column));
 
-    // The tables are copied, because the foreign keys toward the other tables and the columns not shown are removed.
+    // The tables are copied, because their foreign keys reference the other copies and the columns not shown are removed.
     private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables, ColumnDisplayEnum columns)
     {
         // A foreign key can reference a unique column that belongs to no key.
@@ -214,8 +214,8 @@ public class DatabaseExplorationService : IDatabaseExplorationService
             _factory.CreateTable(table.SchemaName, table.Name, GetShownColumns(table, columns, linkedColumns), table.PrimaryKey, []));
         foreach (var (table, copy) in copies)
         {
-            foreach (var key in table.ForeignKeys.Where(key => tables.Contains(key.ReferencedTable)))
-                copy.ForeignKeys.Add(_factory.CreateForeignKey(key.Name, copies[key.ReferencedTable], key.ColumnPairs));
+            foreach (var key in table.ForeignKeys)
+                copy.ForeignKeys.Add(_factory.CreateForeignKey(key.Name, copies.GetValueOrDefault(key.ReferencedTable, key.ReferencedTable), key.ColumnPairs));
         }
 
         return copies;

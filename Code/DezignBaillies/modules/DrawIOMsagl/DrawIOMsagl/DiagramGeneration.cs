@@ -37,7 +37,7 @@ public class DiagramGeneration : IDiagramGeneration
     {
         var boxesByTable = boxes.ToDictionary(box => box.Table);
         return boxes
-            .SelectMany(box => box.Table.ForeignKeys.Select(key => new TableLink
+            .SelectMany(box => box.Table.ForeignKeys.Where(key => boxesByTable.ContainsKey(key.ReferencedTable)).Select(key => new TableLink
             {
                 Source = box,
                 Target = boxesByTable[key.ReferencedTable],
