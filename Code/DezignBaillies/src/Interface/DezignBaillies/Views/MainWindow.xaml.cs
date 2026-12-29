@@ -145,8 +145,9 @@ namespace DezignBaillies.Views
             if (isShown)
                 await LoadDatabasesPanelAsync();
 
-            // The panel shows the error under the name of the database. A dialog would close the panel.
-            if (error is not null && !isShown)
+            // The panel and the comparison show the error with the database. A dialog would close the panel.
+            var isAlreadyTold = isShown || (ToolHost.Content is ComparisonPage page && page.IsAbout(database));
+            if (error is not null && !isAlreadyTold)
                 DialogService.ShowError(this, "Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
         }
 

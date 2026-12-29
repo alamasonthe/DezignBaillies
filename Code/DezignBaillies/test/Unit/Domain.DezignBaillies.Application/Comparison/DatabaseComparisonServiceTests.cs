@@ -264,6 +264,12 @@ public class DatabaseComparisonServiceTests
 
         Assert.Equal(DifferenceEnum.NotComparable, Assert.Single(result.Differences).State);
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, result.UnreadParts.Count);
+        Assert.Equal((false, true), (result.IsReferenceOutdated, result.IsComparedOutdated));
+
+        // A part that the database type cannot read is not an old analysis.
+        old = Read([CreateTable("Orders")]);
+        old.Readings[StructureKindEnum.SpecificObjects] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, "Not available.");
+        Assert.False((await CompareAsync(old, old)).IsReferenceOutdated);
     }
 
     [Fact]

@@ -21,11 +21,13 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     private ComparisonRowAdapter? _selectedRow;
     private string _search = "";
     private string? _error;
-    private IDictionary<string, string> _analysisErrors = new Dictionary<string, string>();
+    private ISet<int?> _acceptedAnalyses = new HashSet<int?>();
     private bool _isComparing;
     private bool _isAnalyzing;
     private bool _isClosed;
     private int _lastRequest;
+    private int _shownCount;
+    private int _hiddenCount;
     private IDictionary<string, bool> _choices = new Dictionary<string, bool>();
     private IDictionary<string, bool> _searchChoices = new Dictionary<string, bool>();
 
@@ -92,6 +94,8 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
         if (_isClosed)
             return;
 
+        foreach (var item in databases)
+            item.TakeAnalysis(_analysis);
         _error = error;
         var (referenceId, comparedId) = (_reference?.Database.Id ?? openedId, _compared?.Database.Id);
         References = databases;
@@ -130,12 +134,15 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
 
     private bool IsAnalyzing => _isAnalyzing || (_reference is not null && _analysis.IsRunning(_reference.Database)) || (_compared is not null && _analysis.IsRunning(_compared.Database));
 
+    /// <summary>Reads one of the two databases again.</summary>
+    public Task AnalyzeAsync(DatabaseItemAdapter item) => _analysis.AnalyzeAsync(item.Database);
+
+    /// <summary>Reads the two databases again.</summary>
     public async Task AnalyzeAsync()
     {
         if (!CanAnalyze)
             return;
 
-        _analysisErrors.Clear();
         _isAnalyzing = true;
         NotifyChange();
         await Task.WhenAll(_analysis.AnalyzeAsync(_reference!.Database), _analysis.AnalyzeAsync(_compared!.Database));
@@ -144,31 +151,51 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     }
 
     // The analysis may start from the list of the databases.
-    private void ShowStart(IDatabase database) => NotifyChange();
+    private void ShowStart(IDatabase database)
+    {
+        foreach (var item in References)
+            item.TakeAnalysis(_analysis);
+        NotifyChange();
+    }
 
     private async void FollowAnalysis(IDatabase database, string? error)
     {
         if (database.Id != _reference?.Database.Id && database.Id != _compared?.Database.Id)
             return;
 
-        if (error is not null)
-            _analysisErrors[database.Name] = error;
-
         // Both analyses give only one comparison.
         if (!_isAnalyzing)
             await RefreshAsync();
     }
 
-    /// <summary>Why an analysis asked here failed, or an empty text. The previous analysis is still compared.</summary>
-    public string Warning => string.Join(Environment.NewLine, _analysisErrors
-        .Where(item => item.Key == _reference?.Name || item.Key == _compared?.Name)
-        .Select(item => $"\"{item.Key}\" could not be analyzed: {item.Value}"));
+    /// <summary>Tells which analyses are too old to contain everything, or an empty text. They are compared all the same.</summary>
+    public string OldAnalysisText
+    {
+        get
+        {
+            var old = new[] { (Item: _reference, IsOld: _result?.IsReferenceOutdated == true), (Item: _compared, IsOld: _result?.IsComparedOutdated == true) }
+                .Where(side => side.IsOld && side.Item is not null && !_acceptedAnalyses.Contains(side.Item.Database.Id)).Select(side => $"\"{side.Item!.Name}\"").ToList();
+            return old.Count == 0 ? ""
+                : $"{string.Join(" and ", old)} {(old.Count == 1 ? "was" : "were")} analyzed by an older version of the application, so some differences may be missing.";
+        }
+    }
+
+    public bool HasOldAnalysis => OldAnalysisText.Length > 0;
+
+    /// <summary>The user knows it. The message does not come back for these two databases while the page is open.</summary>
+    public void AcceptOldAnalyses()
+    {
+        _acceptedAnalyses.Add(_reference?.Database.Id);
+        _acceptedAnalyses.Add(_compared?.Database.Id);
+        NotifyChange();
+    }
 
     #endregion
 
     #region Comparison
 
-    public bool HasResult => _result is not null;
+    /// <summary>There is something to list, even when the search or the choices hide it.</summary>
+    public bool HasResult => _result is not null && _result.Differences.Count + _result.UnreadParts.Count > 0;
 
     /// <summary>What to do, or why there is nothing to show. Empty with a list of differences.</summary>
     public string Message
@@ -186,7 +213,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
             if (_compared is null)
                 return $"Choose the database to compare with \"{_reference.Name}\".";
             if (new[] { _reference, _compared }.Where(item => !item.IsAnalyzed).Select(item => $"\"{item.Name}\"").ToList() is { Count: > 0 } missing)
-                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select Analyze both to read the structures.";
+                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select Analyze next to {(missing.Count == 1 ? "it" : "each of them")}.";
             if (_isComparing)
                 return "Comparing...";
             if (_result is null)
@@ -197,17 +224,21 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
         }
     }
 
-    /// <summary>Explains the result in one sentence, or an empty text.</summary>
+    /// <summary>Heading of the list: the number of its differences, among all of them when some are hidden.</summary>
     public string Summary
     {
         get
         {
-            if (_result is null || (_result.Differences.Count == 0 && _result.UnreadParts.Count == 0))
+            if (!HasResult)
                 return "";
 
-            return _result.UnreadParts.Count == 0 ? CountText : $"{CountText} Some parts were not completely read: they are at the end of the list.";
+            var total = _result!.Differences.Count;
+            return _shownCount == total ? GetCountText(total) : $"{_shownCount} of {GetCountText(total)}";
         }
     }
+
+    /// <summary>Tells that the comparison is not complete, or an empty text.</summary>
+    public string Notice => _result?.UnreadParts.Count > 0 && !HasOldAnalysis ? "Some parts could not be compared: see the end of the list." : "";
 
     private string CountText => _result!.Differences.Count switch
     {
@@ -271,6 +302,9 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     #endregion
 
     #region List
+
+    /// <summary>The choices never hide something without telling it. What the search does not find is not counted here.</summary>
+    public string FilterText => _hiddenCount == 0 ? "Filter" : $"Filter ({_hiddenCount} hidden)";
 
     public IList<ComparisonFilterAdapter> Filters { get; set; } =
     [
@@ -367,8 +401,10 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
                 differences.Any(difference => difference.State == filter.State));
 
         // What was not read is not a difference: it is always shown, and never counted with them.
-        var shown = found.Where(difference => Filters.First(filter => filter.State == difference.State).IsShown).Concat(_result?.UnreadParts.Where(IsFound) ?? []);
-        foreach (var section in shown.GroupBy(GetSectionName))
+        var shown = found.Where(difference => Filters.First(filter => filter.State == difference.State).IsShown).ToList();
+        _shownCount = shown.Count;
+        _hiddenCount = found.Count - shown.Count;
+        foreach (var section in shown.Concat(_result?.UnreadParts.Where(IsFound) ?? []).GroupBy(GetSectionName))
         {
             var isUnread = _result!.UnreadParts.Contains(section.First());
             var count = section.Count();

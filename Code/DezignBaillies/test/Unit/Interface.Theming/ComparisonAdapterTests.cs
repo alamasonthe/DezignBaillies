@@ -81,7 +81,7 @@ public class ComparisonAdapterTests
             ],
             comparison.Rows.Select(row => $"{row.Level} {row.Kind} {row.Name}{row.CountText} {row.Result}"));
         Assert.Equal(["Only in Dev (1)", "Only in Prod (1)", "Different (2)", "Cannot be compared (0)"], comparison.Filters.Select(filter => filter.Text));
-        Assert.Equal("4 differences in total. Some parts were not completely read: they are at the end of the list.", comparison.Summary);
+        Assert.Equal(("4 differences", "Some parts could not be compared: see the end of the list."), (comparison.Summary, comparison.Notice));
         Assert.Equal("Table dbo.Areas, Only in Dev", comparison.Rows[1].Description);
 
         // The first difference is already shown.
@@ -106,6 +106,8 @@ public class ComparisonAdapterTests
         comparison.Search = "";
         comparison.Filters.Single(filter => filter.State == DifferenceEnum.Different).IsShown = false;
         Assert.Equal(["Tables", "dbo.Areas", "dbo.Orders", "IX_Orders", "Not completely read", "Triggers"], comparison.Rows.Select(row => row.Name));
+
+        Assert.Equal(("2 of 4 differences", "Filter (2 hidden)"), (comparison.Summary, comparison.FilterText));
 
         comparison.Search = "nothing";
         Assert.Equal("No differences match your search and your choices.", comparison.Message);
@@ -202,13 +204,31 @@ public class ComparisonAdapterTests
         using var comparison = await CreateWithDifferencesAsync();
         Service.CallCount = 0;
         await comparison.AnalyzeAsync();
-        Assert.Equal((2, 1, ""), (Structures.CallCount, Service.CallCount, comparison.Warning));
+        Assert.Equal((2, 1, ""), (Structures.CallCount, Service.CallCount, comparison.Reference?.ErrorText));
 
         Structures.Analysis = () => throw new InvalidOperationException("The server is stopped.");
         await comparison.AnalyzeAsync();
-        Assert.Contains("\"Dev\" could not be analyzed: The server is stopped.", comparison.Warning);
+        Assert.Equal("The last analysis failed: The server is stopped.", comparison.Reference?.ErrorText);
         Assert.True(comparison.HasResult);
         Assert.True(comparison.CanAnalyze);
+    }
+
+    [Fact]
+    public async Task OldAnalysisIsComparedAllTheSame()
+    {
+        using var comparison = await CreateWithDifferencesAsync();
+        Assert.False(comparison.HasOldAnalysis);
+
+        Service.Result!.IsComparedOutdated = true;
+        await comparison.RefreshAsync();
+        Assert.StartsWith("\"Prod\" was analyzed by an older version of the application", comparison.OldAnalysisText);
+        Assert.Equal((true, "4 differences", ""), (comparison.HasResult, comparison.Summary, comparison.Notice));
+
+        // The user decides, and is not asked again.
+        comparison.AcceptOldAnalyses();
+        await comparison.RefreshAsync();
+        Assert.False(comparison.HasOldAnalysis);
+        Assert.NotEmpty(comparison.Notice);
     }
 
     [Fact]

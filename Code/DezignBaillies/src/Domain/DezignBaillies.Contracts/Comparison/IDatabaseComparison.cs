@@ -7,4 +7,9 @@ public interface IDatabaseComparison
 
     /// <summary>The parts of the structures that at least one analysis did not read completely. A part never seems identical because of that.</summary>
     IList<IDifference> UnreadParts { get; set; }
+
+    /// <summary>The analysis was saved before the application could read everything that it reads now. A new analysis completes it.</summary>
+    bool IsReferenceOutdated { get; set; }
+
+    bool IsComparedOutdated { get; set; }
 }

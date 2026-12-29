@@ -19,10 +19,19 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
     internal IDatabaseComparison Compare()
     {
         CompareElements(null, new StructureConverter(reference).Convert(), new StructureConverter(compared).Convert());
-        return new DatabaseComparison { Differences = Differences, UnreadParts = CompareReadings() };
+        return new DatabaseComparison
+        {
+            Differences = Differences,
+            UnreadParts = CompareReadings(),
+            IsReferenceOutdated = IsOutdated(reference),
+            IsComparedOutdated = IsOutdated(compared)
+        };
     }
 
     #region Readings
+
+    // An analysis answers for each part that it knows, even when it cannot read it. The part without an answer came later.
+    private static bool IsOutdated(IDatabaseStructure structure) => Enum.GetValues<StructureKindEnum>().Any(part => !structure.Readings.ContainsKey(part));
 
     private static (ReadingStateEnum State, string? Reason) GetReading(IDatabaseStructure structure, StructureKindEnum part) =>
         structure.Readings.TryGetValue(part, out var reading) ? (reading.State, reading.Reason)

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using DezignBaillies.Adapters;
+using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -22,13 +23,34 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     public Task RefreshAsync(int? openedId = null) => _comparison.RefreshAsync(openedId);
 
+    /// <summary>The page itself then tells how the analysis of this database ends.</summary>
+    public bool IsAbout(IDatabase database) => _comparison.Reference?.Database.Id == database.Id || _comparison.Compared?.Database.Id == database.Id;
+
     public void Dispose() => _comparison.Dispose();
 
     private void Back_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
 
     private async void Swap_Click(object sender, RoutedEventArgs e) => await _comparison.SwapAsync();
 
-    private async void Analyze_Click(object sender, RoutedEventArgs e) => await _comparison.AnalyzeAsync();
+    private async void Analyze_Click(object sender, RoutedEventArgs e) => await _comparison.AnalyzeAsync((DatabaseItemAdapter)((FrameworkElement)sender).DataContext);
+
+    private async void AnalyzeBoth_Click(object sender, RoutedEventArgs e) => await _comparison.AnalyzeAsync();
+
+    private void AcceptOldAnalyses_Click(object sender, RoutedEventArgs e) => _comparison.AcceptOldAnalyses();
+
+    private void Filter_Click(object sender, RoutedEventArgs e) => FilterPopup.IsOpen = true;
+
+    private void FilterPopup_Opened(object? sender, EventArgs e) => FilterList.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+
+    private void FilterPopup_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+            return;
+
+        e.Handled = true;
+        FilterPopup.IsOpen = false;
+        FilterButton.Focus();
+    }
 
     private void Expander_Click(object sender, RoutedEventArgs e)
     {

@@ -11,9 +11,11 @@ Dans le menu en haut à gauche, choisissez **Tools**, puis **Compare databases**
 - **Reference** est la base qui sert de modèle. La base ouverte est proposée.
 - **Compared with** est l’autre base. Seules les bases du même type sont proposées.
 - Les deux flèches échangent les bases.
-- La date de la dernière analyse est sous chaque base. **Analyze both** relit les deux structures.
+- La date de la dernière analyse est au-dessus de chaque base. Le bouton **Analyze**, à côté de la base, relit sa structure. Une erreur s’affiche sous la base, et l’ancienne analyse reste comparée.
 
-La comparaison utilise les analyses enregistrées. La comparaison utilise les analyses enregistrées. Si une base a changé depuis, il faut la relire. On peut aussi le faire sans ouvrir la base : dans la liste des bases de la barre de titre, chaque ligne a un bouton **Analyze**.
+La comparaison utilise les analyses enregistrées. Si une base a changé depuis, il faut la relire. On peut aussi le faire sans ouvrir la base : dans la liste des bases de la barre de titre, chaque ligne a un bouton **Analyze**.
+
+Une analyse ancienne est toujours comparée. Si elle date d’une version de l’application qui lisait moins de types d’objets, un message le dit au-dessus du résultat. **Analyze both** relit alors les deux bases, et la croix cache le message.
 
 ## Lire le résultat
 
@@ -27,7 +29,7 @@ Un décalage veut seulement dire « fait partie de ». Il ne dit rien sur la bas
 
 Quand une table est choisie, ses différences sont aussi à droite. Un clic sur l’une d’elles l’ouvre.
 
-Tous les nombres comptent des différences. Le total des sections est donc égal au total des cases cochées.
+Tous les nombres comptent des différences. Le nombre en haut de la liste compte les différences affichées, par exemple « 5 of 32 differences » pendant une recherche.
 
 Le résultat est écrit à droite de chaque ligne. Une table présente dans les deux bases, mais dont le contenu change, n’a pas de résultat : son nombre de différences est entre parenthèses, après son nom.
 
@@ -38,7 +40,7 @@ Le résultat est écrit à droite de chaque ligne. Une table présente dans les 
 | **Different (minor)** | Un détail sans effet sur les données, par exemple l’ordre des champs |
 | **Cannot be compared** | Une des deux analyses n’a pas pu lire assez d’informations |
 
-Les cases après **Show** montrent ou masquent chaque résultat. Un résultat sans aucun objet n’a pas de case. La recherche porte sur les noms et sur le type d’objet.
+Le bouton **Filter**, en haut de la liste, montre ou masque chaque résultat. Son menu reste ouvert pendant les choix. Le bouton dit combien de différences sont masquées, par exemple **Filter (3 hidden)**. Un résultat sans aucun objet n’est pas proposé. La recherche porte sur les noms et sur le type d’objet.
 
 À droite se trouve la différence choisie, avec une colonne par base. Les valeurs qui changent sont en premier, sur un fond coloré. Pour une vue, une procédure, une fonction ou un trigger, les deux textes SQL sont côte à côte et défilent ensemble. Les lignes qui changent ont un trait à gauche.
 
