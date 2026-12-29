@@ -42,7 +42,7 @@ Le résultat est écrit à droite de chaque ligne. Une table présente dans les 
 
 Le bouton **Filter**, en haut de la liste, montre ou masque chaque résultat. Son menu reste ouvert pendant les choix. Le bouton dit combien de différences sont masquées, par exemple **Filter (3 hidden)**. Un résultat sans aucun objet n’est pas proposé. La recherche porte sur les noms et sur le type d’objet.
 
-À droite se trouve la différence choisie, avec une colonne par base. Les valeurs qui changent sont en premier, sur un fond coloré. Pour une vue, une procédure, une fonction ou un trigger, les deux textes SQL sont côte à côte et défilent ensemble. Les lignes qui changent ont un trait à gauche.
+À droite se trouve la différence choisie, avec une colonne par base. Les lignes qui changent sont en premier, en rouge et en caractères plus épais. Les autres sont identiques, ou une des deux valeurs n’a pas pu être lue. Pour une vue, une procédure, une fonction ou un trigger, les deux textes SQL sont côte à côte et défilent ensemble. Les lignes qui changent ont un trait à gauche.
 
 ## Détails propres à SQL Server
 

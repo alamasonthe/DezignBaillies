@@ -152,6 +152,7 @@
             <Setter Property="Margin" Value="10,4" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsDifferent}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
                     <Setter Property="FontWeight" Value="SemiBold" />
                 </DataTrigger>
             </Style.Triggers>
@@ -359,15 +360,6 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1" AutomationProperties.Name="{Binding Description}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsDifferent}" Value="True">
-                                                            <Setter Property="Background" Value="{DynamicResource App.Selection}" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="2*" />
