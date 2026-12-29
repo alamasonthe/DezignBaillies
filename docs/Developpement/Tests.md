@@ -58,7 +58,7 @@ Le projet `Unit/Modules.DrawIOWPF` utilise le vrai navigateur WebView2, dans une
 
 ### Module SQL Server
 
-Le projet `Integration/Modules.SqlServer` crée une instance LocalDB temporaire, y exécute `Shop.sql`, puis la supprime. Il n’utilise aucun serveur existant. Si SQL Server LocalDB n’est pas installé, ses tests sont ignorés avec la raison.
+Le projet `Integration/Modules.SqlServer` crée une instance LocalDB temporaire, y exécute `Shop.sql`, puis la supprime avec son dossier. Il n’utilise aucun serveur existant. Si SQL Server LocalDB n’est pas installé, ses tests sont ignorés avec la raison.
 
 Les authentifications Microsoft Entra sont vérifiées jusqu’à la chaîne de connexion seulement, car elles demandent un annuaire Entra.
 

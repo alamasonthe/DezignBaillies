@@ -56,6 +56,12 @@ public sealed class TemporaryServer : IAsyncLifetime
 
         await RunLocalDbAsync("stop", InstanceName, "-k");
         await RunLocalDbAsync("delete", InstanceName);
+
+        // LocalDB forgets the instance but leaves its folder.
+        var instanceFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Microsoft", "Microsoft SQL Server Local DB", "Instances", InstanceName);
+        if (Directory.Exists(instanceFolder))
+            Directory.Delete(instanceFolder, true);
         if (Folder.Length > 0)
             Directory.Delete(Folder, true);
     }
