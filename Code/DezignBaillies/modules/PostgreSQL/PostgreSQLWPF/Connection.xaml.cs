@@ -1,0 +1,207 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
+using Microsoft.Win32;
+using PostgreSQL;
+
+namespace PostgreSQLWPF;
+
+public partial class Connection : UserControl, IConnectionPage
+{
+    private ConnectionSettings _settings;
+    private IDatabaseNaming _naming;
+    private Func<string, Task<(bool Success, string? ErrorMessage)>> _testConnection;
+    private Func<string, Task<IList<string>>> _getDatabaseNames;
+    private string _proposedName = "";
+    private int _invalidFieldCount;
+
+    // A test result is only valid for the settings that were tested.
+    private bool _isTested;
+
+    private Button ConnectButton { get; set; }
+
+    public Connection(ConnectionSettings settings, IDatabaseNaming naming,
+        Func<string, Task<(bool Success, string? ErrorMessage)>> testConnection,
+        Func<string, Task<IList<string>>> getDatabaseNames)
+    {
+        _settings = settings;
+        _naming = naming;
+        _testConnection = testConnection;
+        _getDatabaseNames = getDatabaseNames;
+        InitializeComponent();
+        ConnectButton = (Button)Resources["ConnectButton"];
+        DataContext = settings;
+        Password.Password = settings.Password;
+        ClientKeyPassword.Password = settings.ClientKeyPassword;
+        ShowSignInFields();
+        ProposeName();
+    }
+
+    public string GetDatabaseName() => DatabaseName.Text.Trim();
+
+    public string GetConnectionSettingsJson() => _settings.ToJson();
+
+    private void SettingChanged(object? sender, DataTransferEventArgs e)
+    {
+        if (e.TargetObject == Authentication)
+            ShowSignInFields();
+        if (e.TargetObject == Database)
+            ProposeName();
+
+        ClearResult();
+    }
+
+    // The text of the port or of a timeout may not be a number. The settings then keep the previous value.
+    private void ValidationChanged(object? sender, ValidationErrorEventArgs e)
+    {
+        _invalidFieldCount += e.Action == ValidationErrorEventAction.Added ? 1 : -1;
+        ClearResult();
+    }
+
+    // A password box does not support bindings.
+    private void Password_Changed(object sender, RoutedEventArgs e)
+    {
+        _settings.Password = Password.Password;
+        ClearResult();
+    }
+
+    private void ClientKeyPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        _settings.ClientKeyPassword = ClientKeyPassword.Password;
+        ClearResult();
+    }
+
+    private void DatabaseName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateConnectButton();
+    }
+
+    private void ShowSignInFields()
+    {
+        var authentication = _settings.Authentication;
+        UserNameLabel.Content = authentication == AuthenticationEnum.Windows ? "_User name (optional)" : "_User name";
+        PasswordField.Visibility = GetVisibility(authentication == AuthenticationEnum.Password);
+        PasswordFileField.Visibility = GetVisibility(authentication == AuthenticationEnum.PasswordFile);
+
+        // A hidden password must not be saved.
+        if (authentication != AuthenticationEnum.Password)
+            Password.Clear();
+    }
+
+    private static Visibility GetVisibility(bool isVisible) => isVisible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void ProposeName()
+    {
+        // A name entered by the user is never replaced.
+        if (DatabaseName.Text.Length > 0 && DatabaseName.Text != _proposedName)
+            return;
+
+        _proposedName = _settings.GetBaseName().Length == 0 ? "" : _naming.Propose(_settings.GetBaseName());
+        DatabaseName.Text = _proposedName;
+    }
+
+    private void ClearResult()
+    {
+        _isTested = false;
+        TestResult.Text = "";
+        UpdateConnectButton();
+    }
+
+    private void UpdateConnectButton()
+    {
+        var nameError = _naming.GetError(DatabaseName.Text);
+        ConnectButton.IsEnabled = _isTested && nameError is null;
+
+        // An empty page is not an error yet.
+        var isEmpty = Database.Text.Length == 0 && DatabaseName.Text.Length == 0;
+        NameError.Text = isEmpty ? "" : nameError ?? "";
+    }
+
+    private void Browse(object sender, RoutedEventArgs e)
+    {
+        var picker = new OpenFileDialog { Title = "Select a file", Filter = "All files (*.*)|*.*" };
+        if (picker.ShowDialog(Window.GetWindow(this)) == true)
+            ((TextBox)((Button)sender).Tag).SetCurrentValue(TextBox.TextProperty, picker.FileName);
+    }
+
+    private async void ListDatabases(object sender, RoutedEventArgs e)
+    {
+        await RunAsync("Reading the databases...", async settings =>
+        {
+            var names = await _getDatabaseNames(settings);
+            if (GetConnectionSettingsJson() != settings)
+                return;
+
+            var text = Database.Text;
+            Database.ItemsSource = names;
+            Database.Text = text;
+            Database.IsDropDownOpen = names.Count > 0;
+            ShowResult(names.Count == 0 ? "This user cannot open any database." : "", "App.TextMuted");
+        });
+    }
+
+    private async void Test(object sender, RoutedEventArgs e)
+    {
+        await RunAsync("Testing the connection...", async settings =>
+        {
+            var (success, errorMessage) = await _testConnection(settings);
+            if (GetConnectionSettingsJson() != settings)
+                return;
+
+            if (!success)
+            {
+                ShowResult(errorMessage ?? "The connection failed.", "App.Danger");
+                return;
+            }
+
+            _isTested = true;
+            UpdateConnectButton();
+            ShowResult("Connection successful.", "App.StatusSuccess");
+        });
+    }
+
+    /// <summary>Runs one action on the server at a time, with the settings entered at this moment.</summary>
+    private async Task RunAsync(string message, Func<string, Task> action)
+    {
+        ClearResult();
+        if (_invalidFieldCount > 0)
+        {
+            ShowResult("Enter the port and the timeouts as whole numbers.", "App.Danger");
+            return;
+        }
+
+        SetServerButtonsEnabled(false);
+        ShowResult(message, "App.TextMuted");
+        var settings = GetConnectionSettingsJson();
+        try
+        {
+            await action(settings);
+        }
+        catch (Exception error)
+        {
+            // The result of older settings is no longer useful.
+            if (GetConnectionSettingsJson() == settings)
+                ShowResult(error.Message, "App.Danger");
+        }
+        SetServerButtonsEnabled(true);
+    }
+
+    private void SetServerButtonsEnabled(bool isEnabled)
+    {
+        TestButton.IsEnabled = isEnabled;
+        ListButton.IsEnabled = isEnabled;
+    }
+
+    private void ShowResult(string message, string brushKey)
+    {
+        TestResult.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+        TestResult.Text = message;
+    }
+
+    private void Connect(object sender, RoutedEventArgs e)
+    {
+        Window.GetWindow(this).DialogResult = true;
+    }
+}

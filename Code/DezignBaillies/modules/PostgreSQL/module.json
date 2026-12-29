@@ -1,0 +1,37 @@
+{
+  "name": "PostgreSQL",
+  "version": "1.0.0",
+  "author": "Alamasonthe",
+  "description": "Extracts database schemas from PostgreSQL.",
+  "contributions": [
+    {
+      "id": "postgresql.database-analysis",
+      "type": "DatabaseAnalysis",
+      "dialect": "postgresql",
+      "label": "PostgreSQL",
+      "description": "Reads schemas, tables, columns, primary keys and foreign keys.",
+      "entryPoints": [
+        {
+          "interface": "Wpf",
+          "assembly": "PostgreSQLWPF.dll",
+          "className": "PostgreSQLWPF.DatabaseAnalysis"
+        }
+      ],
+      "active": true
+    },
+    {
+      "id": "postgresql.sql-syntax",
+      "type": "SqlSyntax",
+      "dialect": "postgresql",
+      "label": "PostgreSQL syntax",
+      "description": "Describes the words, strings, comments and names of the SQL texts.",
+      "entryPoints": [
+        {
+          "assembly": "PostgreSQL.dll",
+          "className": "PostgreSQL.SqlSyntax"
+        }
+      ],
+      "active": true
+    }
+  ]
+}

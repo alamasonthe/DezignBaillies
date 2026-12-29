@@ -15,6 +15,7 @@ test
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
 │   ├── Infrastructure.SettingsJson
+│   ├── Modules.PostgreSQL
 │   └── Modules.SqlServer
 └── Unit
     ├── Domain.DezignBaillies.Application
@@ -23,6 +24,7 @@ test
     ├── Interface.Theming
     ├── Modules.DrawIOMsagl
     ├── Modules.DrawIOWPF
+    ├── Modules.PostgreSQL
     ├── Modules.SQLite
     └── Modules.SqlServer
 ```
@@ -50,7 +52,7 @@ Chacun produit `Infrastructure.SettingsJson.dll` dans son propre répertoire de 
 
 ### Modules de test
 
-Le projet `Integration/Infrastructure.ModuleProvider` charge les vrais modules SQLite, SqlServer, DrawIOMsagl et DrawIOWPF, et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
+Le projet `Integration/Infrastructure.ModuleProvider` charge les vrais modules SQLite, SqlServer, PostgreSQL, DrawIOMsagl et DrawIOWPF, et des modules volontairement cassés. Leurs fichiers `module.json` se trouvent dans `TestModules`, un dossier par cas. Leurs classes sont dans `TestContributions.cs` : la compilation copie l’assembly de test à côté des manifestes qui l’utilisent.
 
 ### Visualiseur Draw.io
 
@@ -61,6 +63,17 @@ Le projet `Unit/Modules.DrawIOWPF` utilise le vrai navigateur WebView2, dans une
 Le projet `Integration/Modules.SqlServer` crée une instance LocalDB temporaire, y exécute `Shop.sql`, puis la supprime avec son dossier. Il n’utilise aucun serveur existant. Si SQL Server LocalDB n’est pas installé, ses tests sont ignorés avec la raison.
 
 Les authentifications Microsoft Entra sont vérifiées jusqu’à la chaîne de connexion seulement, car elles demandent un annuaire Entra.
+
+### Module PostgreSQL
+
+Le projet `Integration/Modules.PostgreSQL` crée un serveur PostgreSQL dans un dossier temporaire, avec ses certificats, un port libre et un accès limité à cet ordinateur. Il exécute `shop.sql` et `links.sql`, puis arrête le serveur et supprime le dossier. Il n’utilise aucun serveur existant.
+
+Il cherche les programmes de PostgreSQL dans cet ordre :
+
+1. Le dossier `bin` donné par la variable d’environnement `DEZIGNBAILLIES_POSTGRESQL_BIN`. Elle permet d’utiliser une [archive portable](https://www.enterprisedb.com/download-postgresql-binaries), sans installation.
+2. La version la plus récente dans `Program Files\PostgreSQL`.
+
+Sans PostgreSQL, la solution compile et ces tests sont ignorés avec la raison.
 
 ### Base de données de test
 
@@ -91,6 +104,8 @@ Integration
 │   └── DatabaseStructureTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsServiceTests
+├── Modules.PostgreSQL
+│   └── DatabaseAnalysisTests
 ├── Modules.SqlServer
 │   └── DatabaseAnalysisTests
 └── Interface.Theming
@@ -123,6 +138,11 @@ Unit
 ├── Modules.DrawIOWPF
 │   ├── DiagramViewerTests
 │   └── PageThemeTests
+├── Modules.PostgreSQL
+│   ├── ConnectionPageTests
+│   ├── ConnectionSettingsTests
+│   ├── ConnectionStringFactoryTests
+│   └── SqlSyntaxTests
 ├── Modules.SQLite
 │   ├── ConnectionPageTests
 │   ├── DatabaseAnalysisConnectionTests

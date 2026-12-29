@@ -26,6 +26,7 @@
     <ProjectReference Include="../../../src/Bootstrap/Bootstrap.csproj" />
     <ProjectReference Include="../../../modules/DrawIOMsagl/DrawIOMsagl/DrawIOMsagl.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../../modules/DrawIOWPF/DrawIOWPF/DrawIOWPF.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="../../../modules/PostgreSQL/PostgreSQLWPF/PostgreSQLWPF.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../../modules/SQLite/SQLiteWPF/SQLiteWPF.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../../modules/SqlServer/SqlServerWPF/SqlServerWPF.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
@@ -34,7 +35,7 @@
     <None Update="TestModules/**/module.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- The test modules use the classes of this test assembly. SQLite, SqlServer, DrawIOMsagl and DrawIOWPF are the real modules. -->
+  <!-- The test modules use the classes of this test assembly. SQLite, SqlServer, PostgreSQL, DrawIOMsagl and DrawIOWPF are the real modules. -->
   <Target Name="CopyModulesForTests" AfterTargets="Build">
     <ItemGroup>
       <SQLiteFile Include="../../../modules/SQLite/SQLiteWPF/bin/$(Configuration)/$(TargetFramework)/**/*" />
@@ -42,8 +43,10 @@
       <SQLiteManifest Include="../../../modules/SQLite/module.json" />
       <DrawIOFile Include="../../../modules/DrawIOMsagl/DrawIOMsagl/bin/$(Configuration)/net10.0/**/*;../../../modules/DrawIOMsagl/module.json" />
       <ViewerFile Include="../../../modules/DrawIOWPF/DrawIOWPF/bin/$(Configuration)/net10.0-windows10.0.17763.0/**/*;../../../modules/DrawIOWPF/module.json" />
+      <PostgreSQLFile Include="../../../modules/PostgreSQL/PostgreSQLWPF/bin/$(Configuration)/$(TargetFramework)/**/*;../../../modules/PostgreSQL/module.json" />
       <SqlServerFile Include="../../../modules/SqlServer/SqlServerWPF/bin/$(Configuration)/$(TargetFramework)/**/*;../../../modules/SqlServer/module.json" />
     </ItemGroup>
+    <Copy SourceFiles="@(PostgreSQLFile)" DestinationFolder="$(TargetDir)PostgreSQLModule/PostgreSQL/%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(SqlServerFile)" DestinationFolder="$(TargetDir)SqlServerModule/SqlServer/%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ViewerFile)" DestinationFolder="$(TargetDir)DiagramModules/DrawIOWPF/%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(DrawIOFile)" DestinationFolder="$(TargetDir)DiagramModules/DrawIOMsagl/%(RecursiveDir)" SkipUnchangedFiles="true" />

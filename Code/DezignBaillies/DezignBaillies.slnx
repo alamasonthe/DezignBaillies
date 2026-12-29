@@ -8,6 +8,11 @@
     <File Path="modules/DrawIOWPF/module.json" />
     <Project Path="modules/DrawIOWPF/DrawIOWPF/DrawIOWPF.csproj" />
   </Folder>
+  <Folder Name="/modules/PostgreSQL/">
+    <File Path="modules/PostgreSQL/module.json" />
+    <Project Path="modules/PostgreSQL/PostgreSQL/PostgreSQL.csproj" />
+    <Project Path="modules/PostgreSQL/PostgreSQLWPF/PostgreSQLWPF.csproj" />
+  </Folder>
   <Folder Name="/modules/SQLite/">
     <File Path="modules/SQLite/module.json" />
     <Project Path="modules/SQLite/SQLite/SQLite.csproj" />
@@ -48,6 +53,7 @@
     <Project Path="test/Unit/Modules.DrawIOMsagl/Modules.DrawIOMsagl.csproj" />
     <Project Path="test/Unit/Modules.DrawIOWPF/Modules.DrawIOWPF.csproj" />
     <Project Path="test/Unit/Modules.SQLite/Modules.SQLite.csproj" />
+    <Project Path="test/Unit/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Unit/Modules.SqlServer/Modules.SqlServer.csproj" />
     <Project Path="test/Unit/Domain.DezignBaillies.Application/Domain.DezignBaillies.Application.csproj" />
     <Project Path="test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
@@ -59,6 +65,7 @@
     <Project Path="test/Integration/Infrastructure.ModuleProvider/Infrastructure.ModuleProvider.csproj" />
     <Project Path="test/Integration/Infrastructure.PersistenceSqlite/Infrastructure.PersistenceSqlite.csproj" />
     <Project Path="test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
+    <Project Path="test/Integration/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Integration/Modules.SqlServer/Modules.SqlServer.csproj" />
   </Folder>
 </Solution>

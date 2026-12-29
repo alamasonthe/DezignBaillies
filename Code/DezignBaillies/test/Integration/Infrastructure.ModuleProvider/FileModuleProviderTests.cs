@@ -42,6 +42,22 @@ public class FileModuleProviderTests
     }
 
     [Fact]
+    public async Task PostgreSQLModuleIsLoadedWithItsDriver()
+    {
+        using var services = CreateServices("PostgreSQLModule");
+        await services.InitializeModulesAsync();
+
+        var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["postgresql.database-analysis"];
+        Assert.Equal("PostgreSQLWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
+
+        // No server listens on this port.
+        var (success, errorMessage) = await entry.Instance.TryConnectionAsync(
+            """{"Server":"localhost","Port":1,"Database":"sales","UserName":"user","Password":"secret"}""");
+        Assert.False(success);
+        Assert.Contains("cannot be reached on port 1", errorMessage);
+    }
+
+    [Fact]
     public async Task SqlServerModuleIsLoadedWithItsNativeLibrary()
     {
         using var services = CreateServices("SqlServerModule");
@@ -114,6 +130,7 @@ public class FileModuleProviderTests
     [Theory]
     [InlineData("Modules", "sqlite.database-analysis", "AUTOINCREMENT")]
     [InlineData("SqlServerModule", "sqlserver.database-analysis", "SCHEMABINDING")]
+    [InlineData("PostgreSQLModule", "postgresql.database-analysis", "ELSIF")]
     public async Task DatabaseModulesProvideTheSyntaxOfTheirDialect(string folder, string analysisId, string keyword)
     {
         using var services = CreateServices(folder);

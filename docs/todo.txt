@@ -28,6 +28,9 @@ Liste du 29 décembre 2026.
    Colorer le SQL, par module
    (fait, à essayer).
 
+4 ter. Module PostgreSQL (à tester)
+   Analyse et syntaxe, pour PostgreSQL 14 ou plus récent.
+
 
 EXPLORATION
 
@@ -66,6 +69,9 @@ TECHNIQUE
 
 14. Connexions SQL Server
     Essayer Entra ID, Azure SQL et un serveur distant.
+
+14 bis. Connexions PostgreSQL
+    Essayer un serveur distant et un domaine Windows.
 
 15. Démarrage
     Utiliser un modèle EF compilé.

@@ -1,0 +1,313 @@
+using System.Data;
+using DezignBaillies.Contracts;
+using DezignBaillies.Contracts.CrossCutting;
+using DezignBaillies.Contracts.Databases;
+using Npgsql;
+
+namespace PostgreSQL;
+
+/// <summary>Reads the structure in the system catalogs of the database, with one query for each kind of object.</summary>
+internal class StructureReader(NpgsqlConnection connection, IEntityFactory factory, ILogger logger)
+{
+    private IDictionary<uint, ITable> Tables { get; set; } = new Dictionary<uint, ITable>();
+    private IDictionary<uint, IView> Views { get; set; } = new Dictionary<uint, IView>();
+    private IDictionary<uint, IStoredProcedure> StoredProcedures { get; set; } = new Dictionary<uint, IStoredProcedure>();
+    private IDictionary<uint, IFunction> Functions { get; set; } = new Dictionary<uint, IFunction>();
+    private IDictionary<(uint TableId, short ColumnId), IColumn> Columns { get; set; } = new Dictionary<(uint, short), IColumn>();
+
+    // The schemas "pg_..." belong to PostgreSQL, which also uses them for the temporary objects.
+    private static string UserSchemaCondition { get; set; } = "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'";
+
+    private static string GetExtensionCondition(string catalog) => $"""
+        NOT EXISTS (SELECT 1 FROM pg_depend e WHERE e.classid = '{catalog}'::regclass AND e.objid = o.oid AND e.deptype = 'e')
+        """;
+
+    internal async Task<IDatabaseStructure> ReadAsync()
+    {
+        // All the queries see the database at the same moment.
+        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead);
+        await ExecuteAsync("SET TRANSACTION READ ONLY");
+        // Without a search path, PostgreSQL writes the schema of every object, whatever the settings of the user.
+        await ExecuteAsync("SET LOCAL search_path = ''");
+
+        await ReadTablesAsync();
+        await ReadViewsAsync();
+        await ReadColumnsAsync();
+        await ReadPrimaryKeysAsync();
+        await ReadForeignKeysAsync();
+        await ReadStoredProceduresAsync();
+        await ReadFunctionsAsync();
+        await ReadParametersAsync();
+        await ReadDependenciesAsync();
+
+        return factory.CreateDatabaseStructure(CreateSchemas());
+    }
+
+    private IList<ISchema> CreateSchemas()
+    {
+        var tables = Tables.Values.ToLookup(table => table.SchemaName);
+        var views = Views.Values.ToLookup(view => view.SchemaName);
+        var storedProcedures = StoredProcedures.Values.ToLookup(procedure => procedure.SchemaName);
+        var functions = Functions.Values.ToLookup(function => function.SchemaName);
+
+        return tables.Select(schema => schema.Key)
+            .Union(views.Select(schema => schema.Key))
+            .Union(storedProcedures.Select(schema => schema.Key))
+            .Union(functions.Select(schema => schema.Key))
+            .Select(name => factory.CreateSchema(null, name,
+                tables[name].ToList(), views[name].ToList(), storedProcedures[name].ToList(), functions[name].ToList()))
+            .ToList();
+    }
+
+    // Tables, partitioned tables with their partitions, and foreign tables.
+    private Task ReadTablesAsync()
+    {
+        var query = $"""
+            SELECT o.oid, n.nspname::text, o.relname::text
+            FROM pg_class o JOIN pg_namespace n ON n.oid = o.relnamespace
+            WHERE o.relkind IN ('r', 'p', 'f') AND {UserSchemaCondition} AND {GetExtensionCondition("pg_class")}
+            ORDER BY n.nspname, o.relname
+            """;
+        return ReadAsync(query, row =>
+            Tables.Add(GetId(row, 0), factory.CreateTable(row.GetString(1), row.GetString(2), [], null, [])));
+    }
+
+    // PostgreSQL does not keep the original text of a view. It writes the query again, without the CREATE statement.
+    private Task ReadViewsAsync()
+    {
+        var query = $"""
+            SELECT o.oid, n.nspname::text, o.relname::text,
+                format('CREATE %s %I.%I%s AS%s', CASE o.relkind WHEN 'm' THEN 'MATERIALIZED VIEW' ELSE 'VIEW' END, n.nspname, o.relname,
+                    ' WITH (' || array_to_string(o.reloptions, ', ') || ')', E'\n' || pg_get_viewdef(o.oid, true))
+            FROM pg_class o JOIN pg_namespace n ON n.oid = o.relnamespace
+            WHERE o.relkind IN ('v', 'm') AND {UserSchemaCondition} AND {GetExtensionCondition("pg_class")}
+            ORDER BY n.nspname, o.relname
+            """;
+        return ReadAsync(query, row =>
+            Views.Add(GetId(row, 0), factory.CreateView(row.GetString(1), row.GetString(2), [], row.GetString(3))));
+    }
+
+    private Task ReadColumnsAsync()
+    {
+        // A type made with CREATE DOMAIN can also refuse the empty values.
+        var query = """
+            SELECT a.attrelid, a.attnum, a.attname::text, format_type(a.atttypid, a.atttypmod), NOT (a.attnotnull OR t.typnotnull)
+            FROM pg_attribute a
+            JOIN pg_class o ON o.oid = a.attrelid
+            JOIN pg_type t ON t.oid = a.atttypid
+            WHERE o.relkind IN ('r', 'p', 'f', 'v', 'm') AND a.attnum > 0 AND NOT a.attisdropped
+            ORDER BY a.attrelid, a.attnum
+            """;
+        return ReadAsync(query, row =>
+        {
+            var id = GetId(row, 0);
+            var column = factory.CreateColumn(row.GetString(2), row.GetString(3), row.GetBoolean(4));
+            if (Views.TryGetValue(id, out var view))
+            {
+                view.Columns.Add(column);
+            }
+            else if (Tables.TryGetValue(id, out var table))
+            {
+                table.Columns.Add(column);
+                Columns.Add((id, row.GetInt16(1)), column);
+            }
+        });
+    }
+
+    private Task ReadPrimaryKeysAsync()
+    {
+        var query = """
+            SELECT c.conrelid, c.conname::text, k.id
+            FROM pg_constraint c CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY AS k(id, position)
+            WHERE c.contype = 'p'
+            ORDER BY c.conrelid, k.position
+            """;
+        return ReadAsync(query, row =>
+        {
+            if (!Columns.TryGetValue((GetId(row, 0), row.GetInt16(2)), out var column))
+                return;
+
+            var table = Tables[GetId(row, 0)];
+            table.PrimaryKey ??= factory.CreatePrimaryKey(row.GetString(1), []);
+            table.PrimaryKey.Columns.Add(column);
+        });
+    }
+
+    private Task ReadForeignKeysAsync()
+    {
+        // PostgreSQL copies a foreign key to each partition, on both sides. Only the one that was created is read.
+        var query = """
+            SELECT c.oid, c.conname::text, c.conrelid, k.source_id, c.confrelid, k.referenced_id
+            FROM pg_constraint c CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY AS k(source_id, referenced_id, position)
+            WHERE c.contype = 'f' AND c.conparentid = 0
+            ORDER BY c.conname, c.oid, k.position
+            """;
+        var foreignKeys = new Dictionary<uint, IForeignKey>();
+        return ReadAsync(query, row =>
+        {
+            var name = row.GetString(1);
+            if (!Columns.TryGetValue((GetId(row, 2), row.GetInt16(3)), out var source))
+                return;
+
+            var table = Tables[GetId(row, 2)];
+            if (!Columns.TryGetValue((GetId(row, 4), row.GetInt16(5)), out var referenced))
+            {
+                logger.Log(LogLevelEnum.Warning,
+                    $"Foreign key '{name}' of table '{table.Name}' ignored: the referenced table belongs to an extension.");
+                return;
+            }
+
+            if (!foreignKeys.TryGetValue(GetId(row, 0), out var foreignKey))
+            {
+                foreignKey = factory.CreateForeignKey(name, Tables[GetId(row, 4)], []);
+                foreignKeys.Add(GetId(row, 0), foreignKey);
+                table.ForeignKeys.Add(foreignKey);
+            }
+            foreignKey.ColumnPairs.Add((source, referenced));
+        });
+    }
+
+    private Task ReadStoredProceduresAsync() => ReadRoutinesAsync("'p'", (id, schema, name, definition, error) =>
+    {
+        var procedure = factory.CreateStoredProcedure(schema, name, [], definition);
+        procedure.DependenciesError = error;
+        StoredProcedures.Add(id, procedure);
+    });
+
+    private Task ReadFunctionsAsync() => ReadRoutinesAsync("'f', 'w', 'a'", (id, schema, name, definition, error) =>
+    {
+        var function = factory.CreateFunction(schema, name, definition);
+        function.DependenciesError = error;
+        Functions.Add(id, function);
+    });
+
+    /// <param name="kinds">"p" for the procedures, "f" for the functions, "w" for the window functions and "a" for the aggregates.</param>
+    private Task ReadRoutinesAsync(string kinds, Action<uint, string, string, string?, string?> add)
+    {
+        // Several routines can share a name. The types of their parameters then distinguish them.
+        // An aggregate has no SQL text. It depends on the functions that compute it, and PostgreSQL records them.
+        var query = $"""
+            SELECT o.oid, n.nspname::text,
+                CASE WHEN count(*) OVER (PARTITION BY o.pronamespace, o.proname) > 1
+                    THEN format('%s(%s)', o.proname, oidvectortypes(o.proargtypes)) ELSE o.proname::text END,
+                CASE WHEN o.prokind <> 'a' THEN pg_get_functiondef(o.oid) END,
+                CASE WHEN o.prokind <> 'a' AND o.prosqlbody IS NULL THEN l.lanname::text END
+            FROM pg_proc o
+            JOIN pg_namespace n ON n.oid = o.pronamespace
+            JOIN pg_language l ON l.oid = o.prolang
+            WHERE o.prokind IN ({kinds}) AND {UserSchemaCondition} AND {GetExtensionCondition("pg_proc")}
+            ORDER BY n.nspname, o.proname, oidvectortypes(o.proargtypes)
+            """;
+        return ReadAsync(query, row => add(GetId(row, 0), row.GetString(1), row.GetString(2), GetText(row, 3),
+            row.IsDBNull(4) ? null : GetUnknownReason(row.GetString(4))));
+    }
+
+    private static string GetUnknownReason(string language) =>
+        $"PostgreSQL does not record what a body in the language \"{language}\" uses. It records it only for a SQL body written with BEGIN ATOMIC.";
+
+    private Task ReadParametersAsync()
+    {
+        // PostgreSQL accepts a parameter without name, and an output parameter with the name of an input one.
+        var query = """
+            SELECT o.oid, k.position, COALESCE(o.proargnames[k.position], ''), format_type(k.type_id, NULL), COALESCE(o.proargmodes[k.position], 'i')::text
+            FROM pg_proc o
+            CROSS JOIN LATERAL unnest(COALESCE(o.proallargtypes, o.proargtypes::oid[])) WITH ORDINALITY AS k(type_id, position)
+            WHERE o.prokind = 'p'
+            ORDER BY o.oid, k.position
+            """;
+        return ReadAsync(query, row =>
+        {
+            if (!StoredProcedures.TryGetValue(GetId(row, 0), out var procedure))
+                return;
+
+            var name = row.GetString(2);
+            if (name.Length == 0 || procedure.Parameters.Any(parameter => parameter.Name == name))
+                name = $"${row.GetInt64(1)}";
+            var direction = row.GetString(4) switch
+            {
+                "o" => ParameterDirectionEnum.Output,
+                "b" => ParameterDirectionEnum.InputOutput,
+                _ => ParameterDirectionEnum.Input
+            };
+            procedure.Parameters.Add(factory.CreateProcedureParameter(name, row.GetString(3), direction));
+        });
+    }
+
+    private async Task ReadDependenciesAsync()
+    {
+        // The oid of a table and the one of a function can be equal, so the catalog is needed too.
+        var sources = new Dictionary<(uint Id, bool IsRoutine), IDependentObject>();
+        foreach (var (id, view) in Views)
+            sources.Add((id, false), view);
+        foreach (var (id, procedure) in StoredProcedures)
+            sources.Add((id, true), procedure);
+        foreach (var (id, function) in Functions)
+            sources.Add((id, true), function);
+        foreach (var item in sources.Values.Where(item => item.DependenciesError is null))
+            item.Dependencies = factory.CreateDependencies([], [], [], []);
+
+        // The query of a view is a rule of this view. A dependency on each column gives several rows.
+        var query = """
+            SELECT DISTINCT r.ev_class, false, d.refobjid, d.refclassid = 'pg_proc'::regclass
+            FROM pg_rewrite r
+            JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = r.oid
+            LEFT JOIN pg_class u ON d.refclassid = 'pg_class'::regclass AND u.oid = d.refobjid
+            WHERE r.ev_type = '1' AND (d.refclassid = 'pg_proc'::regclass OR (u.relkind IN ('r', 'p', 'f', 'v', 'm') AND u.oid <> r.ev_class))
+            UNION
+            SELECT o.oid, true, d.refobjid, d.refclassid = 'pg_proc'::regclass
+            FROM pg_proc o
+            JOIN pg_depend d ON d.classid = 'pg_proc'::regclass AND d.objid = o.oid AND d.deptype = 'n'
+            LEFT JOIN pg_class u ON d.refclassid = 'pg_class'::regclass AND u.oid = d.refobjid
+            WHERE (o.prosqlbody IS NOT NULL OR o.prokind = 'a')
+                AND (d.refclassid = 'pg_proc'::regclass OR u.relkind IN ('r', 'p', 'f', 'v', 'm'))
+            ORDER BY 1, 2, 3, 4
+            """;
+        var ignoredCount = 0;
+        await ReadAsync(query, row =>
+        {
+            if (sources.TryGetValue((GetId(row, 0), row.GetBoolean(1)), out var source) && source.Dependencies is { } dependencies
+                && !AddDependency(dependencies, GetId(row, 2), row.GetBoolean(3)))
+                ignoredCount++;
+        });
+
+        if (ignoredCount > 0)
+            logger.Log(LogLevelEnum.Information,
+                $"Some objects used by the views, the stored procedures and the functions are ignored ({ignoredCount}). They belong to PostgreSQL or to an extension.");
+    }
+
+    private bool AddDependency(IDependencies dependencies, uint id, bool isRoutine)
+    {
+        if (!isRoutine && Tables.TryGetValue(id, out var table))
+            dependencies.Tables.Add(table);
+        else if (!isRoutine && Views.TryGetValue(id, out var view))
+            dependencies.Views.Add(view);
+        else if (isRoutine && StoredProcedures.TryGetValue(id, out var procedure))
+            dependencies.StoredProcedures.Add(procedure);
+        else if (isRoutine && Functions.TryGetValue(id, out var function))
+            dependencies.Functions.Add(function);
+        else
+            return false;
+
+        return true;
+    }
+
+    private static uint GetId(NpgsqlDataReader row, int index) => row.GetFieldValue<uint>(index);
+
+    private static string? GetText(NpgsqlDataReader row, int index) => row.IsDBNull(index) ? null : row.GetString(index);
+
+    private async Task ExecuteAsync(string sql)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private async Task ReadAsync(string query, Action<NpgsqlDataReader> readRow)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = query;
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+            readRow(reader);
+    }
+}

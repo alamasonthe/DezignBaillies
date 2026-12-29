@@ -22,6 +22,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 12. Voir ce qui utilise une table | Fait |
 | 13. Lire le SQL à côté du diagramme | Fait |
 | 14. Colorer le SQL | À tester |
+| 15. Explorer une base PostgreSQL | À tester |
 
 ## Interaction : explorer et composer
 
@@ -170,3 +171,9 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Un mot dans un texte, un commentaire ou un nom entre délimiteurs n’est pas coloré comme un mot-clé. Un nom après un point non plus.
 - **Limite :** l’éditeur reconnaît des mots, il ne lit pas la requête. Une colonne qui porte le nom d’un mot-clé ou d’un type, par exemple `Date`, est colorée si elle est écrite sans crochets ni point. Dans SQL Server, les noms fréquents comme `Level` ou `Type` ne sont donc pas traités comme des mots-clés.
 - **À tester :** une vue, une procédure et une fonction, puis changer de thème.
+
+### 15. Explorer une base PostgreSQL
+- Un nouveau module lit PostgreSQL 14 ou plus récent, avec les mêmes onglets et les mêmes couleurs SQL (voir [Modules](Modules.md)).
+- Les vues, les vues matérialisées et les fonctions écrites avec `BEGIN ATOMIC` donnent leur diagramme.
+- **Limite :** PostgreSQL ne sait pas ce qu’utilise une fonction ou une procédure en PL/pgSQL. Elle est atténuée et sans diagramme, mais son SQL est lisible. **Used by** ne la montre donc pas pour ses tables.
+- **À tester :** **New connection**, **PostgreSQL**, puis une table, une vue et une fonction. Sur un serveur sans certificat, choisir d’abord **Only if the server supports it** dans **Advanced**.

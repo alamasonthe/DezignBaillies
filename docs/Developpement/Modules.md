@@ -120,6 +120,15 @@ Les listes de mots de `SqlSyntax.cs` viennent des documentations officielles, lu
 
 - SQL Server : [mots réservés](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/reserved-keywords-transact-sql), [types](https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-types-transact-sql), [synonymes des types](https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-type-synonyms-transact-sql), [fonctions](https://learn.microsoft.com/en-us/sql/t-sql/functions/functions), [options SET](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-statements-transact-sql) et [commentaires imbriqués](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/slash-star-comment-transact-sql). Les mots des clauses viennent des pages des instructions, par exemple [CREATE VIEW](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-view-transact-sql) et [FROM](https://learn.microsoft.com/en-us/sql/t-sql/queries/from-transact-sql).
 - SQLite : [mots-clés](https://www.sqlite.org/lang_keywords.html), [types](https://www.sqlite.org/datatype3.html), [paramètres et textes](https://www.sqlite.org/lang_expr.html), et les fonctions [de base](https://www.sqlite.org/lang_corefunc.html), [d’agrégation](https://www.sqlite.org/lang_aggfunc.html), [de date](https://www.sqlite.org/lang_datefunc.html), [mathématiques](https://www.sqlite.org/lang_mathfunc.html), [de fenêtre](https://www.sqlite.org/windowfunctions.html) et [JSON](https://www.sqlite.org/json1.html).
+- PostgreSQL 19 : [mots-clés](https://www.postgresql.org/docs/19/sql-keywords-appendix.html), [types](https://www.postgresql.org/docs/19/datatype.html), [pseudo-types](https://www.postgresql.org/docs/19/datatype-pseudo.html), [fonctions](https://www.postgresql.org/docs/19/functions.html), [PL/pgSQL](https://www.postgresql.org/docs/19/plpgsql.html) et [textes, noms et commentaires](https://www.postgresql.org/docs/19/sql-syntax-lexical.html). Les fonctions d’administration du serveur sont laissées de côté.
+
+Un délimiteur a trois options, utiles surtout à PostgreSQL :
+
+- `EscapeCharacter` : le caractère qui annule le sens du suivant, comme dans `E'It\'s'`.
+- `IsTagged` : un nom peut se trouver dans le délimiteur, comme dans `$q$ texte $q$`.
+- `SqlSpanEnum.Code` : le contenu est du code, donc coloré normalement. PostgreSQL renvoie ainsi le corps d’une fonction, entre deux `$function$`.
+
+L’éditeur lit chaque ligne seule. Il ne compare donc pas le nom de début avec celui de fin : dans `$a$ x $b$ y $a$`, le texte s’arrête à `$b$`. Ce cas est rare et ne change que les couleurs.
 
 ## Chargement au démarrage
 
@@ -275,7 +284,7 @@ La page reçoit aussi `IDatabaseNaming`, qui contient les règles communes à to
 - `Propose` renvoie le premier nom libre : `MaDb`, puis `MaDb-2`, `MaDb-3` et ainsi de suite.
 - `GetError` indique pourquoi un nom est refusé, ou renvoie `null` s’il est utilisable.
 
-Le module choisit seulement le nom de départ, car lui seul comprend ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. Pour SQL Server, c’est le nom de la base. La proposition suit le fichier choisi tant que l’utilisateur n’a pas saisi son propre nom.
+Le module choisit seulement le nom de départ, car lui seul comprend ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. Pour SQL Server et PostgreSQL, c’est le nom de la base. La proposition suit le fichier choisi tant que l’utilisateur n’a pas saisi son propre nom.
 
 Après **Connect**, l’application vérifie encore le nom, puis enregistre la base et sa connexion dans la [base de données de l’application](Persistance.md).
 
@@ -354,3 +363,54 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 - **Procédures numérotées.** Seule la première est lue, avec ses tables. Cette fonction de SQL Server est dépréciée.
 
 SQL Server cache sans erreur les objets que le compte n’a pas le droit de voir. Sans la permission `VIEW DEFINITION`, le module écrit donc un avertissement dans le journal : des objets peuvent manquer.
+
+## Module PostgreSQL
+
+Le module `PostgreSQL` suit la même organisation que `SqlServer`. Il utilise le pilote [Npgsql](https://www.npgsql.org/doc/). Il fonctionne avec PostgreSQL 14 ou une version plus récente, et refuse une version plus ancienne avec un message. PostgreSQL 14 est la première version qui enregistre ce qu’utilise le corps d’une fonction (`pg_proc.prosqlbody`). Les tests ont été exécutés avec les versions 14 et 19.
+
+| Classe de `PostgreSQL` | Rôle |
+|---|---|
+| `ConnectionSettings` | Paramètres de la connexion. |
+| `ConnectionStringFactory` | Contrôle les paramètres et crée la chaîne de connexion. |
+| `ServerConnection` | Ouvre la connexion, explique les échecs et liste les bases du serveur. |
+| `StructureReader` | Lit la structure dans le catalogue de la base. |
+| `SqlSyntax`, `SqlSpan` | Décrivent les mots et les délimiteurs du dialecte. |
+
+### Connexion à PostgreSQL
+
+| Authentification | Champs demandés |
+|---|---|
+| User name and password | Nom et mot de passe |
+| Password file (.pgpass) | Nom, et fichier facultatif. Sans fichier, Npgsql lit `%APPDATA%\postgresql\pgpass.conf` |
+| Windows (SSPI or Kerberos) | Nom, facultatif |
+| No password (client certificate or trust) | Nom |
+
+- **Chiffrement.** Par défaut, le certificat et le nom du serveur sont vérifiés, comme pour SQL Server. Un PostgreSQL installé sans certificat refuse ce mode : il faut choisir **Only if the server supports it** ou **Disabled**. Le mode `Allow` de Npgsql est absent, car il commence sans chiffrement.
+- **Certificats.** Le certificat racine remplace ceux de Windows. Le certificat du client, sa clé et son mot de passe servent si le serveur les demande.
+- **Chiffrement GSS.** Il est désactivé, car Npgsql le préférerait au mode choisi. `GSS Encryption Mode` dans les propriétés supplémentaires le rétablit.
+- **Liste des bases.** PostgreSQL se connecte toujours à une base. Le module ouvre `postgres`, ou la base saisie si `postgres` est absente ou refusée.
+- **Variables d’environnement.** Npgsql lit `PGPASSWORD`, `PGSSLROOTCERT` et les autres variables de PostgreSQL pour les valeurs que la page n’envoie pas.
+- **Secrets.** Le mot de passe et celui de la clé sont protégés avec toute la connexion, comme pour SQL Server.
+
+### Structure lue dans PostgreSQL
+
+Le module lit seulement les catalogues, dans une transaction en lecture seule qui voit la base à un seul moment. PostgreSQL écrit toutefois les textes SQL avec l’état le plus récent. Aucune ligne des tables n’est lue. Les schémas système, les objets temporaires et les objets des extensions sont exclus. Aucun droit particulier n’est nécessaire : PostgreSQL montre ses catalogues à tous les utilisateurs.
+
+- **Tables.** Les tables, les tables partitionnées, leurs partitions et les tables distantes sont lues. PostgreSQL copie les clés étrangères sur chaque partition ; seul le lien créé sur la table partitionnée est gardé. Une partition n’a donc pas de lien.
+- **Vues.** Les vues matérialisées sont dans la même liste, et leur texte commence par `CREATE MATERIALIZED VIEW`. PostgreSQL ne garde pas le texte d’origine d’une vue : il le réécrit, sans ses commentaires.
+- **Noms.** Plusieurs fonctions peuvent porter le même nom. Les types de leurs paramètres sont alors ajoutés : `twice(integer)`, `twice(numeric)`. Une fonction seule garde son nom simple.
+- **Schémas.** Chaque nom est écrit avec son schéma dans les textes SQL et les types, quels que soient les réglages de l’utilisateur.
+- **Paramètres sans nom.** Ils prennent leur position, `$1` ou `$2`, comme dans PostgreSQL.
+
+### Objets utilisés dans PostgreSQL
+
+Les liens viennent de [`pg_depend`](https://www.postgresql.org/docs/19/catalog-pg-depend.html), jamais d’une lecture du texte SQL :
+
+| Objet | Liens connus |
+|---|---|
+| Vue, vue matérialisée | Tables, vues et fonctions utilisées directement |
+| Fonction ou procédure SQL écrite avec `BEGIN ATOMIC` ou `RETURN` | Tables, vues et fonctions utilisées directement |
+| Agrégat | Fonctions qui le calculent. Il n’a pas de texte SQL |
+| Fonction ou procédure dont le corps est un texte : PL/pgSQL, SQL entre `$$`, autres langages | Aucun |
+
+La dernière ligne concerne la plupart des fonctions. La [documentation](https://www.postgresql.org/docs/19/ddl-depend.html) l’explique : PostgreSQL lit ce corps seulement à l’exécution. `DependenciesError` donne cette raison et le texte SQL reste lisible. L’extension `plpgsql_check` sait analyser ce code, mais elle doit être installée sur le serveur. Le module ne l’utilise pas.

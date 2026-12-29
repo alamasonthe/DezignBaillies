@@ -1,0 +1,222 @@
+<UserControl x:Class="PostgreSQLWPF.Connection"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sql="clr-namespace:PostgreSQL;assembly=PostgreSQL"
+        Background="{DynamicResource App.Background}" Foreground="{DynamicResource App.Text}"
+        FocusManager.FocusedElement="{Binding ElementName=Server}">
+    <UserControl.Resources>
+        <Style TargetType="Label">
+            <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+            <Setter Property="Padding" Value="0,0,0,6" />
+            <Setter Property="Margin" Value="0,12,0,0" />
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+            <Setter Property="Margin" Value="0,14,0,0" />
+        </Style>
+        <Button x:Key="ConnectButton" Style="{DynamicResource App.FluentButton}" Width="88" IsDefault="True"
+                IsEnabled="False" AutomationProperties.Name="Connect" Click="Connect">
+            <Border Background="{DynamicResource App.Selection}" Width="88" Height="30" CornerRadius="5">
+                <TextBlock Text="Connect" Style="{DynamicResource App.StandardSubtitleTextBlock}"
+                           HorizontalAlignment="Center"
+                           FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
+            </Border>
+        </Button>
+        <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Style="{DynamicResource App.FluentButton}" Width="88" IsCancel="True" Margin="0,0,8,0"
+                    AutomationProperties.Name="Cancel">
+                <TextBlock Text="Cancel" Style="{DynamicResource App.StandardSubtitleTextBlock}"
+                           FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
+            </Button>
+            <StaticResource ResourceKey="ConnectButton" />
+        </StackPanel>
+    </UserControl.Resources>
+    <StackPanel Margin="24,8,24,20">
+        <!-- The scroll bar uses the margin of the page. -->
+        <ScrollViewer Margin="0,0,-20,0" MaxHeight="440" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <!-- Any change of a setting reaches SettingChanged through these two events. -->
+            <StackPanel x:Name="Settings" Margin="0,0,20,0" Binding.SourceUpdated="SettingChanged" Validation.Error="ValidationChanged">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Width="96" Margin="12,0,0,0">
+                        <Label Target="{Binding ElementName=Port}" Content="P_ort" />
+                        <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                            <TextBox x:Name="Port" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                     AutomationProperties.Name="Port"
+                                     Text="{Binding Port, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True, NotifyOnValidationError=True}" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel>
+                        <Label Target="{Binding ElementName=Server}" Content="_Server" />
+                        <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                            <TextBox x:Name="Server" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                     AutomationProperties.Name="Server"
+                                     Text="{Binding Server, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+
+                <Label Target="{Binding ElementName=Authentication}" Content="_Authentication" />
+                <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                    <ComboBox x:Name="Authentication" Style="{DynamicResource App.StandardComboBox}" MinHeight="30" Padding="6,4"
+                              AutomationProperties.Name="Authentication" SelectedValuePath="Tag"
+                              SelectedValue="{Binding Authentication, NotifyOnSourceUpdated=True}">
+                        <ComboBoxItem Content="User name and password" Tag="{x:Static sql:AuthenticationEnum.Password}" />
+                        <ComboBoxItem Content="Password file (.pgpass)" Tag="{x:Static sql:AuthenticationEnum.PasswordFile}" />
+                        <ComboBoxItem Content="Windows (SSPI or Kerberos)" Tag="{x:Static sql:AuthenticationEnum.Windows}" />
+                        <ComboBoxItem Content="No password (client certificate or trust)" Tag="{x:Static sql:AuthenticationEnum.NoPassword}" />
+                    </ComboBox>
+                </Border>
+
+                <StackPanel>
+                    <Label x:Name="UserNameLabel" Target="{Binding ElementName=UserName}" />
+                    <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                        <TextBox x:Name="UserName" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                 AutomationProperties.LabeledBy="{Binding ElementName=UserNameLabel}"
+                                 Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                    </Border>
+                </StackPanel>
+
+                <StackPanel x:Name="PasswordField">
+                    <Label x:Name="PasswordLabel" Target="{Binding ElementName=Password}" Content="_Password" />
+                    <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                        <PasswordBox x:Name="Password" MinHeight="30" Padding="6,4" VerticalContentAlignment="Center"
+                                     Background="Transparent" BorderBrush="Transparent"
+                                     Foreground="{DynamicResource App.Text}" CaretBrush="{DynamicResource App.Text}"
+                                     AutomationProperties.LabeledBy="{Binding ElementName=PasswordLabel}"
+                                     PasswordChanged="Password_Changed" />
+                    </Border>
+                </StackPanel>
+
+                <StackPanel x:Name="PasswordFileField">
+                    <Label Target="{Binding ElementName=PasswordFilePath}" Content="Password _file (optional)" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{DynamicResource App.IconButton}" Content="ic_fluent_folder_open_24_regular"
+                                AutomationProperties.Name="Browse for the password file" ToolTip="Browse for the password file" Margin="6,0,0,0"
+                                Tag="{Binding ElementName=PasswordFilePath}" Click="Browse" />
+                        <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                            <TextBox x:Name="PasswordFilePath" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                     AutomationProperties.Name="Password file"
+                                     Text="{Binding PasswordFilePath, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                        </Border>
+                    </DockPanel>
+                </StackPanel>
+
+                <Label Target="{Binding ElementName=Database}" Content="_Database" />
+                <DockPanel>
+                    <Button x:Name="ListButton" DockPanel.Dock="Right" Style="{DynamicResource App.IconButton}"
+                            Content="ic_fluent_arrow_sync_24_regular" Margin="6,0,0,0" Click="ListDatabases"
+                            AutomationProperties.Name="List the databases" ToolTip="List the databases" />
+                    <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                        <ComboBox x:Name="Database" Style="{DynamicResource App.StandardComboBox}" MinHeight="30" Padding="6,4"
+                                  IsEditable="True" IsTextSearchEnabled="False" MaxDropDownHeight="240"
+                                  AutomationProperties.Name="Database"
+                                  Text="{Binding Database, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                    </Border>
+                </DockPanel>
+
+                <Expander x:Name="Advanced" Header="Advanced" Style="{DynamicResource App.SectionExpander}" Margin="0,16,0,0" Padding="12,0,12,14">
+                    <StackPanel>
+                        <Label Target="{Binding ElementName=Encryption}" Content="_Encryption" />
+                        <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                            <ComboBox x:Name="Encryption" Style="{DynamicResource App.StandardComboBox}" MinHeight="30" Padding="6,4"
+                                      AutomationProperties.Name="Encryption" SelectedValuePath="Tag"
+                                      SelectedValue="{Binding Encryption, NotifyOnSourceUpdated=True}">
+                                <ComboBoxItem Content="Verify the certificate and the server name" Tag="{x:Static sql:EncryptionEnum.VerifyFull}" />
+                                <ComboBoxItem Content="Verify the certificate" Tag="{x:Static sql:EncryptionEnum.VerifyCa}" />
+                                <ComboBoxItem Content="Required, without verification" Tag="{x:Static sql:EncryptionEnum.Require}" />
+                                <ComboBoxItem Content="Only if the server supports it" Tag="{x:Static sql:EncryptionEnum.Prefer}" />
+                                <ComboBoxItem Content="Disabled" Tag="{x:Static sql:EncryptionEnum.Disable}" />
+                            </ComboBox>
+                        </Border>
+                        <Label Target="{Binding ElementName=RootCertificatePath}" Content="_Root certificate file" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{DynamicResource App.IconButton}" Content="ic_fluent_folder_open_24_regular"
+                                    AutomationProperties.Name="Browse for the root certificate" ToolTip="Browse for the root certificate" Margin="6,0,0,0"
+                                    Tag="{Binding ElementName=RootCertificatePath}" Click="Browse" />
+                            <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                                <TextBox x:Name="RootCertificatePath" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                         AutomationProperties.Name="Root certificate file"
+                                         Text="{Binding RootCertificatePath, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                            </Border>
+                        </DockPanel>
+                        <Label Target="{Binding ElementName=ClientCertificatePath}" Content="_Client certificate file" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{DynamicResource App.IconButton}" Content="ic_fluent_folder_open_24_regular"
+                                    AutomationProperties.Name="Browse for the client certificate" ToolTip="Browse for the client certificate" Margin="6,0,0,0"
+                                    Tag="{Binding ElementName=ClientCertificatePath}" Click="Browse" />
+                            <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                                <TextBox x:Name="ClientCertificatePath" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                         AutomationProperties.Name="Client certificate file"
+                                         Text="{Binding ClientCertificatePath, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                            </Border>
+                        </DockPanel>
+                        <Label Target="{Binding ElementName=ClientKeyPath}" Content="Client key fi_le" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{DynamicResource App.IconButton}" Content="ic_fluent_folder_open_24_regular"
+                                    AutomationProperties.Name="Browse for the client key" ToolTip="Browse for the client key" Margin="6,0,0,0"
+                                    Tag="{Binding ElementName=ClientKeyPath}" Click="Browse" />
+                            <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                                <TextBox x:Name="ClientKeyPath" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                         AutomationProperties.Name="Client key file"
+                                         Text="{Binding ClientKeyPath, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                            </Border>
+                        </DockPanel>
+                        <Label Target="{Binding ElementName=ClientKeyPassword}" Content="Password of the client _key" />
+                        <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                            <PasswordBox x:Name="ClientKeyPassword" MinHeight="30" Padding="6,4" VerticalContentAlignment="Center"
+                                         Background="Transparent" BorderBrush="Transparent"
+                                         Foreground="{DynamicResource App.Text}" CaretBrush="{DynamicResource App.Text}"
+                                         AutomationProperties.Name="Password of the client key"
+                                         PasswordChanged="ClientKeyPassword_Changed" />
+                        </Border>
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,6,0">
+                            <Label Target="{Binding ElementName=ConnectTimeout}" Content="Connection _timeout (seconds)" />
+                            <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                                <TextBox x:Name="ConnectTimeout" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                         AutomationProperties.Name="Connection timeout (seconds)"
+                                         Text="{Binding ConnectTimeout, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True, NotifyOnValidationError=True}" />
+                            </Border>
+                            </StackPanel>
+                            <StackPanel Margin="6,0,0,0">
+                            <Label Target="{Binding ElementName=CommandTimeout}" Content="_Query timeout (seconds)" />
+                            <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                                <TextBox x:Name="CommandTimeout" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                         AutomationProperties.Name="Query timeout (seconds)"
+                                         Text="{Binding CommandTimeout, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True, NotifyOnValidationError=True}" />
+                            </Border>
+                            </StackPanel>
+                        </UniformGrid>
+                        <Label Target="{Binding ElementName=AdditionalProperties}" Content="Additional _properties" />
+                        <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+                            <TextBox x:Name="AdditionalProperties" Style="{DynamicResource App.StandardTextBox}" MinHeight="30" Padding="6,4"
+                                     AutomationProperties.Name="Additional properties"
+                                     Text="{Binding AdditionalProperties, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}" />
+                        </Border>
+                        <TextBlock Style="{DynamicResource App.MutedTextBlock}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                   Text="Written as in a connection string, for example: Keepalive=30; Target Session Attributes=prefer-standby" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Label Target="{Binding ElementName=DatabaseName}" Content="_Name" />
+        <Border Style="{DynamicResource App.SectionBorder}" CornerRadius="4">
+            <TextBox x:Name="DatabaseName" Style="{DynamicResource App.StandardTextBox}"
+                     AutomationProperties.Name="Name" MinHeight="30" Padding="6,4" TextChanged="DatabaseName_TextChanged" />
+        </Border>
+        <TextBlock x:Name="NameError" TextWrapping="Wrap" MinHeight="20" Margin="0,6,0,0"
+                   Foreground="{DynamicResource App.Danger}" AutomationProperties.LiveSetting="Assertive" />
+        <DockPanel Margin="0,10,0,0">
+            <Button x:Name="TestButton" Style="{DynamicResource App.FluentButton}" Width="136" Click="Test"
+                    AutomationProperties.Name="Test connection" VerticalAlignment="Top">
+                <Border Background="{DynamicResource App.Selection}" Width="136" Height="30" CornerRadius="5">
+                    <TextBlock Text="Test connection" Style="{DynamicResource App.StandardSubtitleTextBlock}"
+                               HorizontalAlignment="Center"
+                               FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
+                </Border>
+            </Button>
+            <TextBlock x:Name="TestResult" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

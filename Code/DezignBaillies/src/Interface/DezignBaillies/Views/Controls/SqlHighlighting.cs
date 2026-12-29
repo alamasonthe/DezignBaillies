@@ -10,7 +10,12 @@ public class SqlHighlighting : IHighlightingDefinition
     public SqlHighlighting(ISqlSyntax syntax)
     {
         foreach (var span in syntax.Spans)
-            MainRuleSet.Spans.Add(CreateSpan(span, syntax));
+        {
+            var created = CreateSpan(span, syntax);
+            MainRuleSet.Spans.Add(created);
+            if (span.Kind == SqlSpanEnum.Code)
+                CodeSpans.Add(created);
+        }
 
         // The first rule wins when several ones match at the same place.
         // A name after a point is never a keyword, and the last rule leaves the other names without color.
@@ -23,7 +28,18 @@ public class SqlHighlighting : IHighlightingDefinition
         AddWords("App.CodeType", syntax.Types, syntax);
         AddWords("App.CodeKeyword", syntax.Keywords, syntax);
         AddRule(null, name);
+
+        // The end of a code span would otherwise start the same span again.
+        foreach (var span in CodeSpans)
+        {
+            foreach (var rule in MainRuleSet.Rules)
+                span.RuleSet.Rules.Add(rule);
+            foreach (var inner in MainRuleSet.Spans.Except(CodeSpans))
+                span.RuleSet.Spans.Add(inner);
+        }
     }
+
+    private IList<HighlightingSpan> CodeSpans { get; set; } = [];
 
     public string Name => "SQL";
 
@@ -40,14 +56,16 @@ public class SqlHighlighting : IHighlightingDefinition
     private static HighlightingSpan CreateSpan(ISqlSpan source, ISqlSyntax syntax)
     {
         // The N of N'text' starts a string only when it is not the end of a name.
-        var start = Regex.Escape(source.Start);
-        if (char.IsLetter(source.Start[0]))
+        var start = GetDelimiter(source.Start, source);
+        if (char.IsLetter(source.Start[0]) || source.IsTagged)
             start = $"(?<![{GetLetters(syntax)}0-9]){start}";
+        if (source.IsTagged)
+            start = string.Concat(syntax.Spans.Where(span => span.Kind == SqlSpanEnum.Code).Select(span => $"(?!{Regex.Escape(span.End ?? span.Start)})")) + start;
 
         var span = new HighlightingSpan
         {
             StartExpression = CreateRegex(start),
-            EndExpression = CreateRegex(source.End is null ? "$" : Regex.Escape(source.End)),
+            EndExpression = CreateRegex(source.End is null ? "$" : GetDelimiter(source.End, source)),
             SpanColor = source.Kind switch
             {
                 SqlSpanEnum.Text => CreateColor("App.CodeText"),
@@ -59,17 +77,28 @@ public class SqlHighlighting : IHighlightingDefinition
             RuleSet = new HighlightingRuleSet()
         };
 
+        if (source.Kind == SqlSpanEnum.Code)
+            span.StartColor = span.EndColor = CreateColor("App.CodeText");
         if (source.IsNested)
             span.RuleSet.Spans.Add(span);
         if (source is { IsEndEscapedByDoubling: true, End: not null })
-            span.RuleSet.Spans.Add(new HighlightingSpan
-            {
-                StartExpression = CreateRegex(Regex.Escape(source.End + source.End)),
-                EndExpression = CreateRegex(""),
-                RuleSet = new HighlightingRuleSet()
-            });
+            AddIgnored(span, Regex.Escape(source.End + source.End));
+        if (source.EscapeCharacter is { } escape)
+            AddIgnored(span, $"{Escape(escape.ToString())}.");
         return span;
     }
+
+    private static void AddIgnored(HighlightingSpan span, string pattern) => span.RuleSet.Spans.Add(new HighlightingSpan
+    {
+        StartExpression = CreateRegex(pattern),
+        EndExpression = CreateRegex(""),
+        RuleSet = new HighlightingRuleSet()
+    });
+
+    // Each line is read alone, so the name at the end is not compared with the one at the start.
+    private static string GetDelimiter(string text, ISqlSpan source) => source.IsTagged
+        ? $"{Regex.Escape(text[..^1])}([\\p{{L}}_][\\p{{L}}_0-9]*)?{Regex.Escape(text[^1..])}"
+        : Regex.Escape(text);
 
     private void AddWords(string resourceKey, IList<string> words, ISqlSyntax syntax, string next = "")
     {
