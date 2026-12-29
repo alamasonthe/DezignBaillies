@@ -32,13 +32,15 @@ public sealed class TemporaryServer : IAsyncLifetime
         }
 
         Folder = Directory.CreateTempSubdirectory("DezignBaillies_").FullName;
-        foreach (var database in new[] { "Shop", "Links" })
+        foreach (var database in new[] { "Shop", "Links", "Details" })
             await ExecuteAsync("master", $"CREATE DATABASE {database} ON (NAME = {database}, FILENAME = '{Path.Combine(Folder, $"{database}.mdf")}')");
         await ExecuteAsync("master", $"CREATE LOGIN {UserName} WITH PASSWORD = '{Password.Replace("'", "''")}'");
         await ExecuteAsync("Shop", $"CREATE USER {UserName}");
+        await ExecuteAsync("Details", $"CREATE USER {UserName}");
 
         await ExecuteScriptAsync("Shop");
         await ExecuteScriptAsync("Links");
+        await ExecuteScriptAsync("Details");
     }
 
     // The schemas and the views need their own batch.

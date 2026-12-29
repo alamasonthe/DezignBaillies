@@ -13,12 +13,13 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 {
     private AnalysisStub Analysis { get; set; } = new();
     private RepositoryStub Repository { get; set; } = new();
+    private TestLogger Logger { get; set; } = new();
     private IList<string> Started { get; set; } = [];
     private DatabaseStructureService Service { get; set; }
 
     public DatabaseStructureServiceTests()
     {
-        Service = new DatabaseStructureService(Analysis, Repository, new FixedTime());
+        Service = new DatabaseStructureService(Analysis, Repository, new EntityFactory(), Logger, new FixedTime());
     }
 
     public void Dispose() => Analysis.Release.Dispose();
@@ -34,6 +35,25 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].Views).DependenciesError);
         Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].StoredProcedures).DependenciesError);
         Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].Functions).DependenciesError);
+    }
+
+    [Fact]
+    public async Task PartsThatTheModuleDoesNotDescribeAreNotRead()
+    {
+        Analysis.Release.Set();
+        Analysis.Readings.Add(StructureKindEnum.Tables, new StructureReading { State = ReadingStateEnum.Complete });
+        Analysis.Readings.Add(StructureKindEnum.Triggers, new StructureReading { State = ReadingStateEnum.Partial, Reason = "One is encrypted." });
+        var structure = await AnalyzeAsync("Sales");
+
+        Assert.Equal(Enum.GetValues<StructureKindEnum>().Order(), structure.Readings.Keys.Order());
+        Assert.Equal((ReadingStateEnum.Complete, null), (structure.Readings[StructureKindEnum.Tables].State, structure.Readings[StructureKindEnum.Tables].Reason));
+        Assert.Equal((ReadingStateEnum.NotRead, "This type of database does not provide them."),
+            (structure.Readings[StructureKindEnum.Indexes].State, structure.Readings[StructureKindEnum.Indexes].Reason));
+
+        // Only the parts that are not complete are explained.
+        Assert.Contains(Logger.Lines, line => line.StartsWith("Information: Details of database 'Sales': indexes 0"));
+        Assert.Contains("Information: Triggers of database 'Sales': partly read. One is encrypted.", Logger.Lines);
+        Assert.DoesNotContain(Logger.Lines, line => line.StartsWith("Information: Tables "));
     }
 
     [Fact]
@@ -128,6 +148,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 
         public ManualResetEventSlim Release { get; set; } = new();
         public string? FailingSettings { get; set; }
+        public IDictionary<StructureKindEnum, IStructureReading> Readings { get; set; } = new Dictionary<StructureKindEnum, IStructureReading>();
         public int MaximumSimultaneousCalls { get; set; }
 
         public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)
@@ -140,9 +161,12 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 
             var factory = new EntityFactory();
             ITable CreateTable(string name) => factory.CreateTable("main", name, [], null, []);
-            return Task.FromResult(factory.CreateDatabaseStructure(
+            var structure = factory.CreateDatabaseStructure(
                 [factory.CreateSchema(null, "main", [CreateTable("A")], [factory.CreateView("main", "Unread", [], null)],
-                    [factory.CreateStoredProcedure("main", "Unread", [], null)], [factory.CreateFunction("main", "Unread", null)]), factory.CreateSchema(null, "other", [CreateTable("B")], [], [], [])]));
+                    [factory.CreateStoredProcedure("main", "Unread", [], null)], [factory.CreateFunction("main", "Unread", null)]), factory.CreateSchema(null, "other", [CreateTable("B")], [], [], [])]);
+            structure.Readings = new Dictionary<StructureKindEnum, IStructureReading>(Readings);
+            return Task.FromResult(structure);
+
         }
 
         public IConnectionSettings CreateConnectionSettings(string contributionId) => throw new NotSupportedException();

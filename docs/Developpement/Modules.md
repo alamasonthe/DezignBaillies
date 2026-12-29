@@ -320,6 +320,24 @@ L’application appelle ensuite `ExtractStructureAsync` en arrière-plan, hors d
 
 Une exception fait échouer l’analyse et son message est affiché à l’utilisateur. Un détail inutilisable ne doit pas faire perdre le reste : le module l’ignore et l’écrit dans le journal avec `ILogger`, reçu dans le constructeur de son point d’entrée. SQLite accepte par exemple une clé étrangère vers une table absente ; le module SQLite ignore ce lien et conserve la table.
 
+### Index, contraintes et triggers
+
+Le module remplit aussi `Indexes`, `UniqueConstraints`, `CheckConstraints` et `Triggers`, ainsi que les détails des colonnes et des clés étrangères. Ces classes contiennent seulement ce qui est commun aux trois moteurs. La règle est expliquée dans [Base de données de l’application](Persistance.md#objets-communs-et-objets-propres-à-un-moteur).
+
+- **État de la lecture.** Le module ajoute une ligne à `IDatabaseStructure.Readings` pour chaque sorte d’objet. Si un texte est illisible ou caché, l’état est `Partial` ou `NotRead`, avec une raison en anglais. Une sorte oubliée par le module devient `NotRead`.
+- **Index d’une clé ou d’une contrainte.** Le module ne le met pas dans `Indexes`.
+- **Colonne ou expression.** `IIndexColumn.Column` vaut `null` pour une expression. `Expression` contient son texte, si le moteur le donne.
+- **Résultat.** Aucun écran ne montre encore ces objets. Après chaque analyse, le journal donne leur nombre et ce qui n’a pas été lu. La barre d’état compte les index et les triggers.
+
+### Index, contraintes et triggers SQLite
+
+- **Contraintes `CHECK`.** Aucun `PRAGMA` ne les donne : elles sont seulement dans le texte SQL de la table. Le module n’analyse pas ce texte. Si le mot `check` n’est dans aucune table, il n’y en a certainement aucune et l’état est `Complete`. Sinon il est `NotRead`, même si ce mot est par exemple dans un nom.
+- **Colonnes calculées.** Elles sont trouvées, sans leur calcul, pour la même raison. L’état est alors `Partial`.
+- **Index.** Le texte complet est dans `Definition`. Les expressions et le filtre n’en sont pas extraits.
+- **Triggers.** `TriggerHeader` lit seulement les premiers mots du texte pour trouver le moment et l’événement. Si ces mots sont inattendus, `Timing` vaut `null` et l’état est `Partial`.
+- **Numérotation automatique.** Seule une colonne `AUTOINCREMENT` est signalée. Une clé `INTEGER PRIMARY KEY` simple ne l’est pas, même si SQLite lui donne aussi un numéro.
+- **Noms des clés étrangères.** SQLite ne les donne pas : le module les crée, donc `IsNameGenerated` vaut vrai.
+
 ### Vues SQLite
 
 Le module lit le nom et le texte SQL des vues dans `sqlite_schema`. SQLite évalue ensuite chaque vue pour donner ses colonnes. Il ne donne pas de type pour une expression et ne signale jamais une colonne comme obligatoire.
@@ -392,6 +410,13 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 - **Procédures et fonctions .NET (CLR).** Elles sont conservées, avec leurs paramètres pour les procédures. Elles n’ont pas de texte SQL, donc leurs tables sont inconnues et `DependenciesError` le dit.
 - **Procédures numérotées.** Seule la première est lue, avec ses tables. Cette fonction de SQL Server est dépréciée.
 
+Pour les index, les contraintes et les triggers :
+
+- **Index.** Ceux des tables et des vues sont lus. Les colonnes incluses ne sont pas conservées. Un index columnstore n’a pas de colonne de clé : il apparaît donc sans colonnes.
+- **Valeur par défaut.** Elle vient de sa contrainte. Un ancien objet lié avec `sp_bindefault` donne son texte `CREATE DEFAULT`.
+- **Triggers.** Ceux des tables et des vues sont lus. Ceux de la base elle-même ou du serveur ne le sont pas. Un trigger chiffré ou .NET est conservé sans texte, et l’état est `Partial`.
+- **Droits.** Sans `VIEW DEFINITION` sur la base, toutes les lectures sont `Partial`.
+
 SQL Server cache sans erreur les objets que le compte n’a pas le droit de voir. Sans la permission `VIEW DEFINITION`, le module écrit donc un avertissement dans le journal : des objets peuvent manquer.
 
 ## Module PostgreSQL
@@ -431,6 +456,11 @@ Le module lit seulement les catalogues, dans une transaction en lecture seule qu
 - **Noms.** Plusieurs fonctions peuvent porter le même nom. Les types de leurs paramètres sont alors ajoutés : `twice(integer)`, `twice(numeric)`. Une fonction seule garde son nom simple.
 - **Schémas.** Chaque nom est écrit avec son schéma dans les textes SQL et les types, quels que soient les réglages de l’utilisateur.
 - **Paramètres sans nom.** Ils prennent leur position, `$1` ou `$2`, comme dans PostgreSQL.
+- **Index.** Ceux des tables et des vues matérialisées sont lus, avec leurs expressions et leur filtre. Le texte complet, avec la méthode et les colonnes incluses, est dans `Definition`.
+- **Partitions.** PostgreSQL y copie les index, les contraintes et les triggers de la table. Seuls les originaux sont gardés, avec ceux créés sur la partition elle-même.
+- **Triggers.** Le texte est celui du trigger. Son code est dans la fonction qu’il appelle, lue avec les autres fonctions. Les triggers internes des clés étrangères sont ignorés.
+- **Numérotation automatique.** Elle comprend `GENERATED AS IDENTITY` et `serial`. Une séquence partagée entre plusieurs colonnes est seulement une valeur par défaut.
+- **Contraintes `EXCLUDE`.** Elles n’existent que dans PostgreSQL et ne sont pas encore lues.
 
 ### Objets utilisés dans PostgreSQL
 

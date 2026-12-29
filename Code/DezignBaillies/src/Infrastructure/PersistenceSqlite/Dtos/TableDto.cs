@@ -7,6 +7,11 @@ public class TableDto
     public int Position { get; set; }
     public required string Name { get; set; }
     public string? PrimaryKeyName { get; set; }
+    public bool? IsPrimaryKeyNameGenerated { get; set; }
     public IList<ColumnDto> Columns { get; set; } = [];
     public IList<ForeignKeyDto> ForeignKeys { get; set; } = [];
+    public IList<IndexDto> Indexes { get; set; } = [];
+    public IList<UniqueConstraintDto> UniqueConstraints { get; set; } = [];
+    public IList<CheckConstraintDto> CheckConstraints { get; set; } = [];
+    public IList<TriggerDto> Triggers { get; set; } = [];
 }

@@ -232,7 +232,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     [Fact]
     public async Task OnlyTheDatabasesOfTheLoginAreListed()
     {
-        Assert.Equal(["Links", "Shop"], await ServerConnection.GetDatabaseNamesAsync(server.CreateLimitedSettings().ToJson()));
+        Assert.Equal(["Details", "Links", "Shop"], await ServerConnection.GetDatabaseNamesAsync(server.CreateLimitedSettings().ToJson()));
     }
 
     [Fact]

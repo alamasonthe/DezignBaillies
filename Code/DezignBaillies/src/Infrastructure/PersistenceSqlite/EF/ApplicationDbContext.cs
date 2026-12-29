@@ -13,6 +13,13 @@ public class ApplicationDbContext : DbContext
     public DbSet<ColumnDto> Columns { get; set; }
     public DbSet<ForeignKeyDto> ForeignKeys { get; set; }
     public DbSet<ForeignKeyColumnDto> ForeignKeyColumns { get; set; }
+    public DbSet<IndexDto> Indexes { get; set; }
+    public DbSet<IndexColumnDto> IndexColumns { get; set; }
+    public DbSet<UniqueConstraintDto> UniqueConstraints { get; set; }
+    public DbSet<UniqueConstraintColumnDto> UniqueConstraintColumns { get; set; }
+    public DbSet<CheckConstraintDto> CheckConstraints { get; set; }
+    public DbSet<TriggerDto> Triggers { get; set; }
+    public DbSet<StructureReadingDto> StructureReadings { get; set; }
     public DbSet<ViewDto> Views { get; set; }
     public DbSet<ViewColumnDto> ViewColumns { get; set; }
     public DbSet<ViewDependencyDto> ViewDependencies { get; set; }
@@ -69,6 +76,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<TableDto>().HasMany(item => item.ForeignKeys).WithOne().HasForeignKey(item => item.TableId);
         modelBuilder.Entity<ForeignKeyDto>().HasOne(item => item.ReferencedTable).WithMany();
         modelBuilder.Entity<ForeignKeyDto>().HasMany(item => item.ColumnPairs).WithOne().HasForeignKey(item => item.ForeignKeyId);
+        ConfigureDetails(modelBuilder);
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.Views).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.ViewId);
         var viewDependency = modelBuilder.Entity<ViewDependencyDto>();
@@ -108,5 +116,51 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<StoredProcedureDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
         modelBuilder.Entity<FunctionDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
         modelBuilder.Entity<ProcedureParameterDto>().HasIndex(item => new { item.StoredProcedureId, item.Name }).IsUnique();
+    }
+
+    // Everything here is deleted with its table or its view.
+    private static void ConfigureDetails(ModelBuilder modelBuilder)
+    {
+        var reading = modelBuilder.Entity<StructureReadingDto>();
+        modelBuilder.Entity<DatabaseDto>().HasMany(item => item.Readings).WithOne().HasForeignKey(item => item.DatabaseId);
+        reading.HasIndex(item => new { item.DatabaseId, item.Kind }).IsUnique();
+        reading.Property(item => item.Kind).HasConversion<string>();
+        reading.Property(item => item.State).HasConversion<string>();
+
+        var foreignKey = modelBuilder.Entity<ForeignKeyDto>();
+        foreignKey.Property(item => item.DeleteAction).HasConversion<string>();
+        foreignKey.Property(item => item.UpdateAction).HasConversion<string>();
+
+        var table = modelBuilder.Entity<TableDto>();
+        var view = modelBuilder.Entity<ViewDto>();
+        var index = modelBuilder.Entity<IndexDto>();
+        table.HasMany(item => item.Indexes).WithOne().HasForeignKey(item => item.TableId).OnDelete(DeleteBehavior.Cascade);
+        view.HasMany(item => item.Indexes).WithOne().HasForeignKey(item => item.ViewId).OnDelete(DeleteBehavior.Cascade);
+        index.HasIndex(item => new { item.TableId, item.Name }).IsUnique();
+        index.HasIndex(item => new { item.ViewId, item.Name }).IsUnique();
+        index.ToTable(item => item.HasCheckConstraint("CK_Indexes_Owner", "(TableId IS NULL) <> (ViewId IS NULL)"));
+        index.HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.IndexId);
+        var indexColumn = modelBuilder.Entity<IndexColumnDto>();
+        indexColumn.HasOne(item => item.Column).WithMany().HasForeignKey(item => item.ColumnId).OnDelete(DeleteBehavior.Cascade);
+        indexColumn.HasOne(item => item.ViewColumn).WithMany().HasForeignKey(item => item.ViewColumnId).OnDelete(DeleteBehavior.Cascade);
+        indexColumn.HasIndex(item => new { item.IndexId, item.Position }).IsUnique();
+
+        // SQLite does not give the names of the constraints, and it accepts several empty names in a unique index.
+        var uniqueConstraint = modelBuilder.Entity<UniqueConstraintDto>();
+        table.HasMany(item => item.UniqueConstraints).WithOne().HasForeignKey(item => item.TableId);
+        uniqueConstraint.HasIndex(item => new { item.TableId, item.Name }).IsUnique();
+        uniqueConstraint.HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.UniqueConstraintId);
+        modelBuilder.Entity<UniqueConstraintColumnDto>().HasIndex(item => new { item.UniqueConstraintId, item.Position }).IsUnique();
+        table.HasMany(item => item.CheckConstraints).WithOne().HasForeignKey(item => item.TableId);
+        modelBuilder.Entity<CheckConstraintDto>().HasIndex(item => new { item.TableId, item.Name }).IsUnique();
+
+        var trigger = modelBuilder.Entity<TriggerDto>();
+        table.HasMany(item => item.Triggers).WithOne().HasForeignKey(item => item.TableId).OnDelete(DeleteBehavior.Cascade);
+        view.HasMany(item => item.Triggers).WithOne().HasForeignKey(item => item.ViewId).OnDelete(DeleteBehavior.Cascade);
+        trigger.HasIndex(item => new { item.TableId, item.Name }).IsUnique();
+        trigger.HasIndex(item => new { item.ViewId, item.Name }).IsUnique();
+        trigger.ToTable(item => item.HasCheckConstraint("CK_Triggers_Owner", "(TableId IS NULL) <> (ViewId IS NULL)"));
+        trigger.Property(item => item.Timing).HasConversion<string>();
+        trigger.PrimitiveCollection(item => item.Events).ElementType().HasConversion<string>();
     }
 }

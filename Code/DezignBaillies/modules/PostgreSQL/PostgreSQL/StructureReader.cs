@@ -14,6 +14,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
     private IDictionary<uint, IStoredProcedure> StoredProcedures { get; set; } = new Dictionary<uint, IStoredProcedure>();
     private IDictionary<uint, IFunction> Functions { get; set; } = new Dictionary<uint, IFunction>();
     private IDictionary<(uint TableId, short ColumnId), IColumn> Columns { get; set; } = new Dictionary<(uint, short), IColumn>();
+    private IDictionary<(uint ViewId, short ColumnId), IColumn> ViewColumns { get; set; } = new Dictionary<(uint, short), IColumn>();
 
     // The schemas "pg_..." belong to PostgreSQL, which also uses them for the temporary objects.
     private static string UserSchemaCondition { get; set; } = "n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'";
@@ -35,12 +36,20 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         await ReadColumnsAsync();
         await ReadPrimaryKeysAsync();
         await ReadForeignKeysAsync();
+        await ReadIndexesAsync();
+        await ReadUniqueConstraintsAsync();
+        await ReadCheckConstraintsAsync();
+        await ReadTriggersAsync();
         await ReadStoredProceduresAsync();
         await ReadFunctionsAsync();
         await ReadParametersAsync();
         await ReadDependenciesAsync();
 
-        return factory.CreateDatabaseStructure(CreateSchemas());
+        // The catalogs of PostgreSQL are visible to everyone.
+        var structure = factory.CreateDatabaseStructure(CreateSchemas());
+        foreach (var kind in Enum.GetValues<StructureKindEnum>())
+            structure.Readings.Add(kind, factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+        return structure;
     }
 
     private IList<ISchema> CreateSchemas()
@@ -90,11 +99,19 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
     private Task ReadColumnsAsync()
     {
         // A type made with CREATE DOMAIN can also refuse the empty values.
+        // The type "serial" is a default value that reads a sequence which belongs to the column.
         var query = """
-            SELECT a.attrelid, a.attnum, a.attname::text, format_type(a.atttypid, a.atttypmod), NOT (a.attnotnull OR t.typnotnull)
+            SELECT a.attrelid, a.attnum, a.attname::text, format_type(a.atttypid, a.atttypmod), NOT (a.attnotnull OR t.typnotnull),
+                a.attgenerated <> '', pg_get_expr(d.adbin, d.adrelid),
+                a.attidentity <> '' OR EXISTS
+                    (SELECT 1 FROM pg_depend u JOIN pg_depend s ON s.classid = 'pg_class'::regclass AND s.objid = u.refobjid
+                        AND s.refclassid = 'pg_class'::regclass AND s.refobjid = a.attrelid AND s.refobjsubid = a.attnum AND s.deptype = 'a'
+                     JOIN pg_class q ON q.oid = u.refobjid AND q.relkind = 'S'
+                     WHERE u.classid = 'pg_attrdef'::regclass AND u.objid = d.oid AND u.refclassid = 'pg_class'::regclass)
             FROM pg_attribute a
             JOIN pg_class o ON o.oid = a.attrelid
             JOIN pg_type t ON t.oid = a.atttypid
+            LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
             WHERE o.relkind IN ('r', 'p', 'f', 'v', 'm') AND a.attnum > 0 AND NOT a.attisdropped
             ORDER BY a.attrelid, a.attnum
             """;
@@ -105,11 +122,18 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             if (Views.TryGetValue(id, out var view))
             {
                 view.Columns.Add(column);
+                ViewColumns.Add((id, row.GetInt16(1)), column);
             }
             else if (Tables.TryGetValue(id, out var table))
             {
                 table.Columns.Add(column);
                 Columns.Add((id, row.GetInt16(1)), column);
+                column.IsComputed = row.GetBoolean(5);
+                column.IsAutoIncrement = row.GetBoolean(7);
+                if (column.IsComputed)
+                    column.ComputedExpression = GetText(row, 6);
+                else
+                    column.DefaultExpression = GetText(row, 6);
             }
         });
     }
@@ -137,7 +161,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
     {
         // PostgreSQL copies a foreign key to each partition, on both sides. Only the one that was created is read.
         var query = """
-            SELECT c.oid, c.conname::text, c.conrelid, k.source_id, c.confrelid, k.referenced_id
+            SELECT c.oid, c.conname::text, c.conrelid, k.source_id, c.confrelid, k.referenced_id, c.confdeltype::text, c.confupdtype::text
             FROM pg_constraint c CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY AS k(source_id, referenced_id, position)
             WHERE c.contype = 'f' AND c.conparentid = 0
             ORDER BY c.conname, c.oid, k.position
@@ -160,12 +184,138 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             if (!foreignKeys.TryGetValue(GetId(row, 0), out var foreignKey))
             {
                 foreignKey = factory.CreateForeignKey(name, Tables[GetId(row, 4)], []);
+                foreignKey.DeleteAction = GetAction(row.GetString(6));
+                foreignKey.UpdateAction = GetAction(row.GetString(7));
                 foreignKeys.Add(GetId(row, 0), foreignKey);
                 table.ForeignKeys.Add(foreignKey);
             }
             foreignKey.ColumnPairs.Add((source, referenced));
         });
     }
+
+    private static ReferentialActionEnum GetAction(string action) => action switch
+    {
+        "r" => ReferentialActionEnum.Restrict,
+        "c" => ReferentialActionEnum.Cascade,
+        "n" => ReferentialActionEnum.SetNull,
+        "d" => ReferentialActionEnum.SetDefault,
+        _ => ReferentialActionEnum.NoAction
+    };
+
+    private Task ReadIndexesAsync()
+    {
+        // PostgreSQL copies an index to each partition. Only the one that was created is read.
+        // The indexes of the primary keys, of the unique constraints and of the exclusion constraints belong to them.
+        // The options of a column are bits, and the first one means "descending".
+        var query = $"""
+            SELECT i.indrelid, i.indexrelid, o.relname::text, i.indisunique, pg_get_expr(i.indpred, i.indrelid), pg_get_indexdef(i.indexrelid),
+                k.column_id, CASE WHEN k.column_id = 0 THEN pg_get_indexdef(i.indexrelid, k.position::int, false) END, (k.options & 1) = 1
+            FROM pg_index i
+            JOIN pg_class o ON o.oid = i.indexrelid
+            CROSS JOIN LATERAL unnest(i.indkey::int2[], i.indoption::int2[]) WITH ORDINALITY AS k(column_id, options, position)
+            WHERE k.position <= i.indnkeyatts AND NOT o.relispartition AND {GetExtensionCondition("pg_class")}
+                AND NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.conindid = i.indexrelid AND c.contype IN ('p', 'u', 'x'))
+            ORDER BY i.indrelid, o.relname, k.position
+            """;
+        var indexes = new Dictionary<uint, IIndex>();
+        return ReadAsync(query, row =>
+        {
+            var ownerId = GetId(row, 0);
+            var owner = Tables.TryGetValue(ownerId, out var table) ? table.Indexes : Views.TryGetValue(ownerId, out var view) ? view.Indexes : null;
+            if (owner is null)
+                return;
+
+            if (!indexes.TryGetValue(GetId(row, 1), out var index))
+            {
+                index = factory.CreateIndex(row.GetString(2), row.GetBoolean(3), []);
+                index.FilterExpression = GetText(row, 4);
+                index.IsFiltered = index.FilterExpression is not null;
+                index.Definition = row.GetString(5);
+                indexes.Add(GetId(row, 1), index);
+                owner.Add(index);
+            }
+
+            var columnId = (ownerId, row.GetInt16(6));
+            var column = Columns.TryGetValue(columnId, out var found) || ViewColumns.TryGetValue(columnId, out found) ? found : null;
+            index.Columns.Add(factory.CreateIndexColumn(column, GetText(row, 7), row.GetBoolean(8)));
+        });
+    }
+
+    // PostgreSQL proposes a name for a constraint without name, and does not record it.
+    private Task ReadUniqueConstraintsAsync()
+    {
+        var query = """
+            SELECT c.conrelid, c.oid, c.conname::text, k.id
+            FROM pg_constraint c CROSS JOIN LATERAL unnest(c.conkey) WITH ORDINALITY AS k(id, position)
+            WHERE c.contype = 'u' AND c.conparentid = 0
+            ORDER BY c.conrelid, c.conname, k.position
+            """;
+        var constraints = new Dictionary<uint, IUniqueConstraint>();
+        return ReadAsync(query, row =>
+        {
+            if (!Columns.TryGetValue((GetId(row, 0), row.GetInt16(3)), out var column))
+                return;
+
+            if (!constraints.TryGetValue(GetId(row, 1), out var constraint))
+            {
+                constraint = factory.CreateUniqueConstraint(row.GetString(2), []);
+                constraints.Add(GetId(row, 1), constraint);
+                Tables[GetId(row, 0)].UniqueConstraints.Add(constraint);
+            }
+            constraint.Columns.Add(column);
+        });
+    }
+
+    private Task ReadCheckConstraintsAsync()
+    {
+        // A partition receives the constraints of its table, which are not local.
+        var query = """
+            SELECT c.conrelid, c.conname::text, pg_get_expr(c.conbin, c.conrelid)
+            FROM pg_constraint c
+            WHERE c.contype = 'c' AND c.conrelid <> 0 AND c.conislocal
+            ORDER BY c.conrelid, c.conname
+            """;
+        return ReadAsync(query, row =>
+        {
+            if (Tables.TryGetValue(GetId(row, 0), out var table))
+                table.CheckConstraints.Add(factory.CreateCheckConstraint(row.GetString(1), GetText(row, 2)));
+        });
+    }
+
+    private Task ReadTriggersAsync()
+    {
+        // PostgreSQL creates internal triggers for the foreign keys, and copies a trigger to each partition.
+        var query = $"""
+            SELECT o.tgrelid, o.tgname::text, o.tgtype, o.tgenabled <> 'D', pg_get_triggerdef(o.oid)
+            FROM pg_trigger o
+            WHERE NOT o.tgisinternal AND o.tgparentid = 0 AND {GetExtensionCondition("pg_trigger")}
+            ORDER BY o.tgrelid, o.tgname
+            """;
+        return ReadAsync(query, row =>
+        {
+            var ownerId = GetId(row, 0);
+            var owner = Tables.TryGetValue(ownerId, out var table) ? table.Triggers : Views.TryGetValue(ownerId, out var view) ? view.Triggers : null;
+            if (owner is null)
+                return;
+
+            var type = row.GetInt16(2);
+            var trigger = factory.CreateTrigger(row.GetString(1), GetTiming(type), GetEvents(type), row.GetString(4));
+            trigger.IsEnabled = row.GetBoolean(3);
+            owner.Add(trigger);
+        });
+    }
+
+    // The type of a trigger is a set of bits: 2 before, 4 insert, 8 delete, 16 update, 32 truncate, 64 instead of.
+    private static TriggerTimingEnum GetTiming(short type) => (type & 64) != 0 ? TriggerTimingEnum.InsteadOf
+        : (type & 2) != 0 ? TriggerTimingEnum.Before : TriggerTimingEnum.After;
+
+    private static IList<TriggerEventEnum> GetEvents(short type) => new (int Bit, TriggerEventEnum Event)[]
+        {
+            (4, TriggerEventEnum.Insert), (16, TriggerEventEnum.Update), (8, TriggerEventEnum.Delete), (32, TriggerEventEnum.Truncate)
+        }
+        .Where(item => (type & item.Bit) != 0)
+        .Select(item => item.Event)
+        .ToList();
 
     private Task ReadStoredProceduresAsync() => ReadRoutinesAsync("'p'", (id, schema, name, definition, error) =>
     {

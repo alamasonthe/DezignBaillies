@@ -96,12 +96,15 @@ public class DatabaseRepository : IDatabaseRepository
         CancellationToken cancellationToken)
     {
         await using var context = _storage.OpenContext();
-        var dto = await FindAsync(context.Databases.Include(item => item.Schemas), database, cancellationToken);
+        var dto = await FindAsync(context.Databases.AsSplitQuery().Include(item => item.Schemas).Include(item => item.Readings), database, cancellationToken);
 
-        // The previous schemas are deleted with their content, because they no longer belong to the database.
+        // The previous schemas are deleted with their content, because they no longer belong to the database. The readings too.
         dto.IsAnalyzed = true;
         dto.LastAnalyzedAt = analyzedAt;
         dto.Schemas = new StructureDtoAdapter().ToDtos(structure);
+        dto.Readings = structure.Readings
+            .Select(item => new StructureReadingDto { Kind = item.Key, State = item.Value.State, Reason = item.Value.Reason })
+            .ToList();
         await context.SaveChangesAsync(cancellationToken);
     }
 
@@ -114,14 +117,22 @@ public class DatabaseRepository : IDatabaseRepository
             .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.Columns)
             .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.ForeignKeys)
                 .ThenInclude(foreignKey => foreignKey.ColumnPairs)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.Indexes).ThenInclude(index => index.Columns)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.UniqueConstraints)
+                .ThenInclude(constraint => constraint.Columns)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.CheckConstraints)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Tables).ThenInclude(table => table.Triggers)
             .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Columns)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Indexes).ThenInclude(index => index.Columns)
+            .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Triggers)
             .Include(item => item.Schemas).ThenInclude(schema => schema.Views).ThenInclude(view => view.Dependencies)
             .Include(item => item.Schemas).ThenInclude(schema => schema.StoredProcedures).ThenInclude(procedure => procedure.Parameters)
             .Include(item => item.Schemas).ThenInclude(schema => schema.StoredProcedures).ThenInclude(procedure => procedure.Dependencies)
             .Include(item => item.Schemas).ThenInclude(schema => schema.Functions).ThenInclude(function => function.Dependencies)
+            .Include(item => item.Readings)
             .SingleOrDefaultAsync(item => item.Id == databaseId && item.IsAnalyzed);
 
-        return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto.Schemas);
+        return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto.Schemas, dto.Readings);
     }
 
     // The location of the application database may have changed since the database was read.

@@ -13,6 +13,8 @@ internal class StructureDtoAdapter
     private IDictionary<IFunction, FunctionDto> _functions = new Dictionary<IFunction, FunctionDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IColumn, ColumnDto> _columns = new Dictionary<IColumn, ColumnDto>(ReferenceEqualityComparer.Instance);
 
+    private IDictionary<IColumn, ViewColumnDto> _viewColumns = new Dictionary<IColumn, ViewColumnDto>(ReferenceEqualityComparer.Instance);
+
     internal IList<SchemaDto> ToDtos(IDatabaseStructure structure)
     {
         var schemas = structure.Schemas.Select(ToSchema).ToList();
@@ -79,14 +81,10 @@ internal class StructureDtoAdapter
             Name = view.Name,
             Definition = view.Definition,
             DependenciesError = view.DependenciesError,
-            Columns = view.Columns.Select((column, index) => new ViewColumnDto
-            {
-                Position = index,
-                Name = column.Name,
-                DataType = column.DataType,
-                IsNullable = column.IsNullable
-            }).ToList()
+            Columns = view.Columns.Select(ToViewColumn).ToList(),
+            Triggers = view.Triggers.Select(ToTrigger).ToList()
         };
+        dto.Indexes = view.Indexes.Select(ToIndex).ToList();
         _views.Add(view, dto);
         return dto;
     }
@@ -131,8 +129,13 @@ internal class StructureDtoAdapter
             Position = position,
             Name = table.Name,
             PrimaryKeyName = table.PrimaryKey?.Name,
-            Columns = table.Columns.Select(ToColumn).ToList()
+            IsPrimaryKeyNameGenerated = table.PrimaryKey?.IsNameGenerated,
+            Columns = table.Columns.Select(ToColumn).ToList(),
+            CheckConstraints = table.CheckConstraints.Select(ToCheckConstraint).ToList(),
+            Triggers = table.Triggers.Select(ToTrigger).ToList()
         };
+        dto.Indexes = table.Indexes.Select(ToIndex).ToList();
+        dto.UniqueConstraints = table.UniqueConstraints.Select(ToUniqueConstraint).ToList();
         _tables.Add(table, dto);
 
         if (table.PrimaryKey is not null)
@@ -151,10 +154,80 @@ internal class StructureDtoAdapter
             Position = position,
             Name = column.Name,
             DataType = column.DataType,
-            IsNullable = column.IsNullable
+            IsNullable = column.IsNullable,
+            DefaultExpression = column.DefaultExpression,
+            IsComputed = column.IsComputed,
+            ComputedExpression = column.ComputedExpression,
+            IsAutoIncrement = column.IsAutoIncrement
         };
         _columns.Add(column, dto);
         return dto;
+    }
+
+    private ViewColumnDto ToViewColumn(IColumn column, int position)
+    {
+        var dto = new ViewColumnDto { Position = position, Name = column.Name, DataType = column.DataType, IsNullable = column.IsNullable };
+        _viewColumns.Add(column, dto);
+        return dto;
+    }
+
+    // The columns of the table or of the view must exist first.
+    private IndexDto ToIndex(IIndex index, int position)
+    {
+        return new IndexDto
+        {
+            Position = position,
+            Name = index.Name,
+            IsUnique = index.IsUnique,
+            IsFiltered = index.IsFiltered,
+            FilterExpression = index.FilterExpression,
+            Definition = index.Definition,
+            Columns = index.Columns.Select((item, columnPosition) => new IndexColumnDto
+            {
+                Position = columnPosition,
+                Column = item.Column is null ? null : _columns.TryGetValue(item.Column, out var column) ? column : null,
+                ViewColumn = item.Column is null ? null : _viewColumns.TryGetValue(item.Column, out var viewColumn) ? viewColumn : null,
+                Expression = item.Expression,
+                IsDescending = item.IsDescending
+            }).ToList()
+        };
+    }
+
+    private UniqueConstraintDto ToUniqueConstraint(IUniqueConstraint constraint, int position)
+    {
+        return new UniqueConstraintDto
+        {
+            Position = position,
+            Name = constraint.Name,
+            IsNameGenerated = constraint.IsNameGenerated,
+            Columns = constraint.Columns
+                .Select((column, columnPosition) => new UniqueConstraintColumnDto { Position = columnPosition, Column = _columns[column] })
+                .ToList()
+        };
+    }
+
+    private static CheckConstraintDto ToCheckConstraint(ICheckConstraint constraint, int position)
+    {
+        return new CheckConstraintDto
+        {
+            Position = position,
+            Name = constraint.Name,
+            IsNameGenerated = constraint.IsNameGenerated,
+            Expression = constraint.Expression
+        };
+    }
+
+    private static TriggerDto ToTrigger(ITrigger trigger, int position)
+    {
+        return new TriggerDto
+        {
+            Position = position,
+            Name = trigger.Name,
+            Timing = trigger.Timing,
+            Events = trigger.Events.ToList(),
+            IsEnabled = trigger.IsEnabled,
+            Definition = trigger.Definition
+        };
     }
 
     private ForeignKeyDto ToForeignKey(IForeignKey foreignKey, int position)
@@ -163,6 +236,9 @@ internal class StructureDtoAdapter
         {
             Position = position,
             Name = foreignKey.Name,
+            IsNameGenerated = foreignKey.IsNameGenerated,
+            DeleteAction = foreignKey.DeleteAction,
+            UpdateAction = foreignKey.UpdateAction,
             ReferencedTable = _tables[foreignKey.ReferencedTable],
             ColumnPairs = foreignKey.ColumnPairs.Select((pair, index) => new ForeignKeyColumnDto
             {

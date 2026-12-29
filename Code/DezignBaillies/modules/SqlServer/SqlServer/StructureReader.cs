@@ -15,6 +15,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private IDictionary<int, IFunction> Functions { get; set; } = new Dictionary<int, IFunction>();
     private int UnreadableDefinitionCount { get; set; }
     private bool CanReadDefinitions { get; set; }
+    private bool CanSeeEverything { get; set; }
+    private IDictionary<StructureKindEnum, int> UnreadableTextCounts { get; set; } = new Dictionary<StructureKindEnum, int>();
 
     private static int PermissionDeniedError { get; set; } = 229;
     private static int UsedColumnsGroupSize { get; set; } = 100;
@@ -34,6 +36,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         """;
 
     private IDictionary<(int TableId, int ColumnId), IColumn> Columns { get; set; } = new Dictionary<(int, int), IColumn>();
+    private IDictionary<(int ViewId, int ColumnId), IColumn> ViewColumns { get; set; } = new Dictionary<(int, int), IColumn>();
 
     internal async Task<IDatabaseStructure> ReadAsync()
     {
@@ -43,14 +46,35 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         await ReadColumnsAsync();
         await ReadPrimaryKeysAsync();
         await ReadForeignKeysAsync();
+        await ReadIndexesAsync();
+        await ReadUniqueConstraintsAsync();
+        await ReadCheckConstraintsAsync();
+        await ReadTriggersAsync();
         await ReadStoredProceduresAsync();
         await ReadFunctionsAsync();
         await ReadDependenciesAsync();
         await ReadParametersAsync();
         ReportUnreadableDefinitions();
 
-        return factory.CreateDatabaseStructure(CreateSchemas());
+        var structure = factory.CreateDatabaseStructure(CreateSchemas());
+        foreach (var kind in Enum.GetValues<StructureKindEnum>())
+            structure.Readings.Add(kind, CreateReading(kind));
+        return structure;
     }
+
+    private IStructureReading CreateReading(StructureKindEnum kind)
+    {
+        var reasons = new List<string>();
+        if (!CanSeeEverything)
+            reasons.Add("The login does not have the VIEW DEFINITION permission on the database, so SQL Server may hide some of them.");
+        if (UnreadableTextCounts.TryGetValue(kind, out var count))
+            reasons.Add($"SQL Server does not give the text of some of them ({count}).");
+        return factory.CreateStructureReading(reasons.Count == 0 ? ReadingStateEnum.Complete : ReadingStateEnum.Partial,
+            reasons.Count == 0 ? null : string.Join(" ", reasons));
+    }
+
+    private void CountUnreadableText(StructureKindEnum kind) =>
+        UnreadableTextCounts[kind] = UnreadableTextCounts.TryGetValue(kind, out var count) ? count + 1 : 1;
 
     private IList<ISchema> CreateSchemas()
     {
@@ -74,6 +98,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         return ReadAsync("SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION')", row =>
         {
             CanReadDefinitions = !row.IsDBNull(0) && row.GetInt32(0) == 1;
+            CanSeeEverything = CanReadDefinitions;
             if (!CanReadDefinitions)
                 logger.Log(LogLevelEnum.Warning,
                     $"The login does not have the VIEW DEFINITION permission on the database '{connection.Database}'. Some objects may be missing.");
@@ -94,7 +119,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
     private Task ReadViewsAsync()
     {
-        return ReadModulesAsync("sys.views", (id, schema, name, definition, _) =>
+        return ReadModulesAsync(StructureKindEnum.Views, "sys.views", (id, schema, name, definition, _) =>
             Views.Add(id, factory.CreateView(schema, name, [], definition)));
     }
 
@@ -258,7 +283,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     // Only the number 1 of the numbered procedures, a deprecated feature, is in this catalog view.
     private Task ReadStoredProceduresAsync()
     {
-        return ReadModulesAsync("sys.procedures", (id, schema, name, definition, hasSqlText) =>
+        return ReadModulesAsync(StructureKindEnum.StoredProcedures, "sys.procedures", (id, schema, name, definition, hasSqlText) =>
         {
             var procedure = factory.CreateStoredProcedure(schema, name, [], definition);
             procedure.DependenciesError = hasSqlText ? null : "The procedure is written in .NET, so SQL Server does not know what it uses.";
@@ -270,7 +295,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private Task ReadFunctionsAsync()
     {
         var source = "(SELECT * FROM sys.objects WHERE type IN ('FN', 'IF', 'TF', 'FS', 'FT', 'AF'))";
-        return ReadModulesAsync(source, (id, schema, name, definition, hasSqlText) =>
+        return ReadModulesAsync(StructureKindEnum.Functions, source, (id, schema, name, definition, hasSqlText) =>
         {
             var function = factory.CreateFunction(schema, name, definition);
             function.DependenciesError = hasSqlText ? null : "The function is written in .NET, so SQL Server does not know what it uses.";
@@ -278,7 +303,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         });
     }
 
-    private Task ReadModulesAsync(string source, Action<int, string, string, string?, bool> add)
+    private Task ReadModulesAsync(StructureKindEnum kind, string source, Action<int, string, string, string?, bool> add)
     {
         // A procedure or a function written in .NET has no row in sys.sql_modules, because it has no SQL text.
         var query = $"""
@@ -291,6 +316,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         return ReadAsync(query, row =>
         {
             var definition = row.IsDBNull(3) ? null : row.GetString(3);
+            if (definition is null)
+                CountUnreadableText(kind);
             if (definition is null && !row.IsDBNull(4))
                 UnreadableDefinitionCount++;
 
@@ -326,9 +353,14 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
     private Task ReadColumnsAsync()
     {
+        // A default is a constraint, or an independent object bound to the column, which is a deprecated feature with its own SQL text.
         var query = $"""
-            SELECT c.object_id, c.column_id, c.name, c.is_nullable, {GetTypeColumns("c")}
+            SELECT c.object_id, c.column_id, c.name, c.is_nullable, {GetTypeColumns("c")},
+                c.is_identity, c.is_computed, k.definition, c.default_object_id, COALESCE(d.definition, m.definition)
             FROM sys.columns c JOIN sys.objects o ON o.object_id = c.object_id
+            LEFT JOIN sys.computed_columns k ON k.object_id = c.object_id AND k.column_id = c.column_id
+            LEFT JOIN sys.default_constraints d ON d.object_id = c.default_object_id
+            LEFT JOIN sys.sql_modules m ON m.object_id = c.default_object_id
             WHERE o.type IN ('U', 'V')
             ORDER BY c.object_id, c.column_id
             """;
@@ -339,11 +371,20 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (Views.TryGetValue(id, out var view))
             {
                 view.Columns.Add(column);
+                ViewColumns.Add((id, row.GetInt32(1)), column);
             }
             else if (Tables.TryGetValue(id, out var table))
             {
                 table.Columns.Add(column);
                 Columns.Add((id, row.GetInt32(1)), column);
+                column.IsAutoIncrement = row.GetBoolean(8);
+                column.IsComputed = row.GetBoolean(9);
+                column.ComputedExpression = GetText(row, 10);
+                column.DefaultExpression = GetText(row, 12);
+                if (column.IsComputed && column.ComputedExpression is null)
+                    CountUnreadableText(StructureKindEnum.ComputedColumns);
+                if (row.GetInt32(11) != 0 && column.DefaultExpression is null)
+                    CountUnreadableText(StructureKindEnum.ColumnDefaults);
             }
         });
     }
@@ -354,7 +395,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private async Task ReadPrimaryKeysAsync()
     {
         var query = """
-            SELECT k.parent_object_id, k.name, c.column_id
+            SELECT k.parent_object_id, k.name, c.column_id, k.is_system_named
             FROM sys.key_constraints k
             JOIN sys.index_columns c ON c.object_id = k.parent_object_id AND c.index_id = k.unique_index_id
             WHERE k.type = 'PK' AND c.key_ordinal > 0
@@ -367,6 +408,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
             var table = Tables[row.GetInt32(0)];
             table.PrimaryKey ??= factory.CreatePrimaryKey(row.GetString(1), []);
+            table.PrimaryKey.IsNameGenerated = row.GetBoolean(3);
             table.PrimaryKey.Columns.Add(column);
         });
     }
@@ -374,7 +416,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private async Task ReadForeignKeysAsync()
     {
         var query = """
-            SELECT f.object_id, f.name, f.parent_object_id, c.parent_column_id, f.referenced_object_id, c.referenced_column_id
+            SELECT f.object_id, f.name, f.parent_object_id, c.parent_column_id, f.referenced_object_id, c.referenced_column_id,
+                f.is_system_named, CAST(f.delete_referential_action AS int), CAST(f.update_referential_action AS int)
             FROM sys.foreign_keys f
             JOIN sys.foreign_key_columns c ON c.constraint_object_id = f.object_id
             ORDER BY f.name, f.object_id, c.constraint_column_id
@@ -396,12 +439,145 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (!foreignKeys.TryGetValue(row.GetInt32(0), out var foreignKey))
             {
                 foreignKey = factory.CreateForeignKey(name, Tables[row.GetInt32(4)], []);
+                foreignKey.IsNameGenerated = row.GetBoolean(6);
+                foreignKey.DeleteAction = GetAction(row.GetInt32(7));
+                foreignKey.UpdateAction = GetAction(row.GetInt32(8));
                 foreignKeys.Add(row.GetInt32(0), foreignKey);
                 Tables[row.GetInt32(2)].ForeignKeys.Add(foreignKey);
             }
             foreignKey.ColumnPairs.Add((source, referenced));
         });
     }
+
+    private static ReferentialActionEnum GetAction(int action) => action switch
+    {
+        1 => ReferentialActionEnum.Cascade,
+        2 => ReferentialActionEnum.SetNull,
+        3 => ReferentialActionEnum.SetDefault,
+        _ => ReferentialActionEnum.NoAction
+    };
+
+    private Task ReadIndexesAsync()
+    {
+        // The indexes of the keys and of the unique constraints are described with them. A hypothetical index is a leftover of a tuning tool.
+        // The included columns are not keys. A columnstore index only has columns of this sort.
+        var query = """
+            SELECT i.object_id, i.index_id, i.name, i.is_unique, i.has_filter, i.filter_definition, c.column_id, c.is_descending_key
+            FROM sys.indexes i
+            LEFT JOIN sys.index_columns c ON c.object_id = i.object_id AND c.index_id = i.index_id AND c.key_ordinal > 0
+            WHERE i.type > 0 AND i.is_primary_key = 0 AND i.is_unique_constraint = 0 AND i.is_hypothetical = 0
+            ORDER BY i.object_id, i.name, i.index_id, c.key_ordinal
+            """;
+        var indexes = new Dictionary<(int, int), IIndex>();
+        return ReadAsync(query, row =>
+        {
+            var (ownerId, indexId) = (row.GetInt32(0), row.GetInt32(1));
+            var owner = Tables.TryGetValue(ownerId, out var table) ? table.Indexes : Views.TryGetValue(ownerId, out var view) ? view.Indexes : null;
+            if (owner is null)
+                return;
+
+            if (!indexes.TryGetValue((ownerId, indexId), out var index))
+            {
+                index = factory.CreateIndex(row.GetString(2), row.GetBoolean(3), []);
+                index.IsFiltered = row.GetBoolean(4);
+                index.FilterExpression = GetText(row, 5);
+                if (index.IsFiltered && index.FilterExpression is null)
+                    CountUnreadableText(StructureKindEnum.Indexes);
+                indexes.Add((ownerId, indexId), index);
+                owner.Add(index);
+            }
+
+            if (row.IsDBNull(6))
+                return;
+
+            var columnId = (ownerId, row.GetInt32(6));
+            if (Columns.TryGetValue(columnId, out var column) || ViewColumns.TryGetValue(columnId, out column))
+                index.Columns.Add(factory.CreateIndexColumn(column, null, row.GetBoolean(7)));
+        });
+    }
+
+    private Task ReadUniqueConstraintsAsync()
+    {
+        var query = """
+            SELECT k.parent_object_id, k.object_id, k.name, k.is_system_named, c.column_id
+            FROM sys.key_constraints k
+            JOIN sys.index_columns c ON c.object_id = k.parent_object_id AND c.index_id = k.unique_index_id
+            WHERE k.type = 'UQ' AND c.key_ordinal > 0
+            ORDER BY k.parent_object_id, k.name, k.object_id, c.key_ordinal
+            """;
+        var constraints = new Dictionary<int, IUniqueConstraint>();
+        return ReadAsync(query, row =>
+        {
+            if (!Columns.TryGetValue((row.GetInt32(0), row.GetInt32(4)), out var column))
+                return;
+
+            if (!constraints.TryGetValue(row.GetInt32(1), out var constraint))
+            {
+                constraint = factory.CreateUniqueConstraint(row.GetString(2), []);
+                constraint.IsNameGenerated = row.GetBoolean(3);
+                constraints.Add(row.GetInt32(1), constraint);
+                Tables[row.GetInt32(0)].UniqueConstraints.Add(constraint);
+            }
+            constraint.Columns.Add(column);
+        });
+    }
+
+    private Task ReadCheckConstraintsAsync()
+    {
+        var query = """
+            SELECT k.parent_object_id, k.name, k.is_system_named, k.definition
+            FROM sys.check_constraints k
+            ORDER BY k.parent_object_id, k.name, k.object_id
+            """;
+        return ReadAsync(query, row =>
+        {
+            if (!Tables.TryGetValue(row.GetInt32(0), out var table))
+                return;
+
+            var constraint = factory.CreateCheckConstraint(row.GetString(1), GetText(row, 3));
+            constraint.IsNameGenerated = row.GetBoolean(2);
+            if (constraint.Expression is null)
+                CountUnreadableText(StructureKindEnum.CheckConstraints);
+            table.CheckConstraints.Add(constraint);
+        });
+    }
+
+    // The triggers of the database itself have no table, so they are not here.
+    private Task ReadTriggersAsync()
+    {
+        var query = """
+            SELECT t.parent_id, t.object_id, t.name, t.is_instead_of_trigger, t.is_disabled, m.definition, e.type_desc
+            FROM sys.triggers t
+            LEFT JOIN sys.sql_modules m ON m.object_id = t.object_id
+            LEFT JOIN sys.trigger_events e ON e.object_id = t.object_id
+            WHERE t.parent_class = 1 AND t.is_ms_shipped = 0
+            ORDER BY t.parent_id, t.name, t.object_id, e.type
+            """;
+        var triggers = new Dictionary<int, ITrigger>();
+        return ReadAsync(query, row =>
+        {
+            var ownerId = row.GetInt32(0);
+            var owner = Tables.TryGetValue(ownerId, out var table) ? table.Triggers : Views.TryGetValue(ownerId, out var view) ? view.Triggers : null;
+            if (owner is null)
+                return;
+
+            if (!triggers.TryGetValue(row.GetInt32(1), out var trigger))
+            {
+                var timing = row.GetBoolean(3) ? TriggerTimingEnum.InsteadOf : TriggerTimingEnum.After;
+                trigger = factory.CreateTrigger(row.GetString(2), timing, [], GetText(row, 5));
+                trigger.IsEnabled = !row.GetBoolean(4);
+                if (trigger.Definition is null)
+                    CountUnreadableText(StructureKindEnum.Triggers);
+                triggers.Add(row.GetInt32(1), trigger);
+                owner.Add(trigger);
+            }
+
+            if (GetText(row, 6) is { } name && Enum.TryParse<TriggerEventEnum>(name, true, out var triggerEvent))
+                trigger.Events.Add(triggerEvent);
+        });
+    }
+
+    private static string? GetText(SqlDataReader row, int index) => row.IsDBNull(index) ? null : row.GetString(index);
 
     private async Task ReadAsync(string query, Action<SqlDataReader> readRow)
     {

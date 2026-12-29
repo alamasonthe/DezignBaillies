@@ -82,9 +82,16 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 |---|---|---|
 | `Schemas` | Les schémas d’une base. | Nom dans la base |
 | `Tables` | Les tables d’un schéma et le nom de leur clé primaire. | Nom dans le schéma |
-| `Columns` | Les colonnes d’une table : type, valeur nulle acceptée et rang dans la clé primaire. | Nom dans la table |
-| `ForeignKeys` | Les clés étrangères d’une table et la table référencée. | Nom dans la table |
+| `Columns` | Les colonnes d’une table : type, valeur nulle acceptée, rang dans la clé primaire, valeur par défaut, calcul et numérotation automatique. | Nom dans la table |
+| `ForeignKeys` | Les clés étrangères d’une table, la table référencée et les actions `ON DELETE` et `ON UPDATE`. | Nom dans la table |
 | `ForeignKeyColumns` | Les paires de colonnes d’une clé étrangère. | Rang dans la clé |
+| `Indexes` | Les index créés sur une table ou sur une vue, jamais sur les deux. | Nom dans la table ou la vue |
+| `IndexColumns` | Les colonnes ou les expressions d’un index, et leur sens. | Rang dans l’index |
+| `UniqueConstraints` | Les contraintes d’unicité d’une table. | Nom dans la table |
+| `UniqueConstraintColumns` | Les colonnes d’une contrainte d’unicité. | Rang dans la contrainte |
+| `CheckConstraints` | Les contraintes `CHECK` d’une table et leur expression. | Nom dans la table |
+| `Triggers` | Les triggers d’une table ou d’une vue, jamais des deux : moment, événements, état et texte SQL. | Nom dans la table ou la vue |
+| `StructureReadings` | Ce que l’analyse a pu lire, pour chaque sorte d’objet. | Sorte dans la base |
 | `Views` | Les vues d’un schéma et leur texte SQL. | Nom dans le schéma |
 | `ViewColumns` | Les colonnes d’une vue : type et valeur nulle acceptée. | Nom dans la vue |
 | `ViewDependencies` | Les tables, les vues et les fonctions utilisées par une vue. | Rang dans la vue |
@@ -104,7 +111,28 @@ Dans ces trois tables de dépendances, `UsedColumns` contient les noms des champ
 
 Une base analysée avant l’ajout de `Functions` n’a pas de fonctions. Une vue ou une procédure qui en utilise garde ses autres tables, mais il lui manque celles des fonctions jusqu’à une nouvelle analyse. L’application ne le signale pas.
 
-Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion.
+### Objets communs et objets propres à un moteur
+
+Un objet qui existe dans SQL Server, PostgreSQL et SQLite a sa propre classe et sa propre table, avec seulement les propriétés vraies pour les trois. Ce qui n’existe que dans certains moteurs, par exemple les colonnes incluses d’un index ou les contraintes `EXCLUDE`, n’y a pas sa place : une table générique l’accueillera plus tard. Aujourd’hui, ces détails ne sont pas enregistrés.
+
+- **Contrainte d’unicité et index unique.** Ce sont deux objets : la contrainte est une règle de la table, l’index est créé à part. L’index interne d’une clé primaire ou d’une contrainte n’est donc pas dans `Indexes`.
+- **Nom absent.** SQLite ne donne pas le nom des contraintes d’unicité. `Name` vaut alors `NULL`.
+- **Nom créé par le moteur.** `IsNameGenerated` vaut `NULL` si le moteur ne le dit pas, ce qui est le cas de PostgreSQL. Un nom créé par SQL Server change d’une base à l’autre : une comparaison doit donc l’ignorer.
+
+### Absent ou non lu
+
+Une liste vide ne suffit pas pour dire qu’il n’y a rien. `StructureReadings` donne la réponse pour chaque valeur de `StructureKindEnum` :
+
+| État | Sens |
+|---|---|
+| `Complete` | Tout a été lu. Une liste vide veut dire « aucun ». |
+| `Partial` | Il manque des objets ou des détails. `Reason` dit pourquoi. |
+| `NotRead` | Rien n’a été lu. `Reason` dit pourquoi. |
+| Aucune ligne | L’analyse est plus ancienne que ces objets. Il faut relancer **Analyze**. |
+
+Une comparaison ne doit donc jamais conclure « identique » pour une sorte d’objet qui n’est pas `Complete` des deux côtés.
+
+Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion. Il en est de même pour les triggers, les index et les expressions.
 
 `GetTableCountsAsync` compte les tables sans charger les structures.
 

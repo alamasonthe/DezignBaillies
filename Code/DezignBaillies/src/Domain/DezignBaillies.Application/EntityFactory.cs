@@ -117,6 +117,36 @@ public class EntityFactory : IEntityFactory
         };
     }
 
+    public IIndex CreateIndex(string name, bool isUnique, IList<IIndexColumn> columns)
+    {
+        return new Databases.Index { Name = name, IsUnique = isUnique, Columns = new List<IIndexColumn>(columns) };
+    }
+
+    public IIndexColumn CreateIndexColumn(IColumn? column, string? expression, bool isDescending)
+    {
+        return new IndexColumn { Column = column, Expression = expression, IsDescending = isDescending };
+    }
+
+    public IUniqueConstraint CreateUniqueConstraint(string? name, IList<IColumn> columns)
+    {
+        return new UniqueConstraint { Name = name, Columns = new List<IColumn>(columns) };
+    }
+
+    public ICheckConstraint CreateCheckConstraint(string? name, string? expression)
+    {
+        return new CheckConstraint { Name = name, Expression = expression };
+    }
+
+    public ITrigger CreateTrigger(string name, TriggerTimingEnum? timing, IList<TriggerEventEnum> events, string? definition)
+    {
+        return new Trigger { Name = name, Timing = timing, Events = new List<TriggerEventEnum>(events), Definition = definition };
+    }
+
+    public IStructureReading CreateStructureReading(ReadingStateEnum state, string? reason)
+    {
+        return new StructureReading { State = state, Reason = reason };
+    }
+
     public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition)
     {
         return new View

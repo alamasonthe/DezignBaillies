@@ -312,16 +312,54 @@ public sealed class DatabaseStructureTests : IDisposable
         names.Dependencies.UsedColumns.Add(archives, []);
         refresh.Dependencies.UsedColumns.Add(orders, null);
 
-        return Factory.CreateDatabaseStructure(
+        AddDetails(orders, names);
+        customers.PrimaryKey!.IsNameGenerated = true;
+        orders.ForeignKeys[0].IsNameGenerated = false;
+        orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.Cascade;
+        orders.ForeignKeys[0].UpdateAction = ReferentialActionEnum.NoAction;
+
+        var structure = Factory.CreateDatabaseStructure(
             [Factory.CreateSchema(null, "main", [orders, customers], [names, broken], [start, compiled], [twice, native]), Factory.CreateSchema(null, "archive", [archives, notes], [both], [refresh], [getTotal])]);
+        structure.Readings.Add(StructureKindEnum.Triggers, Factory.CreateStructureReading(ReadingStateEnum.Partial, "One is encrypted."));
+        structure.Readings.Add(StructureKindEnum.Indexes, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+        return structure;
+    }
+
+    private void AddDetails(ITable table, IView view)
+    {
+        table.Columns[0].DefaultExpression = "((1))";
+        table.Columns[0].IsAutoIncrement = true;
+        table.Columns[1].IsComputed = true;
+        table.Columns[1].ComputedExpression = "[Number] * 2";
+
+        // The order of the columns is not the one of the table, and one is an expression.
+        var index = Factory.CreateIndex("IX_Year", true, [Factory.CreateIndexColumn(table.Columns[1], null, true),
+            Factory.CreateIndexColumn(null, "lower(x)", false), Factory.CreateIndexColumn(table.Columns[0], null, false)]);
+        index.IsFiltered = true;
+        index.FilterExpression = "[Year] > 1";
+        index.Definition = "CREATE INDEX";
+        table.Indexes = [index, Factory.CreateIndex("IX_Empty", false, [])];
+        view.Indexes.Add(Factory.CreateIndex("IX_Year", false, [Factory.CreateIndexColumn(view.Columns[1], null, false)]));
+
+        var named = Factory.CreateUniqueConstraint("UQ", [table.Columns[2], table.Columns[0]]);
+        named.IsNameGenerated = false;
+        table.UniqueConstraints = [named, Factory.CreateUniqueConstraint(null, [table.Columns[0]]), Factory.CreateUniqueConstraint(null, [table.Columns[1]])];
+        table.CheckConstraints = [Factory.CreateCheckConstraint("CK", "([Year] > 1)"), Factory.CreateCheckConstraint(null, null)];
+        table.CheckConstraints[0].IsNameGenerated = true;
+
+        var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.After, [TriggerEventEnum.Update, TriggerEventEnum.Insert], "CREATE TRIGGER");
+        trigger.IsEnabled = false;
+        table.Triggers = [trigger, Factory.CreateTrigger("Unknown", null, [], null)];
+        view.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Delete], null));
     }
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
             DescribeTables(structure),
+            .. structure.Readings.OrderBy(item => item.Key).Select(item => $"{item.Key} {item.Value.State} {item.Value.Reason}"),
             .. structure.Schemas.SelectMany(schema => schema.Views, (schema, view) => $"{schema.Name}/{view.SchemaName}.{view.Name} {view.Definition}"
                 + string.Concat(view.Columns.Select(column => $" {column.Name} {column.DataType} {column.IsNullable}"))
-                + DescribeDependencies(view)),
+                + DescribeIndexes(view.Indexes) + DescribeTriggers(view.Triggers) + DescribeDependencies(view)),
             .. structure.Schemas.SelectMany(schema => schema.StoredProcedures, (schema, procedure) =>
                 $"{schema.Name}/{procedure.SchemaName}.{procedure.Name} {procedure.Definition}"
                 + string.Concat(procedure.Parameters.Select(parameter => $" {parameter.Name} {parameter.DataType} {parameter.Direction}"))
@@ -338,14 +376,53 @@ public sealed class DatabaseStructureTests : IDisposable
             + string.Concat(dependencies.StoredProcedures.Select(used => $" procedure {used.SchemaName}.{used.Name}"))
             + string.Concat(dependencies.Functions.Select(used => $" function {used.SchemaName}.{used.Name}"));
 
+    private static string DescribeIndexes(IList<IIndex> indexes) => string.Concat(indexes.Select(index =>
+        $" index {index.Name} {index.IsUnique} {index.IsFiltered} {index.FilterExpression} {index.Definition}"
+            + string.Concat(index.Columns.Select(item => $" {item.Column?.Name} {item.Expression} {item.IsDescending}"))));
+
+    private static string DescribeTriggers(IList<ITrigger> triggers) => string.Concat(triggers.Select(trigger =>
+        $" trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}"));
+
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from schema in structure.Schemas
         from table in schema.Tables
         select $"{schema.Name}/{table.SchemaName}.{table.Name}"
-            + $" [{string.Join(", ", table.Columns.Select(column => $"{column.Name} {column.DataType} {column.IsNullable}"))}]"
-            + $" {table.PrimaryKey?.Name}({string.Join(", ", table.PrimaryKey?.Columns.Select(column => column.Name) ?? [])})"
-            + string.Concat(table.ForeignKeys.Select(key => $" {key.Name}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
+            + $" [{string.Join(", ", table.Columns.Select(column => $"{column.Name} {column.DataType} {column.IsNullable}"
+                + $" {column.DefaultExpression} {column.IsComputed} {column.ComputedExpression} {column.IsAutoIncrement}"))}]"
+            + DescribeIndexes(table.Indexes) + DescribeTriggers(table.Triggers)
+            + string.Concat(table.UniqueConstraints.Select(item => $" unique {item.Name} {item.IsNameGenerated} {string.Join(", ", item.Columns.Select(column => column.Name))}"))
+            + string.Concat(table.CheckConstraints.Select(item => $" check {item.Name} {item.IsNameGenerated} {item.Expression}"))
+            + $" {table.PrimaryKey?.IsNameGenerated} {table.PrimaryKey?.Name}({string.Join(", ", table.PrimaryKey?.Columns.Select(column => column.Name) ?? [])})"
+            + string.Concat(table.ForeignKeys.Select(key => $" {key.Name} {key.IsNameGenerated} {key.DeleteAction} {key.UpdateAction}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
                 + $"({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.SourceColumn.Name}={pair.ReferencedColumn.Name}"))})")));
+
+    [Fact]
+    public async Task AnalysisOfThePreviousVersionDoesNotSayThatThereIsNoDetail()
+    {
+        await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options))
+        {
+            await context.Database.MigrateAsync("20261229142553_AddLastOpeningDate", TestContext.Current.CancellationToken);
+        }
+        Read("INSERT INTO Databases (Id, Name, IsAnalyzed) VALUES (1, 'Sales', 1)");
+        Read("INSERT INTO Schemas (Id, DatabaseId, Position, Name) VALUES (1, 1, 0, 'dbo')");
+        Read("INSERT INTO Tables (Id, SchemaId, Position, Name, PrimaryKeyName) VALUES (1, 1, 0, 'Orders', 'PK')");
+        Read("INSERT INTO Columns (Id, TableId, Position, Name, DataType, IsNullable, PrimaryKeyPosition) VALUES (1, 1, 0, 'Id', 'int', 0, 0)");
+        Read("INSERT INTO ForeignKeys (Id, TableId, Position, Name, ReferencedTableId) VALUES (1, 1, 0, 'FK', 1)");
+        Read("INSERT INTO ForeignKeyColumns (ForeignKeyId, Position, SourceColumnId, ReferencedColumnId) VALUES (1, 0, 1, 1)");
+
+        await PrepareAsync();
+        var structure = (await Repository.GetStructureAsync(1))!;
+        Assert.Empty(structure.Readings);
+        var table = Assert.Single(structure.Schemas[0].Tables);
+        Assert.Null(table.PrimaryKey!.IsNameGenerated);
+        Assert.Equal((null, null, null), (table.ForeignKeys[0].DeleteAction, table.ForeignKeys[0].UpdateAction, table.ForeignKeys[0].IsNameGenerated));
+        Assert.Empty(table.Indexes);
+
+        // A new analysis then completes it.
+        await SaveAsync(Assert.Single(await Repository.GetAllAsync()), CreateStructure());
+        Assert.Equal(2, (await Repository.GetStructureAsync(1))!.Readings.Count);
+    }
 
     [Fact]
     public async Task EditedDatabaseKeepsItsAnalysisAndRemovedOneLeavesNothing()
@@ -382,6 +459,9 @@ public sealed class DatabaseStructureTests : IDisposable
         await Repository.DeleteAsync(edited);
         Assert.Equal("Stock", Assert.Single(await Repository.GetAllAsync()).Name);
         Assert.Equal(Describe(CreateStructure()), Describe((await Repository.GetStructureAsync(other.Id!.Value))!));
+        // The database that remains keeps its two tables of details: two indexes, one of a view, and so on.
+        Assert.Equal((3L, 3L, 3L, 2L, 2L), (Read("SELECT COUNT(*) FROM Indexes"), Read("SELECT COUNT(*) FROM Triggers"),
+            Read("SELECT COUNT(*) FROM UniqueConstraints"), Read("SELECT COUNT(*) FROM CheckConstraints"), Read("SELECT COUNT(*) FROM StructureReadings")));
         foreach (var table in new[] { "Perspectives", "PerspectiveTables", "PerspectiveFavoriteColumns", "FavoriteColumns" })
             Assert.Equal(1L, Read($"SELECT COUNT(*) FROM {table}"));
         Assert.Null(Read("SELECT * FROM pragma_foreign_key_check"));

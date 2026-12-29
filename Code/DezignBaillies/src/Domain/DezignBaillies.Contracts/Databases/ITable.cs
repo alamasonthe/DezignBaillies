@@ -7,4 +7,8 @@ public interface ITable
     public IList<IColumn> Columns { get; set; }
     public IPrimaryKey? PrimaryKey { get; set; }
     public IList<IForeignKey> ForeignKeys { get; set; }
+    public IList<IIndex> Indexes { get; set; }
+    public IList<IUniqueConstraint> UniqueConstraints { get; set; }
+    public IList<ICheckConstraint> CheckConstraints { get; set; }
+    public IList<ITrigger> Triggers { get; set; }
 }

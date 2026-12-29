@@ -22,4 +22,5 @@ public class DatabaseDto
     // Unknown until the database is opened by a version that saves it.
     public DateTimeOffset? LastOpenedAt { get; set; }
     public IList<SchemaDto> Schemas { get; set; } = [];
+    public IList<StructureReadingDto> Readings { get; set; } = [];
 }

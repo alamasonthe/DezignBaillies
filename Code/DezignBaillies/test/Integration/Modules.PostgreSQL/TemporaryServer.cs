@@ -62,7 +62,7 @@ public sealed class TemporaryServer : IAsyncLifetime
         await RunAsync("pg_ctl", false, "start", "-D", DataFolder, "-l", Path.Combine(Folder, "server.log"), "-w", "-s");
         IsStarted = true;
 
-        foreach (var database in new[] { "shop", "links", "closed" })
+        foreach (var database in new[] { "shop", "links", "details", "closed" })
             await ExecuteAsync("postgres", $"CREATE DATABASE {database}");
         await ExecuteAsync("postgres", $"""
             CREATE ROLE limited LOGIN PASSWORD '{Password.Replace("'", "''")}';
@@ -72,7 +72,7 @@ public sealed class TemporaryServer : IAsyncLifetime
             CREATE ROLE trusted LOGIN;
             REVOKE CONNECT ON DATABASE closed FROM PUBLIC;
             """);
-        foreach (var database in new[] { "shop", "links" })
+        foreach (var database in new[] { "shop", "links", "details" })
             await RunScriptAsync(database);
     }
 

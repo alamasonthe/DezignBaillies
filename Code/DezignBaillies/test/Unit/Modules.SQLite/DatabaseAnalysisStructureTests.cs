@@ -168,12 +168,91 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.Contains(reason, Assert.Single(Logger.Messages));
     }
 
+    [Fact]
+    public async Task DetailsOfTablesAndViewsAreRead()
+    {
+        var structure = await AnalyzeStructureAsync("""
+            CREATE TABLE Parents (Id INTEGER PRIMARY KEY AUTOINCREMENT, Code TEXT NOT NULL, Size INT, CONSTRAINT UQ_Parents UNIQUE (Size, Code));
+            CREATE TABLE Children (
+                Id INTEGER PRIMARY KEY,
+                ParentId INT NOT NULL DEFAULT (1 + 1) REFERENCES Parents ON DELETE CASCADE ON UPDATE SET DEFAULT,
+                OtherId INT REFERENCES Parents (Id) ON DELETE RESTRICT ON UPDATE SET NULL,
+                Quantity INT DEFAULT 5,
+                Twice INT AS (Quantity * 2) STORED,
+                Label TEXT UNIQUE);
+            CREATE TABLE Pairs (A TEXT, B TEXT, PRIMARY KEY (A, B)) WITHOUT ROWID;
+            CREATE UNIQUE INDEX IX_Filtered ON Children (lower(Label) DESC, Quantity) WHERE Quantity > 1;
+            CREATE INDEX IX_Plain ON Children (Quantity DESC);
+            CREATE VIEW Names AS SELECT Id, Label FROM Children;
+            CREATE TRIGGER TR_Update AFTER UPDATE OF Label ON Children BEGIN SELECT 1; END;
+            CREATE TRIGGER TR_View INSTEAD OF INSERT ON Names BEGIN SELECT 1; END;
+            """);
+
+        var schema = Assert.Single(structure.Schemas);
+        var children = schema.Tables[0];
+        Assert.Equal([null, "1 + 1", null, "5", null, null], children.Columns.Select(column => column.DefaultExpression));
+        Assert.Equal((true, null), (children.Columns[4].IsComputed, children.Columns[4].ComputedExpression));
+        Assert.Equal(["Id"], schema.Tables.SelectMany(table => table.Columns).Where(column => column.IsAutoIncrement).Select(column => column.Name));
+        Assert.True(schema.Tables.Single(table => table.Name == "Parents").Columns[0].IsAutoIncrement);
+        Assert.Equal([(ReferentialActionEnum.Restrict, ReferentialActionEnum.SetNull), (ReferentialActionEnum.Cascade, ReferentialActionEnum.SetDefault)],
+            children.ForeignKeys.Select(key => (key.DeleteAction!.Value, key.UpdateAction!.Value)));
+        Assert.All(children.ForeignKeys, key => Assert.True(key.IsNameGenerated));
+
+        // The internal indexes of the key and of the unique constraint are not in the list.
+        Assert.Equal(["Label"], Assert.Single(children.UniqueConstraints).Columns.Select(column => column.Name));
+        Assert.Equal(["Size", "Code"], Assert.Single(schema.Tables.Single(table => table.Name == "Parents").UniqueConstraints).Columns.Select(column => column.Name));
+        Assert.Equal([("IX_Filtered", true, true), ("IX_Plain", false, false)], children.Indexes.Select(index => (index.Name, index.IsUnique, index.IsFiltered)));
+        Assert.Equal([(null, true), ("Quantity", false)], children.Indexes[0].Columns.Select(item => (item.Column?.Name, item.IsDescending)));
+        Assert.Equal([("Quantity", true)], children.Indexes[1].Columns.Select(item => (item.Column?.Name, item.IsDescending)));
+        Assert.EndsWith("WHERE Quantity > 1", children.Indexes[0].Definition);
+        Assert.Empty(schema.Tables.Single(table => table.Name == "Pairs").Indexes);
+
+        var trigger = Assert.Single(children.Triggers);
+        Assert.Equal(("TR_Update", TriggerTimingEnum.After, true), (trigger.Name, trigger.Timing, trigger.IsEnabled));
+        Assert.Equal([TriggerEventEnum.Update], trigger.Events);
+        Assert.StartsWith("CREATE TRIGGER TR_Update", trigger.Definition);
+        Assert.Equal(TriggerTimingEnum.InsteadOf, Assert.Single(Assert.Single(schema.Views).Triggers).Timing);
+
+        Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
+        Assert.Equal([StructureKindEnum.ComputedColumns], structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete).Select(item => item.Key));
+        Assert.Contains("only inside the SQL text", structure.Readings[StructureKindEnum.ComputedColumns].Reason);
+    }
+
+    [Fact]
+    public async Task CheckConstraintsAreReportedAsNotRead()
+    {
+        var structure = await AnalyzeStructureAsync("CREATE TABLE A (Id INTEGER, Size INT Check(Size > 0));");
+        Assert.Empty(structure.Schemas[0].Tables[0].CheckConstraints);
+        Assert.Equal(ReadingStateEnum.NotRead, structure.Readings[StructureKindEnum.CheckConstraints].State);
+        Assert.NotNull(structure.Readings[StructureKindEnum.CheckConstraints].Reason);
+    }
+
+    [Theory]
+    [InlineData("CREATE TRIGGER A DELETE ON T", TriggerTimingEnum.Before, TriggerEventEnum.Delete)]
+    [InlineData("create trigger if not exists main.A before insert on T", TriggerTimingEnum.Before, TriggerEventEnum.Insert)]
+    [InlineData("CREATE TRIGGER \"after \"\"delete\" /* INSERT */ AFTER -- DELETE\n UPDATE OF Id ON T", TriggerTimingEnum.After, TriggerEventEnum.Update)]
+    [InlineData("CREATE TRIGGER [insert]AFTER DELETE ON T", TriggerTimingEnum.After, TriggerEventEnum.Delete)]
+    [InlineData("CREATE TRIGGER 'x y' AFTER INSERT ON T", TriggerTimingEnum.After, TriggerEventEnum.Insert)]
+    [InlineData("CREATE TRIGGER été$1 AFTER INSERT ON T", TriggerTimingEnum.After, TriggerEventEnum.Insert)]
+    [InlineData("CREATE TRIGGER After INSERT ON T", TriggerTimingEnum.Before, TriggerEventEnum.Insert)]
+    public async Task StartOfATriggerIsRecognized(string start, TriggerTimingEnum timing, TriggerEventEnum expected)
+    {
+        // SQLite writes the start of the text again, so the text to read is the saved one.
+        var structure = await AnalyzeStructureAsync($"CREATE TABLE T (Id INTEGER); {start} BEGIN SELECT 1; END;");
+        var trigger = Assert.Single(structure.Schemas[0].Tables[0].Triggers);
+        Assert.Equal(timing, trigger.Timing);
+        Assert.Equal(expected, Assert.Single(trigger.Events));
+        Assert.Equal(ReadingStateEnum.Complete, structure.Readings[StructureKindEnum.Triggers].State);
+    }
+
     private static (string, string) GetNames((IColumn SourceColumn, IColumn ReferencedColumn) pair) =>
         (pair.SourceColumn.Name, pair.ReferencedColumn.Name);
 
     private async Task<IList<ITable>> AnalyzeAsync(string sql) => (await AnalyzeSchemaAsync(sql)).Tables;
 
-    private async Task<ISchema> AnalyzeSchemaAsync(string sql)
+    private async Task<ISchema> AnalyzeSchemaAsync(string sql) => Assert.Single((await AnalyzeStructureAsync(sql)).Schemas);
+
+    private async Task<IDatabaseStructure> AnalyzeStructureAsync(string sql)
     {
         await using (var connection = new SqliteConnection($"Data Source={FilePath};Pooling=False"))
         {
@@ -184,7 +263,6 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         }
 
         var analysis = new DatabaseAnalysis(new EntityFactory(), Logger);
-        var structure = await analysis.ExtractStructureAsync(new ConnectionSettings { DatabaseFilePath = FilePath }.ToJson());
-        return Assert.Single(structure.Schemas);
+        return await analysis.ExtractStructureAsync(new ConnectionSettings { DatabaseFilePath = FilePath }.ToJson());
     }
 }

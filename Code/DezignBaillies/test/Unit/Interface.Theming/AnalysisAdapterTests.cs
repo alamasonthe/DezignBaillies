@@ -22,6 +22,25 @@ public class AnalysisAdapterTests
         Assert.Equal(["Analyzing database \"Sales\"...", $"Database \"Sales\" analyzed: {text}."], statuses);
     }
 
+    [Theory]
+    [InlineData(1, 0, "1 table, 1 view, 1 index")]
+    [InlineData(1, 1, "1 table, 1 view, 2 indexes, 1 trigger")]
+    public async Task IndexesAndTriggersOfTablesAndViewsAreCounted(int ofTable, int ofView, string text)
+    {
+        var factory = new EntityFactory();
+        var structure = CreateStructure(1, 1, 0, 0);
+        for (var index = 0; index < ofTable; index++)
+            structure.Schemas[0].Tables[0].Indexes.Add(factory.CreateIndex($"I{index}", false, []));
+        for (var index = 0; index < ofView; index++)
+        {
+            structure.Schemas[0].Views[0].Indexes.Add(factory.CreateIndex($"I{index}", false, []));
+            structure.Schemas[0].Views[0].Triggers.Add(factory.CreateTrigger($"R{index}", null, [], null));
+        }
+
+        var (_, statuses) = await AnalyzeAsync(() => Task.FromResult(structure));
+        Assert.Equal($"Database \"Sales\" analyzed: {text}.", statuses[^1]);
+    }
+
     [Fact]
     public async Task FailureReturnsItsReason()
     {

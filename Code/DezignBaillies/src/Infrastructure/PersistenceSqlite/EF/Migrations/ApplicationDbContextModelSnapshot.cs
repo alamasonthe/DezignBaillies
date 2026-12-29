@@ -17,15 +17,56 @@ namespace PersistenceSqlite.EF.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.CheckConstraintDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Expression")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("IsNameGenerated")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TableId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TableId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CheckConstraints");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.ColumnDto", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ComputedExpression")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("DataType")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("DefaultExpression")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsAutoIncrement")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsComputed")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsNullable")
                         .HasColumnType("INTEGER");
@@ -156,6 +197,12 @@ namespace PersistenceSqlite.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("DeleteAction")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("IsNameGenerated")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -168,6 +215,9 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int>("TableId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("UpdateAction")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -251,6 +301,87 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsUnique();
 
                     b.ToTable("Functions");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.IndexColumnDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ColumnId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Expression")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("IndexId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsDescending")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ViewColumnId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ColumnId");
+
+                    b.HasIndex("ViewColumnId");
+
+                    b.HasIndex("IndexId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("IndexColumns");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.IndexDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Definition")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FilterExpression")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsFiltered")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsUnique")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TableId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ViewId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TableId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex("ViewId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Indexes", t =>
+                        {
+                            t.HasCheckConstraint("CK_Indexes_Owner", "(TableId IS NULL) <> (ViewId IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
@@ -467,10 +598,41 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("StoredProcedures");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.StructureReadingDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DatabaseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DatabaseId", "Kind")
+                        .IsUnique();
+
+                    b.ToTable("StructureReadings");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.TableDto", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("IsPrimaryKeyNameGenerated")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")
@@ -492,6 +654,103 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsUnique();
 
                     b.ToTable("Tables");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.TriggerDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Definition")
+                        .HasColumnType("TEXT");
+
+                    b.PrimitiveCollection<string>("Events")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TableId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Timing")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ViewId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TableId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex("ViewId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Triggers", t =>
+                        {
+                            t.HasCheckConstraint("CK_Triggers_Owner", "(TableId IS NULL) <> (ViewId IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.UniqueConstraintColumnDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ColumnId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UniqueConstraintId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ColumnId");
+
+                    b.HasIndex("UniqueConstraintId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("UniqueConstraintColumns");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.UniqueConstraintDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool?>("IsNameGenerated")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("TableId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TableId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("UniqueConstraints");
                 });
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.ViewColumnDto", b =>
@@ -599,6 +858,15 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("Views");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.CheckConstraintDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.TableDto", null)
+                        .WithMany("CheckConstraints")
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.ColumnDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.TableDto", null)
@@ -698,6 +966,42 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.IndexColumnDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.ColumnDto", "Column")
+                        .WithMany()
+                        .HasForeignKey("ColumnId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("PersistenceSqlite.Dtos.IndexDto", null)
+                        .WithMany("Columns")
+                        .HasForeignKey("IndexId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersistenceSqlite.Dtos.ViewColumnDto", "ViewColumn")
+                        .WithMany()
+                        .HasForeignKey("ViewColumnId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Column");
+
+                    b.Navigation("ViewColumn");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.IndexDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.TableDto", null)
+                        .WithMany("Indexes")
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("PersistenceSqlite.Dtos.ViewDto", null)
+                        .WithMany("Indexes")
+                        .HasForeignKey("ViewId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
@@ -789,11 +1093,59 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.StructureReadingDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
+                        .WithMany("Readings")
+                        .HasForeignKey("DatabaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.TableDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.SchemaDto", null)
                         .WithMany("Tables")
                         .HasForeignKey("SchemaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.TriggerDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.TableDto", null)
+                        .WithMany("Triggers")
+                        .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("PersistenceSqlite.Dtos.ViewDto", null)
+                        .WithMany("Triggers")
+                        .HasForeignKey("ViewId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.UniqueConstraintColumnDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.ColumnDto", "Column")
+                        .WithMany()
+                        .HasForeignKey("ColumnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("PersistenceSqlite.Dtos.UniqueConstraintDto", null)
+                        .WithMany("Columns")
+                        .HasForeignKey("UniqueConstraintId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Column");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.UniqueConstraintDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.TableDto", null)
+                        .WithMany("UniqueConstraints")
+                        .HasForeignKey("TableId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -848,6 +1200,8 @@ namespace PersistenceSqlite.EF.Migrations
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.DatabaseDto", b =>
                 {
+                    b.Navigation("Readings");
+
                     b.Navigation("Schemas");
                 });
 
@@ -859,6 +1213,11 @@ namespace PersistenceSqlite.EF.Migrations
             modelBuilder.Entity("PersistenceSqlite.Dtos.FunctionDto", b =>
                 {
                     b.Navigation("Dependencies");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.IndexDto", b =>
+                {
+                    b.Navigation("Columns");
                 });
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
@@ -888,9 +1247,22 @@ namespace PersistenceSqlite.EF.Migrations
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.TableDto", b =>
                 {
+                    b.Navigation("CheckConstraints");
+
                     b.Navigation("Columns");
 
                     b.Navigation("ForeignKeys");
+
+                    b.Navigation("Indexes");
+
+                    b.Navigation("Triggers");
+
+                    b.Navigation("UniqueConstraints");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.UniqueConstraintDto", b =>
+                {
+                    b.Navigation("Columns");
                 });
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.ViewDto", b =>
@@ -898,6 +1270,10 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Navigation("Columns");
 
                     b.Navigation("Dependencies");
+
+                    b.Navigation("Indexes");
+
+                    b.Navigation("Triggers");
                 });
 #pragma warning restore 612, 618
         }

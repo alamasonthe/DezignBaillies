@@ -102,7 +102,11 @@ internal class ThirteenthVersionMigration : AddUsedColumns;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261229142553_AddLastOpeningDate")]
-internal class CurrentVersionMigration : AddLastOpeningDate;
+internal class FourteenthVersionMigration : AddLastOpeningDate;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261229150342_AddCommonObjects")]
+internal class CurrentVersionMigration : AddCommonObjects;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

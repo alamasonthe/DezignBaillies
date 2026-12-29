@@ -1,0 +1,48 @@
+CREATE DEFAULT dbo.Zero AS 0
+GO
+CREATE TABLE dbo.Parents
+(
+    Id int IDENTITY NOT NULL CONSTRAINT PK_Parents PRIMARY KEY,
+    Code varchar(9) NOT NULL,
+    Size int NULL,
+    CONSTRAINT UQ_Parents UNIQUE (Size, Code)
+)
+CREATE TABLE dbo.Children
+(
+    Id int NOT NULL PRIMARY KEY,
+    ParentId int NOT NULL DEFAULT 1 + 1 REFERENCES dbo.Parents ON DELETE CASCADE,
+    OtherId int NULL CONSTRAINT FK_Other REFERENCES dbo.Parents,
+    Quantity int NOT NULL CONSTRAINT DF_Quantity DEFAULT 5 CONSTRAINT CK_Quantity CHECK (Quantity > 0),
+    Bound int NULL,
+    Twice AS Quantity * 2 PERSISTED,
+    Label varchar(20) NULL UNIQUE,
+    CHECK (Quantity < 100 OR Label IS NULL)
+)
+CREATE TABLE dbo.Actions
+(
+    A int NOT NULL DEFAULT 1 CONSTRAINT FK_A REFERENCES dbo.Parents ON DELETE SET DEFAULT ON UPDATE NO ACTION,
+    B int NULL CONSTRAINT FK_B REFERENCES dbo.Children ON DELETE NO ACTION ON UPDATE SET NULL
+)
+EXEC sys.sp_bindefault 'dbo.Zero', 'dbo.Children.Bound'
+CREATE UNIQUE INDEX IX_Filtered ON dbo.Children (Quantity DESC, Label) INCLUDE (OtherId) WHERE Quantity > 1
+CREATE INDEX IX_Computed ON dbo.Children (Twice)
+CREATE NONCLUSTERED COLUMNSTORE INDEX IX_Columns ON dbo.Children (Quantity, OtherId)
+ALTER INDEX IX_Computed ON dbo.Children DISABLE
+GO
+CREATE VIEW dbo.Totals WITH SCHEMABINDING AS SELECT ParentId, COUNT_BIG(*) AS Lines FROM dbo.Children GROUP BY ParentId
+GO
+CREATE UNIQUE CLUSTERED INDEX IX_Totals ON dbo.Totals (ParentId)
+GO
+CREATE TRIGGER dbo.TR_Both ON dbo.Children AFTER INSERT, DELETE AS SELECT 1
+GO
+CREATE TRIGGER dbo.TR_Off ON dbo.Children FOR UPDATE AS SELECT 2
+GO
+DISABLE TRIGGER dbo.TR_Off ON dbo.Children
+GO
+CREATE TRIGGER dbo.TR_Hidden ON dbo.Parents WITH ENCRYPTION AFTER INSERT AS SELECT 3
+GO
+CREATE TRIGGER dbo.TR_View ON dbo.Totals INSTEAD OF UPDATE AS SELECT 4
+GO
+CREATE TRIGGER TR_Database ON DATABASE FOR CREATE_SCHEMA AS SELECT 5
+GO
+GRANT SELECT ON dbo.Children TO limited

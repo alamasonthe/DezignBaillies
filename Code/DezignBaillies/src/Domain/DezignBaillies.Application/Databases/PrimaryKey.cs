@@ -5,5 +5,6 @@ namespace DezignBaillies.Application.Databases;
 public class PrimaryKey : IPrimaryKey
 {
     public string? Name { get; set; }
+    public bool? IsNameGenerated { get; set; }
     public IList<IColumn> Columns { get; set; } = [];
 }

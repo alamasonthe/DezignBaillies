@@ -35,6 +35,18 @@ public interface IEntityFactory
         ITable referencedTable,
         IList<(IColumn SourceColumn, IColumn ReferencedColumn)> columnPairs);
 
+    public IIndex CreateIndex(string name, bool isUnique, IList<IIndexColumn> columns);
+
+    public IIndexColumn CreateIndexColumn(IColumn? column, string? expression, bool isDescending);
+
+    public IUniqueConstraint CreateUniqueConstraint(string? name, IList<IColumn> columns);
+
+    public ICheckConstraint CreateCheckConstraint(string? name, string? expression);
+
+    public ITrigger CreateTrigger(string name, TriggerTimingEnum? timing, IList<TriggerEventEnum> events, string? definition);
+
+    public IStructureReading CreateStructureReading(ReadingStateEnum state, string? reason);
+
     public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition);
 
     public IDependencies CreateDependencies(

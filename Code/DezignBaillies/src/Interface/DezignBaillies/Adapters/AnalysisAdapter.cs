@@ -58,7 +58,7 @@ public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDis
 
     internal static string GetTableText(int count) => GetCountText(count, "table");
 
-    // Views, stored procedures and functions are mentioned only when there are some.
+    // Only the tables are mentioned when there are none.
     private static string GetSummary(IDatabaseStructure structure)
     {
         var views = structure.Schemas.Sum(schema => schema.Views.Count);
@@ -72,6 +72,15 @@ public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDis
             summary += $", {GetCountText(storedProcedures, "stored procedure")}";
         if (functions > 0)
             summary += $", {GetCountText(functions, "function")}";
+
+        var allTables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
+        var allViews = structure.Schemas.SelectMany(schema => schema.Views).ToList();
+        var indexes = allTables.Sum(table => table.Indexes.Count) + allViews.Sum(view => view.Indexes.Count);
+        var triggers = allTables.Sum(table => table.Triggers.Count) + allViews.Sum(view => view.Triggers.Count);
+        if (indexes > 0)
+            summary += indexes == 1 ? ", 1 index" : $", {indexes} indexes";
+        if (triggers > 0)
+            summary += $", {GetCountText(triggers, "trigger")}";
         return summary;
     }
 

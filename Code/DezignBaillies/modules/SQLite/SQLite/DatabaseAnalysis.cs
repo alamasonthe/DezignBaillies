@@ -108,11 +108,102 @@ namespace SQLite
                 ReadColumns(command, table);
             foreach (var table in tables.Values)
                 ReadForeignKeys(command, table, tables);
+            var hasUnknownExpressions = tables.Values.SelectMany(table => table.Columns).Any(column => column.IsComputed);
+            foreach (var table in tables.Values)
+                ReadIndexes(command, table);
             var views = ReadViews(command, tables);
+            var hasUnknownTriggers = ReadTriggers(command, tables, views);
+            var mayHaveChecks = MayHaveChecks(command);
 
             await transaction.CommitAsync();
             var schema = _factory.CreateSchema(null, "main", tables.Values.ToList(), views, [], []);
-            return _factory.CreateDatabaseStructure([schema]);
+            var structure = _factory.CreateDatabaseStructure([schema]);
+            foreach (var kind in Enum.GetValues<StructureKindEnum>())
+                structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+            if (hasUnknownExpressions)
+                structure.Readings[StructureKindEnum.ComputedColumns] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
+                    "SQLite gives the calculation of a column only inside the SQL text of its table.");
+            if (hasUnknownTriggers)
+                structure.Readings[StructureKindEnum.Triggers] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
+                    "The moment and the events of some triggers are not recognized in their SQL text.");
+            if (mayHaveChecks)
+                structure.Readings[StructureKindEnum.CheckConstraints] = _factory.CreateStructureReading(ReadingStateEnum.NotRead,
+                    "SQLite gives the check constraints only inside the SQL text of their table.");
+            return structure;
+        }
+
+        // No pragma gives these constraints. Without this word anywhere in the tables, there is certainly none.
+        private static bool MayHaveChecks(SqliteCommand command)
+        {
+            command.CommandText = "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND sql LIKE '%check%')";
+            return (long)command.ExecuteScalar()! == 1;
+        }
+
+        private void ReadIndexes(SqliteCommand command, ITable table)
+        {
+            // SQLite gives the last index first. The origin is "c" for CREATE INDEX, "u" for a unique constraint and "pk" for the key.
+            command.Parameters["$name"].Value = table.Name;
+            command.CommandText = """
+                SELECT i.name, i."unique", i.origin, i.partial, s.sql
+                FROM pragma_index_list($name, 'main') i LEFT JOIN main.sqlite_schema s ON s.type = 'index' AND s.name = i.name
+                WHERE i.origin IN ('c', 'u') ORDER BY i.seq DESC
+                """;
+            var rows = new List<(string Name, bool IsUnique, bool IsConstraint, bool IsFiltered, string? Definition)>();
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                    rows.Add((reader.GetString(0), reader.GetBoolean(1), reader.GetString(2) == "u", reader.GetBoolean(3), reader.IsDBNull(4) ? null : reader.GetString(4)));
+            }
+
+            foreach (var row in rows)
+            {
+                var columns = ReadIndexColumns(command, table, row.Name);
+                if (row.IsConstraint)
+                {
+                    // The name of this index is internal, and the one of the constraint is not given.
+                    table.UniqueConstraints.Add(_factory.CreateUniqueConstraint(null, columns.Select(column => column.Column).OfType<IColumn>().ToList()));
+                    continue;
+                }
+
+                var index = _factory.CreateIndex(row.Name, row.IsUnique, columns);
+                index.IsFiltered = row.IsFiltered;
+                index.Definition = row.Definition;
+                table.Indexes.Add(index);
+            }
+        }
+
+        private IList<IIndexColumn> ReadIndexColumns(SqliteCommand command, ITable table, string indexName)
+        {
+            // An expression has no name. Its text is only in the definition of the index.
+            command.Parameters["$name"].Value = indexName;
+            command.CommandText = "SELECT name, \"desc\" FROM pragma_index_xinfo($name, 'main') WHERE key = 1 ORDER BY seqno";
+            using var reader = command.ExecuteReader();
+            var columns = new List<IIndexColumn>();
+            while (reader.Read())
+                columns.Add(_factory.CreateIndexColumn(reader.IsDBNull(0) ? null : FindColumn(table, reader.GetString(0)), null, reader.GetBoolean(1)));
+            return columns;
+        }
+
+        // Returns true when the start of a trigger is not recognized.
+        private bool ReadTriggers(SqliteCommand command, Dictionary<string, ITable> tables, IList<IView> views)
+        {
+            command.CommandText = "SELECT name, tbl_name, sql FROM main.sqlite_schema WHERE type = 'trigger' ORDER BY name";
+            using var reader = command.ExecuteReader();
+            var hasUnknown = false;
+            while (reader.Read())
+            {
+                var ownerName = reader.GetString(1);
+                var owner = tables.TryGetValue(ownerName, out var table) ? table.Triggers
+                    : views.SingleOrDefault(view => string.Equals(view.Name, ownerName, StringComparison.OrdinalIgnoreCase))?.Triggers;
+                if (owner is null)
+                    continue;
+
+                var header = TriggerHeader.Read(reader.GetString(2));
+                hasUnknown |= header is null;
+                owner.Add(_factory.CreateTrigger(reader.GetString(0), header?.Timing, header is { } known ? [known.Event] : [], reader.GetString(2)));
+            }
+
+            return hasUnknown;
         }
 
         private IList<IView> ReadViews(SqliteCommand command, Dictionary<string, ITable> tables)
@@ -193,7 +284,7 @@ namespace SQLite
             command.CommandText = """
                 SELECT name, type, pk, "notnull" OR
                     (pk > 0 AND upper(type) = 'INTEGER' AND NOT EXISTS
-                        (SELECT 1 FROM pragma_index_list($name, 'main') WHERE origin = 'pk'))
+                        (SELECT 1 FROM pragma_index_list($name, 'main') WHERE origin = 'pk')), dflt_value, hidden IN (2, 3)
                 FROM pragma_table_xinfo($name, 'main') WHERE hidden <> 1 ORDER BY cid
                 """;
             using var reader = command.ExecuteReader();
@@ -201,11 +292,18 @@ namespace SQLite
             while (reader.Read())
             {
                 var column = _factory.CreateColumn(reader.GetString(0), reader.GetString(1), !reader.GetBoolean(3));
+                column.DefaultExpression = reader.IsDBNull(4) ? null : reader.GetString(4);
+                column.IsComputed = reader.GetBoolean(5);
                 table.Columns.Add(column);
                 var position = reader.GetInt32(2);
                 if (position > 0)
                     key.Add(position, column);
             }
+
+            // Only a key of one column can have AUTOINCREMENT. No pragma gives it, but the library of SQLite does.
+            if (key.Count == 1)
+                key[1].IsAutoIncrement = raw.sqlite3_table_column_metadata(command.Connection!.Handle, "main", table.Name, key[1].Name,
+                    out _, out _, out _, out _, out var isAutoIncrement) == raw.SQLITE_OK && isAutoIncrement != 0;
             if (key.Count > 0)
                 table.PrimaryKey = _factory.CreatePrimaryKey(null, key.Values.ToList());
         }
@@ -214,15 +312,15 @@ namespace SQLite
         {
             command.Parameters["$name"].Value = table.Name;
             command.CommandText = """
-                SELECT id, seq, "table", "from", "to"
+                SELECT id, seq, "table", "from", "to", on_delete, on_update
                 FROM pragma_foreign_key_list($name, 'main') ORDER BY id, seq
                 """;
-            var rows = new List<(int Id, string Table, string Source, string? Target)>();
+            var rows = new List<(int Id, string Table, string Source, string? Target, string DeleteAction, string UpdateAction)>();
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
                     rows.Add((reader.GetInt32(0), reader.GetString(2), reader.GetString(3),
-                        reader.IsDBNull(4) ? null : reader.GetString(4)));
+                        reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5), reader.GetString(6)));
             }
 
             foreach (var foreignKey in rows.GroupBy(row => row.Id))
@@ -232,12 +330,29 @@ namespace SQLite
                 var targetName = foreignKey.First().Table;
                 var links = foreignKey.Select(row => (row.Source, row.Target)).ToList();
                 if (tables.TryGetValue(targetName, out var target) && GetColumnPairs(table, target, links) is { } pairs)
-                    table.ForeignKeys.Add(_factory.CreateForeignKey(name, target, pairs));
+                {
+                    var key = _factory.CreateForeignKey(name, target, pairs);
+                    key.IsNameGenerated = true;
+                    key.DeleteAction = GetAction(foreignKey.First().DeleteAction);
+                    key.UpdateAction = GetAction(foreignKey.First().UpdateAction);
+                    table.ForeignKeys.Add(key);
+                }
                 else
+                {
                     _logger.Log(LogLevelEnum.Warning,
                         $"Foreign key {foreignKey.Key} of table '{table.Name}' ignored: table '{targetName}' or its key does not exist.");
+                }
             }
         }
+
+        private static ReferentialActionEnum GetAction(string action) => action switch
+        {
+            "RESTRICT" => ReferentialActionEnum.Restrict,
+            "CASCADE" => ReferentialActionEnum.Cascade,
+            "SET NULL" => ReferentialActionEnum.SetNull,
+            "SET DEFAULT" => ReferentialActionEnum.SetDefault,
+            _ => ReferentialActionEnum.NoAction
+        };
 
         // Returns null when a column does not exist, because SQLite does not check the foreign keys that it stores.
         private static IList<(IColumn, IColumn)>? GetColumnPairs(ITable table, ITable target,

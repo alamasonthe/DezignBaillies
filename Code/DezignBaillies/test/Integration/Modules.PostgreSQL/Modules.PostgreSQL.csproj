@@ -24,5 +24,6 @@
   <ItemGroup>
     <None Update="shop.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Update="links.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="details.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

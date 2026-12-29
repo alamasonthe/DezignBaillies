@@ -135,12 +135,12 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     [Fact]
     public async Task DatabasesThatTheUserCanOpenAreListed()
     {
-        Assert.Equal(["links", "postgres", "shop"], await ServerConnection.GetDatabaseNamesAsync(server.CreateLimitedSettings().ToJson()));
+        Assert.Equal(["details", "links", "postgres", "shop"], await ServerConnection.GetDatabaseNamesAsync(server.CreateLimitedSettings().ToJson()));
 
         // This user cannot open the database "postgres".
         var refused = server.CreateLimitedSettings();
         refused.UserName = "refused";
-        Assert.Equal(["links", "postgres", "shop"], await ServerConnection.GetDatabaseNamesAsync(refused.ToJson()));
+        Assert.Equal(["details", "links", "postgres", "shop"], await ServerConnection.GetDatabaseNamesAsync(refused.ToJson()));
         refused.Database = "";
         await Assert.ThrowsAsync<InvalidOperationException>(() => ServerConnection.GetDatabaseNamesAsync(refused.ToJson()));
     }

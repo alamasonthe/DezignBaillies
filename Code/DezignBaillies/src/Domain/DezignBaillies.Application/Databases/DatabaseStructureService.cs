@@ -1,3 +1,5 @@
+using DezignBaillies.Contracts;
+using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.Persistence;
@@ -8,13 +10,18 @@ public class DatabaseStructureService : IDatabaseStructureService
 {
     private IDatabaseAnalysisService _analysis;
     private IDatabaseRepository _repository;
+    private IEntityFactory _factory;
+    private ILogger _logger;
     private TimeProvider _time;
     private Task _previous = Task.CompletedTask;
 
-    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseRepository repository, TimeProvider time)
+    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseRepository repository, IEntityFactory factory,
+        ILogger logger, TimeProvider time)
     {
         _analysis = analysis;
         _repository = repository;
+        _factory = factory;
+        _logger = logger;
         _time = time;
     }
 
@@ -58,9 +65,41 @@ public class DatabaseStructureService : IDatabaseStructureService
                 dependencies.UsedColumns.Add(table, null);
         }
 
+        foreach (var kind in Enum.GetValues<StructureKindEnum>().Where(kind => !structure.Readings.ContainsKey(kind)))
+            structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.NotRead, "This type of database does not provide them."));
+
         var analyzedAt = _time.GetUtcNow();
         await _repository.SaveStructureAsync(database, structure, analyzedAt, cancellationToken);
         database.LastAnalyzedAt = analyzedAt;
+        LogDetails(database, structure);
         return structure;
+    }
+
+    // No page shows these objects yet, so the log tells what was read.
+    private void LogDetails(IDatabase database, IDatabaseStructure structure)
+    {
+        var tables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
+        var views = structure.Schemas.SelectMany(schema => schema.Views).ToList();
+        var columns = tables.SelectMany(table => table.Columns).ToList();
+        var actions = tables.SelectMany(table => table.ForeignKeys)
+            .Count(key => key.DeleteAction is not (null or ReferentialActionEnum.NoAction) || key.UpdateAction is not (null or ReferentialActionEnum.NoAction));
+        var counts = new (string Name, int Count)[]
+        {
+            ("indexes", tables.Sum(table => table.Indexes.Count) + views.Sum(view => view.Indexes.Count)),
+            ("unique constraints", tables.Sum(table => table.UniqueConstraints.Count)),
+            ("check constraints", tables.Sum(table => table.CheckConstraints.Count)),
+            ("triggers", tables.Sum(table => table.Triggers.Count) + views.Sum(view => view.Triggers.Count)),
+            ("default values", columns.Count(column => column.DefaultExpression is not null)),
+            ("computed columns", columns.Count(column => column.IsComputed)),
+            ("auto-increment columns", columns.Count(column => column.IsAutoIncrement)),
+            ("foreign keys with an ON DELETE or ON UPDATE action", actions)
+        };
+        _logger.Log(LogLevelEnum.Information,
+            $"Details of database '{database.Name}': {string.Join(", ", counts.Select(item => $"{item.Name} {item.Count}"))}.");
+        foreach (var (kind, reading) in structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete))
+        {
+            var state = reading.State == ReadingStateEnum.Partial ? "partly read" : "not read";
+            _logger.Log(LogLevelEnum.Information, $"{kind} of database '{database.Name}': {state}. {reading.Reason}");
+        }
     }
 }

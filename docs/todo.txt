@@ -31,6 +31,15 @@ Liste du 29 décembre 2026.
     ou entre une base et une analyse enregistrée.
     À préciser ensemble avant tout code.
 
+21 bis. Éléments communs aux trois moteurs
+        (fait, PostgreSQL à essayer)
+        Index, contraintes, triggers, valeurs par défaut,
+        colonnes calculées et actions des liens
+        sont lus et enregistrés.
+        Ensuite : une table générique
+        pour ce qui est propre à chaque moteur,
+        puis l'écran de comparaison.
+
 23. Copie des éléments définis par l'utilisateur
     Copier les perspectives avec leurs favoris
     et les champs favoris d'une base enregistrée
