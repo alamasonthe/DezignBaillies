@@ -13,7 +13,7 @@ L’absence du fichier utilisateur avant la première sauvegarde est normale. Le
 
 Dans la section `DezignBaillies`, `FullDiagramTableLimit` donne le nombre de tables jusqu’auquel une base s’ouvre avec son diagramme complet. Au-delà, l’utilisateur choisit d’abord une table ou **Entire database**. `"0"` demande toujours ce choix. C’est un texte, donc entre guillemets. Une valeur absente ou invalide donne 50 tables.
 
-Deux autres valeurs de cette section donnent l’affichage à l’ouverture d’une base : `DiagramLayout`, `"Horizontal"` ou `"Vertical"`, et `ShowTypes`, `"true"` ou `"false"`. La barre d’action les change ensuite sans modifier ces réglages. Une valeur absente ou invalide donne `"Horizontal"` et `"true"`.
+Trois autres valeurs de cette section donnent l’affichage à l’ouverture d’une base : `DiagramLayout`, `"Horizontal"` ou `"Vertical"`, `ShowTypes`, `"true"` ou `"false"`, et `ColumnDisplay`, `"All"` ou `"None"`, pour montrer ou masquer les champs. La barre d’action les change ensuite sans modifier ces réglages. Une valeur absente ou invalide donne `"Horizontal"`, `"true"` et `"All"`.
 
 Les réglages des diagrammes sont rangés par format, par exemple dans la section `drawio`. Leurs valeurs sont décrites dans [Modules](../Developpement/Modules.md#réglages-des-diagrammes).
 

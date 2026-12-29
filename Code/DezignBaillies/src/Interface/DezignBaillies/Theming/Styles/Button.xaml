@@ -140,6 +140,22 @@
         </Setter>
     </Style>
 
+    <!-- An icon that opens a menu. -->
+    <Style x:Key="App.MenuIconButton" TargetType="Button" BasedOn="{StaticResource App.IconButton}">
+        <Setter Property="Width" Value="42" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
+                        <icons:FluentIcon IconName="{Binding}" />
+                        <icons:FluentIcon IconName="ic_fluent_chevron_down_12_regular" FontSize="9" Margin="4,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="App.FluentButtonClose" TargetType="Button" BasedOn="{StaticResource App.IconButton}">
         <Setter Property="Template">
             <Setter.Value>

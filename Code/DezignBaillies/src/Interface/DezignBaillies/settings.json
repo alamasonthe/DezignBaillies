@@ -3,7 +3,8 @@
     "DatabasePath": "%AppData%\\DezignBaillies\\DezignBaillies.db",
     "FullDiagramTableLimit": "50",
     "DiagramLayout": "Horizontal",
-    "ShowTypes": "true"
+    "ShowTypes": "true",
+    "ColumnDisplay": "All"
   },
   "drawio": {
     "TableSpacing": 80,

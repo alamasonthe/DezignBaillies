@@ -11,6 +11,9 @@ public interface IDatabaseExplorationService
     /// </summary>
     Task<bool> IsLargeAsync(IDatabaseStructure structure);
 
+    /// <summary>Returns the columns to show when a database opens. It comes from the settings. All the columns are shown when it is missing or invalid.</summary>
+    Task<ColumnDisplayEnum> GetDefaultColumnDisplayAsync();
+
     /// <summary>Starts from a table with its direct neighbors.</summary>
     IExploration Start(ITable table);
 
@@ -50,5 +53,5 @@ public interface IDatabaseExplorationService
     IExploration? Renew(IDatabaseStructure structure, IExploration exploration);
 
     /// <summary>Returns the explored tables and the foreign keys between them, or the entire database without exploration.</summary>
-    IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration);
+    IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns);
 }

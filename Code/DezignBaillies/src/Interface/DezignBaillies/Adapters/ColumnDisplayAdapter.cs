@@ -1,0 +1,10 @@
+using DezignBaillies.Contracts.Databases;
+
+namespace DezignBaillies.Adapters;
+
+/// <summary>One choice of the columns that the tables of a diagram show.</summary>
+public class ColumnDisplayAdapter : ListItemAdapter
+{
+    public required ColumnDisplayEnum Display { get; set; }
+    public required string IconName { get; set; }
+}

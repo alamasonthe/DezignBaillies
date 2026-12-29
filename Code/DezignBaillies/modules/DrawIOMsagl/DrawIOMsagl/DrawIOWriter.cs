@@ -11,7 +11,7 @@ internal class DrawIOWriter(DrawIOSettings settings)
     private static string PageId { get; set; } = "1";
 
     private static string TableStyle { get; set; } =
-        "shape=table;startSize=30;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;"
+        "shape=table;container=1;collapsible=0;childLayout=tableLayout;fixedRows=1;rowLines=0;"
         + "fontStyle=1;align=center;resizeLast=1;fillColor=#dae8fc;strokeColor=#6c8ebf;swimlaneFillColor=default;";
 
     private static string RowStyle { get; set; } =
@@ -40,13 +40,13 @@ internal class DrawIOWriter(DrawIOSettings settings)
 
     private static IEnumerable<XElement> CreateTable(TableBox box, string tableId)
     {
-        yield return CreateShape(tableId, PageId, box.Title, TableStyle, box.X, box.Y, box.Width, box.Height);
+        yield return CreateShape(tableId, PageId, box.Title, $"{TableStyle}startSize={box.TitleHeight.ToString(CultureInfo.InvariantCulture)};", box.X, box.Y, box.Width, box.Height);
 
         foreach (var (index, column) in box.Table.Columns.Index())
         {
             var rowId = $"{tableId}.{index + 1}";
             yield return CreateShape(rowId, tableId, "", RowStyle,
-                0, TableBox.TitleHeight + index * TableBox.RowHeight, box.Width, TableBox.RowHeight);
+                0, box.TitleHeight + index * TableBox.RowHeight, box.Width, TableBox.RowHeight);
             yield return CreateShape($"{rowId}.key", rowId, box.GetKeyText(column), CellStyle,
                 0, 0, box.KeyWidth, TableBox.RowHeight);
             yield return CreateShape($"{rowId}.name", rowId, column.Name, CellStyle,
@@ -82,7 +82,7 @@ internal class DrawIOWriter(DrawIOSettings settings)
 
     private static string GetEndId(string tableId, TableBox box, IColumn? column)
     {
-        return column is null ? tableId : $"{tableId}.{box.Table.Columns.IndexOf(column) + 1}";
+        return box.HasRow(column) ? $"{tableId}.{box.Table.Columns.IndexOf(column!) + 1}" : tableId;
     }
 
     private string GetLinkStyle(TableLink link)
@@ -98,15 +98,15 @@ internal class DrawIOWriter(DrawIOSettings settings)
             ? ""
             : $"jumpStyle={settings.LineJumps.ToString().ToLowerInvariant()};jumpSize=10;";
         return string.Create(CultureInfo.InvariantCulture,
-            $"{path}{corners}{jumps}endArrow=classic;exitX={GetSide(link.ArrivesOnRight)};exitY={GetHeight(link.Target, link.TargetColumn)};"
-            + $"entryX={GetSide(link.LeavesFromRight)};entryY={GetHeight(link.Source, link.SourceColumn)};");
+            $"{path}{corners}{jumps}endArrow=classic;exitX={GetSide(link.ArrivesOnRight)};exitY={GetHeight(link.Target, link.TargetColumn, link.TargetTitleShare)};"
+            + $"entryX={GetSide(link.LeavesFromRight)};entryY={GetHeight(link.Source, link.SourceColumn, link.SourceTitleShare)};");
     }
 
     private static int GetSide(bool isRight) => isRight ? 1 : 0;
 
-    // A link without column starts in the middle of the title of its table.
-    private static double GetHeight(TableBox box, IColumn? column) =>
-        column is null ? TableBox.TitleHeight / 2 / box.Height : 0.5;
+    // The place is relative to the row of the column, or to the whole table when the column has no row.
+    private static double GetHeight(TableBox box, IColumn? column, double titleShare) =>
+        box.HasRow(column) ? 0.5 : Math.Round(box.GetEndHeight(column, titleShare) / box.Height, 4);
 
     // SQLite accepts any character in a name, but XML does not. An incomplete character becomes "�".
     private static string RemoveInvalidCharacters(string text) =>

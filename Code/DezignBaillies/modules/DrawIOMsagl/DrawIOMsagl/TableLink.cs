@@ -12,8 +12,12 @@ internal class TableLink
     internal bool LeavesFromRight { get; set; }
     internal bool ArrivesOnRight { get; set; }
 
-    internal double SourceY => Source.Y + Source.GetRowCenter(SourceColumn);
-    internal double TargetY => Target.Y + Target.GetRowCenter(TargetColumn);
+    /// <summary>Places of the ends on the titles, when the columns have no row.</summary>
+    internal double SourceTitleShare { get; set; } = 0.5;
+    internal double TargetTitleShare { get; set; } = 0.5;
+
+    internal double SourceY => Source.Y + Source.GetEndHeight(SourceColumn, SourceTitleShare);
+    internal double TargetY => Target.Y + Target.GetEndHeight(TargetColumn, TargetTitleShare);
 
     /// <summary>Bends of the line, from the source to the target.</summary>
     internal IList<(double X, double Y)> Bends { get; set; } = [];

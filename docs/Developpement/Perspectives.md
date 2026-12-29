@@ -24,6 +24,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 14. Colorer le SQL | À tester |
 | 15. Explorer une base PostgreSQL | À tester |
 | 16. Alléger la barre d’action | Fait |
+| 17. Masquer tous les champs | À tester |
 
 ## Interaction : explorer et composer
 
@@ -69,6 +70,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 |---|---|---|---|
 | `DiagramLayout` | `"Horizontal"` | Disposition à l’ouverture d’une base : `Horizontal` ou `Vertical`. La barre d’action la change ensuite pour cette base | 2 |
 | `ShowTypes` | `"true"` | Affiche le type des colonnes à l’ouverture d’une base. La barre d’action le change ensuite pour cette base | 2 |
+| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
 | `FullDiagramTableLimit` | `"50"` | Nombre de tables au-delà duquel la page s’ouvre sur l’exploration | 3 |
 
 ## Les incréments
@@ -186,3 +188,11 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Le nombre de tables du diagramme est en haut à droite du diagramme. Il laisse passer la souris.
 - Pour ajouter une option : un `ToggleButton` avec le style `App.OptionButton` dans `DisplayOptions`, et sa propriété dans `WorkspaceAdapter`.
 - **À tester :** chaque icône et son infobulle, un long nom de base, une fenêtre étroite et les trois thèmes.
+
+### 17. Masquer tous les champs
+- Dans les options d’affichage, un bouton ouvre la liste des champs à montrer : **All fields** ou **No fields**. Son icône montre le choix actuel. Les prochains choix sont dans [la liste à faire](../todo.txt).
+- Avec **No fields**, chaque table est un rectangle avec son nom. Les tables sont replacées, et tous les liens restent, avec leur flèche.
+- Chaque clé étrangère garde sa propre flèche, même entre deux mêmes tables. Une table avec beaucoup de clés étrangères est donc plus haute.
+- **Types** est désactivé sans champ, et retrouve son état avec les champs.
+- **Save** enregistre le diagramme affiché, donc sans champ.
+- **À tester :** passer d’un choix à l’autre sur une table, une vue, une perspective et la base entière, dans les deux dispositions.

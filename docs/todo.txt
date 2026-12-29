@@ -62,6 +62,29 @@ DIAGRAMME
     Par exemple Mermaid.
 
 
+AFFICHAGE DES CHAMPS
+
+But : alléger le schéma aux parties utiles.
+
+A. Aucun champ (à tester)
+   Juste des carrés avec les tables.
+   Les liens entre les tables sont toujours visibles.
+
+B. PK et FK uniquement
+
+C. Champs favoris, en plus de B
+   Champs signalés comme principaux,
+   définis par l'utilisateur.
+   Utilisables quel que soit le diagramme.
+
+D. Champs favoris de la perspective uniquement
+   Définis aussi par l'utilisateur.
+
+E. Champs utilisés
+   Pour les vues, les procédures...
+   Masquer les champs inutilisés dans le SQL.
+
+
 TECHNIQUE
 
 13. Textes SQL des vues et des procédures

@@ -146,9 +146,10 @@ internal static class WelcomePageChecks
         layout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Vertical layout. Switch to horizontal.", layout.ToolTip);
         Assert.NotEqual(horizontalIcon, layout.Content);
-        CheckActionBar(page, [horizontalIcon]);
+        CheckActionBar(page, [horizontalIcon, .. workspace.AvailableColumnDisplays.Select(item => item.IconName)]);
         types.IsChecked = false;
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
+        CheckFields(page, workspace, exploration);
         Assert.Equal("0 tables", Find<TextBlock>(page, "TableCount").Text);
         Assert.False(workspace.IsEntireDatabase);
         Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -167,11 +168,27 @@ internal static class WelcomePageChecks
         Assert.Equal(1, viewer.DisposeCount);
     }
 
+    private static void CheckFields(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
+    {
+        var button = Find<Button>(page, "FieldsButton");
+        var types = Find<ToggleButton>(page, "TypesButton");
+        Assert.Equal((true, "All fields. Choose the fields to show.", true), (button.IsEnabled, button.ToolTip, types.IsEnabled));
+
+        workspace.ColumnDisplay = workspace.AvailableColumnDisplays[1];
+        Assert.Equal(("No fields. Choose the fields to show.", workspace.AvailableColumnDisplays[1].IconName), (button.ToolTip, button.Content));
+        Assert.Equal(ColumnDisplayEnum.None, exploration.RequestedColumns[^1]);
+
+        // The types have no place, but their choice stays.
+        Assert.Equal((false, false), (types.IsEnabled, types.IsChecked));
+        workspace.ColumnDisplay = workspace.AvailableColumnDisplays[0];
+        Assert.Equal((true, false), (types.IsEnabled, types.IsChecked));
+    }
+
     // The buttons show only an icon, so its name must exist and the text is in the tooltip and the accessible name.
     private static void CheckActionBar(WorkspacePage page, IList<object> otherIcons)
     {
         var icons = new IconService();
-        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "TypesButton" }
+        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "FieldsButton", "TypesButton" }
             .Select(name => Assert.IsAssignableFrom<ButtonBase>(page.FindName(name))).ToList();
         Assert.All(buttons, button => Assert.NotEmpty(Assert.IsType<string>(button.ToolTip)));
         Assert.All(buttons, button => Assert.NotEmpty(AutomationProperties.GetName(button)));

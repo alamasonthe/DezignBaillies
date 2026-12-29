@@ -3,6 +3,10 @@ namespace DezignBaillies.Contracts.Databases;
 /// <summary>What a diagram shows: the entire database or a part of it.</summary>
 public interface IDiagramContent
 {
+    /// <summary>
+    /// The tables contain only the columns to show. A foreign key keeps its columns even when they are not shown,
+    /// so its link is still drawn, from table to table.
+    /// </summary>
     IDatabaseStructure Structure { get; set; }
 
     /// <summary>

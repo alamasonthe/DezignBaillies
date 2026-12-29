@@ -1,4 +1,5 @@
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+<ResourceDictionary xmlns:icons="clr-namespace:DezignBaillies.Theming"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Style x:Key="App.FlatMenuItem" TargetType="MenuItem">
@@ -42,5 +43,39 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- One choice of a menu: a check mark for the present one, an icon and a name. It follows a ListItemAdapter with an IconName. -->
+    <Style x:Key="App.ChoiceMenuItem" TargetType="MenuItem" BasedOn="{StaticResource App.FlatMenuItem}">
+        <Setter Property="Padding" Value="8,7,16,7" />
+        <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="4">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:FluentIcon x:Name="Check" IconName="ic_fluent_checkmark_16_regular" FontSize="14" Visibility="Hidden" />
+                            <icons:FluentIcon IconName="{Binding IconName}" FontSize="18" Margin="8,0" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="AutomationProperties.ItemStatus" Value="Selected" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="App.ChoiceMenu" TargetType="ContextMenu" BasedOn="{StaticResource App.FlatMenu}">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource App.ChoiceMenuItem}" />
     </Style>
 </ResourceDictionary>

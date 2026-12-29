@@ -103,6 +103,11 @@ public class DiagramAdapterTests
 
         public Task<bool> IsLargeAsync(IDatabaseStructure structure) => Task.FromResult(IsLarge);
 
+        public ColumnDisplayEnum DefaultColumns { get; set; }
+        public IList<ColumnDisplayEnum> RequestedColumns { get; set; } = [];
+
+        public Task<ColumnDisplayEnum> GetDefaultColumnDisplayAsync() => Task.FromResult(DefaultColumns);
+
         public Task<IDatabaseStructure> LoadStructureAsync(IDatabase database) =>
             Error is null ? Task.FromResult(Structure) : throw new InvalidOperationException(Error);
 
@@ -126,13 +131,14 @@ public class DiagramAdapterTests
 
         public IExploration? Renew(IDatabaseStructure structure, IExploration exploration) => Rules.Renew(structure, exploration);
 
-        public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration)
+        public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns)
         {
+            RequestedColumns.Add(columns);
             if (exploration is null)
                 return new DiagramContent { Structure = structure };
 
             Explored.Add(string.Join(' ', exploration.StartTables.Select(table => table.Name)));
-            var content = Rules.GetContent(structure, exploration);
+            var content = Rules.GetContent(structure, exploration, columns);
             Visible = content.TableIds.Keys.Select(table => table.Name).Order().ToList();
             return new DiagramContent { Structure = Neighborhood, TableIds = content.TableIds, ExplorableTables = content.ExplorableTables };
         }

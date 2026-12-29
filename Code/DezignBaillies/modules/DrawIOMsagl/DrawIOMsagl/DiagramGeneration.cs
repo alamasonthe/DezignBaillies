@@ -14,9 +14,12 @@ public class DiagramGeneration : IDiagramGeneration
         var boxes = CreateBoxes(structure, options.ShowTypes);
         var links = CreateLinks(boxes);
 
+        TitleEnds.Reserve(links);
         new TablePlacement(settings.TableSpacing, options.Layout).Place(boxes, links);
         if (settings.LinkStyle != LinkStyleEnum.Straight)
             new LinkRouting(settings.TableSpacing).Route(boxes, links);
+        else
+            TitleEnds.Spread(links);
 
         return Task.FromResult(new DrawIOWriter(settings).Write(boxes, links, tableIds));
     }

@@ -9,6 +9,7 @@ namespace DezignBaillies.Application.Databases;
 public class DatabaseExplorationService : IDatabaseExplorationService
 {
     private static string FullDiagramTableLimitKey { get; set; } = "FullDiagramTableLimit";
+    private static string ColumnDisplayKey { get; set; } = "ColumnDisplay";
     private static int DefaultFullDiagramTableLimit { get; set; } = 50;
 
     private IDatabaseRepository _repository;
@@ -27,6 +28,11 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var limit = await GetNumberAsync(FullDiagramTableLimitKey) ?? DefaultFullDiagramTableLimit;
         return structure.Schemas.Sum(schema => schema.Tables.Count) > limit;
     }
+
+    public async Task<ColumnDisplayEnum> GetDefaultColumnDisplayAsync() =>
+        Enum.TryParse<ColumnDisplayEnum>(await _settings.GetSetting(ColumnDisplayKey), out var columns) && Enum.IsDefined(columns)
+            ? columns
+            : ColumnDisplayEnum.All;
 
     public async Task<IDatabaseStructure> LoadStructureAsync(IDatabase database)
     {
@@ -122,20 +128,22 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return ChangeTables(structure, renewed, renewed.StartTables, Find(exploration.KeptTables));
     }
 
-    public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration)
+    public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns)
     {
         var ids = GetTableIds(structure);
-        if (exploration is null)
+        if (exploration is null && columns == ColumnDisplayEnum.All)
             return new DiagramContent { Structure = structure, TableIds = ids };
 
         var neighbors = GetNeighbors(structure);
-        var visible = FindVisibleTables(neighbors, exploration);
-        var copies = CopyTables(visible);
+        var visible = exploration is null ? GetTables(structure).ToHashSet() : FindVisibleTables(neighbors, exploration);
+        var copies = CopyTables(visible, columns);
         return new DiagramContent
         {
             Structure = CreateSubset(structure, copies),
             TableIds = copies.ToDictionary(item => item.Value, item => ids[item.Key]),
-            ExplorableTables = visible.Where(table => IsExplorable(table, neighbors, visible, exploration)).Select(table => ids[table]).ToList()
+            ExplorableTables = exploration is null
+                ? []
+                : visible.Where(table => IsExplorable(table, neighbors, visible, exploration)).Select(table => ids[table]).ToList()
         };
     }
 
@@ -185,11 +193,17 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     private static bool IsExplorable(ITable table, ILookup<ITable, ITable> neighbors, HashSet<ITable> visible, IExploration exploration) =>
         neighbors[table].Any(neighbor => neighbor != table && (exploration.ExpandedTables.Contains(table) || !visible.Contains(neighbor)));
 
-    // The tables are copied, because the foreign keys toward the other tables are removed.
-    private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables)
+    private static IList<IColumn> GetShownColumns(ITable table, ColumnDisplayEnum columns) => columns switch
+    {
+        ColumnDisplayEnum.None => [],
+        _ => table.Columns
+    };
+
+    // The tables are copied, because the foreign keys toward the other tables and the columns not shown are removed.
+    private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables, ColumnDisplayEnum columns)
     {
         var copies = tables.ToDictionary(table => table, table =>
-            _factory.CreateTable(table.SchemaName, table.Name, table.Columns, table.PrimaryKey, []));
+            _factory.CreateTable(table.SchemaName, table.Name, GetShownColumns(table, columns), table.PrimaryKey, []));
         foreach (var (table, copy) in copies)
         {
             foreach (var key in table.ForeignKeys.Where(key => tables.Contains(key.ReferencedTable)))

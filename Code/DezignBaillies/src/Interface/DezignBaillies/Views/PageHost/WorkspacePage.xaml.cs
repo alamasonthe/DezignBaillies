@@ -72,6 +72,15 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void Layout_Click(object sender, RoutedEventArgs e) => _workspace.SwitchLayout();
 
+    private void Fields_Click(object sender, RoutedEventArgs e)
+    {
+        FieldsMenu.PlacementTarget = FieldsButton;
+        FieldsMenu.IsOpen = true;
+    }
+
+    private void FieldsChoice_Click(object sender, RoutedEventArgs e) =>
+        _workspace.ColumnDisplay = (ColumnDisplayAdapter)((FrameworkElement)e.OriginalSource).DataContext;
+
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
 
     private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Show(GetTable(sender));

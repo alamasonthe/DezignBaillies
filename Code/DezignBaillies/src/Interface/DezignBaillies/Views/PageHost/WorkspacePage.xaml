@@ -50,9 +50,18 @@
                         <!-- What the diagram shows. Each option is a button of this group. -->
                         <Border x:Name="DisplayOptions" BorderBrush="{DynamicResource App.Border}" BorderThickness="1" Margin="12,0,0,0">
                             <StackPanel Orientation="Horizontal">
+                                <Button x:Name="FieldsButton" Style="{StaticResource App.MenuIconButton}" Content="{Binding ColumnDisplay.IconName, Mode=OneWay}"
+                                        IsEnabled="{Binding HasSelection, Mode=OneWay}" Click="Fields_Click"
+                                        ToolTip="{Binding ColumnDisplayText, Mode=OneWay}" AutomationProperties.Name="{Binding ColumnDisplayText, Mode=OneWay}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu x:Name="FieldsMenu" Placement="Bottom" Style="{StaticResource App.ChoiceMenu}"
+                                                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                                     ItemsSource="{Binding AvailableColumnDisplays, Mode=OneWay}" MenuItem.Click="FieldsChoice_Click" />
+                                    </Button.ContextMenu>
+                                </Button>
                                 <ToggleButton x:Name="TypesButton" Style="{StaticResource App.OptionButton}" Content="ic_fluent_text_number_format_20_regular"
-                                              IsChecked="{Binding ShowTypes}" IsEnabled="{Binding HasSelection, Mode=OneWay}"
-                                              ToolTip="Show the types of the columns" AutomationProperties.Name="Types" />
+                                              IsChecked="{Binding ShowTypes}" IsEnabled="{Binding CanShowTypes, Mode=OneWay}"
+                                              ToolTip="Show the types of the fields" AutomationProperties.Name="Types" />
                             </StackPanel>
                         </Border>
                     </WrapPanel>

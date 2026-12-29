@@ -30,6 +30,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private IExploration? _shownExploration;
     private IDiagramOptions? _options;
     private IDiagramOptions? _shownOptions;
+    private ColumnDisplayAdapter _columnDisplay;
+    private ColumnDisplayAdapter _shownColumnDisplay;
     private int _tableCount;
     private string _search = "";
     private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
@@ -56,6 +58,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         Perspectives.Deleted += Leave;
         Perspectives.SelectionChanged += FollowEditedTables;
         _analysis.Completed += RenewStructure;
+        _shownColumnDisplay = _columnDisplay = AvailableColumnDisplays[0];
     }
 
     public string Name => _database.Name;
@@ -144,6 +147,40 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     {
         get => _options?.ShowTypes ?? true;
         set => ChangeOptions(Layout, value);
+    }
+
+    /// <summary>The types have no place without the columns, but the choice stays for their return.</summary>
+    public bool CanShowTypes => HasSelection && _columnDisplay.Display != ColumnDisplayEnum.None;
+
+    public IList<ColumnDisplayAdapter> AvailableColumnDisplays { get; set; } =
+    [
+        new() { Display = ColumnDisplayEnum.All, Name = "All fields", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
+        new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
+    ];
+
+    /// <summary>The columns that the tables show.</summary>
+    public ColumnDisplayAdapter ColumnDisplay
+    {
+        get => _columnDisplay;
+        set
+        {
+            if (!HasSelection || value == _columnDisplay)
+                return;
+
+            SelectColumnDisplay(value);
+            NotifyChange();
+            ShowSelection();
+        }
+    }
+
+    /// <summary>The present choice, and what the button does.</summary>
+    public string ColumnDisplayText => $"{_columnDisplay.Name}. Choose the fields to show.";
+
+    private void SelectColumnDisplay(ColumnDisplayAdapter display)
+    {
+        _columnDisplay = display;
+        foreach (var item in AvailableColumnDisplays)
+            item.IsSelected = item == display;
     }
 
     private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes)
@@ -523,7 +560,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private async Task<string?> LoadAsync()
     {
         var loading = ++_lastLoading;
-        var (structure, isLarge, options, error) = await _diagrams.LoadAsync(_database);
+        var (structure, isLarge, options, columns, error) = await _diagrams.LoadAsync(_database);
         if (_structure is null)
             await Perspectives.LoadAsync();
 
@@ -535,7 +572,10 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
         // The user may have changed the options since the first loading.
         if (_structure is null)
+        {
             _options = options;
+            SelectColumnDisplay(AvailableColumnDisplays.First(item => item.Display == columns));
+        }
 
         var lostSelection = GetLostSelectionText();
         ShowTables(structure, isLarge);
@@ -572,9 +612,10 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         var exploration = _exploration;
         var item = _selectedItem;
         var options = _options!;
-        var content = _diagrams.Exploration.GetContent(structure, exploration);
+        var columnDisplay = _columnDisplay;
+        var content = _diagrams.Exploration.GetContent(structure, exploration, columnDisplay.Display);
         var tableIds = content.TableIds.Values;
-        if (canKeepDiagram && Diagram is not null && structure == _shownStructure && options == _shownOptions
+        if (canKeepDiagram && Diagram is not null && structure == _shownStructure && options == _shownOptions && columnDisplay == _shownColumnDisplay
             && tableIds.ToHashSet().SetEquals(_shownTableIds))
         {
             // The same tables are already on the screen, so nothing moves.
@@ -600,6 +641,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         if (diagram is null || error is not null)
         {
             _options = _shownOptions ?? options;
+            SelectColumnDisplay(_shownOptions is null ? columnDisplay : _shownColumnDisplay);
             _exploration = _shownExploration is null ? null : _diagrams.Exploration.Renew(_structure!, _shownExploration);
             SelectExploration(_shownItem, Diagram is not null && _shownExploration is null);
             return error;
@@ -610,6 +652,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _shownExploration = exploration;
         _shownItem = item;
         _shownOptions = options;
+        _shownColumnDisplay = columnDisplay;
         _tableCount = content.Structure.Schemas.Sum(schema => schema.Tables.Count);
         ShowDiagram(diagram, content.ExplorableTables, continuedViewer, changedTableId);
         return null;

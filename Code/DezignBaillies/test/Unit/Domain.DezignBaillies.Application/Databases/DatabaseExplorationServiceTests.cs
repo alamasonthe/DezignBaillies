@@ -41,7 +41,7 @@ public class DatabaseExplorationServiceTests
     [InlineData("Log", "Log", "")]
     public void TableIsShownWithItsDirectNeighborsInBothDirections(string start, string tables, string keys)
     {
-        var result = CreateService().GetContent(Structure, CreateService().Start(Tables[start])).Structure;
+        var result = CreateService().GetContent(Structure, CreateService().Start(Tables[start]), ColumnDisplayEnum.All).Structure;
         var schema = Assert.Single(result.Schemas);
         Assert.Equal((1, "dbo", 0), (schema.Id, schema.Name, schema.Views.Count));
         Assert.Equal(tables, string.Join(' ', schema.Tables.Select(table => table.Name)));
@@ -77,7 +77,7 @@ public class DatabaseExplorationServiceTests
     [Fact]
     public void OriginalStructureIsNotChanged()
     {
-        CreateService().GetContent(Structure, CreateService().Start(Tables["Customer"]));
+        CreateService().GetContent(Structure, CreateService().Start(Tables["Customer"]), ColumnDisplayEnum.All);
         Assert.Equal(["Invoice", "Product"], Tables["InvoiceLine"].ForeignKeys.Select(key => key.ReferencedTable.Name));
         Assert.Same(Tables["Customer"], Assert.Single(Tables["Invoice"].ForeignKeys).ReferencedTable);
     }
@@ -126,23 +126,23 @@ public class DatabaseExplorationServiceTests
     public void OnlyTablesWithAnEffectAreExplorable()
     {
         var exploration = CreateService().Start(Tables["Invoice"]);
-        var content = CreateService().GetContent(Structure, exploration);
+        var content = CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.All);
         Assert.Equal([InvoiceLine, Invoice, Customer], content.ExplorableTables.Order());
         Assert.Equal("table2", content.TableIds.Single(item => item.Key.Name == "Invoice").Value);
 
         // Country is hidden and the last one does not exist. A table without other neighbor has nothing to add or to fold.
         Assert.All(new[] { Country, "table99" }, id => Assert.Null(CreateService().Toggle(Structure, exploration, id)));
-        Assert.Contains(Customer, CreateService().GetContent(Structure, Toggle(exploration, Customer)).ExplorableTables);
+        Assert.Contains(Customer, CreateService().GetContent(Structure, Toggle(exploration, Customer), ColumnDisplayEnum.All).ExplorableTables);
         Assert.All(new[] { "Employee", "Log" }, name =>
-            Assert.Empty(CreateService().GetContent(Structure, CreateService().Start(Tables[name])).ExplorableTables));
+            Assert.Empty(CreateService().GetContent(Structure, CreateService().Start(Tables[name]), ColumnDisplayEnum.All).ExplorableTables));
         exploration = CreateService().Start([Tables["Country"], Tables["Customer"]]);
-        Assert.Equal([Customer], CreateService().GetContent(Structure, exploration).ExplorableTables);
+        Assert.Equal([Customer], CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.All).ExplorableTables);
     }
 
     [Fact]
     public void EntireDatabaseIsNotExplorable()
     {
-        var content = CreateService().GetContent(Structure, null);
+        var content = CreateService().GetContent(Structure, null, ColumnDisplayEnum.All);
         Assert.Same(Structure, content.Structure);
         Assert.Equal(9, content.TableIds.Values.Distinct().Count());
         Assert.Empty(content.ExplorableTables);
@@ -170,7 +170,7 @@ public class DatabaseExplorationServiceTests
     public void ChosenTablesAreShownWithoutTheirNeighborsThenExplored()
     {
         var exploration = CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]]);
-        var schema = Assert.Single(CreateService().GetContent(Structure, exploration).Structure.Schemas);
+        var schema = Assert.Single(CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.All).Structure.Schemas);
         Assert.Equal("Invoice Customer Log", GetNames(exploration));
         Assert.Equal("Invoice-Customer", Assert.Single(schema.Tables.SelectMany(table => table.ForeignKeys)).Name);
 
@@ -344,7 +344,39 @@ public class DatabaseExplorationServiceTests
         return result;
     }
 
-    private string GetNames(IExploration exploration) => string.Join(' ', CreateService().GetContent(Structure, exploration)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ColumnsCanBeHiddenWithoutLosingALink(bool isExplored)
+    {
+        var exploration = isExplored ? CreateService().Start(Tables["Customer"]) : null;
+        var shown = CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.All);
+        var hidden = CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.None);
+        static IList<ITable> GetTables(IDiagramContent content) => content.Structure.Schemas.SelectMany(schema => schema.Tables).ToList();
+        static IEnumerable<string> GetLinks(IDiagramContent content) => GetTables(content)
+            .SelectMany(table => table.ForeignKeys, (table, key) => $"{content.TableIds[table]} {content.TableIds[key.ReferencedTable]} {key.ColumnPairs.Count}");
+
+        Assert.NotEmpty(GetLinks(hidden));
+        Assert.Equal(GetLinks(shown), GetLinks(hidden));
+        Assert.Equal(shown.ExplorableTables, hidden.ExplorableTables);
+        Assert.All(GetTables(hidden), table => Assert.Empty(table.Columns));
+
+        // The analyzed structure keeps its columns.
+        Assert.Contains(Tables.Values, table => table.Columns.Count > 0);
+    }
+
+    [Theory]
+    [InlineData(null, ColumnDisplayEnum.All)]
+    [InlineData("None", ColumnDisplayEnum.None)]
+    [InlineData("7", ColumnDisplayEnum.All)]
+    public async Task DefaultColumnsComeFromTheSettings(string? value, ColumnDisplayEnum expected)
+    {
+        if (value is not null)
+            Settings.Values["ColumnDisplay"] = value;
+        Assert.Equal(expected, await CreateService().GetDefaultColumnDisplayAsync());
+    }
+
+    private string GetNames(IExploration exploration) => string.Join(' ', CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.All)
         .Structure.Schemas.SelectMany(schema => schema.Tables).Select(table => table.Name));
 
     [Fact]

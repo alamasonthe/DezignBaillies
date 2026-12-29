@@ -206,6 +206,8 @@ Une valeur absente garde sa valeur par défaut. Une valeur invalide fait échoue
 | `Layout` | `Vertical` : une colonne de tables par rang. `Horizontal` : une colonne trop haute est répartie sur plusieurs, pour remplir un écran 16:9. |
 | `ShowTypes` | Affiche ou masque le type des colonnes. |
 
+Les champs à montrer ne sont pas une option du générateur. `GetContent` les choisit avec `ColumnDisplayEnum`, et le générateur reçoit des tables qui ne contiennent que ces champs. Ce choix vaut donc pour tous les formats. Une clé étrangère garde ses colonnes même si elles ne sont pas montrées : le générateur dessine toujours son lien, alors accroché à la table. `DrawIOMsagl` sépare ces liens sur le côté de la table, qui grandit s’il y en a beaucoup.
+
 `DatabaseDiagramService` donne leurs valeurs de départ, lues dans les paramètres de l’application.
 
 ## Clic sur une table

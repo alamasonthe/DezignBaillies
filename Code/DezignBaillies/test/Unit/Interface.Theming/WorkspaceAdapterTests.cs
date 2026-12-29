@@ -227,6 +227,31 @@ public sealed class WorkspaceAdapterTests : IDisposable
     }
 
     [Fact]
+    public async Task ShownFieldsStartWithTheSettingsAndStayAfterAnAnalysis()
+    {
+        Exploration.DefaultColumns = ColumnDisplayEnum.None;
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using var workspace = await OpenAsync(1, true);
+        var (all, none) = (workspace.AvailableColumnDisplays[0], workspace.AvailableColumnDisplays[1]);
+        Assert.Equal((none, true, false), (workspace.ColumnDisplay, none.IsSelected, all.IsSelected));
+
+        workspace.ColumnDisplay = none;
+        Assert.Equal([ColumnDisplayEnum.None], Exploration.RequestedColumns);
+
+        Diagrams.Error = "Too large.";
+        workspace.ColumnDisplay = all;
+        Assert.Equal((none, true, false), (workspace.ColumnDisplay, none.IsSelected, all.IsSelected));
+        Assert.Single(Errors);
+
+        Diagrams.Error = null;
+        workspace.ColumnDisplay = all;
+        workspace.ColumnDisplay = none;
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+        Assert.Equal((none, ColumnDisplayEnum.None), (workspace.ColumnDisplay, Exploration.RequestedColumns[^1]));
+    }
+
+    [Fact]
     public async Task OnlyTheLastSelectedTableIsShown()
     {
         Exploration.Structure = CreateStructure("Orders", "Customers");

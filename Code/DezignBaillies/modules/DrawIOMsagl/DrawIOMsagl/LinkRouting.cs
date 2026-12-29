@@ -20,10 +20,13 @@ internal class LinkRouting(double spacing)
             graph.Nodes.Add(nodes[box]);
         }
 
+        foreach (var link in links)
+            ChooseSides(link);
+        TitleEnds.Spread(links);
+
         var edges = new Dictionary<TableLink, Edge>();
         foreach (var link in links)
         {
-            ChooseSides(link);
             if (link.Source == link.Target)
                 RouteBesideTable(link);
             else

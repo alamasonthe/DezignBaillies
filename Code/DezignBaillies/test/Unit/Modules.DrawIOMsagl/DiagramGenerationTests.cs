@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Databases;
@@ -116,7 +117,7 @@ public class DiagramGenerationTests
     [Fact]
     public async Task TableKeepsItsIdWhenTheOthersAreHidden()
     {
-        var content = Exploration.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]));
+        var content = Exploration.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]), ColumnDisplayEnum.All);
         var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, new DiagramOptions(), "{}"));
 
         Assert.Equal([("table1", "Countries"), ("table5", "Lines"), ("table6", "Products")],
@@ -163,6 +164,56 @@ public class DiagramGenerationTests
             Assert.True(GetWidth(after) < GetWidth(before));
             var row = Get(after, "id") + ".1";
             Assert.Equal(GetWidth(after), hidden.Where(cell => Get(cell, "parent") == row).Sum(GetWidth), 3);
+        }
+    }
+
+    [Theory]
+    [InlineData(DiagramLayoutEnum.Horizontal)]
+    [InlineData(DiagramLayoutEnum.Vertical)]
+    public async Task TablesWithoutColumnsKeepAllTheirLinks(DiagramLayoutEnum layout)
+    {
+        var options = new DiagramOptions { Layout = layout };
+        var shown = GetCells(await GenerateAsync(Shop, options: options));
+        var hidden = GetCells(await GenerateAsync(Shop, options: options, columns: ColumnDisplayEnum.None));
+        static string GetTable(string id) => id.Split('.')[0];
+
+        // Only the tables and the links remain, with their two technical cells.
+        Assert.Equal(2 + 8 + 9, hidden.Count);
+        Assert.Equal(GetTables(shown).Select(cell => (Get(cell, "id"), Get(cell, "value"))), GetTables(hidden).Select(cell => (Get(cell, "id"), Get(cell, "value"))));
+        Assert.Equal(GetLinks(shown).Select(link => (GetTable(Get(link, "source")), GetTable(Get(link, "target")))),
+            GetLinks(hidden).Select(link => (Get(link, "source"), Get(link, "target"))));
+
+        var boxes = GetTables(hidden).ToDictionary(cell => Get(cell, "id"), GetBox);
+        Assert.All(boxes.Values, box => Assert.InRange(box.Bottom - box.Top, 30, 50));
+        foreach (var link in GetLinks(hidden))
+        {
+            var points = GetPath(link, boxes);
+            foreach (var (start, end) in points.Zip(points.Skip(1)))
+            {
+                Assert.True(Math.Abs(start.X - end.X) < 1 || Math.Abs(start.Y - end.Y) < 1, "The segment is not horizontal or vertical.");
+                Assert.DoesNotContain(boxes.Values, box => Crosses(start, end, box));
+            }
+        }
+
+        // Each arrow has its own place, even for two links between the same tables or from a table to itself.
+        var arrows = GetLinks(hidden).Select(link => GetPath(link, boxes)[^1]).ToList();
+        foreach (var (index, arrow) in arrows.Index())
+            Assert.All(arrows.Take(index), other => Assert.True(Math.Abs(arrow.X - other.X) + Math.Abs(arrow.Y - other.Y) > 7));
+        var self = Assert.Single(GetLinks(hidden), link => Get(link, "source") == Get(link, "target"));
+        Assert.True(Math.Abs(GetPath(self, boxes)[0].Y - GetPath(self, boxes)[^1].Y) > 7);
+    }
+
+    [Fact]
+    public async Task TableWithManyForeignKeysGrowsToSeparateTheirArrows()
+    {
+        var structure = TestStructure.Create([.. Enumerable.Range(1, 12).Select(index => $"Parent{index}: Id"),
+            "Child: Id, " + string.Join(", ", Enumerable.Range(1, 12).Select(index => $"Id{index} > Parent{index}"))]);
+        foreach (var style in new[] { "Orthogonal", "Straight" })
+        {
+            var cells = GetCells(await GenerateAsync(structure, $$"""{"LinkStyle":"{{style}}"}""", columns: ColumnDisplayEnum.None));
+            var boxes = GetTables(cells).ToDictionary(cell => Get(cell, "id"), GetBox);
+            var heights = GetLinks(cells).Select(link => GetPath(link, boxes)[^1].Y).Order().ToList();
+            Assert.All(heights.Zip(heights.Skip(1)), pair => Assert.True(pair.Second - pair.First > 9));
         }
     }
 
@@ -237,8 +288,12 @@ public class DiagramGenerationTests
         Assert.Equal(2, GetCells(await GenerateAsync(new EntityFactory().CreateDatabaseStructure([]))).Count);
     }
 
-    private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}", IDiagramOptions? options = null) =>
-        new DiagramGeneration().GenerateDiagramAsync(structure, Exploration.GetContent(structure, null).TableIds, options ?? new DiagramOptions(), settings);
+    private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}", IDiagramOptions? options = null,
+        ColumnDisplayEnum columns = ColumnDisplayEnum.All)
+    {
+        var content = Exploration.GetContent(structure, null, columns);
+        return new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, options ?? new DiagramOptions(), settings);
+    }
 
     private static DatabaseExplorationService Exploration { get; set; } = new(null!, new EntityFactory(), null!);
 
@@ -277,15 +332,18 @@ public class DiagramGenerationTests
     private static IList<(double X, double Y)> GetPath(XElement link,
         IDictionary<string, (double Left, double Top, double Right, double Bottom)> boxes)
     {
-        (double X, double Y) GetEnd(string attribute, string rightStyle)
+        (double X, double Y) GetEnd(string attribute, string rightStyle, string heightStyle)
         {
             var id = Get(link, attribute).Split('.');
             var box = boxes[id[0]];
-            return (Get(link, "style").Contains(rightStyle) ? box.Right : box.Left, box.Top + 30 + (int.Parse(id[1]) - 0.5) * 26);
+            var style = Get(link, "style");
+            var height = double.Parse(style.Split(';').Single(item => item.StartsWith(heightStyle))[heightStyle.Length..], CultureInfo.InvariantCulture);
+            return (style.Contains(rightStyle) ? box.Right : box.Left,
+                id.Length == 1 ? box.Top + (box.Bottom - box.Top) * height : box.Top + 30 + (int.Parse(id[1]) - 0.5) * 26);
         }
 
         var bends = link.Descendants("mxPoint").Select(point => ((double)point.Attribute("x")!, (double)point.Attribute("y")!));
-        return [GetEnd("source", "exitX=1"), .. bends, GetEnd("target", "entryX=1")];
+        return [GetEnd("source", "exitX=1", "exitY="), .. bends, GetEnd("target", "entryX=1", "entryY=")];
     }
 
     private static bool Crosses((double X, double Y) start, (double X, double Y) end,
