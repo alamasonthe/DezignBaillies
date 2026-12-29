@@ -178,6 +178,9 @@
                 <TextBlock x:Name="TableCount" Grid.Column="2" Text="{Binding TableCount, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
                            Background="{DynamicResource App.Background}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="4,2"
                            IsHitTestVisible="False" />
+                <TextBlock x:Name="FieldsNotice" Grid.Column="2" Text="{Binding FieldsNotice, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
+                           Background="{DynamicResource App.Background}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="4,2"
+                           TextWrapping="Wrap" MaxWidth="420" IsHitTestVisible="False" />
                 <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.PanelSplitter}"
                               DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
                 <Border x:Name="SqlPanel" Grid.Column="4" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.SidePanel}">

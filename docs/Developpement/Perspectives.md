@@ -28,6 +28,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 18. Montrer seulement les clés | Fait |
 | 19. Champs favoris | Fait |
 | 20. Champs favoris d’une perspective | Fait |
+| 21. Montrer les champs utilisés | Fait |
 
 ## Interaction : explorer et composer
 
@@ -73,7 +74,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 |---|---|---|---|
 | `DiagramLayout` | `"Horizontal"` | Disposition à l’ouverture d’une base : `Horizontal` ou `Vertical`. La barre d’action la change ensuite pour cette base | 2 |
 | `ShowTypes` | `"true"` | Affiche le type des colonnes à l’ouverture d’une base. La barre d’action le change ensuite pour cette base | 2 |
-| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All`, `Keys`, `KeysAndFavorites`, `KeysAndAllFavorites` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
+| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All`, `Keys`, `KeysAndFavorites`, `KeysAndAllFavorites`, `KeysAndUsedColumns` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
 | `FullDiagramTableLimit` | `"50"` | Nombre de tables au-delà duquel la page s’ouvre sur l’exploration | 3 |
 
 ## Les incréments
@@ -223,3 +224,13 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Pendant une création ou une modification, les marque-pages font partie de la perspective : **Save** les enregistre, **Cancel** les oublie. Sinon, un clic est enregistré aussitôt.
 - Ils sont dans la table `PerspectiveFavoriteColumns`, par noms. Une table retirée de la perspective garde ses favoris pour son retour.
 - **À tester :** ouvrir une perspective, choisir des marque-pages, explorer une voisine, choisir **Keys and all favorites**, revenir à la base entière, puis modifier la perspective.
+
+### 21. Montrer les champs utilisés
+- Le choix **Keys and used fields** montre les clés et les champs que le SQL de la vue, de la procédure ou de la fonction utilise, même dans un calcul, une condition ou un tri. `SELECT *` les donne tous.
+- Les champs sont suivis à travers les autres vues, procédures et fonctions. Tous les champs utilisés par une vue comptent, même si une seule de ses colonnes est lue.
+- Ce choix demande une vue, une procédure ou une fonction. Sinon, le diagramme montre **Keys only**, et ce choix revient avec la prochaine. Une table voisine ajoutée par un clic montre seulement ses clés.
+- Un champ utilisé ne doit jamais être masqué en silence. Une table dont la liste n’est pas complète montre donc tous ses champs, et un message en bas du diagramme donne le nombre de ces tables.
+- Une analyse faite avant cet incrément ne connaît pas les champs. Tout est montré, et le message invite à choisir **Analyze**.
+- Limite : du SQL dynamique est un texte que le moteur ne lit pas, et rien ne le signale. Un champ utilisé seulement là est masqué.
+- Ce que chaque moteur sait est décrit dans [les modules](Modules.md).
+- **À tester :** choisir **Analyze**, ouvrir une vue, une procédure et une fonction avec ce choix, explorer une voisine, revenir à une table, puis comparer avec le SQL affiché à droite.

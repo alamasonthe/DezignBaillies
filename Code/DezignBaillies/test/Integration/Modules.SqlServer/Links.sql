@@ -105,6 +105,14 @@ CREATE FUNCTION dbo.LateLines () RETURNS TABLE AS RETURN SELECT Id FROM dbo.Late
 GO
 CREATE PROCEDURE dbo.System AS SELECT name FROM sys.tables; EXEC sp_who
 GO
+CREATE VIEW dbo.CountsOnly AS SELECT COUNT(*) AS Total FROM dbo.Orders
+GO
+CREATE VIEW dbo.Everything AS SELECT o.*, c.Id * 2 AS Twice FROM dbo.Orders o JOIN dbo.Customers c ON c.Id = o.CustomerId
+GO
+CREATE VIEW dbo.Doubled AS SELECT c.Id FROM dbo.Customers c JOIN sales.Clients s ON 1 = 1
+GO
+CREATE PROCEDURE dbo.InsertsAll AS INSERT dbo.Target SELECT Id + CustomerId FROM dbo.Orders
+GO
 CREATE USER limited
 GRANT SELECT ON dbo.Direct TO limited
 GRANT VIEW DEFINITION TO limited

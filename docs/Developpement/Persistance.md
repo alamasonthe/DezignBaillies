@@ -95,6 +95,8 @@ La colonne `Position` conserve l’ordre reçu du module. Supprimer une base sup
 
 Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse. De même, `AreDependenciesKnown` vaut faux pour les vues analysées avant l’ajout de `ViewDependencies` et les procédures analysées avant l’ajout de `StoredProcedureDependencies` : leurs tables sont inconnues jusqu’à une nouvelle analyse. Si l’analyse n’a pas pu lire ces tables, `DependenciesError` contient la raison.
 
+Dans ces trois tables de dépendances, `UsedColumns` contient les noms des champs utilisés dans la table référencée, en JSON. Il est vide (`NULL`) si la liste n’est pas complète. `AreColumnsSearched` vaut faux pour une analyse faite avant l’ajout de ces colonnes.
+
 Une base analysée avant l’ajout de `Functions` n’a pas de fonctions. Une vue ou une procédure qui en utilise garde ses autres tables, mais il lui manque celles des fonctions jusqu’à une nouvelle analyse. L’application ne le signale pas.
 
 Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion.

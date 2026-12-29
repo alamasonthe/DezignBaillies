@@ -246,33 +246,48 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         foreach (var item in sources.Values.Where(item => item.DependenciesError is null))
             item.Dependencies = factory.CreateDependencies([], [], [], []);
 
-        // The query of a view is a rule of this view. A dependency on each column gives several rows.
+        // The query of a view is a rule of this view. There is one row for each column, or one without column when none is used.
+        // A row used as a whole, for example "SELECT o FROM orders o", is only visible in the parsed text, as the column 0.
         var query = """
-            SELECT DISTINCT r.ev_class, false, d.refobjid, d.refclassid = 'pg_proc'::regclass
+            SELECT DISTINCT r.ev_class, false, d.refobjid, d.refclassid = 'pg_proc'::regclass, d.refobjsubid, r.ev_action::text LIKE '%:varattno 0 %'
             FROM pg_rewrite r
             JOIN pg_depend d ON d.classid = 'pg_rewrite'::regclass AND d.objid = r.oid
             LEFT JOIN pg_class u ON d.refclassid = 'pg_class'::regclass AND u.oid = d.refobjid
             WHERE r.ev_type = '1' AND (d.refclassid = 'pg_proc'::regclass OR (u.relkind IN ('r', 'p', 'f', 'v', 'm') AND u.oid <> r.ev_class))
             UNION
-            SELECT o.oid, true, d.refobjid, d.refclassid = 'pg_proc'::regclass
+            SELECT o.oid, true, d.refobjid, d.refclassid = 'pg_proc'::regclass, d.refobjsubid, COALESCE(o.prosqlbody::text LIKE '%:varattno 0 %', false)
             FROM pg_proc o
             JOIN pg_depend d ON d.classid = 'pg_proc'::regclass AND d.objid = o.oid AND d.deptype = 'n'
             LEFT JOIN pg_class u ON d.refclassid = 'pg_class'::regclass AND u.oid = d.refobjid
             WHERE (o.prosqlbody IS NOT NULL OR o.prokind = 'a')
                 AND (d.refclassid = 'pg_proc'::regclass OR u.relkind IN ('r', 'p', 'f', 'v', 'm'))
-            ORDER BY 1, 2, 3, 4
+            ORDER BY 1, 2, 3, 4, 5
             """;
         var ignoredCount = 0;
+        var added = new HashSet<(uint, bool, uint, bool)>();
         await ReadAsync(query, row =>
         {
-            if (sources.TryGetValue((GetId(row, 0), row.GetBoolean(1)), out var source) && source.Dependencies is { } dependencies
-                && !AddDependency(dependencies, GetId(row, 2), row.GetBoolean(3)))
+            var (id, isRoutine) = (GetId(row, 2), row.GetBoolean(3));
+            if (!sources.TryGetValue((GetId(row, 0), row.GetBoolean(1)), out var source) || source.Dependencies is not { } dependencies)
+                return;
+            if (added.Add((GetId(row, 0), row.GetBoolean(1), id, isRoutine)) && !AddDependency(dependencies, id, isRoutine))
                 ignoredCount++;
+            if (!isRoutine && Tables.TryGetValue(id, out var table))
+                AddUsedColumn(dependencies, table, Columns.TryGetValue((id, (short)row.GetInt32(4)), out var column) ? column : null, row.GetBoolean(5));
         });
 
         if (ignoredCount > 0)
             logger.Log(LogLevelEnum.Information,
                 $"Some objects used by the views, the stored procedures and the functions are ignored ({ignoredCount}). They belong to PostgreSQL or to an extension.");
+    }
+
+    // The system columns are not in the structure.
+    private static void AddUsedColumn(IDependencies dependencies, ITable table, IColumn? column, bool hasWholeRow)
+    {
+        if (!dependencies.UsedColumns.TryGetValue(table, out var columns))
+            dependencies.UsedColumns.Add(table, columns = hasWholeRow ? null : []);
+        if (column is not null)
+            columns?.Add(column);
     }
 
     private bool AddDependency(IDependencies dependencies, uint id, bool isRoutine)

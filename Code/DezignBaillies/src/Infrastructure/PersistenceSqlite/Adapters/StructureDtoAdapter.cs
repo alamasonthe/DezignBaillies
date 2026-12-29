@@ -56,7 +56,12 @@ internal class StructureDtoAdapter
 
     private IList<T> ToDependencies<T>(IDependencies? dependencies, params IEnumerable<T> others) where T : DependencyDto, new()
     {
-        var tables = dependencies?.Tables.Select(table => new T { ReferencedTable = _tables[table] }) ?? [];
+        var tables = dependencies?.Tables.Select(table => new T
+        {
+            ReferencedTable = _tables[table],
+            AreColumnsSearched = dependencies.UsedColumns.TryGetValue(table, out var columns),
+            UsedColumns = columns?.Select(column => column.Name).ToList()
+        }) ?? [];
         var views = dependencies?.Views.Select(view => new T { ReferencedView = _views[view] }) ?? [];
         var functions = dependencies?.Functions.Select(function => new T { ReferencedFunction = _functions[function] }) ?? [];
         var dtos = tables.Concat(views).Concat(functions).Concat(others).ToList();

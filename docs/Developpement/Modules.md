@@ -314,6 +314,8 @@ Le module lit le nom et le texte SQL des vues dans `sqlite_schema`. SQLite éval
 
 SQLite n’a pas de catalogue de dépendances. Le module prépare donc `SELECT * FROM` la vue, sans l’exécuter, et note chaque table que SQLite demande à lire avec `sqlite3_set_authorizer`. Les tables lues à travers d’autres vues sont comprises : `IDependencies.Tables` est complet et `IDependencies.Views` reste vide. Les tables système et les fonctions qui renvoient une table, comme `json_each`, sont ignorées.
 
+SQLite demande la permission pour chaque colonne : le module en tire `IDependencies.UsedColumns`, toujours complet. Une table seulement comptée n’a aucune colonne utilisée.
+
 Si SQLite ne peut pas préparer une vue, par exemple parce qu’une table, une colonne ou une fonction n’existe pas, le module la conserve sans colonnes. Il met la raison dans `IView.DependenciesError` et écrit un avertissement dans le journal.
 
 Un module qui ne connaît pas les tables d’une vue laisse `IView.Dependencies` à `null` et donne la raison dans `DependenciesError`. Sans raison, l’application en met une par défaut.
@@ -369,8 +371,10 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 - **Texte SQL illisible.** Il est chiffré, ou le compte n’a pas la permission `VIEW DEFINITION`. L’objet est conservé sans texte, et un seul avertissement donne le nombre d’objets concernés.
 - **Tables utilisées par une vue, une procédure ou une fonction.** Elles viennent de `sys.sql_expression_dependencies`. Un synonyme est remplacé par son objet s’il est dans la même base. Un objet disparu ou d’une autre base ou écrit en .NET est ignoré, avec un seul avertissement pour tous.
 - **Tables d’une procédure.** Les tables lues et modifiées sont comprises. SQL Server ne signale pas les tables temporaires, les variables de type table ni les objets système. Une table créée après la procédure est bien trouvée.
+- **Champs utilisés.** Ils viennent de [`sys.dm_sql_referenced_entities`](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-sql-referenced-entities-transact-sql), lus et modifiés, avec le détail de `SELECT *`. Les objets sont lus par groupes de 100. Un objet qui ne compile plus arrête toute la requête : son groupe est alors relu objet par objet.
+- **Champs utilisés incomplets.** La liste d’une table vaut `null` si SQL Server la signale incomplète (table temporaire dans la même instruction), pour un `INSERT` sans liste de colonnes, un `TRUNCATE`, un synonyme ou un objet qui ne compile plus.
 - **Procédure appelée sans son schéma.** SQL Server cherche dans le schéma par défaut de l’utilisateur, puis dans `dbo`. Le module prend celle de `dbo`, la seule qui ne dépend pas de l’utilisateur.
-- **SQL dynamique.** SQL Server ne connaît pas les tables d’un texte SQL construit pendant l’exécution, et ne signale pas qu’il y en a un. Une procédure peut donc utiliser plus de tables que celles affichées.
+- **SQL dynamique.** SQL Server ne connaît pas les tables ni les champs d’un texte SQL construit pendant l’exécution, et ne signale pas qu’il y en a un. Une procédure peut donc utiliser plus de tables que celles affichées.
 - **Droits nécessaires pour ces tables.** `VIEW DEFINITION` sur la base et `SELECT` sur `sys.sql_expression_dependencies`. Sans eux, l’analyse continue, `Dependencies` vaut `null` et un avertissement l’explique.
 - **Fonctions.** Celles qui renvoient une valeur et celles qui renvoient une table sont lues. Leurs paramètres ne sont pas conservés. Les fonctions appelées par une contrainte, une colonne calculée ou un trigger sont dans la liste, mais ce lien n’est pas suivi.
 - **Procédures et fonctions .NET (CLR).** Elles sont conservées, avec leurs paramètres pour les procédures. Elles n’ont pas de texte SQL, donc leurs tables sont inconnues et `DependenciesError` le dit.
@@ -428,3 +432,5 @@ Les liens viennent de [`pg_depend`](https://www.postgresql.org/docs/19/catalog-p
 | Fonction ou procédure dont le corps est un texte : PL/pgSQL, SQL entre `$$`, autres langages | Aucun |
 
 La dernière ligne concerne la plupart des fonctions. La [documentation](https://www.postgresql.org/docs/19/ddl-depend.html) l’explique : PostgreSQL lit ce corps seulement à l’exécution. `DependenciesError` donne cette raison et le texte SQL reste lisible. L’extension `plpgsql_check` sait analyser ce code, mais elle doit être installée sur le serveur. Le module ne l’utilise pas.
+
+Les champs utilisés viennent du numéro de colonne dans `pg_depend`. Une ligne utilisée en entier, comme `to_jsonb(p)`, n’y est pas visible : le module la trouve dans le texte analysé par PostgreSQL, et la liste des champs vaut alors `null` pour les tables de cet objet.

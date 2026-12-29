@@ -189,17 +189,22 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
         new() { Display = ColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
         new() { Display = ColumnDisplayEnum.KeysAndAllFavorites, Name = "Keys and all favorites", IconName = "ic_fluent_bookmark_multiple_20_regular" },
+        new() { Display = ColumnDisplayEnum.KeysAndUsedColumns, Name = "Keys and used fields", IconName = "ic_fluent_code_20_regular" },
         new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
     ];
 
     /// <summary>
     /// The columns that the tables show. Without perspective, its favorites are not shown, but this choice returns with the next perspective.
+    /// In the same way, the used columns need a view, a stored procedure or a function.
     /// </summary>
     public ColumnDisplayAdapter ColumnDisplay
     {
-        get => _columnDisplay.Display == ColumnDisplayEnum.KeysAndAllFavorites && !HasPerspective
-            ? AvailableColumnDisplays.First(item => item.Display == ColumnDisplayEnum.KeysAndFavorites)
-            : _columnDisplay;
+        get => _columnDisplay.Display switch
+        {
+            ColumnDisplayEnum.KeysAndAllFavorites when !HasPerspective => Find(ColumnDisplayEnum.KeysAndFavorites),
+            ColumnDisplayEnum.KeysAndUsedColumns when !HasSource => Find(ColumnDisplayEnum.Keys),
+            _ => _columnDisplay
+        };
         set
         {
             if (!HasSelection || !value.IsAvailable)
@@ -210,6 +215,32 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             NotifyChange();
             if (value != previous)
                 ShowSelection();
+        }
+    }
+
+    private ColumnDisplayAdapter Find(ColumnDisplayEnum display) => AvailableColumnDisplays.First(item => item.Display == display);
+
+    // Whether the diagram comes from a view, a stored procedure or a function.
+    private bool HasSource => _selectedItem is DependentItemAdapter { HasTables: true };
+
+    /// <summary>Why some tables show more than the used fields, or an empty text.</summary>
+    public string FieldsNotice
+    {
+        get
+        {
+            if (Diagram is null || _shownColumnDisplay.Display != ColumnDisplayEnum.KeysAndUsedColumns || _shownItem is not DependentItemAdapter item)
+                return "";
+
+            var columns = _diagrams.Exploration.FindUsedColumns(item.Source);
+            if (GetTables(item).Any(table => !columns.ContainsKey(table)))
+                return "The used fields are not known yet, so all the fields are shown. Select Analyze to read them.";
+
+            return columns.Values.Count(list => list is null) switch
+            {
+                0 => "",
+                1 => "1 table shows all its fields, because the used ones are not all known.",
+                var count => $"{count} tables show all their fields, because the used ones are not all known."
+            };
         }
     }
 
@@ -747,7 +778,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         if (_structure is null)
         {
             _options = options;
-            _columnDisplay = AvailableColumnDisplays.First(item => item.Display == columns);
+            _columnDisplay = Find(columns);
         }
 
         var lostSelection = GetLostSelectionText();
@@ -777,7 +808,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     };
 
     private IDiagramContent CreateContent() =>
-        _diagrams.Exploration.GetContent(_structure!, _exploration, ColumnDisplay.Display, _favorites, GetPerspective(_selectedItem));
+        _diagrams.Exploration.GetContent(_structure!, _exploration, ColumnDisplay.Display, _favorites, GetPerspective(_selectedItem),
+            (_selectedItem as DependentItemAdapter)?.Source);
 
     // The previous diagram stays until the new one is ready.
     private async Task<string?> LoadDiagramAsync(string? changedTableId = null, bool canKeepDiagram = false)
@@ -888,7 +920,12 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         foreach (var item in AvailableColumnDisplays)
         {
             item.IsSelected = item == ColumnDisplay;
-            item.IsAvailable = item.Display != ColumnDisplayEnum.KeysAndAllFavorites || HasPerspective;
+            item.IsAvailable = item.Display switch
+            {
+                ColumnDisplayEnum.KeysAndAllFavorites => HasPerspective,
+                ColumnDisplayEnum.KeysAndUsedColumns => HasSource,
+                _ => true
+            };
         }
 
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));

@@ -137,6 +137,26 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     }
 
     [Theory]
+    [InlineData("SELECT Name FROM A", "A(Name)")]
+    [InlineData("SELECT id + size AS Total FROM a", "A(Id, Size)")]
+    [InlineData("SELECT x.Name FROM A x JOIN B y ON y.AId = x.Id WHERE x.Size > 1 GROUP BY x.Name ORDER BY MAX(y.Rank)", "A(Id, Name, Size) B(AId, Rank)")]
+    [InlineData("SELECT * FROM A", "A(Id, Name, Size)")]
+    [InlineData("SELECT COUNT(*) FROM A", "A()")]
+    [InlineData("SELECT Name FROM Everything", "A(Id, Name, Size)")]
+    [InlineData("WITH B AS (SELECT Name FROM A) SELECT Name FROM B", "A(Name)")]
+    [InlineData("SELECT Name FROM A WHERE EXISTS (SELECT * FROM B WHERE B.AId = A.Id)", "A(Id, Name) B(AId, Rank)")]
+    [InlineData("SELECT rowid FROM B", "B()")]
+    public async Task ViewGivesTheColumnsThatItUses(string sql, string expected)
+    {
+        var schema = await AnalyzeSchemaAsync($"CREATE TABLE A (Id INTEGER PRIMARY KEY, Name TEXT, Size INTEGER); CREATE TABLE B (AId INTEGER, Rank INTEGER); "
+            + $"CREATE VIEW Everything AS SELECT * FROM A; CREATE VIEW Tested AS {sql};");
+
+        var dependencies = schema.Views.Single(view => view.Name == "Tested").Dependencies!;
+        Assert.Equal(expected, string.Join(' ', dependencies.Tables.OrderBy(table => table.Name)
+            .Select(table => $"{table.Name}({string.Join(", ", dependencies.UsedColumns[table]!.Select(column => column.Name))})")));
+    }
+
+    [Theory]
     [InlineData("SELECT Unregistered(Id) FROM A", "Unregistered")]
     [InlineData("SELECT * FROM Loop", "circularly")]
     public async Task ViewThatCannotBeCompiledGivesTheReason(string sql, string reason)

@@ -14,6 +14,9 @@ public enum ColumnDisplayEnum
     /// <summary>The same columns, and the favorites of the perspective in its own tables.</summary>
     KeysAndAllFavorites,
 
+    /// <summary>The same columns, and the ones that the chosen view, stored procedure or function uses.</summary>
+    KeysAndUsedColumns,
+
     /// <summary>Only the name of the tables.</summary>
     None
 }

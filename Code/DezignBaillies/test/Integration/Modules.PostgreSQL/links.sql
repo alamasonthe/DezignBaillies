@@ -25,6 +25,10 @@ CREATE MATERIALIZED VIEW public.stored AS SELECT public.total(total) AS total FR
 CREATE VIEW public.of_stored AS SELECT total FROM public.stored;
 CREATE RECURSIVE VIEW public.recursion (n) AS SELECT id FROM public.orders UNION ALL SELECT n + 1 FROM recursion WHERE n < 5;
 
+CREATE VIEW public.counts_only AS SELECT count(*) AS total FROM public.orders;
+CREATE VIEW public.everything AS SELECT o.*, c.id * 2 AS twice FROM public.orders o JOIN public.customers c ON c.id = o.customer_id ORDER BY o.total;
+CREATE VIEW public.whole_rows AS SELECT to_json(o) AS row, o.id FROM public.orders o;
+
 CREATE PROCEDURE public.atomic(customer integer) LANGUAGE sql
 BEGIN ATOMIC
     INSERT INTO sales.customers SELECT id, name FROM public.direct WHERE id = customer;

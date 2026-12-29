@@ -119,6 +119,8 @@ public class DiagramAdapterTests
 
         public IList<ITable>? FindTables(IDependentObject source) => Rules.FindTables(source);
 
+        public IDictionary<ITable, IList<IColumn>?> FindUsedColumns(IDependentObject source) => Rules.FindUsedColumns(source);
+
         public IDictionary<ITable, IList<ITableUser>> FindUsers(IDatabaseStructure structure) => Rules.FindUsers(structure);
 
         public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) => Rules.GetTableIds(structure);
@@ -133,14 +135,15 @@ public class DiagramAdapterTests
 
         public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
             ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-            (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
+            (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective,
+            IDependentObject? source)
         {
             RequestedColumns.Add(columns);
             if (exploration is null)
-                return Rules.GetContent(structure, exploration, columns, favorites, perspective);
+                return Rules.GetContent(structure, exploration, columns, favorites, perspective, source);
 
             Explored.Add(string.Join(' ', exploration.StartTables.Select(table => table.Name)));
-            var content = Rules.GetContent(structure, exploration, columns, favorites, perspective);
+            var content = Rules.GetContent(structure, exploration, columns, favorites, perspective, source);
             Visible = content.TableIds.Keys.Select(table => table.Name).Order().ToList();
             content.Structure = Neighborhood;
             return content;

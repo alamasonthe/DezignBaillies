@@ -945,6 +945,41 @@ public sealed class WorkspaceAdapterTests : IDisposable
         .Select(row => row is TableUserAdapter user ? user.Description : $"[{row}]"));
 
     [Fact]
+    public async Task UsedFieldsNeedAViewAProcedureOrAFunction()
+    {
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        using var workspace = await OpenAsync(1, true);
+        var used = workspace.AvailableColumnDisplays.Single(item => item.Display == ColumnDisplayEnum.KeysAndUsedColumns);
+        workspace.ColumnDisplay = used;
+        Assert.Equal((false, ColumnDisplayEnum.All), (used.IsAvailable, workspace.ColumnDisplay.Display));
+
+        // An analysis of an older version did not search the fields.
+        var totals = workspace.Views.Items.Single(item => item.Name == "Totals");
+        workspace.ShowTables(totals);
+        workspace.ColumnDisplay = used;
+        Assert.Equal((true, used, ColumnDisplayEnum.KeysAndUsedColumns), (used.IsAvailable, workspace.ColumnDisplay, Exploration.RequestedColumns[^1]));
+        Assert.Contains("Select Analyze", workspace.FieldsNotice);
+
+        // Without source, only the keys stay. The choice comes back with the next source.
+        workspace.Show(workspace.MatchingTables[0]);
+        Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.ColumnDisplay.Display, used.IsAvailable, workspace.FieldsNotice));
+        workspace.ShowTables(totals);
+        Assert.Equal((used, true), (workspace.ColumnDisplay, used.IsSelected));
+
+        // The new analysis knows the fields of one table.
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        var (tables, views) = (Exploration.Structure.Schemas[0].Tables, Exploration.Structure.Schemas[0].Views);
+        views[0].Dependencies!.UsedColumns.Add(tables[0], []);
+        views[1].Dependencies!.UsedColumns.Add(tables[3], null);
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+        Assert.Equal("1 table shows all its fields, because the used ones are not all known.", workspace.FieldsNotice);
+        views[1].Dependencies!.UsedColumns[tables[3]] = [];
+        Assert.Equal((used, ""), (workspace.ColumnDisplay, workspace.FieldsNotice));
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
     public async Task UsersOfATableTakeThePlaceOfTheTables()
     {
         Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();

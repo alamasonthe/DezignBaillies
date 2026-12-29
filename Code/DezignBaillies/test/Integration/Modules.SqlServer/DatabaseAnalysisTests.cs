@@ -79,7 +79,10 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             dbo.Bound: dbo.Orders
             dbo.Broken:
             dbo.Constant:
+            dbo.CountsOnly: dbo.Orders
             dbo.Direct: dbo.Customers, dbo.Orders
+            dbo.Doubled: dbo.Customers
+            dbo.Everything: dbo.Customers, dbo.Orders
             dbo.Functions: dbo.Orders; ; ; dbo.Lines, dbo.Twice
             dbo.Methods: dbo.Orders
             dbo.Nested: sales.Customers; dbo.Direct, sales.Names
@@ -103,6 +106,45 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     }
 
     [Fact]
+    public async Task ColumnsUsedInEachTableAreRead()
+    {
+        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Links").ToJson());
+
+        // Unknown: a synonym, a statement with a temporary table, an INSERT without list, a TRUNCATE and an object that no longer compiles.
+        // "Doubled" uses the same table through a synonym too. "Everything" has a calculation, a condition and an order.
+        Assert.Equal("""
+            dbo.Bound: Orders(Id, CustomerId)
+            dbo.CountsOnly: Orders()
+            dbo.Direct: Customers(Id), Orders(Id, CustomerId)
+            dbo.Doubled: Customers(?)
+            dbo.Everything: Customers(Id), Orders(Id, CustomerId, Place)
+            dbo.Functions: Orders(Id)
+            dbo.Hidden: Orders(Id)
+            dbo.InsertsAll: Orders(Id, CustomerId), Target(?)
+            dbo.Late: Later(?)
+            dbo.LateLines: Later(Id)
+            dbo.Leaf: Customers(Id)
+            dbo.Lines: Customers(Id)
+            dbo.Loops: Target()
+            dbo.Merges: Customers(?), Target(Id)
+            dbo.Methods: Orders(Place)
+            dbo.Nested: Customers(Id)
+            dbo.Numbered: Orders(Id)
+            dbo.OtherPlaces: Orders(Id)
+            dbo.RecursiveCaller: Target(Id)
+            dbo.SameDatabase: Orders(Id)
+            dbo.Synonyms: Customers(?)
+            dbo.Temporary: Orders(?)
+            dbo.UsesFunctions: Orders(Id)
+            dbo.Writes: Customers(Id), Later(?), Orders(), Target(?)
+            sales.CountCustomers: Customers()
+            sales.Leaf: Customers(Id)
+            sales.Names: Customers(Id)
+            """, DescribeColumns(structure), ignoreLineEndingDifferences: true);
+        Assert.Contains(Logger.Messages, message => message.Contains("The fields used by some views, stored procedures or functions cannot be read (1)"));
+    }
+
+    [Fact]
     public async Task TablesViewsAndProceduresUsedByEachProcedureAreRead()
     {
         var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Links").ToJson());
@@ -113,6 +155,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             dbo.CallsWithoutSchema: ; ; dbo.Leaf
             dbo.Dynamic:
             dbo.Hidden: dbo.Orders
+            dbo.InsertsAll: dbo.Orders, dbo.Target
             dbo.Late: dbo.Later; ; dbo.LaterLeaf
             dbo.LaterLeaf:
             dbo.Leaf: dbo.Customers
@@ -155,6 +198,14 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     }
 
     // Tables; views; procedures; functions.
+    private static string DescribeColumns(IDatabaseStructure structure) => string.Join("\n", structure.Schemas
+        .SelectMany(schema => schema.Views.Concat<IDependentObject>(schema.StoredProcedures).Concat(schema.Functions))
+        .Where(source => source.Dependencies?.Tables.Count > 0)
+        .Select(source => $"{source.SchemaName}.{source.Name}: " + string.Join(", ", source.Dependencies!.Tables
+            .Select(table => $"{table.Name}({(source.Dependencies.UsedColumns[table] is { } columns ? string.Join(", ", columns.Select(column => column.Name)) : "?")})")
+            .Order(StringComparer.Ordinal)))
+        .Order(StringComparer.Ordinal));
+
     private static string DescribeLinks(IEnumerable<IDependentObject> sources) => string.Join("\n", sources
         .Select(source => ($"{source.SchemaName}.{source.Name}: " + string.Join("; ",
             GetNames(source.Dependencies!.Tables.Select(table => (table.SchemaName, table.Name))),

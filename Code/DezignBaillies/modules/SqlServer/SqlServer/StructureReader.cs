@@ -1,3 +1,4 @@
+using System.Data;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
@@ -16,6 +17,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private bool CanReadDefinitions { get; set; }
 
     private static int PermissionDeniedError { get; set; } = 229;
+    private static int UsedColumnsGroupSize { get; set; } = 100;
 
     // The tools of SQL Server mark their own objects, for example "sysdiagrams", with an extended property.
     private static string UserObjectCondition { get; set; } = """
@@ -113,7 +115,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         // When a procedure is called without its schema, SQL Server looks in the default schema of the user, then in "dbo".
         // Only the second one is the same for everyone.
         var query = """
-            SELECT DISTINCT d.referencing_id, t.object_id
+            SELECT DISTINCT d.referencing_id, t.object_id, CAST(CASE WHEN y.object_id IS NULL THEN 0 ELSE 1 END AS bit)
             FROM sys.sql_expression_dependencies d
             JOIN sys.objects u ON u.object_id = d.referencing_id AND u.type IN ('V', 'P', 'FN', 'IF', 'TF')
             CROSS APPLY (SELECT CASE
@@ -132,11 +134,11 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 AND (d.is_ambiguous = 0 OR d.referenced_id IS NOT NULL)
             ORDER BY d.referencing_id, t.object_id
             """;
-        var links = new List<(int SourceId, int? ObjectId)>();
+        var links = new List<(int SourceId, int? ObjectId, bool IsSynonym)>();
         try
         {
             if (CanReadDefinitions)
-                await ReadAsync(query, row => links.Add((row.GetInt32(0), row.IsDBNull(1) ? null : row.GetInt32(1))));
+                await ReadAsync(query, row => links.Add((row.GetInt32(0), row.IsDBNull(1) ? null : row.GetInt32(1), row.GetBoolean(2))));
         }
         catch (SqlException error) when (error.Number == PermissionDeniedError)
         {
@@ -156,7 +158,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             item.Dependencies = factory.CreateDependencies([], [], [], []);
 
         var ignoredCount = 0;
-        foreach (var (sourceId, objectId) in links)
+        foreach (var (sourceId, objectId) in links.Select(link => (link.SourceId, link.ObjectId)).Distinct())
         {
             if (objects.TryGetValue(sourceId, out var source) && source.Dependencies is { } dependencies
                 && !AddDependency(dependencies, objectId ?? 0))
@@ -166,6 +168,75 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         if (ignoredCount > 0)
             logger.Log(LogLevelEnum.Warning,
                 $"Some objects used by the views, the stored procedures and the functions are ignored ({ignoredCount}). They are missing, in another database, or written in .NET.");
+
+        // SQL Server does not tell which columns are used through a synonym.
+        await ReadUsedColumnsAsync(objects, links.Where(link => link.IsSynonym).Select(link => (link.SourceId, link.ObjectId ?? 0)).ToHashSet());
+    }
+
+    // One query for each object would be slow, but an object that cannot be compiled stops a whole query.
+    // The objects of a group that fails are therefore read one by one.
+    private async Task ReadUsedColumnsAsync(IDictionary<int, IDependentObject> objects, ISet<(int SourceId, int TableId)> hiddenLinks)
+    {
+        var sources = objects.Where(item => item.Value.Dependencies?.Tables.Count > 0).ToDictionary();
+        foreach (var item in sources.Values)
+        {
+            foreach (var table in item.Dependencies!.Tables)
+                item.Dependencies.UsedColumns.Add(table, null);
+        }
+
+        var groups = new Queue<int[]>(sources.Keys.Chunk(UsedColumnsGroupSize));
+        var failureCount = 0;
+        while (groups.TryDequeue(out var group))
+        {
+            try
+            {
+                await ReadUsedColumnsAsync(group, sources, hiddenLinks);
+            }
+            catch (SqlException error) when (error.Number == PermissionDeniedError)
+            {
+                logger.Log(LogLevelEnum.Warning, "The fields used by the views, the stored procedures and the functions cannot be read. The login needs the SELECT permission on sys.dm_sql_referenced_entities.");
+                return;
+            }
+            catch (SqlException) when (connection.State == ConnectionState.Open)
+            {
+                if (group.Length == 1)
+                    failureCount++;
+                foreach (var id in group.Length == 1 ? [] : group)
+                    groups.Enqueue([id]);
+            }
+        }
+
+        if (failureCount > 0)
+            logger.Log(LogLevelEnum.Warning,
+                $"The fields used by some views, stored procedures or functions cannot be read ({failureCount}). They use something that does not exist.");
+    }
+
+    private async Task ReadUsedColumnsAsync(IList<int> group, IDictionary<int, IDependentObject> sources, ISet<(int SourceId, int TableId)> hiddenLinks)
+    {
+        // The columns of a statement that uses a temporary table are not found, and the ones of an INSERT without list are not given.
+        // The ids of another database could be the ones of other tables here.
+        var query = $"""
+            SELECT o.object_id, r.referenced_id, r.referenced_minor_id,
+                CAST(CASE WHEN r.is_all_columns_found = 1 AND r.is_incomplete = 0 AND r.is_insert_all = 0 THEN 1 ELSE 0 END AS bit)
+            FROM sys.objects o JOIN sys.schemas s ON s.schema_id = o.schema_id
+            CROSS APPLY sys.dm_sql_referenced_entities(QUOTENAME(s.name) + '.' + QUOTENAME(o.name), 'OBJECT') r
+            WHERE o.object_id IN ({string.Join(", ", group)}) AND r.referenced_class = 1 AND r.referenced_id IS NOT NULL
+                AND r.referenced_server_name IS NULL AND (r.referenced_database_name IS NULL OR DB_ID(r.referenced_database_name) = DB_ID())
+            ORDER BY o.object_id, r.referenced_id, r.referenced_minor_id
+            """;
+        var rows = new List<(int SourceId, int TableId, int ColumnId, bool IsComplete)>();
+        await ReadAsync(query, row => rows.Add((row.GetInt32(0), row.GetInt32(1), row.GetInt32(2), row.GetBoolean(3))));
+
+        // The rows of an object that fails are incomplete, so they are used only when the whole query succeeds.
+        foreach (var link in rows.GroupBy(row => (row.SourceId, row.TableId)))
+        {
+            if (!Tables.TryGetValue(link.Key.TableId, out var table) || hiddenLinks.Contains(link.Key) || link.Any(row => !row.IsComplete))
+                continue;
+
+            var usedColumns = sources[link.Key.SourceId].Dependencies!.UsedColumns;
+            if (usedColumns.ContainsKey(table))
+                usedColumns[table] = link.Where(row => row.ColumnId > 0).Select(row => Columns[(row.TableId, row.ColumnId)]).Distinct().ToList();
+        }
     }
 
     private bool AddDependency(IDependencies dependencies, int objectId)

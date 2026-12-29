@@ -80,7 +80,7 @@ C. Champs favoris, en plus de B (fait)
 D. Champs favoris de la perspective uniquement (fait)
    Définis aussi par l'utilisateur.
 
-E. Champs utilisés
+E. Champs utilisés (fait)
    Pour les vues, les procédures...
    Masquer les champs inutilisés dans le SQL.
 

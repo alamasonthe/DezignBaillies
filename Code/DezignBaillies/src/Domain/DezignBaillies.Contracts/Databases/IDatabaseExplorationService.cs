@@ -24,6 +24,13 @@ public interface IDatabaseExplorationService
     /// <returns>Each table once, or null when the tables of one of these objects are not known.</returns>
     IList<ITable>? FindTables(IDependentObject source);
 
+    /// <summary>Returns the columns that a view, a stored procedure or a function uses, directly or through the other objects that it uses.</summary>
+    /// <returns>
+    /// The known tables. As in <see cref="IDependencies.UsedColumns"/>, the list of a table is null when it cannot be complete,
+    /// and a table is absent when its columns were not searched.
+    /// </returns>
+    IDictionary<ITable, IList<IColumn>?> FindUsedColumns(IDependentObject source);
+
     /// <summary>
     /// Returns the views, the stored procedures and the functions that use each table, directly or through other objects.
     /// The shortest way to a table is kept. An object that uses something unknown is listed with the tables that are known.
@@ -58,7 +65,9 @@ public interface IDatabaseExplorationService
     /// <param name="columns">The columns to show.</param>
     /// <param name="favorites">Favorite columns of the database, or null when they are not known: they have then no mark.</param>
     /// <param name="perspective">Tables of the present perspective and its favorite columns, or null. Only these tables can have its marks.</param>
+    /// <param name="source">The view, the stored procedure or the function whose used columns are shown, or null. A table whose used columns are not known shows all of them.</param>
     IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
         ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null);
+        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null,
+        IDependentObject? source = null);
 }

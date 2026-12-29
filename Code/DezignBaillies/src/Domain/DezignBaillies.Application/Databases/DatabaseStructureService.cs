@@ -51,6 +51,13 @@ public class DatabaseStructureService : IDatabaseStructureService
         foreach (var item in objects.Where(item => item.Dependencies is null))
             item.DependenciesError ??= "This type of database does not provide them.";
 
+        // The same for the columns: a module that does not know them would not know them better next time.
+        foreach (var dependencies in objects.Select(item => item.Dependencies).OfType<IDependencies>())
+        {
+            foreach (var table in dependencies.Tables.Where(table => !dependencies.UsedColumns.ContainsKey(table)))
+                dependencies.UsedColumns.Add(table, null);
+        }
+
         var analyzedAt = _time.GetUtcNow();
         await _repository.SaveStructureAsync(database, structure, analyzedAt, cancellationToken);
         database.LastAnalyzedAt = analyzedAt;

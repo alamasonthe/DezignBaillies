@@ -61,12 +61,21 @@ internal class StructureAdapter(IEntityFactory factory)
     private IDependencies ToDependencies(IEnumerable<DependencyDto> dtos)
     {
         var dependencies = dtos.OrderBy(dependency => dependency.Position).ToList();
-        return factory.CreateDependencies(
+        var result = factory.CreateDependencies(
             dependencies.Select(dependency => dependency.ReferencedTableId).OfType<int>().Select(id => _tables[id]).ToList(),
             dependencies.Select(dependency => dependency.ReferencedViewId).OfType<int>().Select(id => _views[id]).ToList(),
             dependencies.OfType<StoredProcedureDependencyDto>().Select(dependency => dependency.ReferencedStoredProcedureId).OfType<int>()
                 .Select(id => _storedProcedures[id]).ToList(),
             dependencies.Select(dependency => dependency.ReferencedFunctionId).OfType<int>().Select(id => _functions[id]).ToList());
+        foreach (var dependency in dependencies.Where(dependency => dependency.AreColumnsSearched))
+        {
+            var table = _tables[dependency.ReferencedTableId!.Value];
+            result.UsedColumns.Add(table, dependency.UsedColumns is { } names
+                ? table.Columns.Where(column => names.Contains(column.Name)).ToList()
+                : null);
+        }
+
+        return result;
     }
 
     private IStoredProcedure ToStoredProcedure(StoredProcedureDto dto, string schemaName)

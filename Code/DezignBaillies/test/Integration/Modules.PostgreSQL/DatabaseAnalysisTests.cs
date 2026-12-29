@@ -63,7 +63,9 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             public.catalog:
             public.constant:
             public.count_orders: public.orders; ; ; public.twice(integer)
+            public.counts_only: public.orders
             public.direct: public.customers, public.orders
+            public.everything: public.customers, public.orders
             public.functions: ; ; ; public.count_orders, public.twice(integer), public.twice(numeric)
             public.nested: sales.customers; public.direct, sales.names
             public.of_stored: ; public.stored
@@ -72,6 +74,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             public.total: ; ; ; public.add_total
             public.twice(integer):
             public.twice(numeric):
+            public.whole_rows: public.orders
             sales.names: sales.customers
             """, DescribeLinks(sources.Where(item => item.Dependencies is not null)), ignoreLineEndingDifferences: true);
 
@@ -81,6 +84,26 @@ public class DatabaseAnalysisTests(TemporaryServer server)
 
         // The view of the information schema.
         Assert.Contains("(1)", Assert.Single(Logger.Messages));
+    }
+
+    [Fact]
+    public async Task ColumnsUsedInEachTableAreRead()
+    {
+        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("links").ToJson());
+
+        // A row used as a whole hides which columns are used.
+        Assert.Equal("""
+            public.atomic: customers(id, name), orders(total)
+            public.count_orders: orders(id, customer_id)
+            public.counts_only: orders()
+            public.direct: customers(id, name), orders(customer_id, total)
+            public.everything: customers(id), orders(id, customer_id, total)
+            public.nested: customers()
+            public.recursion: orders(id)
+            public.stored: orders(total)
+            public.whole_rows: orders(?)
+            sales.names: customers(name)
+            """, DescribeColumns(structure), ignoreLineEndingDifferences: true);
     }
 
     [Fact]
@@ -250,6 +273,14 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             GetNames(source.Dependencies.Views.Select(used => (used.SchemaName, used.Name))),
             GetNames(source.Dependencies.StoredProcedures.Select(used => (used.SchemaName, used.Name))),
             GetNames(source.Dependencies.Functions.Select(used => (used.SchemaName, used.Name))))).TrimEnd(' ', ';'))
+        .Order(StringComparer.Ordinal));
+
+    private static string DescribeColumns(IDatabaseStructure structure) => string.Join("\n", structure.Schemas
+        .SelectMany(schema => schema.Views.Concat<IDependentObject>(schema.StoredProcedures).Concat(schema.Functions))
+        .Where(source => source.Dependencies?.Tables.Count > 0)
+        .Select(source => $"{source.SchemaName}.{source.Name}: " + string.Join(", ", source.Dependencies!.Tables
+            .Select(table => $"{table.Name}({(source.Dependencies.UsedColumns[table] is { } columns ? string.Join(", ", columns.Select(column => column.Name)) : "?")})")
+            .Order(StringComparer.Ordinal)))
         .Order(StringComparer.Ordinal));
 
     private static string GetNames(IEnumerable<(string Schema, string Name)> items) =>

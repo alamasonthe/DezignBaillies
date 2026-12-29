@@ -182,6 +182,9 @@ namespace PersistenceSqlite.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AreColumnsSearched")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("FunctionId")
                         .HasColumnType("INTEGER");
 
@@ -196,6 +199,9 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int?>("ReferencedViewId")
                         .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("UsedColumns")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -385,6 +391,9 @@ namespace PersistenceSqlite.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AreColumnsSearched")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
@@ -402,6 +411,9 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int>("StoredProcedureId")
                         .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("UsedColumns")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
@@ -516,6 +528,9 @@ namespace PersistenceSqlite.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AreColumnsSearched")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
@@ -527,6 +542,9 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int?>("ReferencedViewId")
                         .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("UsedColumns")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("ViewId")
                         .HasColumnType("INTEGER");

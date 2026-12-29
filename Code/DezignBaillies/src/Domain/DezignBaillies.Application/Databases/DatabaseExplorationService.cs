@@ -52,6 +52,16 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return dependencies.Contains(null) ? null : dependencies.SelectMany(item => item!.Tables).Distinct().ToList();
     }
 
+    public IDictionary<ITable, IList<IColumn>?> FindUsedColumns(IDependentObject source)
+    {
+        // Each object gives its own list for a table. One list that is missing makes the whole list of this table unknown.
+        var lists = FindUsedObjects(source).Select(item => item.Object.Dependencies).OfType<IDependencies>()
+            .SelectMany(item => item.Tables, (item, table) => (Table: table, IsSearched: item.UsedColumns.TryGetValue(table, out var columns), Columns: columns))
+            .ToLookup(item => item.Table);
+        return lists.Where(table => table.All(item => item.IsSearched)).ToDictionary(table => table.Key,
+            table => table.Any(item => item.Columns is null) ? null : (IList<IColumn>?)table.SelectMany(item => item.Columns!).Distinct().ToList());
+    }
+
     public IDictionary<ITable, IList<ITableUser>> FindUsers(IDatabaseStructure structure)
     {
         var users = new Dictionary<ITable, IList<ITableUser>>();
@@ -131,7 +141,8 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
         ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null)
+        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null,
+        IDependentObject? source = null)
     {
         var ids = GetTableIds(structure);
         var neighbors = GetNeighbors(structure);
@@ -139,7 +150,7 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var isComplete = exploration is null && columns == ColumnDisplayEnum.All;
         var copies = isComplete
             ? visible.ToDictionary(table => table)
-            : CopyTables(visible, columns, favorites, perspective);
+            : CopyTables(visible, columns, favorites, perspective, source);
         var columnIds = visible.SelectMany(table => table.Columns.Index(), (table, item) => (item.Item, Id: $"{ids[table]}.{item.Index + 1}"))
             .ToDictionary(item => item.Item, item => item.Id);
         return new DiagramContent
@@ -232,8 +243,14 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     // The tables are copied, because their foreign keys reference the other copies and the columns not shown are removed.
     private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables, ColumnDisplayEnum columns,
         ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
+        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective, IDependentObject? source)
     {
+        var usedTables = source is null ? [] : FindTables(source) ?? [];
+        var usedColumns = source is null ? new Dictionary<ITable, IList<IColumn>?>() : FindUsedColumns(source);
+        // A column in use must never be hidden, so a table without a complete list shows all its columns.
+        bool IsUsed(ITable table, IColumn column) =>
+            usedTables.Contains(table) && (!usedColumns.TryGetValue(table, out var list) || list is null || list.Contains(column));
+
         // A foreign key can reference a unique column that belongs to no key.
         var linkedColumns = tables.SelectMany(table => table.ForeignKeys)
             .SelectMany(key => key.ColumnPairs, (_, pair) => pair.ReferencedColumn).ToHashSet();
@@ -246,6 +263,7 @@ public class DatabaseExplorationService : IDatabaseExplorationService
             ColumnDisplayEnum.KeysAndFavorites => linkedColumns.Contains(column) || IsKey(table, column) || favorites?.Contains(GetName(table, column)) == true,
             ColumnDisplayEnum.KeysAndAllFavorites => linkedColumns.Contains(column) || IsKey(table, column)
                 || favorites?.Contains(GetName(table, column)) == true || IsPerspectiveFavorite(table, column),
+            ColumnDisplayEnum.KeysAndUsedColumns => linkedColumns.Contains(column) || IsKey(table, column) || IsUsed(table, column),
             _ => true
         };
         var copies = tables.ToDictionary(table => table, table => _factory.CreateTable(table.SchemaName, table.Name,

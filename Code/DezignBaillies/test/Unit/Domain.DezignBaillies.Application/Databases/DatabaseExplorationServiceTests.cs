@@ -427,6 +427,38 @@ public class DatabaseExplorationServiceTests
     }
 
     [Fact]
+    public void UsedColumnsAreShownWithTheKeysEvenThroughOtherObjects()
+    {
+        var structure = CreateKeys();
+        var tables = structure.Schemas.Single().Tables.ToDictionary(table => table.Name);
+        IView Create(params (string Table, string[]? Columns)[] used)
+        {
+            var view = Factory.CreateView("dbo", "View", [], null);
+            view.Dependencies = Factory.CreateDependencies(used.Select(item => tables[item.Table]).ToList(), [], [], []);
+            foreach (var (name, columns) in used)
+                view.Dependencies.UsedColumns.Add(tables[name], columns is null ? null : tables[name].Columns.Where(column => columns.Contains(column.Name)).ToList());
+            return view;
+        }
+        string Show(IDependentObject? source) => GetColumns(CreateService().GetContent(structure, null, ColumnDisplayEnum.KeysAndUsedColumns, Favorites, null, source));
+
+        // Only the keys for the tables that the view does not use. A view that is only counted uses no column.
+        var other = Create(("Order", []), ("Customer", ["Name"]));
+        var view = Create(("Order", ["Date"]), ("Line", ["OrderId"]));
+        Assert.Equal("Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id, Name | Note:", Show(other));
+        view.Dependencies!.Views.Add(other);
+        other.Dependencies!.Views.Add(view);
+        Assert.Equal("Order: Id, Date, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id, Name | Note:", Show(view));
+
+        // A list that is not complete never hides a column, even when another object gives its own list.
+        other.Dependencies.UsedColumns[tables["Order"]] = null;
+        view.Dependencies.UsedColumns.Remove(tables["Line"]);
+        Assert.Equal("Order: Id, Date, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Code | Customer: Id, Name | Note:", Show(view));
+        var found = CreateService().FindUsedColumns(view);
+        Assert.Equal((true, false), (found[tables["Order"]] is null, found.ContainsKey(tables["Line"])));
+        Assert.Equal("Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:", Show(null));
+    }
+
+    [Fact]
     public void ColumnKeepsItsIdInAllTheContents()
     {
         var structure = CreateKeys();

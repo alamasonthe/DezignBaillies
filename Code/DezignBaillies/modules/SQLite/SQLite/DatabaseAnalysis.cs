@@ -152,15 +152,15 @@ namespace SQLite
                 view.Columns.Add(_factory.CreateColumn(reader.GetString(0), reader.GetString(1), !reader.GetBoolean(2)));
         }
 
-        // SQLite has no catalog of dependencies. While it prepares a query, it asks for the permission to read each table.
+        // SQLite has no catalog of dependencies. While it prepares a query, it asks for the permission to read each column of each table.
         // The query is never executed. The tables read through other views are included, so these views are not listed.
         private IDependencies ReadViewDependencies(SqliteCommand command, IView view, Dictionary<string, ITable> tables)
         {
-            var names = new List<string>();
+            var names = new List<(string Table, string Column)>();
             int Authorize(object data, int action, utf8z name, utf8z column, utf8z database, utf8z source)
             {
                 if (action == raw.SQLITE_READ)
-                    names.Add(name.utf8_to_string());
+                    names.Add((name.utf8_to_string(), column.utf8_to_string() ?? ""));
                 return raw.SQLITE_OK;
             }
 
@@ -177,8 +177,13 @@ namespace SQLite
             }
 
             // The view itself, the system tables and the functions that return a table are not in this list.
-            var used = names.Select(name => tables.GetValueOrDefault(name)).OfType<ITable>().Distinct().ToList();
-            return _factory.CreateDependencies(used, [], [], []);
+            var used = names.ToLookup(name => tables.GetValueOrDefault(name.Table), name => name.Column);
+            var dependencies = _factory.CreateDependencies(used.Select(table => table.Key).OfType<ITable>().ToList(), [], [], []);
+
+            // A table that is only counted has no column. A hidden row number is not a column of the structure.
+            foreach (var table in dependencies.Tables)
+                dependencies.UsedColumns.Add(table, table.Columns.Where(column => used[table].Contains(column.Name, StringComparer.OrdinalIgnoreCase)).ToList());
+            return dependencies;
         }
 
         private void ReadColumns(SqliteCommand command, ITable table)

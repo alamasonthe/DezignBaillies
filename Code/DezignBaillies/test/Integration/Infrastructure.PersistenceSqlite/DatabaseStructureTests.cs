@@ -307,6 +307,11 @@ public sealed class DatabaseStructureTests : IDisposable
         refresh.Dependencies = Factory.CreateDependencies([orders], [names], [start, refresh], [twice]);
         start.Dependencies = Factory.CreateDependencies([], [], [refresh], []);
 
+        // Some columns, no column, a list that is not complete and a list never read.
+        names.Dependencies.UsedColumns.Add(customers, [customers.Columns[0]]);
+        names.Dependencies.UsedColumns.Add(archives, []);
+        refresh.Dependencies.UsedColumns.Add(orders, null);
+
         return Factory.CreateDatabaseStructure(
             [Factory.CreateSchema(null, "main", [orders, customers], [names, broken], [start, compiled], [twice, native]), Factory.CreateSchema(null, "archive", [archives, notes], [both], [refresh], [getTotal])]);
     }
@@ -327,7 +332,8 @@ public sealed class DatabaseStructureTests : IDisposable
 
     private static string DescribeDependencies(IDependentObject source) => source.Dependencies is not { } dependencies
         ? $" unknown {source.DependenciesError}"
-        : string.Concat(dependencies.Tables.Select(table => $" {table.SchemaName}.{table.Name}"))
+        : string.Concat(dependencies.Tables.Select(table => $" {table.SchemaName}.{table.Name}"
+            + (dependencies.UsedColumns.TryGetValue(table, out var columns) ? $"({(columns is null ? "?" : string.Join(", ", columns.Select(column => column.Name)))})" : "")))
             + string.Concat(dependencies.Views.Select(used => $" view {used.SchemaName}.{used.Name}"))
             + string.Concat(dependencies.StoredProcedures.Select(used => $" procedure {used.SchemaName}.{used.Name}"))
             + string.Concat(dependencies.Functions.Select(used => $" function {used.SchemaName}.{used.Name}"));
