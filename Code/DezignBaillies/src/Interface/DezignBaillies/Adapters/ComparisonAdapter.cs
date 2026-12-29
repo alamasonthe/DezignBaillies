@@ -406,7 +406,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     }
 
     private string GetSectionName(IDifference difference) =>
-        _result!.UnreadParts.Contains(difference) ? "Not completely read" : $"{difference.OwnerKind ?? difference.Kind}s";
+        _result!.UnreadParts.Contains(difference) ? "Not completely read" : difference.GroupName;
 
     /// <param name="own">The difference of the object itself, or null when only its parts are different.</param>
     private ComparisonRowAdapter CreateObjectRow(string name, IDifference any, IDifference? own, int partCount)

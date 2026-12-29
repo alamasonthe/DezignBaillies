@@ -92,6 +92,8 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 | `CheckConstraints` | Les contraintes `CHECK` d’une table et leur expression. | Nom dans la table |
 | `Triggers` | Les triggers d’une table ou d’une vue, jamais des deux : moment, événements, état et texte SQL. | Nom dans la table ou la vue |
 | `StructureReadings` | Ce que l’analyse a pu lire, pour chaque sorte d’objet. | Sorte dans la base |
+| `SpecificKinds` | Les sortes d’objets propres à un moteur : leurs noms et ce que l’analyse a pu lire. | Nom dans la base |
+| `SpecificObjects` | Les objets de ces sortes : propriétés en JSON et texte SQL. Un objet peut être contenu dans une table ou une vue, jamais dans les deux. | Aucune |
 | `Views` | Les vues d’un schéma et leur texte SQL. | Nom dans le schéma |
 | `ViewColumns` | Les colonnes d’une vue : type et valeur nulle acceptée. | Nom dans la vue |
 | `ViewDependencies` | Les tables, les vues et les fonctions utilisées par une vue. | Rang dans la vue |
@@ -113,7 +115,9 @@ Une base analysée avant l’ajout de `Functions` n’a pas de fonctions. Une vu
 
 ### Objets communs et objets propres à un moteur
 
-Un objet qui existe dans SQL Server, PostgreSQL et SQLite a sa propre classe et sa propre table, avec seulement les propriétés vraies pour les trois. Ce qui n’existe que dans certains moteurs, par exemple les colonnes incluses d’un index ou les contraintes `EXCLUDE`, n’y a pas sa place : une table générique l’accueillera plus tard. Aujourd’hui, ces détails ne sont pas enregistrés.
+Un objet qui existe dans SQL Server, PostgreSQL et SQLite a sa propre classe et sa propre table, avec seulement les propriétés vraies pour les trois. Ce qui n’existe que dans certains moteurs, par exemple les colonnes incluses d’un index ou les contraintes `EXCLUDE`, n’y a pas sa place.
+
+Un objet propre à certains moteurs, par exemple une séquence, est dans la table générique `SpecificObjects`. Ses propriétés sont en JSON dans une seule colonne : elles sont toujours lues ensemble et jamais recherchées. Les détails propres à un moteur sur un objet commun, par exemple les colonnes incluses d’un index, ne sont pas encore enregistrés.
 
 - **Contrainte d’unicité et index unique.** Ce sont deux objets : la contrainte est une règle de la table, l’index est créé à part. L’index interne d’une clé primaire ou d’une contrainte n’est donc pas dans `Indexes`.
 - **Nom absent.** SQLite ne donne pas le nom des contraintes d’unicité. `Name` vaut alors `NULL`.
@@ -129,6 +133,8 @@ Une liste vide ne suffit pas pour dire qu’il n’y a rien. `StructureReadings`
 | `Partial` | Il manque des objets ou des détails. `Reason` dit pourquoi. |
 | `NotRead` | Rien n’a été lu. `Reason` dit pourquoi. |
 | Aucune ligne | L’analyse est plus ancienne que ces objets. Il faut relancer **Analyze**. |
+
+Pour les objets propres à un moteur, `SpecificKinds` contient l’état et la raison de chaque sorte.
 
 Une comparaison ne doit donc jamais conclure « identique » pour une sorte d’objet qui n’est pas `Complete` des deux côtés.
 

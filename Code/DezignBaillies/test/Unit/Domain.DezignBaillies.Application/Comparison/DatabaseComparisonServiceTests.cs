@@ -357,6 +357,91 @@ public class DatabaseComparisonServiceTests
 
     #region Data
 
+    #region Specific objects
+
+    [Fact]
+    public async Task ObjectsOfAnyKindAreCompared()
+    {
+        var result = await CompareAsync(ReadSpecific("Alias", "Aliases", CreateSpecific("Same", "1"), CreateSpecific("Changed", "1"), CreateSpecific("Old", "1")),
+            ReadSpecific("Alias", "Aliases", CreateSpecific("Same", "1"), CreateSpecific("Changed", "2"), CreateSpecific("New", "1")));
+
+        Assert.Equal([("Changed", DifferenceEnum.Different), ("New", DifferenceEnum.OnlyInCompared), ("Old", DifferenceEnum.OnlyInReference)],
+            result.Differences.Select(difference => (difference.Name, difference.State)));
+        Assert.All(result.Differences, difference => Assert.Equal(("Alias", "Aliases", "dbo"), (difference.Kind, difference.GroupName, difference.SchemaName)));
+        Assert.Equal(("1", "2"), (result.Differences[0].Properties[0].ReferenceValue, result.Differences[0].Properties[0].ComparedValue));
+        Assert.Empty(result.UnreadParts);
+    }
+
+    [Fact]
+    public async Task MinorSqlAndHiddenPropertiesFollowTheirOwnRules()
+    {
+        var (first, second) = (CreateSpecific("Minor", "1"), CreateSpecific("Minor", "2"));
+        first.Properties[0].IsMinor = second.Properties[0].IsMinor = true;
+        var (spaced, other) = (CreateSpecific("Sql", "a  =  b"), CreateSpecific("Sql", "a = b"));
+        spaced.Properties[0].IsSql = other.Properties[0].IsSql = true;
+        var (hidden, shown) = (CreateSpecific("Hidden", "1"), CreateSpecific("Hidden", "1"));
+        hidden.IsDefinitionReadable = false;
+        shown.Definition = "CREATE";
+
+        var result = await CompareAsync(ReadSpecific("Alias", "Aliases", first, spaced, hidden), ReadSpecific("Alias", "Aliases", second, other, shown));
+
+        Assert.Equal([("Hidden", DifferenceEnum.NotComparable, false), ("Minor", DifferenceEnum.Different, true)],
+            result.Differences.Select(difference => (difference.Name, difference.State, difference.IsMinor)));
+    }
+
+    [Fact]
+    public async Task ObjectOfATableIsShownWithItsTable()
+    {
+        var (table, same) = (CreateTable("Orders"), CreateTable("Orders"));
+        var rule = CreateSpecific("Rule", "1");
+        rule.Table = table;
+        var structure = ReadSpecific("Alias", "Aliases", rule);
+        structure.Schemas[0].Tables.Add(table);
+        var other = ReadSpecific("Alias", "Aliases");
+        other.Schemas[0].Tables.Add(same);
+
+        var difference = Assert.Single((await CompareAsync(structure, other)).Differences);
+        Assert.Equal(("Alias", "Rule", "Tables", "Orders", DifferenceEnum.OnlyInReference),
+            (difference.Kind, difference.Name, difference.GroupName, difference.OwnerName, difference.State));
+    }
+
+    [Fact]
+    public async Task KindThatWasNotReadIsNeverMissing()
+    {
+        var known = ReadSpecific("Alias", "Aliases", CreateSpecific("Old", "1"));
+
+        // The other analysis does not know this kind.
+        var result = await CompareAsync(known, Read([]));
+        Assert.Empty(result.Differences);
+        Assert.Equal("Aliases", Assert.Single(result.UnreadParts).Name);
+
+        // The other analysis knows no kind at all: one line is enough.
+        var old = Read([]);
+        old.Readings.Remove(StructureKindEnum.SpecificObjects);
+        result = await CompareAsync(known, old);
+        Assert.Empty(result.Differences);
+        Assert.StartsWith("Other objects", Assert.Single(result.UnreadParts).Name);
+
+        // The other analysis may have missed some of them.
+        var partial = ReadSpecific("Alias", "Aliases");
+        partial.SpecificKinds[0].Reading = Factory.CreateStructureReading(ReadingStateEnum.Partial, "Permission needed.");
+        result = await CompareAsync(known, partial);
+        Assert.Equal(DifferenceEnum.NotComparable, Assert.Single(result.Differences).State);
+        Assert.Contains("Permission needed.", result.Differences[0].Reason);
+    }
+
+    private ISpecificObject CreateSpecific(string name, string value) =>
+        Factory.CreateSpecificObject("dbo", name, [Factory.CreateSpecificProperty("Value", value)], null);
+
+    private IDatabaseStructure ReadSpecific(string name, string pluralName, params ISpecificObject[] objects)
+    {
+        var structure = Read(new List<ITable>());
+        structure.SpecificKinds.Add(Factory.CreateSpecificKind(name, pluralName, Factory.CreateStructureReading(ReadingStateEnum.Complete, null), objects));
+        return structure;
+    }
+
+    #endregion
+
     private async Task<IDatabaseComparison> CompareAsync(IDatabaseStructure reference, IDatabaseStructure compared)
     {
         (Repository.Structures[1], Repository.Structures[2]) = (reference, compared);

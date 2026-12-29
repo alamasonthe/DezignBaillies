@@ -19,7 +19,7 @@ La comparaison utilise les analyses enregistrées. Si une base a changé depuis,
 
 À gauche se trouvent seulement les différences, en trois niveaux :
 
-1. une section par type d’objet : **Tables**, **Views**, etc. ;
+1. une section par type d’objet : **Tables**, **Views**, etc., puis ce que toutes les bases n’ont pas, par exemple **Sequences** ou **Types** ;
 2. une ligne par objet, toujours alignée de la même façon ;
 3. sous une table, ce qui change dedans : champs, clés, index, contraintes et triggers.
 
@@ -47,5 +47,8 @@ Les cases après **Show** montrent ou masquent chaque résultat. Un résultat sa
 - Un objet renommé apparaît comme un objet en moins et un objet en plus.
 - Les espaces et les retours à la ligne d’un texte SQL ne comptent pas. Les commentaires et les majuscules comptent.
 - Les lignes de données ne sont ni lues ni comparées.
-- Les objets propres à un seul moteur, comme les séquences, ne sont pas comparés.
+- Pour SQL Server, les séquences, les synonymes, les types, les triggers de la base et les partitions sont comparés. Pour PostgreSQL, ils ne le sont pas encore : l’écran le signale en bas de la liste.
+- La valeur actuelle d’une séquence ne compte pas, car elle change à chaque utilisation.
+- Certains détails des tables ne sont pas encore comparés et ne sont pas signalés, par exemple les colonnes incluses d’un index SQL Server.
+- Les utilisateurs et les droits ne sont pas comparés.
 - SQLite ne donne pas séparément les contraintes CHECK ni les calculs des colonnes. L’écran le signale en bas de la liste.

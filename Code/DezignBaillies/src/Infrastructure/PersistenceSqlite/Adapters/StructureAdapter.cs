@@ -14,8 +14,9 @@ internal class StructureAdapter(IEntityFactory factory)
     private IDictionary<int, IColumn> _columns = new Dictionary<int, IColumn>();
     private IDictionary<int, IColumn> _viewColumns = new Dictionary<int, IColumn>();
 
-    internal IDatabaseStructure ToStructure(IList<SchemaDto> dtos, IList<StructureReadingDto> readings)
+    internal IDatabaseStructure ToStructure(DatabaseDto database)
     {
+        var dtos = database.Schemas;
         var schemas = dtos.OrderBy(dto => dto.Position).Select(ToSchema).ToList();
 
         // A foreign key, a view, a procedure or a function can reference any object, so all of them must exist first.
@@ -33,9 +34,34 @@ internal class StructureAdapter(IEntityFactory factory)
             _functions[function.Id].Dependencies = ToDependencies(function.Dependencies);
 
         var structure = factory.CreateDatabaseStructure(schemas);
-        foreach (var reading in readings.OrderBy(dto => dto.Kind))
+        foreach (var reading in database.Readings.OrderBy(dto => dto.Kind))
             structure.Readings.Add(reading.Kind, factory.CreateStructureReading(reading.State, reading.Reason));
+        structure.SpecificKinds = database.SpecificKinds.OrderBy(dto => dto.Position).Select(ToSpecificKind).ToList();
         return structure;
+    }
+
+    private ISpecificKind ToSpecificKind(SpecificKindDto dto)
+    {
+        var objects = dto.Objects.OrderBy(item => item.Position).Select(ToSpecificObject).ToList();
+        return factory.CreateSpecificKind(dto.Name, dto.PluralName, factory.CreateStructureReading(dto.State, dto.Reason), objects);
+    }
+
+    private ISpecificObject ToSpecificObject(SpecificObjectDto dto)
+    {
+        var item = factory.CreateSpecificObject(dto.SchemaName, dto.Name, dto.Properties.Select(ToSpecificProperty).ToList(), dto.Definition);
+        item.Table = dto.TableId is { } tableId ? _tables[tableId] : null;
+        item.View = dto.ViewId is { } viewId ? _views[viewId] : null;
+        item.IsDefinitionReadable = dto.IsDefinitionReadable;
+        return item;
+    }
+
+    private ISpecificProperty ToSpecificProperty(SpecificPropertyDto dto)
+    {
+        var property = factory.CreateSpecificProperty(dto.Name, dto.Value);
+        property.IsReadable = dto.IsReadable;
+        property.IsSql = dto.IsSql;
+        property.IsMinor = dto.IsMinor;
+        return property;
     }
 
     private ISchema ToSchema(SchemaDto dto)

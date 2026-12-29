@@ -50,14 +50,39 @@ public class DetailsTests(TemporaryServer server)
     }
 
     [Fact]
+    public async Task ObjectsThatOnlySqlServerHasAreRead()
+    {
+        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Details").ToJson());
+
+        Assert.Equal("""
+            Sequences: dbo.Numbers | Data type=decimal(10,0) | Start=5 | Increment=2 | Minimum=1 | Maximum=99 | Starts again after the last number=Yes | Cache=10
+            Sequences: dbo.Plain | Data type=int | Start=-2147483648 | Increment=1 | Minimum=-2147483648 | Maximum=2147483647 | Starts again after the last number=No | Cache=No
+            Synonyms: dbo.Other | Target=[Shop].[sales].[Orders]
+            Synonyms: dbo.Own | Target=[dbo].[Parents]
+            Types: dbo.Code | Kind=Alias type | Base type=nvarchar(12) | Accepts NULL=No
+            Types: dbo.Lines | Kind=Table type | Field Id=int, required, auto-increment, position 1 | Field Code=Code, required, position 2 | Field Price=decimal(9,2), accepts NULL, default ((0)), position 3 | Field Twice=decimal(11,2), accepts NULL, computed ([Price]*(2)), position 4 | Index IX_Price=Price descending | Primary key=Id | Unique constraint=Code | Check constraint=([Id]>(0)); ([Price]>=(0))
+            Database triggers: .TR_Database | Enabled=Yes | Events=CREATE_SCHEMA | CREATE TRIGGER TR_Database ON DATABASE FOR CREATE_SCHEMA AS SELECT 5
+            Database triggers: .TR_Tables | Enabled=No | Events=CREATE_VIEW; DDL_TABLE_EVENTS | unknown
+            Partition functions: .Years | Data type=date | A limit belongs to=The next partition (RIGHT) | Limits=2025-01-01; 2026-01-01
+            Partition schemes: .ByYear | Partition function=Years | Filegroups=PRIMARY; PRIMARY; PRIMARY
+            """, string.Join("\n", structure.SpecificKinds.SelectMany(kind => kind.Objects, (kind, item) => $"{kind.PluralName}: {item.SchemaName}.{item.Name} | "
+                + string.Join(" | ", item.Properties.Select(property => $"{property.Name}={property.Value}"))
+                + (item.IsDefinitionReadable ? item.Definition is null ? "" : $" | {item.Definition}" : " | unknown"))), ignoreLineEndingDifferences: true);
+        Assert.Equal([("Database trigger", "SQL Server does not give the text of some of them (1).")],
+            structure.SpecificKinds.Where(kind => kind.Reading.State != ReadingStateEnum.Complete).Select(kind => (kind.Name, kind.Reading.Reason)));
+    }
+
+    [Fact]
     public async Task WhatALimitedLoginCannotSeeIsReported()
     {
         var structure = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("Details").ToJson());
 
         var table = Assert.Single(structure.Schemas.SelectMany(schema => schema.Tables));
         Assert.All(table.CheckConstraints, constraint => Assert.Null(constraint.Expression));
-        Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Partial, reading.State));
-        Assert.All(structure.Readings.Values, reading => Assert.Contains("VIEW DEFINITION", reading.Reason));
+        var readings = structure.Readings.Where(item => item.Key != StructureKindEnum.SpecificObjects).Select(item => item.Value)
+            .Concat(structure.SpecificKinds.Select(kind => kind.Reading)).ToList();
+        Assert.All(readings, reading => Assert.Equal(ReadingStateEnum.Partial, reading.State));
+        Assert.All(readings, reading => Assert.Contains("VIEW DEFINITION", reading.Reason));
         Assert.Contains("(2)", structure.Readings[StructureKindEnum.CheckConstraints].Reason);
         Assert.Contains("the text of some of them", structure.Readings[StructureKindEnum.ColumnDefaults].Reason);
     }

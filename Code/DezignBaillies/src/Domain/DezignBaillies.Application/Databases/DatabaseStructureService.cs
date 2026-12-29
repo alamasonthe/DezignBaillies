@@ -96,7 +96,13 @@ public class DatabaseStructureService : IDatabaseStructureService
         };
         _logger.Log(LogLevelEnum.Information,
             $"Details of database '{database.Name}': {string.Join(", ", counts.Select(item => $"{item.Name} {item.Count}"))}.");
-        foreach (var (kind, reading) in structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete))
+        if (structure.SpecificKinds.Count > 0)
+            _logger.Log(LogLevelEnum.Information,
+                $"Specific objects of database '{database.Name}': {string.Join(", ", structure.SpecificKinds.Select(kind => $"{kind.PluralName} {kind.Objects.Count}"))}.");
+
+        var readings = structure.Readings.Select(item => (Name: item.Key.ToString(), Reading: item.Value))
+            .Concat(structure.SpecificKinds.Select(kind => (Name: kind.PluralName, kind.Reading)));
+        foreach (var (kind, reading) in readings.Where(item => item.Reading.State != ReadingStateEnum.Complete))
         {
             var state = reading.State == ReadingStateEnum.Partial ? "partly read" : "not read";
             _logger.Log(LogLevelEnum.Information, $"{kind} of database '{database.Name}': {state}. {reading.Reason}");

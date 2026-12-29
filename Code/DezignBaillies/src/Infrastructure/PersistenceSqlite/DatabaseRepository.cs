@@ -96,12 +96,15 @@ public class DatabaseRepository : IDatabaseRepository
         CancellationToken cancellationToken)
     {
         await using var context = _storage.OpenContext();
-        var dto = await FindAsync(context.Databases.AsSplitQuery().Include(item => item.Schemas).Include(item => item.Readings), database, cancellationToken);
+        var dto = await FindAsync(context.Databases.AsSplitQuery().Include(item => item.Schemas).Include(item => item.Readings)
+            .Include(item => item.SpecificKinds), database, cancellationToken);
 
-        // The previous schemas are deleted with their content, because they no longer belong to the database. The readings too.
+        // The previous schemas are deleted with their content, because they no longer belong to the database. The readings and the specific kinds too.
         dto.IsAnalyzed = true;
         dto.LastAnalyzedAt = analyzedAt;
-        dto.Schemas = new StructureDtoAdapter().ToDtos(structure);
+        var adapter = new StructureDtoAdapter();
+        dto.Schemas = adapter.ToDtos(structure);
+        dto.SpecificKinds = adapter.ToSpecificKinds(structure);
         dto.Readings = structure.Readings
             .Select(item => new StructureReadingDto { Kind = item.Key, State = item.Value.State, Reason = item.Value.Reason })
             .ToList();
@@ -130,9 +133,10 @@ public class DatabaseRepository : IDatabaseRepository
             .Include(item => item.Schemas).ThenInclude(schema => schema.StoredProcedures).ThenInclude(procedure => procedure.Dependencies)
             .Include(item => item.Schemas).ThenInclude(schema => schema.Functions).ThenInclude(function => function.Dependencies)
             .Include(item => item.Readings)
+            .Include(item => item.SpecificKinds).ThenInclude(kind => kind.Objects)
             .SingleOrDefaultAsync(item => item.Id == databaseId && item.IsAnalyzed);
 
-        return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto.Schemas, dto.Readings);
+        return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto);
     }
 
     // The location of the application database may have changed since the database was read.

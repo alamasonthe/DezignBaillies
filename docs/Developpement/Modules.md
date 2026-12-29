@@ -327,7 +327,17 @@ Le module remplit aussi `Indexes`, `UniqueConstraints`, `CheckConstraints` et `T
 - **État de la lecture.** Le module ajoute une ligne à `IDatabaseStructure.Readings` pour chaque sorte d’objet. Si un texte est illisible ou caché, l’état est `Partial` ou `NotRead`, avec une raison en anglais. Une sorte oubliée par le module devient `NotRead`.
 - **Index d’une clé ou d’une contrainte.** Le module ne le met pas dans `Indexes`.
 - **Colonne ou expression.** `IIndexColumn.Column` vaut `null` pour une expression. `Expression` contient son texte, si le moteur le donne.
-- **Résultat.** Aucun écran ne montre encore ces objets. Après chaque analyse, le journal donne leur nombre et ce qui n’a pas été lu. La barre d’état compte les index et les triggers.
+- **Résultat.** La comparaison de deux bases montre ces objets. Après chaque analyse, le journal donne leur nombre et ce qui n’a pas été lu. La barre d’état compte les index et les triggers.
+
+### Objets propres à un moteur
+
+Ce qui n’existe pas dans les trois moteurs va dans `IDatabaseStructure.SpecificKinds`. Le module choisit ses sortes : l’application n’en connaît aucune.
+
+- **Sorte.** `CreateSpecificKind` reçoit un nom (`Sequence`), un pluriel (`Sequences`), l’état de la lecture et les objets. Le module la déclare même sans objet, car « aucun » n’est pas « non lu ».
+- **Objet.** Il a un schéma, un nom, des propriétés et parfois un texte SQL. `Table` ou `View` indique ce qui le contient. Deux objets d’une sorte ne peuvent pas avoir le même nom au même endroit.
+- **Propriété.** Un nom et une valeur, écrits comme l’utilisateur les lira. `IsSql` ignore les espaces, `IsMinor` marque un détail sans effet sur les données.
+- **À ne pas mettre.** Ce qui change sans modifier la structure : valeur actuelle d’une séquence, identifiant interne, date, propriétaire.
+- **Lecture.** `Readings` contient aussi `SpecificObjects`. Un module qui ne lit pas encore ces objets répond `NotRead`.
 
 ### Index, contraintes et triggers SQLite
 
@@ -414,8 +424,16 @@ Pour les index, les contraintes et les triggers :
 
 - **Index.** Ceux des tables et des vues sont lus. Les colonnes incluses ne sont pas conservées. Un index columnstore n’a pas de colonne de clé : il apparaît donc sans colonnes.
 - **Valeur par défaut.** Elle vient de sa contrainte. Un ancien objet lié avec `sp_bindefault` donne son texte `CREATE DEFAULT`.
-- **Triggers.** Ceux des tables et des vues sont lus. Ceux de la base elle-même ou du serveur ne le sont pas. Un trigger chiffré ou .NET est conservé sans texte, et l’état est `Partial`.
+- **Triggers.** Ceux des tables et des vues sont lus. Ceux de la base elle-même sont avec les objets propres à SQL Server. Ceux du serveur ne sont pas lus. Un trigger chiffré ou .NET est conservé sans texte, et l’état est `Partial`.
 - **Droits.** Sans `VIEW DEFINITION` sur la base, toutes les lectures sont `Partial`.
+
+`SpecificObjectReader` lit les objets propres à SQL Server :
+
+- **Séquences.** La valeur actuelle n’est pas lue. Le départ est une différence mineure, car SQL Server le remplace quand la séquence est redémarrée.
+- **Synonymes.** Le nom de la base elle-même est retiré de la cible. Celui d’une autre base reste.
+- **Types.** Les types alias et les types table sont dans une seule sorte, **Types**. Les noms des contraintes d’un type table sont choisis par SQL Server : ils ne sont pas lus. Les types .NET sont ignorés.
+- **Triggers de la base.** Un groupe d’événements est donné avec son nom.
+- **Partitions.** Les fonctions et les schémas de partition sont deux sortes.
 
 SQL Server cache sans erreur les objets que le compte n’a pas le droit de voir. Sans la permission `VIEW DEFINITION`, le module écrit donc un avertissement dans le journal : des objets peuvent manquer.
 

@@ -6,6 +6,9 @@ public interface IDifference
     /// <summary>What the object is, for example "Table" or "Column". The kinds are texts, so a module could bring its own ones.</summary>
     string Kind { get; set; }
 
+    /// <summary>Title of the group of objects that contains this one, for example "Tables" for a table and for its fields.</summary>
+    string GroupName { get; set; }
+
     string SchemaName { get; set; }
 
     /// <summary>The table or the view that contains the object, or null.</summary>

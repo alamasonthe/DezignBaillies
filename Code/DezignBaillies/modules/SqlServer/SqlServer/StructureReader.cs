@@ -18,6 +18,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private bool CanSeeEverything { get; set; }
     private IDictionary<StructureKindEnum, int> UnreadableTextCounts { get; set; } = new Dictionary<StructureKindEnum, int>();
 
+    private static string HiddenReason { get; set; } = "The login does not have the VIEW DEFINITION permission on the database, so SQL Server may hide some of them.";
     private static int PermissionDeniedError { get; set; } = 229;
     private static int UsedColumnsGroupSize { get; set; } = 100;
 
@@ -27,12 +28,6 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             (SELECT 1 FROM sys.extended_properties p
              WHERE p.class = 1 AND p.major_id = o.object_id AND p.minor_id = 0
                AND p.name = 'microsoft_database_tools_support')
-        """;
-
-    // The name of a user-defined type is hidden without permission. Its base type is then shown.
-    private static string GetTypeColumns(string alias) => $"""
-        COALESCE(TYPE_NAME({alias}.user_type_id), TYPE_NAME({alias}.system_type_id), 'unknown'),
-        CAST({alias}.max_length AS int), CAST({alias}.precision AS int), CAST({alias}.scale AS int)
         """;
 
     private IDictionary<(int TableId, int ColumnId), IColumn> Columns { get; set; } = new Dictionary<(int, int), IColumn>();
@@ -59,6 +54,10 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         var structure = factory.CreateDatabaseStructure(CreateSchemas());
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, CreateReading(kind));
+
+        // The kinds are always the same. Each of them tells how its objects were read.
+        structure.Readings[StructureKindEnum.SpecificObjects] = factory.CreateStructureReading(ReadingStateEnum.Complete, null);
+        structure.SpecificKinds = await new SpecificObjectReader(connection, factory, CanSeeEverything ? null : HiddenReason).ReadAsync();
         return structure;
     }
 
@@ -66,7 +65,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     {
         var reasons = new List<string>();
         if (!CanSeeEverything)
-            reasons.Add("The login does not have the VIEW DEFINITION permission on the database, so SQL Server may hide some of them.");
+            reasons.Add(HiddenReason);
         if (UnreadableTextCounts.TryGetValue(kind, out var count))
             reasons.Add($"SQL Server does not give the text of some of them ({count}).");
         return factory.CreateStructureReading(reasons.Count == 0 ? ReadingStateEnum.Complete : ReadingStateEnum.Partial,
@@ -336,7 +335,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     {
         // SQL Server does not distinguish an output parameter from an input and output one.
         var query = $"""
-            SELECT a.object_id, a.name, a.is_output, a.is_cursor_ref, {GetTypeColumns("a")}
+            SELECT a.object_id, a.name, a.is_output, a.is_cursor_ref, {ColumnTypeText.GetColumns("a")}
             FROM sys.parameters a JOIN sys.procedures o ON o.object_id = a.object_id
             ORDER BY a.object_id, a.parameter_id
             """;
@@ -345,7 +344,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (!StoredProcedures.TryGetValue(row.GetInt32(0), out var procedure))
                 return;
 
-            var type = row.GetBoolean(3) ? "cursor" : ReadType(row, 4);
+            var type = row.GetBoolean(3) ? "cursor" : ColumnTypeText.Read(row, 4);
             var direction = row.GetBoolean(2) ? ParameterDirectionEnum.InputOutput : ParameterDirectionEnum.Input;
             procedure.Parameters.Add(factory.CreateProcedureParameter(row.GetString(1), type, direction));
         });
@@ -355,7 +354,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     {
         // A default is a constraint, or an independent object bound to the column, which is a deprecated feature with its own SQL text.
         var query = $"""
-            SELECT c.object_id, c.column_id, c.name, c.is_nullable, {GetTypeColumns("c")},
+            SELECT c.object_id, c.column_id, c.name, c.is_nullable, {ColumnTypeText.GetColumns("c")},
                 c.is_identity, c.is_computed, k.definition, c.default_object_id, COALESCE(d.definition, m.definition)
             FROM sys.columns c JOIN sys.objects o ON o.object_id = c.object_id
             LEFT JOIN sys.computed_columns k ON k.object_id = c.object_id AND k.column_id = c.column_id
@@ -367,7 +366,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         return ReadAsync(query, row =>
         {
             var id = row.GetInt32(0);
-            var column = factory.CreateColumn(row.GetString(2), ReadType(row, 4), row.GetBoolean(3));
+            var column = factory.CreateColumn(row.GetString(2), ColumnTypeText.Read(row, 4), row.GetBoolean(3));
             if (Views.TryGetValue(id, out var view))
             {
                 view.Columns.Add(column);
@@ -388,9 +387,6 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             }
         });
     }
-
-    private static string ReadType(SqlDataReader row, int index) =>
-        ColumnTypeText.Create(row.GetString(index), row.GetInt32(index + 1), row.GetInt32(index + 2), row.GetInt32(index + 3));
 
     private async Task ReadPrimaryKeysAsync()
     {

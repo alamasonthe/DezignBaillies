@@ -13,6 +13,8 @@
 
 Le calcul est dans le domaine. Il ne contient ni SQL ni nom de moteur. Un nouveau type d’objet demande seulement une conversion.
 
+Les objets propres à un moteur n’en demandent même pas. Le module donne leur sorte (`ISpecificKind`), avec un nom au singulier et un nom au pluriel pour le titre de la section, puis leurs propriétés. `IDifference.GroupName` contient ce titre : l’écran ne connaît donc aucune sorte.
+
 ## Reconnaître un objet
 
 1. Par son type, son schéma et son nom exact, dans la même table ou la même vue.
@@ -26,6 +28,7 @@ Chaque analyse enregistre ce qu’elle a pu lire (`IDatabaseStructure.Readings`)
 
 - Partie non lue d’un côté : ses objets ne sont pas annoncés comme absents. Une seule ligne signale la partie.
 - Partie lue partiellement : un objet absent est **Cannot be compared**.
+- Sorte propre à un moteur : elle a sa propre lecture. Si une analyse ne connaît pas la sorte, elle est non lue, jamais absente.
 - Valeur non lue : elle est affichée **Not read**.
 - Analyse antérieure à cet enregistrement : les tables, les vues, les procédures et les fonctions sont considérées comme lues partiellement, le reste comme non lu.
 - « No difference » n’est affiché que si tout a été lu des deux côtés.

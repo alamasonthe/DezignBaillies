@@ -43,6 +43,39 @@ internal class StructureDtoAdapter
         return schemas;
     }
 
+    // The tables and the views must exist first.
+    internal IList<SpecificKindDto> ToSpecificKinds(IDatabaseStructure structure) => structure.SpecificKinds.Select((kind, position) => new SpecificKindDto
+    {
+        Position = position,
+        Name = kind.Name,
+        PluralName = kind.PluralName,
+        State = kind.Reading.State,
+        Reason = kind.Reading.Reason,
+        Objects = kind.Objects.Select(ToSpecificObject).ToList()
+    }).ToList();
+
+    private SpecificObjectDto ToSpecificObject(ISpecificObject item, int position)
+    {
+        return new SpecificObjectDto
+        {
+            Position = position,
+            SchemaName = item.SchemaName,
+            Name = item.Name,
+            Table = item.Table is null ? null : _tables[item.Table],
+            View = item.View is null ? null : _views[item.View],
+            Definition = item.Definition,
+            IsDefinitionReadable = item.IsDefinitionReadable,
+            Properties = item.Properties.Select(property => new SpecificPropertyDto
+            {
+                Name = property.Name,
+                Value = property.Value,
+                IsReadable = property.IsReadable,
+                IsSql = property.IsSql,
+                IsMinor = property.IsMinor
+            }).ToList()
+        };
+    }
+
     private SchemaDto ToSchema(ISchema schema, int position)
     {
         return new SchemaDto

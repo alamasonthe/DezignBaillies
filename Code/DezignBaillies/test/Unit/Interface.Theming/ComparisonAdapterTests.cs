@@ -289,7 +289,7 @@ public class ComparisonAdapterTests
     }
 
     private static Difference CreateDifference(string kind, string name, DifferenceEnum state, string? table, params IPropertyDifference[] properties) =>
-        new() { Kind = kind, SchemaName = "dbo", Name = name, State = state, OwnerKind = table is null ? null : "Table", OwnerName = table, Properties = properties };
+        new() { Kind = kind, GroupName = table is null ? $"{kind}s" : "Tables", SchemaName = "dbo", Name = name, State = state, OwnerKind = table is null ? null : "Table", OwnerName = table, Properties = properties };
 
     internal class ServiceStub : IDatabaseComparisonService
     {

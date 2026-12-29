@@ -14,5 +14,8 @@ public enum StructureKindEnum
     Indexes,
     UniqueConstraints,
     CheckConstraints,
-    Triggers
+    Triggers,
+
+    /// <summary>The list of the specific kinds. Each of these kinds then has its own reading.</summary>
+    SpecificObjects
 }

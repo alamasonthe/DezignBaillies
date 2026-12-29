@@ -109,6 +109,10 @@ internal class FourteenthVersionMigration : AddLastOpeningDate;
 internal class CurrentVersionMigration : AddCommonObjects;
 
 [DbContext(typeof(NextVersionDbContext))]
+[Migration("20261229192335_AddSpecificObjects")]
+internal class SixteenthVersionMigration : AddSpecificObjects;
+
+[DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
 internal class NextVersionMigration : Migration
 {

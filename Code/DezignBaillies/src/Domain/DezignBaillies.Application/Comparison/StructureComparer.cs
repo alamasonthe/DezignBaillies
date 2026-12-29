@@ -19,7 +19,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
     internal IDatabaseComparison Compare()
     {
         CompareElements(null, new StructureConverter(reference).Convert(), new StructureConverter(compared).Convert());
-        return new DatabaseComparison { Differences = Differences, UnreadParts = Enum.GetValues<StructureKindEnum>().Select(ComparePart).OfType<IDifference>().ToList() };
+        return new DatabaseComparison { Differences = Differences, UnreadParts = CompareReadings() };
     }
 
     #region Readings
@@ -28,23 +28,45 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         structure.Readings.TryGetValue(part, out var reading) ? (reading.State, reading.Reason)
             : (OldParts.Contains(part) ? ReadingStateEnum.Partial : ReadingStateEnum.NotRead, OldAnalysisReason);
 
-    private static Difference? ComparePart(StructureKindEnum part, IDatabaseStructure reference, IDatabaseStructure compared)
+    // Each specific kind has its own reading. A kind is absent when the analysis did not know it.
+    private static (ReadingStateEnum State, string? Reason) GetSpecificReading(IDatabaseStructure structure, string kind)
     {
-        var (first, second) = (GetReading(reference, part), GetReading(compared, part));
+        if (structure.SpecificKinds.FirstOrDefault(item => item.Name == kind) is { } found)
+            return (found.Reading.State, found.Reading.Reason);
+
+        var reading = GetReading(structure, StructureKindEnum.SpecificObjects);
+        return reading.State == ReadingStateEnum.NotRead ? reading : (ReadingStateEnum.NotRead, OldAnalysisReason);
+    }
+
+    private static (ReadingStateEnum State, string? Reason) GetReading(IDatabaseStructure structure, ComparableElement element) =>
+        element.Part == StructureKindEnum.SpecificObjects ? GetSpecificReading(structure, element.Kind) : GetReading(structure, element.Part);
+
+    private IList<IDifference> CompareReadings()
+    {
+        var parts = Enum.GetValues<StructureKindEnum>().Select(part => CompareReadings(GetText(part), GetReading(reference, part), GetReading(compared, part)));
+
+        // When an analysis did not read any specific kind, one line tells it for all of them.
+        var hasSpecificKinds = new[] { reference, compared }.All(structure => GetReading(structure, StructureKindEnum.SpecificObjects).State != ReadingStateEnum.NotRead);
+        var kinds = hasSpecificKinds ? reference.SpecificKinds.Concat(compared.SpecificKinds).DistinctBy(kind => kind.Name) : [];
+        return parts
+            .Concat(kinds.Select(kind => CompareReadings(kind.PluralName, GetSpecificReading(reference, kind.Name), GetSpecificReading(compared, kind.Name))))
+            .OfType<IDifference>().ToList();
+    }
+
+    private static Difference? CompareReadings(string name, (ReadingStateEnum State, string? Reason) first, (ReadingStateEnum State, string? Reason) second)
+    {
         if (first.State == ReadingStateEnum.Complete && second.State == ReadingStateEnum.Complete)
             return null;
 
         return new Difference
         {
             Kind = "Analysis",
-            Name = GetText(part),
+            Name = name,
             State = DifferenceEnum.NotComparable,
             Reason = "At least one analysis did not read all of them. Differences may be missing here.",
             Properties = [new PropertyDifference { Name = "Reading", ReferenceValue = GetText(first), ComparedValue = GetText(second), State = PropertyStateEnum.Unknown }]
         };
     }
-
-    private Difference? ComparePart(StructureKindEnum part) => ComparePart(part, reference, compared);
 
     private static string GetText((ReadingStateEnum State, string? Reason) reading) => reading.State switch
     {
@@ -62,6 +84,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         StructureKindEnum.ForeignKeyRules => "ON DELETE and ON UPDATE",
         StructureKindEnum.UniqueConstraints => "Unique constraints",
         StructureKindEnum.CheckConstraints => "Check constraints",
+        StructureKindEnum.SpecificObjects => "Other objects of this type of database",
         _ => part.ToString()
     };
 
@@ -81,6 +104,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         var elements = first.Select(element => (Element: element, Other: matches.GetValueOrDefault(element), State: DifferenceEnum.OnlyInReference))
             .Concat(second.Where(element => !matched.Contains(element)).Select(element => (Element: element, Other: (ComparableElement?)null, State: DifferenceEnum.OnlyInCompared)))
             .OrderBy(item => item.Element.Part)
+            .ThenBy(item => item.Element.Part == StructureKindEnum.SpecificObjects ? kinds.IndexOf(item.Element.Kind) : 0)
             .ThenBy(item => item.Element.SchemaName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => kinds.IndexOf(item.Element.Kind))
             .ThenBy(item => item.Element.Kind == StructureConverter.ColumnKind ? "" : item.Element.Name, StringComparer.OrdinalIgnoreCase);
@@ -127,7 +151,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 
     private void AddMissing(ComparableElement? owner, ComparableElement element, DifferenceEnum state)
     {
-        var other = GetReading(state == DifferenceEnum.OnlyInReference ? compared : reference, element.Part);
+        var other = GetReading(state == DifferenceEnum.OnlyInReference ? compared : reference, element);
 
         // The unread part itself is already in the result. One more line for each object would tell nothing.
         if (other.State == ReadingStateEnum.NotRead)
@@ -190,6 +214,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         Differences.Insert(position ?? Differences.Count, new Difference
         {
             Kind = element.Kind,
+            GroupName = (owner ?? element).PluralKind,
             SchemaName = owner?.SchemaName ?? element.SchemaName,
             OwnerKind = owner?.Kind,
             OwnerName = owner?.Name,

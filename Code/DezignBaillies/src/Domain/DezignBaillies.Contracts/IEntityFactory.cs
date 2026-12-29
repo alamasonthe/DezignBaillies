@@ -47,6 +47,12 @@ public interface IEntityFactory
 
     public IStructureReading CreateStructureReading(ReadingStateEnum state, string? reason);
 
+    public ISpecificKind CreateSpecificKind(string name, string pluralName, IStructureReading reading, IList<ISpecificObject> objects);
+
+    public ISpecificObject CreateSpecificObject(string schemaName, string name, IList<ISpecificProperty> properties, string? definition);
+
+    public ISpecificProperty CreateSpecificProperty(string name, string? value);
+
     public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition);
 
     public IDependencies CreateDependencies(

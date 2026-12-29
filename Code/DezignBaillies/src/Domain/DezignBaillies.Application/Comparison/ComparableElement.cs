@@ -9,6 +9,9 @@ internal class ComparableElement
 {
     public required string Kind { get; set; }
 
+    /// <summary>Several objects of this kind.</summary>
+    public required string PluralKind { get; set; }
+
     /// <summary>The part of the analysis that reads the objects of this kind.</summary>
     public StructureKindEnum Part { get; set; }
 

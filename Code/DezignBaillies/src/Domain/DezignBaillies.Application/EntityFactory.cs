@@ -147,6 +147,21 @@ public class EntityFactory : IEntityFactory
         return new StructureReading { State = state, Reason = reason };
     }
 
+    public ISpecificKind CreateSpecificKind(string name, string pluralName, IStructureReading reading, IList<ISpecificObject> objects)
+    {
+        return new SpecificKind { Name = name, PluralName = pluralName, Reading = reading, Objects = new List<ISpecificObject>(objects) };
+    }
+
+    public ISpecificObject CreateSpecificObject(string schemaName, string name, IList<ISpecificProperty> properties, string? definition)
+    {
+        return new SpecificObject { SchemaName = schemaName, Name = name, Properties = new List<ISpecificProperty>(properties), Definition = definition };
+    }
+
+    public ISpecificProperty CreateSpecificProperty(string name, string? value)
+    {
+        return new SpecificProperty { Name = name, Value = value };
+    }
+
     public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition)
     {
         return new View

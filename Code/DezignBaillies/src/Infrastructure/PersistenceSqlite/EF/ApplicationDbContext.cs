@@ -20,6 +20,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<CheckConstraintDto> CheckConstraints { get; set; }
     public DbSet<TriggerDto> Triggers { get; set; }
     public DbSet<StructureReadingDto> StructureReadings { get; set; }
+    public DbSet<SpecificKindDto> SpecificKinds { get; set; }
+    public DbSet<SpecificObjectDto> SpecificObjects { get; set; }
     public DbSet<ViewDto> Views { get; set; }
     public DbSet<ViewColumnDto> ViewColumns { get; set; }
     public DbSet<ViewDependencyDto> ViewDependencies { get; set; }
@@ -77,6 +79,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<ForeignKeyDto>().HasOne(item => item.ReferencedTable).WithMany();
         modelBuilder.Entity<ForeignKeyDto>().HasMany(item => item.ColumnPairs).WithOne().HasForeignKey(item => item.ForeignKeyId);
         ConfigureDetails(modelBuilder);
+        ConfigureSpecificObjects(modelBuilder);
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.Views).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.ViewId);
         var viewDependency = modelBuilder.Entity<ViewDependencyDto>();
@@ -162,5 +165,20 @@ public class ApplicationDbContext : DbContext
         trigger.ToTable(item => item.HasCheckConstraint("CK_Triggers_Owner", "(TableId IS NULL) <> (ViewId IS NULL)"));
         trigger.Property(item => item.Timing).HasConversion<string>();
         trigger.PrimitiveCollection(item => item.Events).ElementType().HasConversion<string>();
+    }
+
+    private static void ConfigureSpecificObjects(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<DatabaseDto>().HasMany(item => item.SpecificKinds).WithOne().HasForeignKey(item => item.DatabaseId);
+        var kind = modelBuilder.Entity<SpecificKindDto>();
+        kind.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique();
+        kind.Property(item => item.State).HasConversion<string>();
+        kind.HasMany(item => item.Objects).WithOne().HasForeignKey(item => item.SpecificKindId);
+
+        var specificObject = modelBuilder.Entity<SpecificObjectDto>();
+        specificObject.HasOne(item => item.Table).WithMany().HasForeignKey(item => item.TableId).OnDelete(DeleteBehavior.Cascade);
+        specificObject.HasOne(item => item.View).WithMany().HasForeignKey(item => item.ViewId).OnDelete(DeleteBehavior.Cascade);
+        specificObject.ToTable(item => item.HasCheckConstraint("CK_SpecificObjects_Owner", "TableId IS NULL OR ViewId IS NULL"));
+        specificObject.ComplexCollection(item => item.Properties, item => item.ToJson());
     }
 }

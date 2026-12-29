@@ -7,10 +7,12 @@ internal class StructureConverter(IDatabaseStructure structure)
 {
     internal static string ColumnKind { get; set; } = "Field";
 
-    internal IList<ComparableElement> Convert() => structure.Schemas.SelectMany(schema => schema.Tables.Select(Convert)
+    internal IList<ComparableElement> Convert() => ConvertCommonObjects().Concat(ConvertSpecificObjects(item => item.Table is null && item.View is null)).ToList();
+
+    private IEnumerable<ComparableElement> ConvertCommonObjects() => structure.Schemas.SelectMany(schema => schema.Tables.Select(Convert)
         .Concat(schema.Views.Select(Convert))
         .Concat(schema.StoredProcedures.Select(Convert))
-        .Concat(schema.Functions.Select(function => ConvertCode(function, "Function", StructureKindEnum.Functions)))).ToList();
+        .Concat(schema.Functions.Select(function => ConvertCode(function, "Function", "Functions", StructureKindEnum.Functions))));
 
     #region Tables
 
@@ -19,6 +21,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var element = new ComparableElement
         {
             Kind = "Table",
+            PluralKind = "Tables",
             Part = StructureKindEnum.Tables,
             SchemaName = table.SchemaName,
             Name = table.Name,
@@ -30,7 +33,8 @@ internal class StructureConverter(IDatabaseStructure structure)
             .Concat(table.UniqueConstraints.Select(Convert))
             .Concat(table.CheckConstraints.Select(Convert))
             .Concat(table.Indexes.Select(Convert))
-            .Concat(table.Triggers.Select(Convert)))
+            .Concat(table.Triggers.Select(Convert))
+            .Concat(ConvertSpecificObjects(item => item.Table == table)))
             element.Children.Add(child);
         return element;
     }
@@ -40,6 +44,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var element = new ComparableElement
         {
             Kind = ColumnKind,
+            PluralKind = "Fields",
             Part = StructureKindEnum.Tables,
             Name = column.Name,
             Summary = Describe(column),
@@ -73,6 +78,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(IPrimaryKey key) => new()
     {
         Kind = "Primary key",
+        PluralKind = "Primary keys",
         Part = StructureKindEnum.Tables,
         Name = key.Name ?? "Primary key",
         HasOwnName = false,
@@ -88,6 +94,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         return new()
         {
             Kind = "Foreign key",
+            PluralKind = "Foreign keys",
             Part = StructureKindEnum.Tables,
             Name = key.Name,
             HasOwnName = key.IsNameGenerated != true,
@@ -115,6 +122,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(IUniqueConstraint constraint) => new()
     {
         Kind = "Unique constraint",
+        PluralKind = "Unique constraints",
         Part = StructureKindEnum.UniqueConstraints,
         Name = constraint.Name ?? $"({GetNames(constraint.Columns)})",
         HasOwnName = constraint.Name is not null && constraint.IsNameGenerated != true,
@@ -126,6 +134,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(ICheckConstraint constraint) => new()
     {
         Kind = "Check constraint",
+        PluralKind = "Check constraints",
         Part = StructureKindEnum.CheckConstraints,
         Name = constraint.Name ?? constraint.Expression ?? "(no name)",
         HasOwnName = constraint.Name is not null && constraint.IsNameGenerated != true,
@@ -157,6 +166,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var element = new ComparableElement
         {
             Kind = "Index",
+            PluralKind = "Indexes",
             Part = StructureKindEnum.Indexes,
             Name = index.Name,
             Summary = index.IsUnique ? $"{columns}, unique" : columns,
@@ -181,6 +191,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(ITrigger trigger) => new()
     {
         Kind = "Trigger",
+        PluralKind = "Triggers",
         Part = StructureKindEnum.Triggers,
         Name = trigger.Name,
         Summary = GetMoment(trigger),
@@ -200,21 +211,22 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     #region Views, procedures and functions
 
-    private static ComparableElement Convert(IView view)
+    private ComparableElement Convert(IView view)
     {
-        var element = ConvertCode(view, "View", StructureKindEnum.Views);
+        var element = ConvertCode(view, "View", "Views", StructureKindEnum.Views);
 
         // Without column, the database could not evaluate the view.
         element.Properties.Add(new() { Name = "Fields", Value = view.Columns.Count.ToString(), IsUnreadable = view.Columns.Count == 0 });
         foreach (var column in view.Columns)
             element.Properties.Add(new() { Name = $"Field {column.Name}", Value = Describe(column) });
-        element.Children = view.Indexes.Select(Convert).Concat(view.Triggers.Select(Convert)).ToList();
+        element.Children = view.Indexes.Select(Convert).Concat(view.Triggers.Select(Convert))
+            .Concat(ConvertSpecificObjects(item => item.View == view)).ToList();
         return element;
     }
 
     private static ComparableElement Convert(IStoredProcedure procedure)
     {
-        var element = ConvertCode(procedure, "Stored procedure", StructureKindEnum.StoredProcedures);
+        var element = ConvertCode(procedure, "Stored procedure", "Stored procedures", StructureKindEnum.StoredProcedures);
         foreach (var (parameter, index) in procedure.Parameters.Select((parameter, index) => (parameter, index)))
         {
             var direction = parameter.Direction == ParameterDirectionEnum.InputOutput ? "input and output" : parameter.Direction.ToString().ToLowerInvariant();
@@ -223,13 +235,47 @@ internal class StructureConverter(IDatabaseStructure structure)
         return element;
     }
 
-    private static ComparableElement ConvertCode(IDependentObject source, string kind, StructureKindEnum part) => new()
+    private static ComparableElement ConvertCode(IDependentObject source, string kind, string pluralKind, StructureKindEnum part) => new()
     {
         Kind = kind,
+        PluralKind = pluralKind,
         Part = part,
         SchemaName = source.SchemaName,
         Name = source.Name,
         Properties = [CreateText(source.Definition)]
+    };
+
+    #endregion
+
+    #region Specific objects
+
+    private IEnumerable<ComparableElement> ConvertSpecificObjects(Func<ISpecificObject, bool> isWanted) =>
+        structure.SpecificKinds.SelectMany(kind => kind.Objects.Where(isWanted).Select(item => Convert(kind, item)));
+
+    private static ComparableElement Convert(ISpecificKind kind, ISpecificObject source)
+    {
+        var element = new ComparableElement
+        {
+            Kind = kind.Name,
+            PluralKind = kind.PluralName,
+            Part = StructureKindEnum.SpecificObjects,
+            SchemaName = source.SchemaName,
+            Name = source.Name,
+            Summary = string.Join(", ", source.Properties.Where(property => property.Value is not null).Select(property => $"{property.Name}: {property.Value}")),
+            Properties = source.Properties.Select(Convert).ToList()
+        };
+        if (source.Definition is not null || !source.IsDefinitionReadable)
+            element.Properties.Add(CreateText(source.Definition));
+        return element;
+    }
+
+    private static ComparableProperty Convert(ISpecificProperty property) => new()
+    {
+        Name = property.Name,
+        Value = property.Value,
+        IsUnreadable = !property.IsReadable,
+        IsSql = property.IsSql,
+        IsMinor = property.IsMinor
     };
 
     #endregion

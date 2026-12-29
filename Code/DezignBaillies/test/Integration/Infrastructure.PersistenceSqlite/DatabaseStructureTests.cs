@@ -84,6 +84,7 @@ public sealed class DatabaseStructureTests : IDisposable
         structure.Schemas[1].StoredProcedures[0].Dependencies!.Views.Clear();
         structure.Schemas[1].Functions[0].Dependencies!.Views.Clear();
         structure.Schemas[1].StoredProcedures[0].Name = "Renamed";
+        structure.SpecificKinds[0].Objects.RemoveAt(2);
 
         await SaveAsync(database, structure, AnalyzedAt.AddDays(1));
 
@@ -93,6 +94,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal(3L, Read("SELECT COUNT(*) FROM StoredProcedures"));
         Assert.Equal(5L, Read("SELECT COUNT(*) FROM StoredProcedureDependencies"));
         Assert.Equal(3L, Read("SELECT COUNT(*) FROM Functions"));
+        Assert.Equal(2L, Read("SELECT COUNT(*) FROM SpecificObjects"));
     }
 
     [Fact]
@@ -322,6 +324,7 @@ public sealed class DatabaseStructureTests : IDisposable
             [Factory.CreateSchema(null, "main", [orders, customers], [names, broken], [start, compiled], [twice, native]), Factory.CreateSchema(null, "archive", [archives, notes], [both], [refresh], [getTotal])]);
         structure.Readings.Add(StructureKindEnum.Triggers, Factory.CreateStructureReading(ReadingStateEnum.Partial, "One is encrypted."));
         structure.Readings.Add(StructureKindEnum.Indexes, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+        AddSpecificObjects(structure, orders, names);
         return structure;
     }
 
@@ -353,9 +356,35 @@ public sealed class DatabaseStructureTests : IDisposable
         view.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Delete], null));
     }
 
+    // One object of the database itself, one of a table and one of a view, then a kind without object.
+    private void AddSpecificObjects(IDatabaseStructure structure, ITable table, IView view)
+    {
+        var hidden = Factory.CreateSpecificProperty("Hidden", null);
+        hidden.IsReadable = false;
+        var sql = Factory.CreateSpecificProperty("Condition", "(x > 'é')");
+        sql.IsSql = true;
+        sql.IsMinor = true;
+        var free = Factory.CreateSpecificObject("main", "Free", [sql, hidden], "CREATE RULE");
+        var ofTable = Factory.CreateSpecificObject("", "Same", [], null);
+        ofTable.Table = table;
+        ofTable.IsDefinitionReadable = false;
+        var ofView = Factory.CreateSpecificObject("", "Same", [], null);
+        ofView.View = view;
+        structure.SpecificKinds =
+        [
+            Factory.CreateSpecificKind("Rule", "Rules", Factory.CreateStructureReading(ReadingStateEnum.Partial, "One is hidden."), [free, ofTable, ofView]),
+            Factory.CreateSpecificKind("Alias", "Aliases", Factory.CreateStructureReading(ReadingStateEnum.Complete, null), [])
+        ];
+    }
+
+    private static string DescribeSpecificKind(ISpecificKind kind) => $"{kind.Name} {kind.PluralName} {kind.Reading.State} {kind.Reading.Reason}"
+        + string.Concat(kind.Objects.Select(item => $" {item.SchemaName}.{item.Name} of {item.Table?.Name}{item.View?.Name} {item.Definition} {item.IsDefinitionReadable}"
+            + string.Concat(item.Properties.Select(property => $" {property.Name}={property.Value} {property.IsReadable} {property.IsSql} {property.IsMinor}"))));
+
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
             DescribeTables(structure),
+            .. structure.SpecificKinds.Select(DescribeSpecificKind),
             .. structure.Readings.OrderBy(item => item.Key).Select(item => $"{item.Key} {item.Value.State} {item.Value.Reason}"),
             .. structure.Schemas.SelectMany(schema => schema.Views, (schema, view) => $"{schema.Name}/{view.SchemaName}.{view.Name} {view.Definition}"
                 + string.Concat(view.Columns.Select(column => $" {column.Name} {column.DataType} {column.IsNullable}"))
@@ -414,6 +443,7 @@ public sealed class DatabaseStructureTests : IDisposable
         await PrepareAsync();
         var structure = (await Repository.GetStructureAsync(1))!;
         Assert.Empty(structure.Readings);
+        Assert.Empty(structure.SpecificKinds);
         var table = Assert.Single(structure.Schemas[0].Tables);
         Assert.Null(table.PrimaryKey!.IsNameGenerated);
         Assert.Equal((null, null, null), (table.ForeignKeys[0].DeleteAction, table.ForeignKeys[0].UpdateAction, table.ForeignKeys[0].IsNameGenerated));
@@ -462,6 +492,7 @@ public sealed class DatabaseStructureTests : IDisposable
         // The database that remains keeps its two tables of details: two indexes, one of a view, and so on.
         Assert.Equal((3L, 3L, 3L, 2L, 2L), (Read("SELECT COUNT(*) FROM Indexes"), Read("SELECT COUNT(*) FROM Triggers"),
             Read("SELECT COUNT(*) FROM UniqueConstraints"), Read("SELECT COUNT(*) FROM CheckConstraints"), Read("SELECT COUNT(*) FROM StructureReadings")));
+        Assert.Equal((2L, 3L), (Read("SELECT COUNT(*) FROM SpecificKinds"), Read("SELECT COUNT(*) FROM SpecificObjects")));
         foreach (var table in new[] { "Perspectives", "PerspectiveTables", "PerspectiveFavoriteColumns", "FavoriteColumns" })
             Assert.Equal(1L, Read($"SELECT COUNT(*) FROM {table}"));
         Assert.Null(Read("SELECT * FROM pragma_foreign_key_check"));

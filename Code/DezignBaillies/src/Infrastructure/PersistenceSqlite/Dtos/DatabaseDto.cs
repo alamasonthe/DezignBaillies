@@ -23,4 +23,5 @@ public class DatabaseDto
     public DateTimeOffset? LastOpenedAt { get; set; }
     public IList<SchemaDto> Schemas { get; set; } = [];
     public IList<StructureReadingDto> Readings { get; set; } = [];
+    public IList<SpecificKindDto> SpecificKinds { get; set; } = [];
 }
