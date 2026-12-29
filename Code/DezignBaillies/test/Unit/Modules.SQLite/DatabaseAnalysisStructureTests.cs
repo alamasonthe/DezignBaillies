@@ -191,7 +191,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         var schema = Assert.Single(structure.Schemas);
         var children = schema.Tables[0];
         Assert.Equal([null, "1 + 1", null, "5", null, null], children.Columns.Select(column => column.DefaultExpression));
-        Assert.Equal((true, null), (children.Columns[4].IsComputed, children.Columns[4].ComputedExpression));
+        Assert.Equal((true, "Quantity * 2"), (children.Columns[4].IsComputed, children.Columns[4].ComputedExpression));
         Assert.Equal(["Id"], schema.Tables.SelectMany(table => table.Columns).Where(column => column.IsAutoIncrement).Select(column => column.Name));
         Assert.True(schema.Tables.Single(table => table.Name == "Parents").Columns[0].IsAutoIncrement);
         Assert.Equal([(ReferentialActionEnum.Restrict, ReferentialActionEnum.SetNull), (ReferentialActionEnum.Cascade, ReferentialActionEnum.SetDefault)],
@@ -214,17 +214,46 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.Equal(TriggerTimingEnum.InsteadOf, Assert.Single(Assert.Single(schema.Views).Triggers).Timing);
 
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
-        Assert.Equal([StructureKindEnum.ComputedColumns, StructureKindEnum.SpecificProperties], structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete).Select(item => item.Key));
-        Assert.Contains("only inside the SQL text", structure.Readings[StructureKindEnum.ComputedColumns].Reason);
+        Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Complete, reading.State));
     }
 
     [Fact]
-    public async Task CheckConstraintsAreReportedAsNotRead()
+    public async Task DetailsThatOnlySqliteHasAreRead()
     {
-        var structure = await AnalyzeStructureAsync("CREATE TABLE A (Id INTEGER, Size INT Check(Size > 0));");
-        Assert.Empty(structure.Schemas[0].Tables[0].CheckConstraints);
-        Assert.Equal(ReadingStateEnum.NotRead, structure.Readings[StructureKindEnum.CheckConstraints].State);
-        Assert.NotNull(structure.Readings[StructureKindEnum.CheckConstraints].Reason);
+        var structure = await AnalyzeStructureAsync("""
+            CREATE TABLE A (Id INTEGER, "check" TEXT COLLATE NOCASE DEFAULT 'CHECK (x)' /* CHECK (y) */ CONSTRAINT [not empty] CHECK ("check" <> ')'),
+                Size INT NOT NULL ON CONFLICT IGNORE CONSTRAINT U UNIQUE Check(Size > (0)), Twice AS (Size * 2), Half INT GENERATED ALWAYS AS (Size / 2) STORED,
+                BId INT REFERENCES B DEFERRABLE INITIALLY DEFERRED, OtherId INT REFERENCES B (Id) NOT DEFERRABLE INITIALLY DEFERRED,
+                PRIMARY KEY (Id) ON CONFLICT REPLACE CONSTRAINT Both CHECK (Id > 0 AND Size IN (1, 2))) WITHOUT ROWID;
+            CREATE TABLE B (Id INTEGER PRIMARY KEY, Name TEXT) STRICT;
+            ALTER TABLE B ADD COLUMN AId INT REFERENCES A DEFERRABLE INITIALLY DEFERRED;
+            CREATE TABLE C AS SELECT * FROM B;
+            CREATE VIRTUAL TABLE Notes USING fts5(Title, Body);
+            """);
+
+        var tables = structure.Schemas[0].Tables;
+        Assert.Equal([("not empty", "\"check\" <> ')'"), (null, "Size > (0)"), ("Both", "Id > 0 AND Size IN (1, 2)")],
+            tables[0].CheckConstraints.Select(item => (item.Name, item.Expression!)));
+        Assert.All(tables.Skip(1), table => Assert.Empty(table.CheckConstraints));
+        Assert.Equal(["Size * 2", "Size / 2"], tables[0].Columns.Where(column => column.IsComputed).Select(column => column.ComputedExpression));
+        Assert.Equal("""
+            A: WITHOUT ROWID=Yes | STRICT=No | ON CONFLICT=REPLACE
+            A.check: Collation=NOCASE
+            A.Size: ON CONFLICT=IGNORE
+            A.Twice: Calculation is stored=No
+            A.Half: Calculation is stored=Yes
+            A OtherId: Can be checked later=No
+            A BId: Can be checked later=Yes, at the end of the transaction by default
+            B: WITHOUT ROWID=No | STRICT=Yes
+            B AId: Can be checked later=Yes, at the end of the transaction by default
+            C: WITHOUT ROWID=No | STRICT=No
+            Notes: Virtual table=fts5(Title, Body)
+            """, string.Join("\n", tables.SelectMany(table => new[] { (Name: table.Name, Item: (ISpecificDetails)table) }
+                .Concat(table.Columns.Select(column => (Name: $"{table.Name}.{column.Name}", Item: (ISpecificDetails)column)))
+                .Concat(table.ForeignKeys.Select(key => (Name: $"{table.Name} {key.ColumnPairs[0].SourceColumn.Name}", Item: (ISpecificDetails)key))))
+                .Where(item => item.Item.SpecificProperties.Count > 0)
+                .Select(item => $"{item.Name}: {string.Join(" | ", item.Item.SpecificProperties.Select(property => $"{property.Name}={property.Value}"))}")), ignoreLineEndingDifferences: true);
+        Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Complete, reading.State));
     }
 
     [Theory]

@@ -42,6 +42,30 @@ CREATE TRIGGER tr_events AFTER INSERT ON events FOR EACH ROW EXECUTE FUNCTION re
 CREATE TABLE events_2026 PARTITION OF events (CONSTRAINT ck_own CHECK (kind <> 'x')) FOR VALUES FROM (2026) TO (2027);
 CREATE INDEX ix_own ON events_2026 (year);
 
+-- What only PostgreSQL has.
+CREATE SEQUENCE steps AS smallint START 10 INCREMENT 5 MAXVALUE 100 CYCLE CACHE 3;
+CREATE TYPE mood AS ENUM ('sad', 'it''s ok');
+CREATE TYPE place AS (city varchar(20), "Zip code" text);
+CREATE TYPE span AS RANGE (subtype = numeric);
+CREATE DOMAIN code AS varchar(5) NOT NULL DEFAULT 'x' CHECK (VALUE <> '') CHECK (length(VALUE) > 0);
+CREATE UNLOGGED TABLE properties
+(
+    id bigint GENERATED ALWAYS AS IDENTITY (START WITH 1000 INCREMENT BY 5),
+    name text COLLATE "C" NOT NULL UNIQUE DEFERRABLE INITIALLY DEFERRED,
+    parent_id integer CONSTRAINT fk_later REFERENCES parents MATCH FULL DEFERRABLE,
+    PRIMARY KEY (id) INCLUDE (name)
+) WITH (fillfactor = 70);
+ALTER TABLE properties ADD CONSTRAINT fk_unchecked FOREIGN KEY (parent_id) REFERENCES parents NOT VALID;
+ALTER TABLE properties ADD CONSTRAINT ck_unchecked CHECK (parent_id > 0) NO INHERIT NOT VALID;
+ALTER TABLE properties ENABLE ROW LEVEL SECURITY;
+CREATE POLICY visible ON properties FOR SELECT USING (id > 0);
+CREATE POLICY always ON properties AS RESTRICTIVE USING (id > 1) WITH CHECK (id > 2);
+CREATE RULE no_delete AS ON DELETE TO properties DO INSTEAD NOTHING;
+CREATE TABLE inherited (more text) INHERITS (parents);
+CREATE FUNCTION watch() RETURNS event_trigger LANGUAGE plpgsql AS 'BEGIN END';
+CREATE EVENT TRIGGER et_tables ON ddl_command_end WHEN TAG IN ('CREATE SCHEMA') EXECUTE FUNCTION watch();
+ALTER EVENT TRIGGER et_tables DISABLE;
+
 -- An index and a trigger of an extension.
 CREATE TABLE of_extension (id integer);
 CREATE INDEX ix_of_extension ON of_extension (id);

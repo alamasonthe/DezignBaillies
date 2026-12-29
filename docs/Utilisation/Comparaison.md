@@ -58,12 +58,33 @@ Ces détails sont avec les autres valeurs de l’objet choisi :
 
 SQL Server choisit parfois le nom de la table d’historique. Ce nom ne compte pas comme une différence. Elle est alors reconnue par la table qu’elle complète.
 
+## Détails propres à PostgreSQL
+
+Les séquences, les types, les extensions et les triggers d’événement ont leur propre section. Les contraintes d’exclusion, les règles et les politiques d’accès aux lignes sont sous leur table.
+
+| Objet | Détails comparés |
+|---|---|
+| Table | **Partition key**, **Partition of** et **Rows of the partition**, **Inherits from**, **Row security**, **Storage options**. **Safe after a crash** vaut « No » pour une table `UNLOGGED` |
+| Champ | **Auto-increment kind**, **start** et **step**, **Collation** si ce n’est pas celle du type, **Calculation is stored** |
+| Clé et contrainte | **Can be checked later** (`DEFERRABLE`), **Included fields**, **NULL values are equal**, **MATCH**, **Enabled**, **All the rows were checked** |
+| Index | **Index kind**, **Included fields**, **Can be used** |
+
+La séquence d’un champ auto-incrémenté est décrite avec ce champ.
+
+## Détails propres à SQLite
+
+| Objet | Détails comparés |
+|---|---|
+| Table | **WITHOUT ROWID**, **STRICT**, **Virtual table** avec son module, **ON CONFLICT** de ses contraintes |
+| Champ | **Collation** si ce n’est pas `BINARY`, **Calculation is stored**, **ON CONFLICT** |
+| Clé étrangère | **Can be checked later** |
+
 ## Limites
 
 - Un objet renommé apparaît comme un objet en moins et un objet en plus.
 - Les espaces et les retours à la ligne d’un texte SQL ne comptent pas. Les commentaires et les majuscules comptent.
 - Les lignes de données ne sont ni lues ni comparées.
-- Pour SQL Server, les séquences, les synonymes, les types, les triggers de la base et les partitions sont comparés, ainsi que les détails ci-dessous. Pour PostgreSQL et SQLite, ce qui leur est propre n’est pas encore comparé : l’écran le signale en bas de la liste.
+- Pour SQL Server, les séquences, les synonymes, les types, les triggers de la base et les partitions sont comparés, ainsi que les détails ci-dessus.
+- Une base PostgreSQL ou SQLite analysée avec une ancienne version n’a pas les détails ci-dessus. L’écran le signale : il faut l’analyser de nouveau.
 - La valeur actuelle d’une séquence et le dernier numéro d’un champ auto-incrémenté ne comptent pas, car ils changent à chaque utilisation.
 - Les utilisateurs et les droits ne sont pas comparés.
-- SQLite ne donne pas séparément les contraintes CHECK ni les calculs des colonnes. L’écran le signale en bas de la liste.

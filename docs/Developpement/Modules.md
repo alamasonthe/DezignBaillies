@@ -343,8 +343,8 @@ Un détail propre à un moteur sur un objet commun, par exemple les colonnes inc
 
 ### Index, contraintes et triggers SQLite
 
-- **Contraintes `CHECK`.** Aucun `PRAGMA` ne les donne : elles sont seulement dans le texte SQL de la table. Le module n’analyse pas ce texte. Si le mot `check` n’est dans aucune table, il n’y en a certainement aucune et l’état est `Complete`. Sinon il est `NotRead`, même si ce mot est par exemple dans un nom.
-- **Colonnes calculées.** Elles sont trouvées, sans leur calcul, pour la même raison. L’état est alors `Partial`.
+- **Texte de la table.** Aucun `PRAGMA` ne donne les contraintes `CHECK`, les calculs des colonnes, `ON CONFLICT` ni `DEFERRABLE`. `TableText` les lit dans le texte SQL de la table, que SQLite a déjà vérifié. Les noms entre guillemets, les chaînes et les commentaires sont reconnus par `SqlWords`, avec les délimiteurs de `SqlSyntax`. Une expression entre parenthèses est copiée sans être analysée. Si un texte n’a pas la forme attendue, l’état est `Partial`.
+- **Détails propres à SQLite.** `STRICT` et `WITHOUT ROWID` viennent de `pragma_table_list`, et la collation de `sqlite3_table_column_metadata`. Une table virtuelle donne son module.
 - **Index.** Le texte complet est dans `Definition`. Les expressions et le filtre n’en sont pas extraits.
 - **Triggers.** `TriggerHeader` lit seulement les premiers mots du texte pour trouver le moment et l’événement. Si ces mots sont inattendus, `Timing` vaut `null` et l’état est `Partial`.
 - **Numérotation automatique.** Seule une colonne `AUTOINCREMENT` est signalée. Une clé `INTEGER PRIMARY KEY` simple ne l’est pas, même si SQLite lui donne aussi un numéro.
@@ -487,7 +487,10 @@ Le module lit seulement les catalogues, dans une transaction en lecture seule qu
 - **Partitions.** PostgreSQL y copie les index, les contraintes et les triggers de la table. Seuls les originaux sont gardés, avec ceux créés sur la partition elle-même.
 - **Triggers.** Le texte est celui du trigger. Son code est dans la fonction qu’il appelle, lue avec les autres fonctions. Les triggers internes des clés étrangères sont ignorés.
 - **Numérotation automatique.** Elle comprend `GENERATED AS IDENTITY` et `serial`. Une séquence partagée entre plusieurs colonnes est seulement une valeur par défaut.
-- **Contraintes `EXCLUDE`.** Elles n’existent que dans PostgreSQL et ne sont pas encore lues.
+- **Fonctions d’un type.** PostgreSQL crée des fonctions avec chaque type `RANGE`. Elles appartiennent au type et ne sont pas dans la liste.
+- **Versions.** Une colonne du catalogue ajoutée par PostgreSQL 15 ou 18 est lue avec `to_jsonb` : elle est vide dans une version plus ancienne, sans erreur.
+
+`SpecificObjectReader` lit les objets propres à PostgreSQL : séquences, types, contraintes `EXCLUDE`, règles, politiques d’accès aux lignes, extensions et triggers d’événement. La valeur actuelle d’une séquence n’est jamais lue. Les options d’une table distante ne le sont pas non plus, car elles peuvent contenir un secret.
 
 ### Objets utilisés dans PostgreSQL
 

@@ -88,18 +88,31 @@ namespace SQLite
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = """
-                SELECT name FROM pragma_table_list
-                WHERE schema = 'main' AND type IN ('table', 'virtual')
-                  AND name NOT GLOB 'sqlite_*'
-                ORDER BY name
+                SELECT l.name, l.type = 'virtual', l.wr, l.strict, s.sql FROM pragma_table_list l
+                LEFT JOIN main.sqlite_schema s ON s.type = 'table' AND s.name = l.name
+                WHERE l.schema = 'main' AND l.type IN ('table', 'virtual')
+                  AND l.name NOT GLOB 'sqlite_*'
+                ORDER BY l.name
                 """;
             var tables = new Dictionary<string, ITable>(StringComparer.OrdinalIgnoreCase);
+            var texts = new Dictionary<ITable, TableText?>();
             using (var reader = await command.ExecuteReaderAsync())
             {
                 while (await reader.ReadAsync())
                 {
                     var name = reader.GetString(0);
-                    tables.Add(name, _factory.CreateTable("main", name, [], null, []));
+                    var table = _factory.CreateTable("main", name, [], null, []);
+                    tables.Add(name, table);
+                    var sql = reader.IsDBNull(4) ? "" : reader.GetString(4);
+                    if (reader.GetBoolean(1))
+                    {
+                        Add(table, "Virtual table", GetModule(sql), true);
+                        continue;
+                    }
+
+                    texts.Add(table, TableText.Read(sql));
+                    Add(table, "WITHOUT ROWID", GetText(reader.GetBoolean(2)));
+                    Add(table, "STRICT", GetText(reader.GetBoolean(3)));
                 }
             }
 
@@ -107,38 +120,63 @@ namespace SQLite
             foreach (var table in tables.Values)
                 ReadColumns(command, table);
             foreach (var table in tables.Values)
-                ReadForeignKeys(command, table, tables);
-            var hasUnknownExpressions = tables.Values.SelectMany(table => table.Columns).Any(column => column.IsComputed);
+                ReadForeignKeys(command, table, tables, texts.GetValueOrDefault(table));
+            foreach (var (table, text) in texts)
+                AddTextDetails(table, text);
+            var hasUnknownExpressions = tables.Values.SelectMany(table => table.Columns).Any(column => column is { IsComputed: true, ComputedExpression: null });
             foreach (var table in tables.Values)
                 ReadIndexes(command, table);
             var views = ReadViews(command, tables);
             var hasUnknownTriggers = ReadTriggers(command, tables, views);
-            var mayHaveChecks = MayHaveChecks(command);
+            var hasUnknownTexts = texts.Values.Any(text => text is null);
 
             await transaction.CommitAsync();
             var schema = _factory.CreateSchema(null, "main", tables.Values.ToList(), views, [], []);
             var structure = _factory.CreateDatabaseStructure([schema]);
             foreach (var kind in Enum.GetValues<StructureKindEnum>())
                 structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.Complete, null));
-            structure.Readings[StructureKindEnum.SpecificProperties] = _factory.CreateStructureReading(ReadingStateEnum.NotRead,
-                "The details that only SQLite has are not read yet.");
             if (hasUnknownExpressions)
                 structure.Readings[StructureKindEnum.ComputedColumns] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
-                    "SQLite gives the calculation of a column only inside the SQL text of its table.");
+                    "SQLite gives the calculation of a column only inside the SQL text of its table, and some of these texts are not recognized.");
             if (hasUnknownTriggers)
                 structure.Readings[StructureKindEnum.Triggers] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
                     "The moment and the events of some triggers are not recognized in their SQL text.");
-            if (mayHaveChecks)
-                structure.Readings[StructureKindEnum.CheckConstraints] = _factory.CreateStructureReading(ReadingStateEnum.NotRead,
-                    "SQLite gives the check constraints only inside the SQL text of their table.");
+            if (hasUnknownTexts)
+            {
+                foreach (var kind in new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.SpecificProperties })
+                    structure.Readings[kind] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
+                        "SQLite gives some details only inside the SQL text of their table, and some of these texts are not recognized.");
+            }
             return structure;
         }
 
-        // No pragma gives these constraints. Without this word anywhere in the tables, there is certainly none.
-        private static bool MayHaveChecks(SqliteCommand command)
+        private void AddTextDetails(ITable table, TableText? text)
         {
-            command.CommandText = "SELECT EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type = 'table' AND sql LIKE '%check%')";
-            return (long)command.ExecuteScalar()! == 1;
+            if (text is null)
+                return;
+
+            foreach (var (name, expression) in text.Checks)
+                table.CheckConstraints.Add(_factory.CreateCheckConstraint(name, expression));
+            foreach (var column in table.Columns.Where(column => column.IsComputed))
+                column.ComputedExpression = text.Calculations.TryGetValue(column.Name, out var expression) ? expression : null;
+            foreach (var conflicts in text.Conflicts.GroupBy(conflict => conflict.ColumnName, conflict => conflict.Action))
+                Add(FindColumn(table, conflicts.Key) ?? (ISpecificDetails)table, "ON CONFLICT", string.Join(", ", conflicts));
+        }
+
+        private void Add(ISpecificDetails owner, string name, string value, bool isSql = false)
+        {
+            var property = _factory.CreateSpecificProperty(name, value);
+            property.IsSql = isSql;
+            owner.SpecificProperties.Add(property);
+        }
+
+        private static string GetText(bool value) => value ? "Yes" : "No";
+
+        // For example "fts5(Title, Body)", after CREATE VIRTUAL TABLE, the name and USING.
+        private static string GetModule(string sql)
+        {
+            var word = SqlWords.Read(sql).FirstOrDefault(word => string.Equals(word.Text, "USING", StringComparison.OrdinalIgnoreCase));
+            return word.Text is null ? sql : sql[(word.Start + word.Text.Length)..].Trim();
         }
 
         private void ReadIndexes(SqliteCommand command, ITable table)
@@ -286,7 +324,7 @@ namespace SQLite
             command.CommandText = """
                 SELECT name, type, pk, "notnull" OR
                     (pk > 0 AND upper(type) = 'INTEGER' AND NOT EXISTS
-                        (SELECT 1 FROM pragma_index_list($name, 'main') WHERE origin = 'pk')), dflt_value, hidden IN (2, 3)
+                        (SELECT 1 FROM pragma_index_list($name, 'main') WHERE origin = 'pk')), dflt_value, hidden IN (2, 3), hidden = 3
                 FROM pragma_table_xinfo($name, 'main') WHERE hidden <> 1 ORDER BY cid
                 """;
             using var reader = command.ExecuteReader();
@@ -297,6 +335,11 @@ namespace SQLite
                 column.DefaultExpression = reader.IsDBNull(4) ? null : reader.GetString(4);
                 column.IsComputed = reader.GetBoolean(5);
                 table.Columns.Add(column);
+                if (column.IsComputed)
+                    Add(column, "Calculation is stored", GetText(reader.GetBoolean(6)));
+                if (raw.sqlite3_table_column_metadata(command.Connection!.Handle, "main", table.Name, column.Name, out _, out var collation, out _, out _, out _) == raw.SQLITE_OK
+                    && collation is not null && !string.Equals(collation, "BINARY", StringComparison.OrdinalIgnoreCase))
+                    Add(column, "Collation", collation);
                 var position = reader.GetInt32(2);
                 if (position > 0)
                     key.Add(position, column);
@@ -310,7 +353,7 @@ namespace SQLite
                 table.PrimaryKey = _factory.CreatePrimaryKey(null, key.Values.ToList());
         }
 
-        private void ReadForeignKeys(SqliteCommand command, ITable table, Dictionary<string, ITable> tables)
+        private void ReadForeignKeys(SqliteCommand command, ITable table, Dictionary<string, ITable> tables, TableText? text)
         {
             command.Parameters["$name"].Value = table.Name;
             command.CommandText = """
@@ -325,7 +368,8 @@ namespace SQLite
                         reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetString(5), reader.GetString(6)));
             }
 
-            foreach (var foreignKey in rows.GroupBy(row => row.Id))
+            var foreignKeys = rows.GroupBy(row => row.Id).ToList();
+            foreach (var foreignKey in foreignKeys)
             {
                 // SQLite exposes a constraint number, not its declared name.
                 var name = $"FK_{table.Name}_{foreignKey.Key}";
@@ -338,6 +382,10 @@ namespace SQLite
                     key.DeleteAction = GetAction(foreignKey.First().DeleteAction);
                     key.UpdateAction = GetAction(foreignKey.First().UpdateAction);
                     table.ForeignKeys.Add(key);
+
+                    // SQLite gives the last foreign key of the text first.
+                    if (text?.DeferredForeignKeys.Count == foreignKeys.Count)
+                        Add(key, "Can be checked later", text.DeferredForeignKeys[^(foreignKey.Key + 1)] ? "Yes, at the end of the transaction by default" : "No");
                 }
                 else
                 {
