@@ -1,0 +1,10 @@
+using DezignBaillies.Contracts.Databases;
+
+namespace DezignBaillies.Contracts.Comparison;
+
+public interface IMigrationService
+{
+    /// <summary>Writes the script that changes the compared database for the chosen differences. The script is never run.</summary>
+    /// <returns>Null when the module of the database cannot write one.</returns>
+    string? WriteScript(IDatabase reference, IDatabase compared, IDatabaseComparison comparison, IList<IDifference> differences);
+}

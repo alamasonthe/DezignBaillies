@@ -11,10 +11,10 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
 {
     internal async Task<IList<ISpecificKind>> ReadAsync() =>
     [
-        CreateKind("Sequence", "Sequences", await ReadSequencesAsync()),
-        CreateKind("Synonym", "Synonyms", await ReadSynonymsAsync()),
-        CreateKind("Type", "Types", [.. await ReadAliasTypesAsync(), .. await ReadTableTypesAsync()]),
-        CreateKind("Database trigger", "Database triggers", await ReadDatabaseTriggersAsync()),
+        CreateKind(KindNames.Sequence, "Sequences", await ReadSequencesAsync()),
+        CreateKind(KindNames.Synonym, "Synonyms", await ReadSynonymsAsync()),
+        CreateKind(KindNames.Type, "Types", [.. await ReadAliasTypesAsync(), .. await ReadTableTypesAsync()]),
+        CreateKind(KindNames.DatabaseTrigger, "Database triggers", await ReadDatabaseTriggersAsync()),
         CreateKind("Partition function", "Partition functions", await ReadPartitionFunctionsAsync()),
         CreateKind("Partition scheme", "Partition schemes", await ReadPartitionSchemesAsync())
     ];
@@ -70,17 +70,17 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         return ReadAsync(query, row =>
         {
             // SQL Server replaces the first value when the sequence is restarted.
-            var start = CreateProperty("Start", row.GetString(6));
+            var start = CreateProperty(PropertyNames.Start, row.GetString(6));
             start.IsMinor = true;
-            var cache = CreateProperty("Cache", !row.GetBoolean(11) ? "No" : row.IsDBNull(12) ? "Default size" : row.GetInt32(12).ToString(CultureInfo.InvariantCulture));
+            var cache = CreateProperty(PropertyNames.Cache, !row.GetBoolean(11) ? "No" : row.IsDBNull(12) ? PropertyNames.DefaultSize : row.GetInt32(12).ToString(CultureInfo.InvariantCulture));
             cache.IsMinor = true;
             return Create(row.GetString(0), row.GetString(1),
-                CreateProperty("Data type", ColumnTypeText.Read(row, 2)),
+                CreateProperty(PropertyNames.DataType, ColumnTypeText.Read(row, 2)),
                 start,
-                CreateProperty("Increment", row.GetString(7)),
-                CreateProperty("Minimum", row.GetString(8)),
-                CreateProperty("Maximum", row.GetString(9)),
-                CreateProperty("Starts again after the last number", GetText(row.GetBoolean(10))),
+                CreateProperty(PropertyNames.Increment, row.GetString(7)),
+                CreateProperty(PropertyNames.Minimum, row.GetString(8)),
+                CreateProperty(PropertyNames.Maximum, row.GetString(9)),
+                CreateProperty(PropertyNames.StartsAgain, GetText(row.GetBoolean(10))),
                 cache);
         });
     }
@@ -97,7 +97,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             WHERE is_ms_shipped = 0
             ORDER BY SCHEMA_NAME(schema_id), name
             """;
-        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateSql("Target", row.GetString(2))));
+        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateSql(PropertyNames.Target, row.GetString(2))));
     }
 
     #endregion
@@ -114,16 +114,16 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             ORDER BY SCHEMA_NAME(schema_id), name
             """;
         return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1),
-            CreateProperty("Kind", "Alias type"),
-            CreateProperty("Base type", ColumnTypeText.Read(row, 2)),
-            CreateProperty("Accepts NULL", GetText(row.GetBoolean(6)))));
+            CreateProperty(PropertyNames.Kind, PropertyNames.AliasType),
+            CreateProperty(PropertyNames.BaseType, ColumnTypeText.Read(row, 2)),
+            CreateProperty(PropertyNames.AcceptsNull, GetText(row.GetBoolean(6)))));
     }
 
     private async Task<IList<ISpecificObject>> ReadTableTypesAsync()
     {
         var types = new Dictionary<int, ISpecificObject>();
         await ReadRowsAsync("SELECT type_table_object_id, SCHEMA_NAME(schema_id), name FROM sys.table_types WHERE is_user_defined = 1 ORDER BY SCHEMA_NAME(schema_id), name",
-            row => types.Add(row.GetInt32(0), Create(row.GetString(1), row.GetString(2), CreateProperty("Kind", "Table type"))));
+            row => types.Add(row.GetInt32(0), Create(row.GetString(1), row.GetString(2), CreateProperty(PropertyNames.Kind, PropertyNames.TableType))));
         await ReadTableTypeFieldsAsync(types);
         await ReadTableTypeKeysAsync(types);
         await ReadTableTypeChecksAsync(types);
@@ -215,7 +215,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         {
             if (!triggers.TryGetValue(row.GetInt32(0), out var trigger))
             {
-                trigger = Create("", row.GetString(1), CreateProperty("Enabled", GetText(!row.GetBoolean(2))));
+                trigger = Create("", row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(!row.GetBoolean(2))));
                 trigger.Definition = row.IsDBNull(3) ? null : row.GetString(3);
                 trigger.IsDefinitionReadable = trigger.Definition is not null;
                 triggers.Add(row.GetInt32(0), trigger);
@@ -241,7 +241,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             if (!functions.TryGetValue(row.GetInt32(0), out var function))
             {
                 function = Create("", row.GetString(1),
-                    CreateProperty("Data type", ColumnTypeText.Read(row, 3)),
+                    CreateProperty(PropertyNames.DataType, ColumnTypeText.Read(row, 3)),
                     CreateProperty("A limit belongs to", row.GetBoolean(2) ? "The next partition (RIGHT)" : "The previous partition (LEFT)"));
                 functions.Add(row.GetInt32(0), function);
             }

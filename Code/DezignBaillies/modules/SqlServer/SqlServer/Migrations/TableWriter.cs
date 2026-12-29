@@ -1,0 +1,521 @@
+using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Databases;
+
+namespace SqlServer.Migrations;
+
+/// <summary>Writes the tables, their columns, their keys, their constraints and their indexes.</summary>
+internal class TableWriter(MigrationPlan plan, MigrationScript script)
+{
+    #region Removed for a moment
+
+    internal void DeleteRebuiltParts()
+    {
+        foreach (var (table, key) in plan.ComparedTables.SelectMany(table => table.ForeignKeys.Select(key => (table, key))).Where(item => plan.Rebuilt.Contains(item.key)))
+            script.Add($"Foreign key {SqlText.Quote(key.Name)} of {SqlText.GetName(table)}, created again below", GetConstraintDeletion(table, key.Name));
+
+        foreach (var table in plan.ComparedTables)
+        {
+            // A clustered index is deleted last, because SQL Server builds the other ones again each time it changes.
+            foreach (var index in table.Indexes.Where(plan.Rebuilt.Contains).OrderBy(TableText.IsClustered))
+                script.Add($"Index {SqlText.Quote(index.Name)} of {SqlText.GetName(table)}, created again below", GetIndexDeletion(index, SqlText.GetName(table)));
+            foreach (var constraint in table.CheckConstraints.Where(plan.Rebuilt.Contains))
+                DeleteConstraint(table, "Check constraint", constraint.Name);
+            foreach (var constraint in table.UniqueConstraints.Where(plan.Rebuilt.Contains))
+                DeleteConstraint(table, "Unique constraint", constraint.Name);
+            if (table.PrimaryKey is { } key && plan.Rebuilt.Contains(key))
+                DeleteConstraint(table, "Primary key", key.Name);
+        }
+
+        // The rebuilt views are already deleted, and an altered view loses its indexes.
+        foreach (var view in plan.Compared.Schemas.SelectMany(schema => schema.Views).Where(view => !plan.RebuiltModules.Contains(view)))
+        {
+            foreach (var index in view.Indexes.Where(plan.Rebuilt.Contains).OrderBy(TableText.IsClustered))
+                script.Add($"Index {SqlText.Quote(index.Name)} of the view {SqlText.GetName(view.SchemaName, view.Name)}, created again below",
+                    GetIndexDeletion(index, SqlText.GetName(view.SchemaName, view.Name)));
+        }
+
+        foreach (var table in plan.ComparedTables)
+        {
+            foreach (var column in table.Columns.Where(column => column.IsComputed && plan.TouchedColumns.Contains(column)))
+                script.Add($"Computed field {SqlText.Quote(column.Name)} of {SqlText.GetName(table)}, created again below", GetColumnDeletion(table, column));
+        }
+    }
+
+    private void DeleteConstraint(ITable table, string kind, string? name) =>
+        script.Add($"{kind} {SqlText.Quote(name ?? "")} of {SqlText.GetName(table)}, created again below", GetConstraintDeletion(table, name));
+
+    private static string GetConstraintDeletion(ITable table, string? name) => $"ALTER TABLE {SqlText.GetName(table)} DROP CONSTRAINT {SqlText.Quote(name ?? "")};";
+
+    private static string GetIndexDeletion(IIndex index, string ownerName) => $"DROP INDEX {SqlText.Quote(index.Name)} ON {ownerName};";
+
+    private static string GetColumnDeletion(ITable table, IColumn column) => $"ALTER TABLE {SqlText.GetName(table)} DROP COLUMN {SqlText.Quote(column.Name)};";
+
+    // The analysis does not read the name of a default, so the script finds it.
+    private static string GetDefaultDeletion(ITable table, IColumn column) => $"""
+        DECLARE @command nvarchar(max) = (SELECT {SqlText.GetText($"ALTER TABLE {SqlText.GetName(table)} DROP CONSTRAINT ")} + QUOTENAME(name) FROM sys.default_constraints
+            WHERE parent_object_id = OBJECT_ID({SqlText.GetText(SqlText.GetName(table))})
+                AND parent_column_id = COLUMNPROPERTY(parent_object_id, {SqlText.GetText(column.Name)}, 'ColumnId'));
+        EXEC (@command);
+        """;
+
+    #endregion
+
+    #region New tables
+
+    internal void CreateTables()
+    {
+        foreach (var table in plan.GetNew<ITable>())
+        {
+            var owner = FindHistoryOwner(table);
+            if (owner is null)
+                CreateTable(table);
+            else if (plan.GetNew<ITable>().Contains(owner))
+                script.AddOmission($"Table {SqlText.GetName(table)}: SQL Server creates it with {SqlText.GetName(owner)}, whose history it keeps. Its own indexes can be different.");
+            else
+                script.AddOmission($"Table {SqlText.GetName(table)} keeps the history of {SqlText.GetName(owner)}. The script does not start or stop the history of an existing table.");
+        }
+    }
+
+    // The table whose history is in this one.
+    private ITable? FindHistoryOwner(ITable table) => plan.Reference.Schemas.SelectMany(schema => schema.Tables).FirstOrDefault(item =>
+        table.CreatedFor == $"{item.SchemaName}.{item.Name}" || SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");
+
+    private void CreateTable(ITable table)
+    {
+        var name = SqlText.GetName(table);
+        var period = SqlText.GetProperty(table, PropertyNames.PeriodFields) is { } text ? SqlText.FindColumns(text, table.Columns) : null;
+        var lines = new List<string>();
+        foreach (var column in table.Columns.Where(column => IsReadable(table, column)))
+            lines.Add(plan.Text.GetDefinition(column, period?.IndexOf(column) switch { 0 => "START", 1 => "END", _ => null }));
+        if (table.PrimaryKey is { } key)
+            lines.Add($"{TableText.GetNamePart(key.Name, key.IsNameGenerated)}{TableText.GetKey(key)}");
+        foreach (var constraint in table.UniqueConstraints)
+            lines.Add($"{TableText.GetNamePart(constraint.Name, constraint.IsNameGenerated)}{TableText.GetKey(constraint)}");
+        foreach (var constraint in table.CheckConstraints.Where(IsSimple))
+            lines.Add($"{TableText.GetNamePart(constraint.Name, constraint.IsNameGenerated)}{TableText.GetCheck(constraint)}");
+        if (period is { Count: 2 })
+            lines.Add($"PERIOD FOR SYSTEM_TIME ({SqlText.Join(period)})");
+
+        script.Add($"Table {name}", $"""
+            CREATE TABLE {name}
+            (
+                {string.Join($",{Environment.NewLine}    ", lines)}
+            ){GetHistory(table)};
+            """);
+        foreach (var constraint in table.CheckConstraints.Where(constraint => !IsSimple(constraint)))
+            CreateCheck(table, constraint, false);
+        foreach (var index in table.Indexes.OrderByDescending(TableText.IsClustered))
+            CreateIndex(index, name, table.Columns, false);
+    }
+
+    private static bool IsSimple(ICheckConstraint constraint) => constraint.Expression is not null && TableText.IsEnabled(constraint) && TableText.IsChecked(constraint);
+
+    private string GetHistory(ITable table)
+    {
+        var history = plan.Reference.Schemas.SelectMany(schema => schema.Tables).FirstOrDefault(item => SqlText.GetProperty(table, PropertyNames.HistoryTable) == $"{item.SchemaName}.{item.Name}");
+        return SqlText.GetProperty(table, PropertyNames.HistoryTable) is null ? ""
+            : $" WITH (SYSTEM_VERSIONING = ON{(history is null ? "" : $" (HISTORY_TABLE = {SqlText.GetName(history)})")})";
+    }
+
+    private bool IsReadable(ITable table, IColumn column)
+    {
+        var fullName = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
+        if (TableText.HasBoundDefault(column))
+            script.AddOmission($"Field {fullName}: its default is a separate object, a deprecated feature. The field is created without default.");
+        if (!column.IsComputed || column.ComputedExpression is not null)
+            return true;
+
+        script.AddOmission($"Field {fullName} is computed, but its calculation was not read.");
+        return false;
+    }
+
+    #endregion
+
+    #region Columns
+
+    internal void ChangeColumns()
+    {
+        foreach (var table in plan.ComparedTables)
+        {
+            ProposeRenaming(table);
+            foreach (var column in plan.GetNew<IColumn>(table).Where(column => !column.IsComputed))
+                AddColumn(table, column);
+            foreach (var column in table.Columns.Where(column => !column.IsComputed && plan.IsChosen(column)))
+                ChangeColumn(table, plan.GetFinal(column), column);
+
+            // After the columns that they use.
+            foreach (var column in plan.GetNew<IColumn>(table).Where(column => column.IsComputed))
+                AddColumn(table, column);
+            foreach (var column in table.Columns.Where(column => column.IsComputed))
+                ChangeComputedColumn(table, plan.GetFinal(column), column);
+        }
+
+        foreach (var difference in plan.Differences.Where(difference => difference is { State: DifferenceEnum.Different, ComparedObject: ITable }))
+        {
+            var table = (ITable)difference.ComparedObject!;
+            foreach (var property in difference.Properties.Where(property => property.State == PropertyStateEnum.Different))
+                script.AddOmission($"Table {SqlText.GetName(table)}: {property.Name} ({property.ComparedValue ?? "none"} here, {property.ReferenceValue ?? "none"} in the model). "
+                    + "SQL Server cannot change it without another table, or it needs a decision that the script does not take.");
+        }
+    }
+
+    private void ProposeRenaming(ITable table)
+    {
+        var removed = plan.GetRemoved<IColumn>().Where(difference => difference.ComparedOwner == table).Select(difference => (IColumn)difference.ComparedObject!).ToList();
+        foreach (var column in plan.GetNew<IColumn>(table).Where(column => !column.IsComputed))
+        {
+            foreach (var old in removed.Where(old => !old.IsComputed && TypeComparer.IsLossless(old.DataType, column.DataType)))
+                script.AddInactive($"Perhaps the field {SqlText.Quote(old.Name)} of {SqlText.GetName(table)} was only renamed to {SqlText.Quote(column.Name)}. "
+                    + "Then use this command, and delete the one that adds the field below.",
+                    $"EXEC sys.sp_rename {SqlText.GetText($"{SqlText.GetName(table)}.{SqlText.Quote(old.Name)}")}, {SqlText.GetText(column.Name)}, 'COLUMN';");
+        }
+    }
+
+    private void AddColumn(ITable table, IColumn column)
+    {
+        var name = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
+        if (MigrationPlan.IsHistory(table, plan.Compared))
+        {
+            script.AddOmission($"Field {name}: SQL Server adds it with the one of the table whose history is here.");
+            return;
+        }
+        if (!IsReadable(table, column))
+            return;
+
+        // SQL Server fills the existing rows itself with a default, a number or a row version.
+        var isRefused = !column.IsNullable && !column.IsComputed && !column.IsAutoIncrement && !TableText.HasOwnDefault(column) && column.DataType is not ("timestamp" or "rowversion");
+        var model = plan.GetReferenceColumns(table);
+        var isMoved = model.Skip(model.IndexOf(column) + 1).Any(next => table.Columns.Any(item => SqlText.AreSame(item.Name, next.Name)));
+        script.Add($"New field {name}{(isMoved ? ". SQL Server adds it at the end, so the order of the fields is not the one of the model" : "")}", $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(column)};",
+            isRefused ? new MigrationWarning("This field is required and has no default. If the table contains rows, SQL Server refuses it and the script stops. Use the commands below instead.") : null);
+        if (isRefused)
+            script.AddInactive($"To fill the existing rows of the field {name}, use this instead of the command above, with your own value",
+                $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(column)} CONSTRAINT [DF_Temporary] DEFAULT (<your value>);\n"
+                + $"ALTER TABLE {SqlText.GetName(table)} DROP CONSTRAINT [DF_Temporary];");
+    }
+
+    private void ChangeColumn(ITable table, IColumn reference, IColumn compared)
+    {
+        var name = $"{SqlText.Quote(compared.Name)} of {SqlText.GetName(table)}";
+        var change = plan.GetChange(reference, compared, table);
+        if (change == ColumnChangeEnum.Impossible)
+        {
+            script.AddOmission($"Field {name}: {GetImpossibleReason(table, reference, compared)}");
+            return;
+        }
+
+        if (GetAutoIncrementRule(reference) != GetAutoIncrementRule(compared))
+            script.AddOmission($"Field {name}: the start or the step of its auto-increment is different. SQL Server cannot change it without another field.");
+        if (new[] { reference, compared }.Any(TableText.HasBoundDefault) && reference.DefaultExpression != compared.DefaultExpression)
+            script.AddOmission($"Field {name}: one of the defaults is a separate object, a deprecated feature. The script does not change it.");
+
+        // A default prevents SQL Server from changing the type, but not the length.
+        var isTypeChanged = change == ColumnChangeEnum.Alter && (TypeComparer.GetBaseName(plan.Text.GetDataType(reference)) != TypeComparer.GetBaseName(plan.Text.GetDataType(compared))
+            || SqlText.GetProperty(reference, PropertyNames.Collation) != SqlText.GetProperty(compared, PropertyNames.Collation));
+        var hasOtherDefault = reference.DefaultExpression != compared.DefaultExpression;
+        var isDefaultMoved = (hasOtherDefault || isTypeChanged) && !TableText.HasBoundDefault(reference) && !TableText.HasBoundDefault(compared);
+        if (isDefaultMoved && compared.DefaultExpression is not null)
+            script.Add($"Remove the present default of the field {name}: {compared.DefaultExpression}", GetDefaultDeletion(table, compared),
+                reference.DefaultExpression is null ? new MigrationWarning("The model has no default for this field. A program that does not give this value can fail.") : null);
+        if (change == ColumnChangeEnum.Alter)
+            AlterColumn(table, reference, compared, name);
+        if (isDefaultMoved && reference.DefaultExpression is not null)
+            script.Add($"Default of the field {name}. The existing rows keep their values.",
+                $"ALTER TABLE {SqlText.GetName(table)} ADD DEFAULT {reference.DefaultExpression} FOR {SqlText.Quote(compared.Name)};");
+    }
+
+    private void AlterColumn(ITable table, IColumn reference, IColumn compared, string name)
+    {
+        var warnings = new List<MigrationWarning?>();
+        if (!TypeComparer.IsLossless(compared.DataType, reference.DataType))
+            warnings.Add(new($"The type changes from {compared.DataType} to {reference.DataType}. Values can be cut, rounded or refused. Check them before.", true));
+        if (SqlText.GetProperty(reference, PropertyNames.Collation) != SqlText.GetProperty(compared, PropertyNames.Collation))
+            warnings.Add(new("The collation changes. Some characters can be replaced, and texts that were different can become equal.", true));
+        var becomesRequired = compared.IsNullable && !reference.IsNullable;
+        if (becomesRequired)
+            warnings.Add(new("The field becomes required. If a row contains NULL, SQL Server refuses it and the script stops. Fill these rows before."));
+        if (becomesRequired)
+            script.AddInactive($"To fill the empty values of the field {name}, with your own value",
+                $"UPDATE {SqlText.GetName(table)} SET {SqlText.Quote(compared.Name)} = <your value> WHERE {SqlText.Quote(compared.Name)} IS NULL;");
+        script.Add($"Field {name}: {compared.DataType}, {GetRule(compared)}, becomes {reference.DataType}, {GetRule(reference)}",
+            $"ALTER TABLE {SqlText.GetName(table)} ALTER COLUMN {SqlText.Quote(compared.Name)} {plan.Text.GetTypeAndRule(reference)};", warnings);
+    }
+
+    private static string GetRule(IColumn column) => column.IsNullable ? "accepts NULL" : "required";
+
+    private static string GetAutoIncrementRule(IColumn column) =>
+        $"{SqlText.GetProperty(column, PropertyNames.AutoIncrementStart)} {SqlText.GetProperty(column, PropertyNames.AutoIncrementStep)}";
+
+    private string GetImpossibleReason(ITable table, IColumn reference, IColumn compared)
+    {
+        if (MigrationPlan.IsHistory(table, plan.Compared))
+            return "SQL Server changes it with the one of the table whose history is here.";
+        if (plan.GetOtherTypeKeys(reference, compared) is { Count: > 0 } keys)
+            return $"its type changes from {compared.DataType} to {reference.DataType}, but the fields that the foreign keys link to it do not: {string.Join(", ", keys.Select(SqlText.Quote))}. Choose them together.";
+        if (reference.IsAutoIncrement != compared.IsAutoIncrement)
+            return $"it {(reference.IsAutoIncrement ? "becomes" : "is no longer")} an auto-increment field. SQL Server cannot change that: the table must be created again and its rows copied.";
+        if (reference.IsComputed != compared.IsComputed)
+            return reference.IsComputed ? "it becomes a computed field. The present values would be lost, so the script does not replace it."
+                : "it is no longer computed. The field must be created again, then filled.";
+        return reference.IsComputed ? "its new calculation was not read." : "SQL Server cannot change a row version field.";
+    }
+
+    private void ChangeComputedColumn(ITable table, IColumn reference, IColumn compared)
+    {
+        var name = $"{SqlText.Quote(compared.Name)} of {SqlText.GetName(table)}";
+        var change = plan.GetChange(reference, compared, table);
+        var isRebuilt = plan.TouchedColumns.Contains(compared);
+
+        // The field was deleted when another one that it uses changes, so it always comes back.
+        if (isRebuilt)
+            script.Add($"Computed field {name}. SQL Server puts it at the end of the table.",
+                $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(change == ColumnChangeEnum.Impossible ? compared : reference)};");
+        if (plan.IsChosen(compared) && change == ColumnChangeEnum.Impossible)
+            script.AddOmission($"Field {name}: {GetImpossibleReason(table, reference, compared)}");
+        else if (plan.IsChosen(compared) && !isRebuilt)
+            script.AddOmission($"Field {name}: its calculation is the same. Its type follows the fields that it uses.");
+    }
+
+    #endregion
+
+    #region Keys, constraints and indexes
+
+    internal void CreateParts()
+    {
+        foreach (var table in plan.ComparedTables)
+        {
+            var name = SqlText.GetName(table);
+            var columns = plan.GetReferenceColumns(table);
+            var parts = new List<(bool IsClustered, Action Write)>();
+            foreach (var key in plan.GetNew<IPrimaryKey>(table))
+                parts.Add((TableText.IsClustered(key), () => CreateKey(table, "Primary key", key.Name, key.IsNameGenerated, TableText.GetKey(key), key.Columns, true)));
+            if (table.PrimaryKey is { } present)
+                AddChanged(present, "Primary key", item => item.Name, item => item.IsNameGenerated, TableText.GetKey, item => item.Columns);
+            foreach (var constraint in plan.GetNew<IUniqueConstraint>(table))
+                parts.Add((TableText.IsClustered(constraint), () => CreateKey(table, "Unique constraint", constraint.Name, constraint.IsNameGenerated, TableText.GetKey(constraint), constraint.Columns, true)));
+            foreach (var constraint in table.UniqueConstraints)
+                AddChanged(constraint, "Unique constraint", item => item.Name, item => item.IsNameGenerated, TableText.GetKey, item => item.Columns);
+            foreach (var index in plan.GetNew<IIndex>(table))
+                parts.Add((TableText.IsClustered(index), () => CreateIndex(index, name, columns, true, table)));
+            foreach (var index in table.Indexes.Where(plan.Rebuilt.Contains))
+                parts.Add((TableText.IsClustered(plan.GetFinal(index)), () => CreateIndex(plan.GetFinal(index), name, plan.IsChosen(index) ? columns : table.Columns, plan.IsChosen(index), table)));
+
+            // The other indexes of a table are built on its clustered one.
+            foreach (var part in parts.OrderByDescending(part => part.IsClustered))
+                part.Write();
+            CreateChecks(table);
+
+            void AddChanged<T>(T compared, string kind, Func<T, string?> getName, Func<T, bool?> isGenerated, Func<T, string> getKey, Func<T, IList<IColumn>> getColumns)
+                where T : class, ISpecificDetails
+            {
+                var final = plan.GetFinal(compared);
+                if (plan.Rebuilt.Contains(compared))
+                    parts.Add((TableText.IsClustered(final), () => CreateKey(table, kind, getName(final), isGenerated(final), getKey(final), getColumns(final), getKey(final) != getKey(compared))));
+                else if (plan.IsChosen(compared))
+                    RenameConstraint(table, kind, getName(compared), getName(final), isGenerated(final));
+            }
+        }
+    }
+
+    private void CreateKey(ITable table, string kind, string? name, bool? isGenerated, string definition, IList<IColumn> columns, bool isNew)
+    {
+        var description = GetDescription(kind, name, isGenerated, table);
+        var sql = $"ALTER TABLE {SqlText.GetName(table)} ADD {TableText.GetNamePart(name, isGenerated)}{definition};";
+        if (CanUse(description, sql, table, columns))
+            script.Add(description, sql, isNew ? new MigrationWarning("If two rows have the same values in these fields, SQL Server refuses it and the script stops.") : null);
+    }
+
+    private static string GetDescription(string kind, string? name, bool? isGenerated, ITable table) =>
+        $"{kind} {(name is null || isGenerated == true ? "" : $"{SqlText.Quote(name)} ")}of {SqlText.GetName(table)}";
+
+    // With only a part of the differences, a new key can need a field that the user did not choose.
+    private bool CanUse(string description, string sql, ITable table, IEnumerable<IColumn> columns)
+    {
+        if (!plan.WillExist(table))
+        {
+            script.AddOmission($"{description} needs the table {SqlText.GetName(table)}, which is missing and was not chosen.", sql);
+            return false;
+        }
+
+        var missing = plan.GetMissingColumns(table, columns.Select(column => column.Name));
+        if (missing.Count > 0)
+            script.AddOmission($"{description} needs fields of {SqlText.GetName(table)} that are missing and were not chosen: {string.Join(", ", missing.Select(SqlText.Quote))}.", sql);
+        return missing.Count == 0;
+    }
+
+    private void RenameConstraint(ITable table, string kind, string? oldName, string? newName, bool? isGenerated)
+    {
+        if (newName is null || oldName is null || isGenerated == true)
+            script.AddOmission($"{kind} {SqlText.Quote(oldName ?? "")} of {SqlText.GetName(table)} is the same, but the database chose its name in the model. It keeps its name here.");
+        else
+            script.Add($"New name of the {kind.ToLowerInvariant()} of {SqlText.GetName(table)}",
+                $"EXEC sys.sp_rename {SqlText.GetText(SqlText.GetName(table.SchemaName, oldName))}, {SqlText.GetText(newName)}, 'OBJECT';");
+    }
+
+    /// <param name="table">The existing table that receives the index, or null for a new table or a view.</param>
+    internal void CreateIndex(IIndex index, string ownerName, IList<IColumn> columns, bool isNew, ITable? table = null)
+    {
+        var description = $"Index {SqlText.Quote(index.Name)} of {ownerName}";
+        if (TableText.GetIndex(index, ownerName, columns) is not { } sql)
+        {
+            script.AddOmission($"{description}: the script does not handle this kind of index ({SqlText.GetProperty(index, PropertyNames.IndexKind)}).");
+            return;
+        }
+
+        var used = index.Columns.Select(item => item.Column).OfType<IColumn>().Concat(TableText.GetIncludedColumns(index, columns) ?? [])
+            .Concat(columns.Where(column => SqlText.Uses(index.FilterExpression, column.Name)));
+        if (table is not null && !CanUse(description, sql, table, used))
+            return;
+
+        script.Add(description, sql, index.IsUnique && isNew && table is not null
+            ? new MigrationWarning("If two rows have the same values in these fields, SQL Server refuses it and the script stops.") : null);
+        if (!TableText.IsEnabled(index))
+            script.Add($"{description} is disabled in the model", $"ALTER INDEX {SqlText.Quote(index.Name)} ON {ownerName} DISABLE;");
+    }
+
+    private void CreateChecks(ITable table)
+    {
+        foreach (var constraint in plan.GetNew<ICheckConstraint>(table))
+            CreateCheck(table, constraint, true);
+        foreach (var constraint in table.CheckConstraints)
+        {
+            var final = plan.GetFinal(constraint);
+            if (plan.Rebuilt.Contains(constraint))
+                CreateCheck(table, final, TableText.GetCheck(final) != TableText.GetCheck(constraint));
+            else if (plan.IsChosen(constraint))
+                RenameConstraint(table, "Check constraint", constraint.Name, final.Name, final.IsNameGenerated);
+        }
+    }
+
+    private void CreateCheck(ITable table, ICheckConstraint constraint, bool isNew)
+    {
+        var description = GetDescription("Check constraint", constraint.Name, constraint.IsNameGenerated, table);
+        if (constraint.Expression is null)
+        {
+            script.AddOmission($"{description}: its condition was not read.");
+            return;
+        }
+
+        var used = plan.Reference.Schemas.Concat(plan.Compared.Schemas).SelectMany(schema => schema.Tables)
+            .Where(item => SqlText.AreSame(item.SchemaName, table.SchemaName) && SqlText.AreSame(item.Name, table.Name))
+            .SelectMany(item => item.Columns).Where(column => SqlText.Uses(constraint.Expression, column.Name));
+        AddCheckedConstraint(description, table, constraint.Name, constraint.IsNameGenerated, TableText.GetCheck(constraint), constraint, isNew
+            ? "If a row does not meet this condition, SQL Server refuses it and the script stops." : null, sql => CanUse(description, sql, table, used));
+    }
+
+    private void AddCheckedConstraint(string description, ITable table, string? name, bool? isGenerated, string definition, ISpecificDetails source, string? risk, Func<string, bool> canUse)
+    {
+        var isChecked = TableText.IsChecked(source);
+        var sql = $"ALTER TABLE {SqlText.GetName(table)} WITH {(isChecked ? "CHECK" : "NOCHECK")} ADD {TableText.GetNamePart(name, isGenerated)}{definition};";
+        if (!canUse(sql))
+            return;
+
+        script.Add(description, sql, !isChecked ? new MigrationWarning("As in the model, the existing rows are not checked.") : risk is null ? null : new MigrationWarning(risk));
+        if (TableText.IsEnabled(source))
+            return;
+        if (name is null || isGenerated == true)
+            script.AddOmission($"{description} is disabled in the model. SQL Server chooses its name here, so the script cannot disable it.");
+        else
+            script.Add($"{description} is disabled in the model", $"ALTER TABLE {SqlText.GetName(table)} NOCHECK CONSTRAINT {SqlText.Quote(name)};");
+    }
+
+    internal void CreateForeignKeys()
+    {
+        foreach (var (table, key) in plan.GetNew<ITable>().Where(table => FindHistoryOwner(table) is null).SelectMany(table => table.ForeignKeys.Select(key => (table, key))))
+            CreateForeignKey(table, key, false);
+        foreach (var table in plan.ComparedTables)
+        {
+            foreach (var key in plan.GetNew<IForeignKey>(table))
+                CreateForeignKey(table, key, true);
+            foreach (var key in table.ForeignKeys)
+            {
+                var final = plan.GetFinal(key);
+                if (plan.Rebuilt.Contains(key))
+                    CreateForeignKey(table, final, TableText.GetForeignKey(final) != TableText.GetForeignKey(key));
+                else if (plan.IsChosen(key))
+                    RenameConstraint(table, "Foreign key", key.Name, final.Name, final.IsNameGenerated);
+            }
+        }
+    }
+
+    private void CreateForeignKey(ITable table, IForeignKey key, bool isNew)
+    {
+        var description = $"{GetDescription("Foreign key", key.Name, key.IsNameGenerated, table)} to {SqlText.GetName(key.ReferencedTable)}";
+        AddCheckedConstraint(description, table, key.Name, key.IsNameGenerated, TableText.GetForeignKey(key), key,
+            isNew ? "If a row references nothing, SQL Server refuses it and the script stops." : null,
+            sql => CanUse(description, sql, table, key.ColumnPairs.Select(pair => pair.SourceColumn))
+                && CanUse(description, sql, key.ReferencedTable, key.ColumnPairs.Select(pair => pair.ReferencedColumn)));
+    }
+
+    #endregion
+
+    #region Deletions
+
+    internal void WriteDeletions()
+    {
+        foreach (var difference in plan.GetRemoved<IForeignKey>())
+            DeleteLater(difference, difference.Name);
+        foreach (var difference in plan.GetRemoved<IIndex>())
+            script.AddInactive($"Delete the index {SqlText.Quote(difference.Name)} of {GetOwnerName(difference)}", GetIndexDeletion((IIndex)difference.ComparedObject!, GetOwnerName(difference)));
+        foreach (var difference in plan.GetRemoved<ICheckConstraint>())
+            DeleteLater(difference, ((ICheckConstraint)difference.ComparedObject!).Name);
+        foreach (var difference in plan.GetRemoved<IUniqueConstraint>())
+            DeleteLater(difference, ((IUniqueConstraint)difference.ComparedObject!).Name);
+        foreach (var difference in plan.GetRemoved<IPrimaryKey>())
+            DeleteLater(difference, ((IPrimaryKey)difference.ComparedObject!).Name);
+        foreach (var difference in plan.GetRemoved<IColumn>())
+            DeleteColumn((ITable)difference.ComparedOwner!, (IColumn)difference.ComparedObject!);
+        foreach (var difference in plan.GetRemoved<ITable>())
+            DeleteTable((ITable)difference.ComparedObject!);
+    }
+
+    private static string GetOwnerName(IDifference difference) => SqlText.GetName(difference.SchemaName, difference.OwnerName ?? "");
+
+    private void DeleteLater(IDifference difference, string? name) =>
+        script.AddInactive($"Delete the {difference.Kind.ToLowerInvariant()} {SqlText.Quote(name ?? "")} of {GetOwnerName(difference)}", GetConstraintDeletion((ITable)difference.ComparedOwner!, name));
+
+    private void DeleteColumn(ITable table, IColumn column)
+    {
+        var name = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
+        if (MigrationPlan.IsHistory(table, plan.Compared))
+        {
+            script.AddOmission($"Field {name}: SQL Server deletes it with the one of the table whose history is here.");
+            return;
+        }
+
+        var users = GetUsers(table, column);
+        script.AddInactive($"Delete the field {name}{(users.Count == 0 ? "" : $". First delete what uses it: {string.Join(", ", users)}")}",
+            $"{(TableText.HasOwnDefault(column) ? $"{GetDefaultDeletion(table, column)}\n" : "")}{GetColumnDeletion(table, column)}",
+            column.IsComputed ? null : new MigrationWarning("All the values of this field are lost.", true));
+    }
+
+    private IList<string> GetUsers(ITable table, IColumn column)
+    {
+        var names = table.Indexes.Where(index => index.Columns.Any(item => item.Column == column) || TableText.GetIncludedColumns(index, table.Columns)?.Contains(column) == true
+                || SqlText.Uses(index.FilterExpression, column.Name)).Select(index => index.Name)
+            .Concat(table.UniqueConstraints.Where(item => item.Columns.Contains(column)).Select(item => item.Name))
+            .Concat(table.CheckConstraints.Where(item => SqlText.Uses(item.Expression, column.Name)).Select(item => item.Name))
+            .Concat(table.Columns.Where(item => item.IsComputed && SqlText.Uses(item.ComputedExpression, column.Name)).Select(item => item.Name))
+            .Concat(plan.ComparedTables.SelectMany(item => item.ForeignKeys).Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column || pair.ReferencedColumn == column)).Select(key => key.Name))
+            .Append(table.PrimaryKey?.Columns.Contains(column) == true ? table.PrimaryKey.Name : null);
+        return names.OfType<string>().Distinct().Select(SqlText.Quote).ToList();
+    }
+
+    private void DeleteTable(ITable table)
+    {
+        var name = SqlText.GetName(table);
+        if (MigrationPlan.IsHistory(table, plan.Compared))
+        {
+            script.AddOmission($"Table {name} keeps the history of another table. The script does not stop the history of an existing table.");
+            return;
+        }
+
+        var keys = plan.ComparedTables.Where(item => item != table).SelectMany(item => item.ForeignKeys).Where(key => key.ReferencedTable == table).Select(key => SqlText.Quote(key.Name)).ToList();
+        var hasHistory = SqlText.GetProperty(table, PropertyNames.HistoryTable) is not null;
+        script.AddInactive($"Delete the table {name}{(keys.Count == 0 ? "" : $". First delete the foreign keys that reference it: {string.Join(", ", keys)}")}",
+            $"{(hasHistory ? $"ALTER TABLE {name} SET (SYSTEM_VERSIONING = OFF);\n" : "")}DROP TABLE {name};",
+            new MigrationWarning($"All the rows of this table are lost.{(hasHistory ? " The table that keeps its history stays." : "")}", true));
+    }
+
+    #endregion
+}

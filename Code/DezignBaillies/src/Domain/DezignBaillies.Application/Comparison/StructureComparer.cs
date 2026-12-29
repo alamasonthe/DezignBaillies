@@ -21,6 +21,8 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         CompareElements(null, new StructureConverter(reference).Convert(), new StructureConverter(compared).Convert());
         return new DatabaseComparison
         {
+            Reference = reference,
+            Compared = compared,
             Differences = Differences,
             UnreadParts = CompareReadings(),
             IsReferenceOutdated = IsOutdated(reference),
@@ -103,7 +105,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
     #region Objects
 
     /// <returns>The pairs of matching elements, in the order of the reference.</returns>
-    private IList<(ComparableElement Reference, ComparableElement Compared)> CompareElements(ComparableElement? owner,
+    private IList<(ComparableElement Reference, ComparableElement Compared)> CompareElements((ComparableElement Reference, ComparableElement Compared)? owner,
         IList<ComparableElement> first, IList<ComparableElement> second)
     {
         var matches = Match(first, second);
@@ -159,7 +161,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 
     private (string, string) GetContent(ComparableElement element) => (element.Kind, normalizer.Normalize(element.Content!));
 
-    private void AddMissing(ComparableElement? owner, ComparableElement element, DifferenceEnum state)
+    private void AddMissing((ComparableElement Reference, ComparableElement Compared)? owner, ComparableElement element, DifferenceEnum state)
     {
         var other = GetReading(state == DifferenceEnum.OnlyInReference ? compared : reference, element);
 
@@ -174,10 +176,11 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
             .Concat(element.Children.Select(child => new ComparableProperty { Name = child.Name == child.Kind ? child.Kind : $"{child.Kind} {child.Name}", Value = child.Summary }))
             .Select(property => state == DifferenceEnum.OnlyInReference ? CompareProperty(property, null) : CompareProperty(null, property))
             .ToList();
-        Add(owner, element, reason is null ? state : DifferenceEnum.NotComparable, reason, properties, false);
+        var (first, second) = state == DifferenceEnum.OnlyInReference ? (element, (ComparableElement?)null) : (null, element);
+        Add(owner, first, second, reason is null ? state : DifferenceEnum.NotComparable, reason, properties, false);
     }
 
-    private void ComparePair(ComparableElement? owner, ComparableElement first, ComparableElement second)
+    private void ComparePair((ComparableElement Reference, ComparableElement Compared)? owner, ComparableElement first, ComparableElement second)
     {
         var others = second.Properties.GroupBy(property => property.Name).ToDictionary(group => group.Key, group => group.First());
         var names = first.Properties.Select(property => property.Name).ToHashSet();
@@ -188,18 +191,18 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 
         // The table comes before its own objects, but the order of its columns is known only after them.
         var position = Differences.Count;
-        var children = CompareElements(first, first.Children, second.Children);
+        var children = CompareElements((first, second), first.Children, second.Children);
         var hasOtherOrder = AddOrder(first, second, children, properties);
 
         var different = pairs.Zip(properties).Where(item => item.Second.State == PropertyStateEnum.Different).ToList();
         if (different.Count > 0 || hasOtherOrder)
         {
             var isMinor = different.All(item => item.First.Reference?.IsMinor == true || item.First.Compared?.IsMinor == true);
-            Add(owner, first, DifferenceEnum.Different, null, properties, isMinor, position);
+            Add(owner, first, second, DifferenceEnum.Different, null, properties, isMinor, position);
         }
         else if (pairs.Any(pair => pair.Reference?.IsUnreadable == true || pair.Compared?.IsUnreadable == true))
         {
-            Add(owner, first, DifferenceEnum.NotComparable, "At least one database does not give all its content.", properties, false, position);
+            Add(owner, first, second, DifferenceEnum.NotComparable, "At least one database does not give all its content.", properties, false, position);
         }
     }
 
@@ -221,21 +224,27 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         return true;
     }
 
-    private void Add(ComparableElement? owner, ComparableElement element, DifferenceEnum state, string? reason,
-        IList<IPropertyDifference> properties, bool isMinor, int? position = null)
+    // The names of the reference are shown when the object is in both databases.
+    private void Add((ComparableElement Reference, ComparableElement Compared)? owner, ComparableElement? first, ComparableElement? second,
+        DifferenceEnum state, string? reason, IList<IPropertyDifference> properties, bool isMinor, int? position = null)
     {
+        var element = (first ?? second)!;
         Differences.Insert(position ?? Differences.Count, new Difference
         {
             Kind = element.Kind,
-            GroupName = (owner ?? element).PluralKind,
-            SchemaName = owner?.SchemaName ?? element.SchemaName,
-            OwnerKind = owner?.Kind,
-            OwnerName = owner?.Name,
+            GroupName = (owner?.Reference ?? element).PluralKind,
+            SchemaName = owner?.Reference.SchemaName ?? element.SchemaName,
+            OwnerKind = owner?.Reference.Kind,
+            OwnerName = owner?.Reference.Name,
             Name = element.Name,
             State = state,
             Reason = reason,
             IsMinor = isMinor,
-            Properties = properties
+            Properties = properties,
+            ReferenceObject = first?.Source,
+            ComparedObject = second?.Source,
+            ReferenceOwner = owner?.Reference.Source,
+            ComparedOwner = owner?.Compared.Source
         });
     }
 

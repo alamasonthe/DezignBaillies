@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows.Media;
 using Bootstrap;
 using DesignSystem.Themes;
+using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
@@ -152,5 +153,8 @@ public class SqlHighlightingTests
         ];
         public string VariablePrefixes { get; set; } = "@";
         public string NameCharacters { get; set; } = "_@#$";
+
+        public IList<ISqlError>? Check(string script) => null;
+        public string? WriteMigration(IMigration migration) => null;
     }
 }

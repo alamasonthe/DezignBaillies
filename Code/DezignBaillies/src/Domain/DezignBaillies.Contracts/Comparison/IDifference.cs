@@ -28,4 +28,14 @@ public interface IDifference
 
     /// <summary>All the properties, even the identical ones. An object of only one database is described on its side.</summary>
     IList<IPropertyDifference> Properties { get; set; }
+
+    /// <summary>The object in the structure of the reference, for example an ITable or an IColumn. Null when it is not there.</summary>
+    object? ReferenceObject { get; set; }
+
+    object? ComparedObject { get; set; }
+
+    /// <summary>The table or the view that contains the object in the reference. Null when the object has no owner or when the owner is not there.</summary>
+    object? ReferenceOwner { get; set; }
+
+    object? ComparedOwner { get; set; }
 }

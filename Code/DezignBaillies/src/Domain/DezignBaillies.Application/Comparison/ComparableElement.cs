@@ -7,6 +7,9 @@ namespace DezignBaillies.Application.Comparison;
 /// </summary>
 internal class ComparableElement
 {
+    /// <summary>The object of the structure that this element describes.</summary>
+    public required object Source { get; set; }
+
     public required string Kind { get; set; }
 
     /// <summary>Several objects of this kind.</summary>

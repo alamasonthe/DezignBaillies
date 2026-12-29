@@ -1,3 +1,4 @@
+using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 
 namespace PostgreSQL;
@@ -105,6 +106,11 @@ public class SqlSyntax : ISqlSyntax
     public string VariablePrefixes { get; set; } = "$";
 
     public string NameCharacters { get; set; } = "_$";
+
+    // These two are not available for this dialect yet.
+    public IList<ISqlError>? Check(string script) => null;
+
+    public string? WriteMigration(IMigration migration) => null;
 
     private static IList<string> GetWords(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 }

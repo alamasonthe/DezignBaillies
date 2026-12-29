@@ -597,6 +597,9 @@ public class DatabaseComparisonServiceTests
         ];
         public string VariablePrefixes { get; set; } = "@";
         public string NameCharacters { get; set; } = "_$";
+
+        public IList<ISqlError>? Check(string script) => null;
+        public string? WriteMigration(IMigration migration) => null;
     }
 
     private class RepositoryStub : IDatabaseRepository

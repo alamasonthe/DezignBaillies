@@ -17,6 +17,8 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <!-- Contains the Microsoft Entra ID authentications. -->
     <PackageReference Include="Microsoft.Data.SqlClient.Extensions.Azure" Version="8.0.0" />
+    <!-- The parser of Microsoft. It checks a script without any server. -->
+    <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="180.154.0" />
     <!-- Used by SqlClient, which asks for a version with a known vulnerability. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>

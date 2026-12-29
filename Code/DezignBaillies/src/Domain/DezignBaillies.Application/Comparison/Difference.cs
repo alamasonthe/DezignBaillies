@@ -14,4 +14,8 @@ public class Difference : IDifference
     public bool IsMinor { get; set; }
     public string? Reason { get; set; }
     public IList<IPropertyDifference> Properties { get; set; } = [];
+    public object? ReferenceObject { get; set; }
+    public object? ComparedObject { get; set; }
+    public object? ReferenceOwner { get; set; }
+    public object? ComparedOwner { get; set; }
 }

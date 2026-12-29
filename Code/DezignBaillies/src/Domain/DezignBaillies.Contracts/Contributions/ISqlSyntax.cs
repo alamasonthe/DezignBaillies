@@ -1,6 +1,11 @@
+using DezignBaillies.Contracts.Comparison;
+
 namespace DezignBaillies.Contracts.Contributions;
 
-/// <summary>Contribution that describes one SQL dialect, so that its texts can be colored. The case of the words does not matter.</summary>
+/// <summary>
+/// Contribution for one SQL dialect. It describes the dialect, so that its texts can be colored, and it can also check and write scripts.
+/// The case of the words does not matter.
+/// </summary>
 public interface ISqlSyntax
 {
     IList<string> Keywords { get; set; }
@@ -16,4 +21,15 @@ public interface ISqlSyntax
 
     /// <summary>Characters allowed in a name without delimiters, in addition to the letters and the digits.</summary>
     string NameCharacters { get; set; }
+
+    /// <summary>Looks for the syntax errors of a script, without any database. It does not tell whether the objects exist.</summary>
+    /// <returns>Empty when the syntax is correct, or null when this contribution cannot check a script.</returns>
+    IList<ISqlError>? Check(string script);
+
+    /// <summary>
+    /// Writes the script that gives the chosen objects of the compared database the structure that they have in the reference.
+    /// What the script cannot do is written in it as a comment, never left out.
+    /// </summary>
+    /// <returns>Null when this contribution cannot write such a script.</returns>
+    string? WriteMigration(IMigration migration);
 }

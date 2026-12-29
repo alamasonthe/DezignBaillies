@@ -31,8 +31,6 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         """;
 
     private IDictionary<(int TableId, int ColumnId), IColumn> Columns { get; set; } = new Dictionary<(int, int), IColumn>();
-    // Shown instead of a name that is not the same in each database, and never means anything.
-    private static string GeneratedName { get; set; } = "Chosen by the database";
     private static int ClusteredColumnstoreType { get; set; } = 5;
 
     private IDictionary<(int ViewId, int ColumnId), IColumn> ViewColumns { get; set; } = new Dictionary<(int, int), IColumn>();
@@ -139,7 +137,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         await ReadAsync(query, row =>
         {
             if (Tables.TryGetValue(row.GetInt32(0), out var table))
-                Add(table, "Period fields", $"{row.GetString(1)}, {row.GetString(2)}");
+                Add(table, PropertyNames.PeriodFields, $"{row.GetString(1)}, {row.GetString(2)}");
         });
 
         query = """
@@ -156,7 +154,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             Tables.TryGetValue(row.GetInt32(1), out var history);
             if (isGenerated)
                 history?.CreatedFor = $"{table.SchemaName}.{table.Name}";
-            Add(table, "History table", isGenerated ? GeneratedName : history is null ? null : $"{history.SchemaName}.{history.Name}");
+            Add(table, PropertyNames.HistoryTable, isGenerated ? PropertyNames.GeneratedName : history is null ? null : $"{history.SchemaName}.{history.Name}");
         });
     }
 
@@ -440,15 +438,15 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     {
         // The last number given changes each time the table is used, so it is not read.
         if (GetText(row, 13) is { } start)
-            Add(column, "Auto-increment start", start);
+            Add(column, PropertyNames.AutoIncrementStart, start);
         if (GetText(row, 14) is { } step)
-            Add(column, "Auto-increment step", step);
+            Add(column, PropertyNames.AutoIncrementStep, step);
         if (!row.IsDBNull(15))
-            Add(column, "Calculation is stored", GetText(row.GetBoolean(15)));
+            Add(column, PropertyNames.IsStored, GetText(row.GetBoolean(15)));
 
         // Two databases can have different collations. Only a field that does not follow its database has its own.
         if (GetText(row, 16) is { } collation && collation != GetText(row, 17))
-            Add(column, "Collation", collation);
+            Add(column, PropertyNames.Collation, collation);
     }
 
     private void Add(ISpecificDetails owner, string name, string? value) => owner.SpecificProperties.Add(factory.CreateSpecificProperty(name, value));
@@ -478,7 +476,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             {
                 table.PrimaryKey = factory.CreatePrimaryKey(row.GetString(1), []);
                 table.PrimaryKey.IsNameGenerated = row.GetBoolean(3);
-                Add(table.PrimaryKey, "Index kind", GetIndexKind(row.GetString(4)));
+                Add(table.PrimaryKey, PropertyNames.IndexKind, GetIndexKind(row.GetString(4)));
             }
             table.PrimaryKey.Columns.Add(column);
         });
@@ -525,8 +523,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     // SQL Server does not trust a constraint when some rows were added without checking it.
     private void AddState(ISpecificDetails constraint, SqlDataReader row, int index)
     {
-        Add(constraint, "Enabled", GetText(!row.GetBoolean(index)));
-        Add(constraint, "All the rows were checked", GetText(!row.GetBoolean(index + 1)));
+        Add(constraint, PropertyNames.Enabled, GetText(!row.GetBoolean(index)));
+        Add(constraint, PropertyNames.AllRowsChecked, GetText(!row.GetBoolean(index + 1)));
     }
 
     private static ReferentialActionEnum GetAction(int action) => action switch
@@ -564,8 +562,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 index.FilterExpression = GetText(row, 5);
                 if (index.IsFiltered && index.FilterExpression is null)
                     CountUnreadableText(StructureKindEnum.Indexes);
-                Add(index, "Index kind", GetIndexKind(row.GetString(8)));
-                Add(index, "Enabled", GetText(!row.GetBoolean(9)));
+                Add(index, PropertyNames.IndexKind, GetIndexKind(row.GetString(8)));
+                Add(index, PropertyNames.Enabled, GetText(!row.GetBoolean(9)));
                 indexes.Add((ownerId, indexId), index);
                 owner.Add(index);
             }
@@ -595,7 +593,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         foreach (var group in names.GroupBy(item => item.Index, item => item.Name))
         {
             if (indexes.TryGetValue(group.Key, out var index))
-                Add(index, "Included fields", string.Join(", ", group.Order(StringComparer.OrdinalIgnoreCase)));
+                Add(index, PropertyNames.IncludedFields, string.Join(", ", group.Order(StringComparer.OrdinalIgnoreCase)));
         }
     }
 
@@ -619,7 +617,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             {
                 constraint = factory.CreateUniqueConstraint(row.GetString(2), []);
                 constraint.IsNameGenerated = row.GetBoolean(3);
-                Add(constraint, "Index kind", GetIndexKind(row.GetString(5)));
+                Add(constraint, PropertyNames.IndexKind, GetIndexKind(row.GetString(5)));
                 constraints.Add(row.GetInt32(1), constraint);
                 Tables[row.GetInt32(0)].UniqueConstraints.Add(constraint);
             }

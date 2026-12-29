@@ -1,4 +1,7 @@
+using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+using SqlServer.Migrations;
 
 namespace SqlServer;
 
@@ -83,6 +86,17 @@ public class SqlSyntax : ISqlSyntax
     public string VariablePrefixes { get; set; } = "@";
 
     public string NameCharacters { get; set; } = "_@#$";
+
+    public IList<ISqlError>? Check(string script)
+    {
+        CreateParser().Parse(new StringReader(script), out var errors);
+        return errors.Select(error => (ISqlError)new SqlError { Line = error.Line, Column = error.Column, Message = error.Message }).ToList();
+    }
+
+    public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
+
+    // SQL Server 2025. An older server can refuse some commands that this syntax accepts.
+    internal static TSqlParser CreateParser() => new TSql170Parser(true);
 
     private static IList<string> GetWords(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 }

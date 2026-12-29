@@ -1,7 +1,12 @@
+using DezignBaillies.Contracts.Databases;
+
 namespace DezignBaillies.Contracts.Comparison;
 
 public interface IDatabaseComparison
 {
+    IDatabaseStructure Reference { get; set; }
+    IDatabaseStructure Compared { get; set; }
+
     /// <summary>By kind, schema and name, each table before its own objects. The identical objects are absent.</summary>
     IList<IDifference> Differences { get; set; }
 

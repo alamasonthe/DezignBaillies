@@ -1,3 +1,4 @@
+using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
@@ -91,6 +92,9 @@ internal class TestSqlSyntax : ISqlSyntax
     public IList<ISqlSpan> Spans { get; set; } = [];
     public string VariablePrefixes { get; set; } = "";
     public string NameCharacters { get; set; } = "";
+
+    public IList<ISqlError>? Check(string script) => null;
+    public string? WriteMigration(IMigration migration) => null;
 }
 
 internal class TestDatabaseAnalysis : IDatabaseAnalysis

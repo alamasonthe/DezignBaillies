@@ -20,6 +20,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     {
         var element = new ComparableElement
         {
+            Source = table,
             Kind = "Table",
             PluralKind = "Tables",
             Part = StructureKindEnum.Tables,
@@ -48,6 +49,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     {
         var element = new ComparableElement
         {
+            Source = column,
             Kind = ColumnKind,
             PluralKind = "Fields",
             Part = StructureKindEnum.Tables,
@@ -83,6 +85,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     // A table has only one primary key, so its name never identifies it.
     private static ComparableElement Convert(IPrimaryKey key) => new()
     {
+        Source = key,
         Kind = "Primary key",
         PluralKind = "Primary keys",
         Part = StructureKindEnum.Tables,
@@ -99,6 +102,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var target = $"{GetFullName(key.ReferencedTable.SchemaName, key.ReferencedTable.Name)} ({GetNames(key.ColumnPairs.Select(pair => pair.ReferencedColumn))})";
         return new()
         {
+            Source = key,
             Kind = "Foreign key",
             PluralKind = "Foreign keys",
             Part = StructureKindEnum.Tables,
@@ -128,6 +132,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private static ComparableElement Convert(IUniqueConstraint constraint) => new()
     {
+        Source = constraint,
         Kind = "Unique constraint",
         PluralKind = "Unique constraints",
         Part = StructureKindEnum.UniqueConstraints,
@@ -140,6 +145,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private static ComparableElement Convert(ICheckConstraint constraint) => new()
     {
+        Source = constraint,
         Kind = "Check constraint",
         PluralKind = "Check constraints",
         Part = StructureKindEnum.CheckConstraints,
@@ -175,6 +181,7 @@ internal class StructureConverter(IDatabaseStructure structure)
             .Select(item => $"{item.Column?.Name ?? item.Expression ?? "(expression)"}{(item.IsDescending ? " descending" : "")}"));
         var element = new ComparableElement
         {
+            Source = index,
             Kind = "Index",
             PluralKind = "Indexes",
             Part = StructureKindEnum.Indexes,
@@ -203,6 +210,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private static ComparableElement Convert(ITrigger trigger) => new()
     {
+        Source = trigger,
         Kind = "Trigger",
         PluralKind = "Triggers",
         Part = StructureKindEnum.Triggers,
@@ -250,6 +258,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private static ComparableElement ConvertCode(IDependentObject source, string kind, string pluralKind, StructureKindEnum part) => new()
     {
+        Source = source,
         Kind = kind,
         PluralKind = pluralKind,
         Part = part,
@@ -269,6 +278,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     {
         var element = new ComparableElement
         {
+            Source = source,
             Kind = kind.Name,
             PluralKind = kind.PluralName,
             Part = StructureKindEnum.SpecificObjects,
