@@ -70,6 +70,8 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
 
+    private void Layout_Click(object sender, RoutedEventArgs e) => _workspace.SwitchLayout();
+
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
 
     private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Show(GetTable(sender));

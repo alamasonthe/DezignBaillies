@@ -29,7 +29,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Orientation="Horizontal">
+                <DockPanel>
                     <Button x:Name="MenuButton" Style="{StaticResource App.IconButton}" Click="MenuButton_Click"
                             Margin="5,0,0,0" Content="ic_fluent_navigation_24_regular" AutomationProperties.Name="Menu"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
@@ -42,9 +42,9 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
-                    <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                               Style="{StaticResource App.StandardSubtitleTextBlock}" />
-                </StackPanel>
+                    <TextBlock x:Name="TitleText" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                               Style="{StaticResource App.StandardSubtitleTextBlock}" TextTrimming="CharacterEllipsis" Margin="0,0,12,0" />
+                </DockPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,5,0"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">

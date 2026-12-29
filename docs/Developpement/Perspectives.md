@@ -23,6 +23,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 13. Lire le SQL à côté du diagramme | Fait |
 | 14. Colorer le SQL | À tester |
 | 15. Explorer une base PostgreSQL | À tester |
+| 16. Alléger la barre d’action | Fait |
 
 ## Interaction : explorer et composer
 
@@ -78,8 +79,8 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 
 ### 2. Régler l’affichage dans la barre d’action
 - Un réglage **Levels**, de 1 à 5 niveaux de voisines, a existé puis a été supprimé : au-delà d’un niveau, trop de tables apparaissaient. L’application montre partout les voisines directes.
-- Le nombre de tables affichées est visible. **Analyze** garde le choix en cours. Si la table a disparu, un message le dit.
-- **Horizontal** remplit la largeur de l’écran, **Vertical** garde une colonne par rang. **Types** affiche ou masque le type des colonnes. Les deux redessinent sans relancer l’analyse.
+- Le nombre de tables affichées est visible en haut à droite du diagramme. **Analyze** garde le choix en cours. Si la table a disparu, un message le dit.
+- **Horizontal** remplit la largeur de l’écran, **Vertical** garde une colonne par rang. Un seul bouton passe de l’un à l’autre ; son icône montre la disposition actuelle. **Types** affiche ou masque le type des colonnes. Les deux redessinent sans relancer l’analyse.
 - **À tester :** changer la disposition, masquer les types, relancer **Analyze**.
 
 ### 3. Ouvrir une grande base sur l’exploration
@@ -177,3 +178,11 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Les vues, les vues matérialisées et les fonctions écrites avec `BEGIN ATOMIC` donnent leur diagramme.
 - **Limite :** PostgreSQL ne sait pas ce qu’utilise une fonction ou une procédure en PL/pgSQL. Elle est atténuée et sans diagramme, mais son SQL est lisible. **Used by** ne la montre donc pas pour ses tables.
 - **À tester :** **New connection**, **PostgreSQL**, puis une table, une vue et une fonction. Sur un serveur sans certificat, choisir d’abord **Only if the server supports it** dans **Advanced**.
+
+### 16. Alléger la barre d’action
+- La page n’a plus qu’une barre, avec des icônes sans texte. L’infobulle et le nom d’accessibilité donnent le texte, même quand le bouton est désactivé.
+- Les options d’affichage du diagramme sont dans un cadre à part. **Types** est la première. Une option active a un fond et un trait en dessous.
+- La barre de titre et la barre des tâches donnent le nom de la base ouverte et son nombre total de tables, par exemple « Sales (310) ».
+- Le nombre de tables du diagramme est en haut à droite du diagramme. Il laisse passer la souris.
+- Pour ajouter une option : un `ToggleButton` avec le style `App.OptionButton` dans `DisplayOptions`, et sa propriété dans `WorkspaceAdapter`.
+- **À tester :** chaque icône et son infobulle, un long nom de base, une fenêtre étroite et les trois thèmes.

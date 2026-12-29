@@ -60,6 +60,9 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public string Name => _database.Name;
 
+    /// <summary>Name of the database and, when its structure is known, its total number of tables.</summary>
+    public string Title => HasStructure ? $"{Name} ({_tables.Count})" : Name;
+
     public DependentListAdapter Views { get; set; }
 
     public DependentListAdapter StoredProcedures { get; set; }
@@ -128,6 +131,13 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         get => _options?.Layout ?? AvailableLayouts[0];
         set => ChangeOptions(value, ShowTypes);
     }
+
+    /// <summary>The present layout, and what a switch does.</summary>
+    public string LayoutText => $"{Layout} layout. Switch to {NextLayout.ToString().ToLowerInvariant()}.";
+
+    private DiagramLayoutEnum NextLayout => AvailableLayouts[(AvailableLayouts.IndexOf(Layout) + 1) % AvailableLayouts.Count];
+
+    public void SwitchLayout() => Layout = NextLayout;
 
     /// <summary>Whether the tables show the type of their columns.</summary>
     public bool ShowTypes

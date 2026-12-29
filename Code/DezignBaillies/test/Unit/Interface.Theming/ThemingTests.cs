@@ -5,6 +5,7 @@ using DesignSystem.Icons;
 using DesignSystem.Themes;
 using DezignBaillies.Theming.Services;
 using DezignBaillies.Adapters;
+using DezignBaillies.Application;
 using Bootstrap;
 using Microsoft.Extensions.DependencyInjection;
 using DezignBaillies.Views.DialogHost.Pages.Modules;
@@ -71,6 +72,7 @@ public class ThemingTests
                             provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>()),
                         provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules);
                     CheckEmptyConnectionMenu(connections);
+                    WelcomePageChecks.Run(() => CheckTitleAsync(main, analysis));
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckWorkspaceAsync);
                     var modulesPage = new ModulesPage(modules);
@@ -155,6 +157,21 @@ public class ThemingTests
         thread.Start();
         thread.Join();
         failure?.Throw();
+    }
+
+    // The title names the opened database, then becomes the one of the application again.
+    private static async Task CheckTitleAsync(MainWindow main, AnalysisAdapter analysis)
+    {
+        var name = main.Title;
+        var factory = new EntityFactory();
+        main.ShowWorkspace(new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
+            new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), new DiagramAdapterTests.DiagramsStub(), new DiagramAdapterTests.StorageStub()),
+            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub())));
+        Assert.Equal($"Sales - {name}", main.Title);
+        var page = (WorkspacePage)((System.Windows.Controls.ContentControl)main.FindName("PageHost")).Content;
+        await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+        ((System.Windows.Controls.Button)page.FindName("BackButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(name, main.Title);
     }
 
     private static void CheckEmptyConnectionMenu(ConnectionsAdapter connections)

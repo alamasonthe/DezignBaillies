@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Data;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
@@ -17,6 +18,8 @@ namespace DezignBaillies.Views
 
         private ModulesAdapter _modules;
 
+        private string _applicationName;
+
         private PanelsAdapter _panels = new();
 
         // The settings are written one after the other.
@@ -29,6 +32,7 @@ namespace DezignBaillies.Views
             _modules = modules;
             _settings = settings;
             InitializeComponent();
+            _applicationName = Title;
             Welcome.Connections = connections;
             Welcome.Databases = databases;
             Welcome.Analysis = analysis;
@@ -104,17 +108,19 @@ namespace DezignBaillies.Views
                 DialogService.ShowError(this, "Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
         }
 
-        private void ShowWorkspace(WorkspaceAdapter workspace)
+        public void ShowWorkspace(WorkspaceAdapter workspace)
         {
             var page = new WorkspacePage(workspace);
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
+            SetBinding(TitleProperty, new Binding(nameof(WorkspaceAdapter.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
         }
 
         private void CloseWorkspace()
         {
             (PageHost.Content as WorkspacePage)?.Dispose();
             PageHost.Content = Welcome;
+            Title = _applicationName;
         }
 
         private void UpdateThemeButton(string theme)

@@ -113,7 +113,7 @@ internal static class WelcomePageChecks
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
         await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.Equal("Sales", Find<TextBlock>(page, "DatabaseName").Text);
+        Assert.Equal("Sales", workspace.Title);
         Assert.Contains("Select Analyze", Find<TextBlock>(page, "Message").Text);
 
         var button = Find<Button>(page, "AnalyzeButton");
@@ -122,9 +122,9 @@ internal static class WelcomePageChecks
         Assert.Equal(Visibility.Collapsed, panel.Visibility);
         Assert.True(button.IsEnabled);
         Assert.False(save.IsEnabled);
-        var layouts = Find<ListBox>(page, "LayoutList");
+        var layout = Find<Button>(page, "LayoutButton");
         var types = Find<ToggleButton>(page, "TypesButton");
-        Assert.Equal((false, false), (layouts.IsEnabled, types.IsEnabled));
+        Assert.Equal((false, false), (layout.IsEnabled, types.IsEnabled));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(button.IsEnabled);
         structure.SetResult(factory.CreateDatabaseStructure([]));
@@ -141,8 +141,12 @@ internal static class WelcomePageChecks
         Assert.Equal("Customers", row.Content);
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Customers", Assert.Single(exploration.Explored));
-        Assert.Equal((true, DiagramLayoutEnum.Horizontal, true), (layouts.IsEnabled, layouts.SelectedItem, types.IsChecked));
-        layouts.SelectedItem = DiagramLayoutEnum.Vertical;
+        Assert.Equal((true, "Horizontal layout. Switch to vertical.", true), (layout.IsEnabled, layout.ToolTip, types.IsChecked));
+        var horizontalIcon = layout.Content;
+        layout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Vertical layout. Switch to horizontal.", layout.ToolTip);
+        Assert.NotEqual(horizontalIcon, layout.Content);
+        CheckActionBar(page, [horizontalIcon]);
         types.IsChecked = false;
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
         Assert.Equal("0 tables", Find<TextBlock>(page, "TableCount").Text);
@@ -150,6 +154,7 @@ internal static class WelcomePageChecks
         Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.True(workspace.IsEntireDatabase);
         Assert.Equal("2 tables", Find<TextBlock>(page, "TableCount").Text);
+        Assert.Equal("Sales (2)", workspace.Title);
 
         Find<SearchField>(page, "SearchBox").Text = "unknown";
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
@@ -160,6 +165,20 @@ internal static class WelcomePageChecks
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
+    }
+
+    // The buttons show only an icon, so its name must exist and the text is in the tooltip and the accessible name.
+    private static void CheckActionBar(WorkspacePage page, IList<object> otherIcons)
+    {
+        var icons = new IconService();
+        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "TypesButton" }
+            .Select(name => Assert.IsAssignableFrom<ButtonBase>(page.FindName(name))).ToList();
+        Assert.All(buttons, button => Assert.NotEmpty(Assert.IsType<string>(button.ToolTip)));
+        Assert.All(buttons, button => Assert.NotEmpty(AutomationProperties.GetName(button)));
+        Assert.All(buttons.Select(button => button.Content).Concat(otherIcons), icon => Assert.NotNull(icons.FindIcon((string)icon)));
+
+        // The number of tables never stops the mouse.
+        Assert.False(Find<TextBlock>(page, "TableCount").IsHitTestVisible);
     }
 
     private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
