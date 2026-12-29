@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Comparison;
@@ -238,22 +237,15 @@ namespace DezignBaillies.Views
                 CloseDatabases();
                 await _actions.RemoveAsync(item.Database, this);
             };
-            DatabasesContent.NewRequested += () =>
+            DatabasesContent.NewRequested += async type =>
             {
                 CloseDatabases();
-                var menu = _actions.CreateConnectionMenu(() => this);
-                menu.PlacementTarget = DatabasesButton;
-                menu.Placement = PlacementMode.Bottom;
-                menu.IsOpen = true;
+                await _actions.AddAndAnalyzeAsync(type, this);
             };
             DatabasesContent.Left += CloseDatabases;
 
             // The viewer of a diagram is another window, so a click there only moves the keyboard.
-            DatabasesContent.IsKeyboardFocusWithinChanged += (_, e) =>
-            {
-                if (!(bool)e.NewValue)
-                    DatabasesPopup.IsOpen = false;
-            };
+            DatabasesContent.KeyboardLost += () => DatabasesPopup.IsOpen = false;
         }
 
         private void CloseDatabases()
@@ -268,6 +260,7 @@ namespace DezignBaillies.Views
         {
             DatabasesPopup.IsOpen = true;
             DatabasesContent.Clear();
+            DatabasesContent.Types = _actions.Connections.GetDatabaseAnalyses();
             var (databases, error) = await _actions.Databases.TryGetDatabasesAsync();
             DatabasesContent.Show(databases, _workspace?.DatabaseId, error);
         }

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using DezignBaillies.Adapters;
 
 namespace DezignBaillies.Views.PageHost;
@@ -11,14 +12,19 @@ public partial class DatabasesPanel : UserControl
     private IList<DatabaseItemAdapter> _items = [];
     private string? _error;
     private bool _isLoaded;
+    private bool _keepsTypes;
+    private DispatcherTimer _typesTimer = new() { Interval = TimeSpan.FromMilliseconds(SystemParameters.MenuShowDelay) };
 
     public event Action<DatabaseItemAdapter>? Opened;
     public event Action<DatabaseItemAdapter>? EditRequested;
     public event Action<DatabaseItemAdapter>? RemoveRequested;
-    public event Action? NewRequested;
+    public event Action<DatabaseAnalysisItemAdapter>? NewRequested;
 
     /// <summary>The user leaves the panel with the keyboard.</summary>
     public event Action? Left;
+
+    /// <summary>The keyboard is now outside the panel and its list of types.</summary>
+    public event Action? KeyboardLost;
 
     public DatabasesPanel()
     {
@@ -26,6 +32,10 @@ public partial class DatabasesPanel : UserControl
         List.Opened += item => Opened?.Invoke(item);
         List.EditRequested += item => EditRequested?.Invoke(item);
         List.RemoveRequested += item => RemoveRequested?.Invoke(item);
+        _typesTimer.Tick += (_, _) => FollowMouse();
+        IsVisibleChanged += (_, _) => CloseTypes();
+        IsKeyboardFocusWithinChanged += (_, _) => FollowKeyboard();
+        TypesBorder.IsKeyboardFocusWithinChanged += (_, _) => FollowKeyboard();
     }
 
     /// <summary>Forgets the previous search and list, and waits for the keyboard.</summary>
@@ -64,11 +74,85 @@ public partial class DatabasesPanel : UserControl
                 : List.Items.Count == 0 ? "No databases match your search." : "");
     }
 
-    private void New_Click(object sender, RoutedEventArgs e) => NewRequested?.Invoke();
+    // The list of types is another window, so its keyboard focus is not inside the panel for WPF.
+    // Between the two, the focus is nowhere for a moment.
+    private void FollowKeyboard() => Dispatcher.BeginInvoke(() =>
+    {
+        if (!IsKeyboardFocusWithin && !TypesBorder.IsKeyboardFocusWithin)
+            KeyboardLost?.Invoke();
+    });
+
+    #region Types of a new connection
+
+    /// <summary>The types that the user can choose for a new connection.</summary>
+    public IList<DatabaseAnalysisItemAdapter> Types
+    {
+        get => (IList<DatabaseAnalysisItemAdapter>)TypeList.ItemsSource ?? [];
+        set
+        {
+            TypeList.ItemsSource = value;
+            NoTypeText.Visibility = value.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    // After a click, the list waits for a choice. Opened by the mouse only, it closes when the mouse leaves.
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        if (TypesPopup.IsOpen && _keepsTypes)
+            CloseTypes();
+        else
+            OpenTypes(InputManager.Current.MostRecentInputDevice is KeyboardDevice);
+    }
+
+    private void OpenTypes(bool withKeyboard)
+    {
+        _keepsTypes = true;
+        TypesPopup.IsOpen = true;
+        if (!withKeyboard)
+            return;
+
+        // The buttons exist only after the first layout. Without them, the focus would leave the panel.
+        TypesBorder.UpdateLayout();
+        TypesBorder.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private void CloseTypes()
+    {
+        _typesTimer.Stop();
+        _keepsTypes = false;
+        if (TypesBorder.IsKeyboardFocusWithin)
+            NewButton.Focus();
+        TypesPopup.IsOpen = false;
+    }
+
+    // The delay lets the mouse cross the space between the button and the list.
+    private void Types_MouseMoved(object sender, MouseEventArgs e)
+    {
+        _typesTimer.Stop();
+        _typesTimer.Start();
+    }
+
+    private void FollowMouse()
+    {
+        _typesTimer.Stop();
+        if (NewButton.IsMouseOver)
+            TypesPopup.IsOpen = true;
+        else if (!TypesBorder.IsMouseOver && !_keepsTypes)
+            CloseTypes();
+    }
+
+    private void Type_Click(object sender, RoutedEventArgs e) =>
+        NewRequested?.Invoke((DatabaseAnalysisItemAdapter)((FrameworkElement)sender).DataContext);
+
+    #endregion
 
     private void Panel_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (TypesPopup.IsOpen && (e.Key == Key.Escape || (e.Key == Key.Left && TypesBorder.IsKeyboardFocusWithin)))
+            CloseTypes();
+        else if (e.Key == Key.Right && NewButton.IsKeyboardFocused)
+            OpenTypes(true);
+        else if (e.Key == Key.Escape)
             Left?.Invoke();
         else if (e.Key == Key.Down && SearchBox.IsKeyboardFocusWithin)
             List.FocusFirst();

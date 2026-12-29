@@ -88,7 +88,8 @@ public class DatabaseActions
         return menu;
     }
 
-    private async Task AddAndAnalyzeAsync(DatabaseAnalysisItemAdapter item, Window window)
+    /// <summary>Asks for the connection, saves the new database, then reads its structure.</summary>
+    public async Task AddAndAnalyzeAsync(DatabaseAnalysisItemAdapter item, Window window)
     {
         var database = await AddDatabaseAsync(item, window);
         if (database is null)

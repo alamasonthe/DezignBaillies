@@ -504,6 +504,11 @@ internal static class WelcomePageChecks
         Assert.Equal("No databases yet.", message.Text);
         panel.Show([], null, "Locked.");
         Assert.Equal("Locked.", message.Text);
+
+        panel.Types = [];
+        Assert.Equal(Visibility.Visible, Find<TextBlock>(panel, "NoTypeText").Visibility);
+        panel.Types = [new() { ContributionId = "one", Label = "One", ModuleName = "First module" }];
+        Assert.Equal(Visibility.Collapsed, Find<TextBlock>(panel, "NoTypeText").Visibility);
     }
 
     private static T Find<T>(FrameworkElement page, string name) => Assert.IsType<T>(page.FindName(name));
