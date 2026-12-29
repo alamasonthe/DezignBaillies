@@ -44,13 +44,26 @@ Le bouton **Filter**, en haut de la liste, montre ou masque chaque résultat. So
 
 À droite se trouve la différence choisie, avec une colonne par base. Les valeurs qui changent sont en premier, sur un fond coloré. Pour une vue, une procédure, une fonction ou un trigger, les deux textes SQL sont côte à côte et défilent ensemble. Les lignes qui changent ont un trait à gauche.
 
+## Détails propres à SQL Server
+
+Ces détails sont avec les autres valeurs de l’objet choisi :
+
+| Objet | Détails comparés |
+|---|---|
+| Champ | **Auto-increment start** et **step**, **Collation** si ce n’est pas celle de la base, **Calculation is stored** |
+| Clé primaire, contrainte d’unicité | **Index kind** : clustered ou non |
+| Index | **Index kind**, **Included fields**, **Enabled** |
+| Clé étrangère, contrainte CHECK | **Enabled**, et **All the rows were checked** : « No » si des lignes ont pu être ajoutées sans contrôle |
+| Table temporelle | **History table** et **Period fields** |
+
+SQL Server choisit parfois le nom de la table d’historique. Ce nom ne compte pas comme une différence. Elle est alors reconnue par la table qu’elle complète.
+
 ## Limites
 
 - Un objet renommé apparaît comme un objet en moins et un objet en plus.
 - Les espaces et les retours à la ligne d’un texte SQL ne comptent pas. Les commentaires et les majuscules comptent.
 - Les lignes de données ne sont ni lues ni comparées.
-- Pour SQL Server, les séquences, les synonymes, les types, les triggers de la base et les partitions sont comparés. Pour PostgreSQL, ils ne le sont pas encore : l’écran le signale en bas de la liste.
-- La valeur actuelle d’une séquence ne compte pas, car elle change à chaque utilisation.
-- Certains détails des tables ne sont pas encore comparés et ne sont pas signalés, par exemple les colonnes incluses d’un index SQL Server.
+- Pour SQL Server, les séquences, les synonymes, les types, les triggers de la base et les partitions sont comparés, ainsi que les détails ci-dessous. Pour PostgreSQL et SQLite, ce qui leur est propre n’est pas encore comparé : l’écran le signale en bas de la liste.
+- La valeur actuelle d’une séquence et le dernier numéro d’un champ auto-incrémenté ne comptent pas, car ils changent à chaque utilisation.
 - Les utilisateurs et les droits ne sont pas comparés.
 - SQLite ne donne pas séparément les contraintes CHECK ni les calculs des colonnes. L’écran le signale en bas de la liste.

@@ -8,4 +8,5 @@ public class UniqueConstraintDto
     public string? Name { get; set; }
     public bool? IsNameGenerated { get; set; }
     public IList<UniqueConstraintColumnDto> Columns { get; set; } = [];
+    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
 }

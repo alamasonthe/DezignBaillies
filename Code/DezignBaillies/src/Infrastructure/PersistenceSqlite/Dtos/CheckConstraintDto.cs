@@ -8,4 +8,5 @@ public class CheckConstraintDto
     public string? Name { get; set; }
     public bool? IsNameGenerated { get; set; }
     public string? Expression { get; set; }
+    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
 }

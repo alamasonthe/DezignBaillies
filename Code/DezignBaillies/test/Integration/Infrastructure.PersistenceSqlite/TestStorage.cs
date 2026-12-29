@@ -113,6 +113,10 @@ internal class CurrentVersionMigration : AddCommonObjects;
 internal class SixteenthVersionMigration : AddSpecificObjects;
 
 [DbContext(typeof(NextVersionDbContext))]
+[Migration("20261229202913_AddSpecificProperties")]
+internal class SeventeenthVersionMigration : AddSpecificProperties;
+
+[DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
 internal class NextVersionMigration : Migration
 {

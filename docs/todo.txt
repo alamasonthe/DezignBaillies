@@ -40,9 +40,10 @@ Liste du 29 décembre 2026.
 21 ter. Éléments propres à chaque moteur
         1. Table générique et objets SQL Server :
            séquences, synonymes, types, triggers
-           de la base, partitions (à essayer).
+           de la base, partitions (fait).
         2. Détails propres à SQL Server sur les tables,
-           par exemple les colonnes incluses d'un index.
+           par exemple les colonnes incluses d'un index
+           (à essayer).
         3. PostgreSQL, puis détails de SQLite.
 
 23. Copie des éléments définis par l'utilisateur

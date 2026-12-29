@@ -214,7 +214,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.Equal(TriggerTimingEnum.InsteadOf, Assert.Single(Assert.Single(schema.Views).Triggers).Timing);
 
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
-        Assert.Equal([StructureKindEnum.ComputedColumns], structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete).Select(item => item.Key));
+        Assert.Equal([StructureKindEnum.ComputedColumns, StructureKindEnum.SpecificProperties], structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete).Select(item => item.Key));
         Assert.Contains("only inside the SQL text", structure.Readings[StructureKindEnum.ComputedColumns].Reason);
     }
 

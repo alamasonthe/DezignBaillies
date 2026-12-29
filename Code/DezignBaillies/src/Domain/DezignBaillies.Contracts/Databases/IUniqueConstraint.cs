@@ -3,7 +3,7 @@ namespace DezignBaillies.Contracts.Databases;
 /// <summary>
 /// A rule of the table. A unique index is not one: only an index can have a condition or an expression, and they are created differently.
 /// </summary>
-public interface IUniqueConstraint
+public interface IUniqueConstraint : ISpecificDetails
 {
     /// <summary>Null when the database does not give it.</summary>
     string? Name { get; set; }

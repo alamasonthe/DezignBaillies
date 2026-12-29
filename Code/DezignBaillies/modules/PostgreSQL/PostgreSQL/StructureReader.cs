@@ -51,6 +51,8 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             structure.Readings.Add(kind, factory.CreateStructureReading(ReadingStateEnum.Complete, null));
         structure.Readings[StructureKindEnum.SpecificObjects] = factory.CreateStructureReading(ReadingStateEnum.NotRead,
             "The sequences, the types and the other objects of PostgreSQL are not read yet.");
+        structure.Readings[StructureKindEnum.SpecificProperties] = factory.CreateStructureReading(ReadingStateEnum.NotRead,
+            "The details that only PostgreSQL has are not read yet.");
         return structure;
     }
 

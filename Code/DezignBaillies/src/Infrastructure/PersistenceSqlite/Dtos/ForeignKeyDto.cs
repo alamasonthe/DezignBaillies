@@ -16,4 +16,5 @@ public class ForeignKeyDto
     public int ReferencedTableId { get; set; }
     public required TableDto ReferencedTable { get; set; }
     public IList<ForeignKeyColumnDto> ColumnPairs { get; set; } = [];
+    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
 }

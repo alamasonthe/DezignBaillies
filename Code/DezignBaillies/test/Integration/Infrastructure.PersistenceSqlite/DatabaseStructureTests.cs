@@ -315,6 +315,8 @@ public sealed class DatabaseStructureTests : IDisposable
         refresh.Dependencies.UsedColumns.Add(orders, null);
 
         AddDetails(orders, names);
+        AddSpecificProperties(orders);
+        customers.CreatedFor = "main.Orders";
         customers.PrimaryKey!.IsNameGenerated = true;
         orders.ForeignKeys[0].IsNameGenerated = false;
         orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.Cascade;
@@ -356,6 +358,21 @@ public sealed class DatabaseStructureTests : IDisposable
         view.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Delete], null));
     }
 
+    // A different value for each object, and one object of each sort without any.
+    private void AddSpecificProperties(ITable table)
+    {
+        ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], table.Indexes[0], table.UniqueConstraints[0], table.CheckConstraints[0]];
+        foreach (var (position, owner) in owners.Index())
+        {
+            var hidden = Factory.CreateSpecificProperty("Hidden", null);
+            hidden.IsReadable = false;
+            var sql = Factory.CreateSpecificProperty("Condition", $"(x > 'é{position}')");
+            sql.IsSql = true;
+            sql.IsMinor = true;
+            owner.SpecificProperties = [sql, hidden];
+        }
+    }
+
     // One object of the database itself, one of a table and one of a view, then a kind without object.
     private void AddSpecificObjects(IDatabaseStructure structure, ITable table, IView view)
     {
@@ -379,7 +396,10 @@ public sealed class DatabaseStructureTests : IDisposable
 
     private static string DescribeSpecificKind(ISpecificKind kind) => $"{kind.Name} {kind.PluralName} {kind.Reading.State} {kind.Reading.Reason}"
         + string.Concat(kind.Objects.Select(item => $" {item.SchemaName}.{item.Name} of {item.Table?.Name}{item.View?.Name} {item.Definition} {item.IsDefinitionReadable}"
-            + string.Concat(item.Properties.Select(property => $" {property.Name}={property.Value} {property.IsReadable} {property.IsSql} {property.IsMinor}"))));
+            + DescribeProperties(item.Properties)));
+
+    private static string DescribeProperties(IList<ISpecificProperty> properties) =>
+        string.Concat(properties.Select(property => $" {property.Name}={property.Value} {property.IsReadable} {property.IsSql} {property.IsMinor}"));
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
@@ -406,7 +426,7 @@ public sealed class DatabaseStructureTests : IDisposable
             + string.Concat(dependencies.Functions.Select(used => $" function {used.SchemaName}.{used.Name}"));
 
     private static string DescribeIndexes(IList<IIndex> indexes) => string.Concat(indexes.Select(index =>
-        $" index {index.Name} {index.IsUnique} {index.IsFiltered} {index.FilterExpression} {index.Definition}"
+        $" index {index.Name} {index.IsUnique} {index.IsFiltered} {index.FilterExpression} {index.Definition}{DescribeProperties(index.SpecificProperties)}"
             + string.Concat(index.Columns.Select(item => $" {item.Column?.Name} {item.Expression} {item.IsDescending}"))));
 
     private static string DescribeTriggers(IList<ITrigger> triggers) => string.Concat(triggers.Select(trigger =>
@@ -415,14 +435,14 @@ public sealed class DatabaseStructureTests : IDisposable
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from schema in structure.Schemas
         from table in schema.Tables
-        select $"{schema.Name}/{table.SchemaName}.{table.Name}"
+        select $"{schema.Name}/{table.SchemaName}.{table.Name} {table.CreatedFor}{DescribeProperties(table.SpecificProperties)}{DescribeProperties(table.PrimaryKey?.SpecificProperties ?? [])}"
             + $" [{string.Join(", ", table.Columns.Select(column => $"{column.Name} {column.DataType} {column.IsNullable}"
-                + $" {column.DefaultExpression} {column.IsComputed} {column.ComputedExpression} {column.IsAutoIncrement}"))}]"
+                + $" {column.DefaultExpression} {column.IsComputed} {column.ComputedExpression} {column.IsAutoIncrement}{DescribeProperties(column.SpecificProperties)}"))}]"
             + DescribeIndexes(table.Indexes) + DescribeTriggers(table.Triggers)
-            + string.Concat(table.UniqueConstraints.Select(item => $" unique {item.Name} {item.IsNameGenerated} {string.Join(", ", item.Columns.Select(column => column.Name))}"))
-            + string.Concat(table.CheckConstraints.Select(item => $" check {item.Name} {item.IsNameGenerated} {item.Expression}"))
+            + string.Concat(table.UniqueConstraints.Select(item => $" unique {item.Name} {item.IsNameGenerated} {string.Join(", ", item.Columns.Select(column => column.Name))}{DescribeProperties(item.SpecificProperties)}"))
+            + string.Concat(table.CheckConstraints.Select(item => $" check {item.Name} {item.IsNameGenerated} {item.Expression}{DescribeProperties(item.SpecificProperties)}"))
             + $" {table.PrimaryKey?.IsNameGenerated} {table.PrimaryKey?.Name}({string.Join(", ", table.PrimaryKey?.Columns.Select(column => column.Name) ?? [])})"
-            + string.Concat(table.ForeignKeys.Select(key => $" {key.Name} {key.IsNameGenerated} {key.DeleteAction} {key.UpdateAction}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
+            + string.Concat(table.ForeignKeys.Select(key => $" {key.Name} {key.IsNameGenerated} {key.DeleteAction} {key.UpdateAction}{DescribeProperties(key.SpecificProperties)}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
                 + $"({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.SourceColumn.Name}={pair.ReferencedColumn.Name}"))})")));
 
     [Fact]
@@ -448,6 +468,8 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Null(table.PrimaryKey!.IsNameGenerated);
         Assert.Equal((null, null, null), (table.ForeignKeys[0].DeleteAction, table.ForeignKeys[0].UpdateAction, table.ForeignKeys[0].IsNameGenerated));
         Assert.Empty(table.Indexes);
+        Assert.Null(table.CreatedFor);
+        Assert.All<ISpecificDetails>([table, table.PrimaryKey, table.Columns[0], table.ForeignKeys[0]], item => Assert.Empty(item.SpecificProperties));
 
         // A new analysis then completes it.
         await SaveAsync(Assert.Single(await Repository.GetAllAsync()), CreateStructure());

@@ -102,6 +102,75 @@ public class DatabaseComparisonServiceTests
     }
 
     [Fact]
+    public async Task TableCreatedByTheDatabaseIsMatchedByTheOneItCompletes()
+    {
+        IList<ITable> Create(string name, string type)
+        {
+            var history = CreateTable(name, CreateColumn("Id", type));
+            history.CreatedFor = "dbo.Orders";
+            history.Indexes.Add(Factory.CreateIndex($"ix_{name}", false, [Factory.CreateIndexColumn(history.Columns[0], null, false)]));
+            return [CreateTable("Orders", CreateColumn("Id", "int")), history];
+        }
+
+        Assert.Empty((await CompareAsync(Read(Create("History_1", "int")), Read(Create("History_2", "int")))).Differences);
+
+        var difference = Assert.Single((await CompareAsync(Read(Create("History_1", "int")), Read(Create("History_2", "bigint")))).Differences);
+        Assert.Equal(("Field", "Id", "History_1"), (difference.Kind, difference.Name, difference.OwnerName));
+    }
+
+    [Fact]
+    public async Task SpecificPropertiesOfEachObjectAreCompared()
+    {
+        var (first, second) = (CreateFull(), CreateFull());
+        AddProperties(first, "1");
+        AddProperties(second, "1");
+        Assert.Empty((await CompareAsync(first, second)).Differences);
+
+        AddProperties(second, "2");
+        var differences = (await CompareAsync(first, second)).Differences;
+        Assert.Equal(["Check constraint", "Field", "Foreign key", "Index", "Primary key", "Table", "Unique constraint"], differences.Select(item => item.Kind).Order());
+        Assert.All(differences, item => Assert.Equal(("Detail", "1", "2"), item.Properties.Where(property => property.State == PropertyStateEnum.Different)
+            .Select(property => (property.Name, property.ReferenceValue, property.ComparedValue)).Single()));
+
+        // The property itself can be absent, for example without included field.
+        AddProperties(second, null);
+        Assert.Equal(7, (await CompareAsync(first, second)).Differences.Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SpecificPropertiesThatWereNotReadAreNotDifferent(bool isOldAnalysis)
+    {
+        var (first, second) = (CreateFull(), CreateFull());
+        AddProperties(first, "1");
+        if (isOldAnalysis)
+            second.Readings.Remove(StructureKindEnum.SpecificProperties);
+        else
+            second.Readings[StructureKindEnum.SpecificProperties] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, "Not yet.");
+
+        foreach (var result in new[] { await CompareAsync(first, second), await CompareAsync(second, first) })
+        {
+            Assert.Empty(result.Differences);
+            Assert.Equal("Other details of the tables and of their fields, keys and indexes", Assert.Single(result.UnreadParts).Name);
+            Assert.Equal(isOldAnalysis, result.IsReferenceOutdated || result.IsComparedOutdated);
+        }
+
+        // Another difference of the same object shows the value as unknown.
+        second.Schemas[0].Tables[0].Indexes[0].IsUnique = true;
+        var property = Assert.Single((await CompareAsync(first, second)).Differences).Properties.Single(item => item.Name == "Detail");
+        Assert.Equal(("1", true, false, PropertyStateEnum.Unknown), (property.ReferenceValue, property.IsReferenceRead, property.IsComparedRead, property.State));
+    }
+
+    private void AddProperties(IDatabaseStructure structure, string? value)
+    {
+        var table = structure.Schemas[0].Tables[0];
+        ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], table.Indexes[0], table.UniqueConstraints[0], table.CheckConstraints[0]];
+        foreach (var owner in owners)
+            owner.SpecificProperties = value is null ? [] : [Factory.CreateSpecificProperty("Detail", value)];
+    }
+
+    [Fact]
     public async Task ChosenNameMatchesAGeneratedOneAsAMinorDifferenceOrNot()
     {
         ITable Create(string name, bool isGenerated)

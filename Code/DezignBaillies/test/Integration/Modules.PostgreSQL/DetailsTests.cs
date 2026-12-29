@@ -51,7 +51,8 @@ public class DetailsTests(TemporaryServer server)
         Assert.Equal("CREATE TRIGGER tr_before BEFORE INSERT OR UPDATE OF label ON public.children FOR EACH ROW WHEN ((new.other_id > 1)) EXECUTE FUNCTION public.react('x')",
             structure.Schemas[0].Tables.Single(table => table.Name == "children").Triggers[0].Definition);
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
-        Assert.All(structure.Readings.Where(item => item.Key != StructureKindEnum.SpecificObjects).Select(item => item.Value), reading => Assert.Equal((ReadingStateEnum.Complete, null), (reading.State, reading.Reason)));
+        Assert.All([StructureKindEnum.SpecificObjects, StructureKindEnum.SpecificProperties], kind => Assert.Equal(ReadingStateEnum.NotRead, structure.Readings[kind].State));
+        Assert.All(structure.Readings.Where(item => item.Key is not (StructureKindEnum.SpecificObjects or StructureKindEnum.SpecificProperties)).Select(item => item.Value), reading => Assert.Equal((ReadingStateEnum.Complete, null), (reading.State, reading.Reason)));
 
         var limited = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("details").ToJson());
         Assert.Equal(Describe(structure), Describe(limited));

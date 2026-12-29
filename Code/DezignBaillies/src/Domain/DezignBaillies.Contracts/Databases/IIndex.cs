@@ -1,7 +1,7 @@
 namespace DezignBaillies.Contracts.Databases;
 
 /// <summary>An index created by the user. The ones that the database creates for its keys and unique constraints are not listed.</summary>
-public interface IIndex
+public interface IIndex : ISpecificDetails
 {
     string Name { get; set; }
     bool IsUnique { get; set; }

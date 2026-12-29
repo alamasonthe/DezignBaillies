@@ -80,6 +80,7 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<ForeignKeyDto>().HasMany(item => item.ColumnPairs).WithOne().HasForeignKey(item => item.ForeignKeyId);
         ConfigureDetails(modelBuilder);
         ConfigureSpecificObjects(modelBuilder);
+        ConfigureSpecificProperties(modelBuilder);
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.Views).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.ViewId);
         var viewDependency = modelBuilder.Entity<ViewDependencyDto>();
@@ -180,5 +181,17 @@ public class ApplicationDbContext : DbContext
         specificObject.HasOne(item => item.View).WithMany().HasForeignKey(item => item.ViewId).OnDelete(DeleteBehavior.Cascade);
         specificObject.ToTable(item => item.HasCheckConstraint("CK_SpecificObjects_Owner", "TableId IS NULL OR ViewId IS NULL"));
         specificObject.ComplexCollection(item => item.Properties, item => item.ToJson());
+    }
+
+    // They are always read with their object, so they do not need their own table.
+    private static void ConfigureSpecificProperties(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<TableDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<TableDto>().ComplexCollection(item => item.PrimaryKeyProperties, item => item.ToJson());
+        modelBuilder.Entity<ColumnDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<ForeignKeyDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<IndexDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<UniqueConstraintDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<CheckConstraintDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
     }
 }

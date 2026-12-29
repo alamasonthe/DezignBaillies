@@ -14,4 +14,5 @@ public class IndexDto
     public string? FilterExpression { get; set; }
     public string? Definition { get; set; }
     public IList<IndexColumnDto> Columns { get; set; } = [];
+    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
 }

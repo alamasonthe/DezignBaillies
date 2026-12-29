@@ -1,6 +1,6 @@
 namespace DezignBaillies.Contracts.Databases;
 
-public interface ICheckConstraint
+public interface ICheckConstraint : ISpecificDetails
 {
     /// <summary>Null when the database does not give it.</summary>
     string? Name { get; set; }

@@ -14,4 +14,7 @@ public class TableDto
     public IList<UniqueConstraintDto> UniqueConstraints { get; set; } = [];
     public IList<CheckConstraintDto> CheckConstraints { get; set; } = [];
     public IList<TriggerDto> Triggers { get; set; } = [];
+    public string? CreatedFor { get; set; }
+    public List<SpecificPropertyDto> PrimaryKeyProperties { get; set; } = [];
+    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
 }

@@ -48,12 +48,14 @@ internal class StructureAdapter(IEntityFactory factory)
 
     private ISpecificObject ToSpecificObject(SpecificObjectDto dto)
     {
-        var item = factory.CreateSpecificObject(dto.SchemaName, dto.Name, dto.Properties.Select(ToSpecificProperty).ToList(), dto.Definition);
+        var item = factory.CreateSpecificObject(dto.SchemaName, dto.Name, ToSpecificProperties(dto.Properties), dto.Definition);
         item.Table = dto.TableId is { } tableId ? _tables[tableId] : null;
         item.View = dto.ViewId is { } viewId ? _views[viewId] : null;
         item.IsDefinitionReadable = dto.IsDefinitionReadable;
         return item;
     }
+
+    private IList<ISpecificProperty> ToSpecificProperties(IEnumerable<SpecificPropertyDto> dtos) => dtos.Select(ToSpecificProperty).ToList();
 
     private ISpecificProperty ToSpecificProperty(SpecificPropertyDto dto)
     {
@@ -140,12 +142,15 @@ internal class StructureAdapter(IEntityFactory factory)
             .ToList();
         var primaryKey = key.Count == 0 ? null : factory.CreatePrimaryKey(dto.PrimaryKeyName, key);
         primaryKey?.IsNameGenerated = dto.IsPrimaryKeyNameGenerated;
+        primaryKey?.SpecificProperties = ToSpecificProperties(dto.PrimaryKeyProperties);
 
         var table = factory.CreateTable(schemaName, dto.Name, columns, primaryKey, []);
         table.Indexes = ToIndexes(dto.Indexes);
         table.UniqueConstraints = dto.UniqueConstraints.OrderBy(constraint => constraint.Position).Select(ToUniqueConstraint).ToList();
         table.CheckConstraints = dto.CheckConstraints.OrderBy(constraint => constraint.Position).Select(ToCheckConstraint).ToList();
         table.Triggers = ToTriggers(dto.Triggers);
+        table.CreatedFor = dto.CreatedFor;
+        table.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         _tables.Add(dto.Id, table);
         return table;
     }
@@ -157,6 +162,7 @@ internal class StructureAdapter(IEntityFactory factory)
         column.IsComputed = dto.IsComputed;
         column.ComputedExpression = dto.ComputedExpression;
         column.IsAutoIncrement = dto.IsAutoIncrement;
+        column.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         _columns.Add(dto.Id, column);
         return column;
     }
@@ -176,6 +182,7 @@ internal class StructureAdapter(IEntityFactory factory)
         index.IsFiltered = dto.IsFiltered;
         index.FilterExpression = dto.FilterExpression;
         index.Definition = dto.Definition;
+        index.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         return index;
     }
 
@@ -189,6 +196,7 @@ internal class StructureAdapter(IEntityFactory factory)
     {
         var columns = dto.Columns.OrderBy(column => column.Position).Select(column => _columns[column.ColumnId]).ToList();
         var constraint = factory.CreateUniqueConstraint(dto.Name, columns);
+        constraint.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         constraint.IsNameGenerated = dto.IsNameGenerated;
         return constraint;
     }
@@ -196,6 +204,7 @@ internal class StructureAdapter(IEntityFactory factory)
     private ICheckConstraint ToCheckConstraint(CheckConstraintDto dto)
     {
         var constraint = factory.CreateCheckConstraint(dto.Name, dto.Expression);
+        constraint.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         constraint.IsNameGenerated = dto.IsNameGenerated;
         return constraint;
     }
@@ -219,6 +228,7 @@ internal class StructureAdapter(IEntityFactory factory)
         foreignKey.IsNameGenerated = dto.IsNameGenerated;
         foreignKey.DeleteAction = dto.DeleteAction;
         foreignKey.UpdateAction = dto.UpdateAction;
+        foreignKey.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         return foreignKey;
     }
 }

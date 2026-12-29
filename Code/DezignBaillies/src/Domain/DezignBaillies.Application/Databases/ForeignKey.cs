@@ -10,4 +10,5 @@ public class ForeignKey : IForeignKey
     public IList<(IColumn SourceColumn, IColumn ReferencedColumn)> ColumnPairs { get; set; } = [];
     public ReferentialActionEnum? DeleteAction { get; set; }
     public ReferentialActionEnum? UpdateAction { get; set; }
+    public IList<ISpecificProperty> SpecificProperties { get; set; } = [];
 }

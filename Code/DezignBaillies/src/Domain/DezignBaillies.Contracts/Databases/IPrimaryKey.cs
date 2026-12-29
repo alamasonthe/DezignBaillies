@@ -1,6 +1,6 @@
 namespace DezignBaillies.Contracts.Databases;
 
-public interface IPrimaryKey
+public interface IPrimaryKey : ISpecificDetails
 {
     public string? Name { get; set; }
 

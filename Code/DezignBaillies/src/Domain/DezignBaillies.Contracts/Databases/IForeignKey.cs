@@ -1,6 +1,6 @@
 namespace DezignBaillies.Contracts.Databases;
 
-public interface IForeignKey
+public interface IForeignKey : ISpecificDetails
 {
     public string Name { get; set; }
 

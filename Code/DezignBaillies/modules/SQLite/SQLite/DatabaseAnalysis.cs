@@ -120,6 +120,8 @@ namespace SQLite
             var structure = _factory.CreateDatabaseStructure([schema]);
             foreach (var kind in Enum.GetValues<StructureKindEnum>())
                 structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+            structure.Readings[StructureKindEnum.SpecificProperties] = _factory.CreateStructureReading(ReadingStateEnum.NotRead,
+                "The details that only SQLite has are not read yet.");
             if (hasUnknownExpressions)
                 structure.Readings[StructureKindEnum.ComputedColumns] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
                     "SQLite gives the calculation of a column only inside the SQL text of its table.");

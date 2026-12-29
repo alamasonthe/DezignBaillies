@@ -31,6 +31,10 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         """;
 
     private IDictionary<(int TableId, int ColumnId), IColumn> Columns { get; set; } = new Dictionary<(int, int), IColumn>();
+    // Shown instead of a name that is not the same in each database, and never means anything.
+    private static string GeneratedName { get; set; } = "Chosen by the database";
+    private static int ClusteredColumnstoreType { get; set; } = 5;
+
     private IDictionary<(int ViewId, int ColumnId), IColumn> ViewColumns { get; set; } = new Dictionary<(int, int), IColumn>();
 
     internal async Task<IDatabaseStructure> ReadAsync()
@@ -39,6 +43,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         await ReadTablesAsync();
         await ReadViewsAsync();
         await ReadColumnsAsync();
+        await ReadHistoryTablesAsync();
         await ReadPrimaryKeysAsync();
         await ReadForeignKeysAsync();
         await ReadIndexesAsync();
@@ -114,6 +119,45 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             """;
         return ReadAsync(query, row =>
             Tables.Add(row.GetInt32(0), factory.CreateTable(row.GetString(1), row.GetString(2), [], null, [])));
+    }
+
+    // The history of a table is in another table. SQL Server chooses the name of this one when the user gives none.
+    private async Task ReadHistoryTablesAsync()
+    {
+        // Before SQL Server 2016, there is no history. Azure SQL has one, whatever its version number.
+        var hasHistory = false;
+        await ReadAsync("SELECT COUNT(*) FROM sys.all_columns WHERE object_id = OBJECT_ID('sys.tables') AND name = 'temporal_type'", row => hasHistory = row.GetInt32(0) > 0);
+        if (!hasHistory)
+            return;
+
+        var query = """
+            SELECT p.object_id, f.name, l.name
+            FROM sys.periods p
+            JOIN sys.columns f ON f.object_id = p.object_id AND f.column_id = p.start_column_id
+            JOIN sys.columns l ON l.object_id = p.object_id AND l.column_id = p.end_column_id
+            """;
+        await ReadAsync(query, row =>
+        {
+            if (Tables.TryGetValue(row.GetInt32(0), out var table))
+                Add(table, "Period fields", $"{row.GetString(1)}, {row.GetString(2)}");
+        });
+
+        query = """
+            SELECT t.object_id, h.object_id, CAST(CASE WHEN h.name LIKE CONCAT('MSSQL[_]TemporalHistoryFor[_]', t.object_id, '%') THEN 1 ELSE 0 END AS bit)
+            FROM sys.tables t JOIN sys.tables h ON h.object_id = t.history_table_id
+            """;
+        await ReadAsync(query, row =>
+        {
+            if (!Tables.TryGetValue(row.GetInt32(0), out var table))
+                return;
+
+            // The history table may be hidden to the login.
+            var isGenerated = row.GetBoolean(2);
+            Tables.TryGetValue(row.GetInt32(1), out var history);
+            if (isGenerated)
+                history?.CreatedFor = $"{table.SchemaName}.{table.Name}";
+            Add(table, "History table", isGenerated ? GeneratedName : history is null ? null : $"{history.SchemaName}.{history.Name}");
+        });
     }
 
     private Task ReadViewsAsync()
@@ -355,9 +399,12 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         // A default is a constraint, or an independent object bound to the column, which is a deprecated feature with its own SQL text.
         var query = $"""
             SELECT c.object_id, c.column_id, c.name, c.is_nullable, {ColumnTypeText.GetColumns("c")},
-                c.is_identity, c.is_computed, k.definition, c.default_object_id, COALESCE(d.definition, m.definition)
+                c.is_identity, c.is_computed, k.definition, c.default_object_id, COALESCE(d.definition, m.definition),
+                CONVERT(nvarchar(50), n.seed_value), CONVERT(nvarchar(50), n.increment_value), k.is_persisted,
+                c.collation_name, CONVERT(nvarchar(128), DATABASEPROPERTYEX(DB_NAME(), 'Collation'))
             FROM sys.columns c JOIN sys.objects o ON o.object_id = c.object_id
             LEFT JOIN sys.computed_columns k ON k.object_id = c.object_id AND k.column_id = c.column_id
+            LEFT JOIN sys.identity_columns n ON n.object_id = c.object_id AND n.column_id = c.column_id
             LEFT JOIN sys.default_constraints d ON d.object_id = c.default_object_id
             LEFT JOIN sys.sql_modules m ON m.object_id = c.default_object_id
             WHERE o.type IN ('U', 'V')
@@ -380,6 +427,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 column.IsComputed = row.GetBoolean(9);
                 column.ComputedExpression = GetText(row, 10);
                 column.DefaultExpression = GetText(row, 12);
+                AddColumnProperties(column, row);
                 if (column.IsComputed && column.ComputedExpression is null)
                     CountUnreadableText(StructureKindEnum.ComputedColumns);
                 if (row.GetInt32(11) != 0 && column.DefaultExpression is null)
@@ -388,12 +436,35 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         });
     }
 
+    private void AddColumnProperties(IColumn column, SqlDataReader row)
+    {
+        // The last number given changes each time the table is used, so it is not read.
+        if (GetText(row, 13) is { } start)
+            Add(column, "Auto-increment start", start);
+        if (GetText(row, 14) is { } step)
+            Add(column, "Auto-increment step", step);
+        if (!row.IsDBNull(15))
+            Add(column, "Calculation is stored", GetText(row.GetBoolean(15)));
+
+        // Two databases can have different collations. Only a field that does not follow its database has its own.
+        if (GetText(row, 16) is { } collation && collation != GetText(row, 17))
+            Add(column, "Collation", collation);
+    }
+
+    private void Add(ISpecificDetails owner, string name, string? value) => owner.SpecificProperties.Add(factory.CreateSpecificProperty(name, value));
+
+    private static string GetText(bool value) => value ? "Yes" : "No";
+
+    // For example "NONCLUSTERED COLUMNSTORE" in the catalog.
+    private static string GetIndexKind(string type) => type == "XML" ? type : $"{type[..1]}{type[1..].ToLowerInvariant()}";
+
     private async Task ReadPrimaryKeysAsync()
     {
         var query = """
-            SELECT k.parent_object_id, k.name, c.column_id, k.is_system_named
+            SELECT k.parent_object_id, k.name, c.column_id, k.is_system_named, i.type_desc
             FROM sys.key_constraints k
             JOIN sys.index_columns c ON c.object_id = k.parent_object_id AND c.index_id = k.unique_index_id
+            JOIN sys.indexes i ON i.object_id = k.parent_object_id AND i.index_id = k.unique_index_id
             WHERE k.type = 'PK' AND c.key_ordinal > 0
             ORDER BY k.parent_object_id, c.key_ordinal
             """;
@@ -403,8 +474,12 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 return;
 
             var table = Tables[row.GetInt32(0)];
-            table.PrimaryKey ??= factory.CreatePrimaryKey(row.GetString(1), []);
-            table.PrimaryKey.IsNameGenerated = row.GetBoolean(3);
+            if (table.PrimaryKey is null)
+            {
+                table.PrimaryKey = factory.CreatePrimaryKey(row.GetString(1), []);
+                table.PrimaryKey.IsNameGenerated = row.GetBoolean(3);
+                Add(table.PrimaryKey, "Index kind", GetIndexKind(row.GetString(4)));
+            }
             table.PrimaryKey.Columns.Add(column);
         });
     }
@@ -413,7 +488,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     {
         var query = """
             SELECT f.object_id, f.name, f.parent_object_id, c.parent_column_id, f.referenced_object_id, c.referenced_column_id,
-                f.is_system_named, CAST(f.delete_referential_action AS int), CAST(f.update_referential_action AS int)
+                f.is_system_named, CAST(f.delete_referential_action AS int), CAST(f.update_referential_action AS int),
+                f.is_disabled, f.is_not_trusted
             FROM sys.foreign_keys f
             JOIN sys.foreign_key_columns c ON c.constraint_object_id = f.object_id
             ORDER BY f.name, f.object_id, c.constraint_column_id
@@ -438,11 +514,19 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 foreignKey.IsNameGenerated = row.GetBoolean(6);
                 foreignKey.DeleteAction = GetAction(row.GetInt32(7));
                 foreignKey.UpdateAction = GetAction(row.GetInt32(8));
+                AddState(foreignKey, row, 9);
                 foreignKeys.Add(row.GetInt32(0), foreignKey);
                 Tables[row.GetInt32(2)].ForeignKeys.Add(foreignKey);
             }
             foreignKey.ColumnPairs.Add((source, referenced));
         });
+    }
+
+    // SQL Server does not trust a constraint when some rows were added without checking it.
+    private void AddState(ISpecificDetails constraint, SqlDataReader row, int index)
+    {
+        Add(constraint, "Enabled", GetText(!row.GetBoolean(index)));
+        Add(constraint, "All the rows were checked", GetText(!row.GetBoolean(index + 1)));
     }
 
     private static ReferentialActionEnum GetAction(int action) => action switch
@@ -453,19 +537,20 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         _ => ReferentialActionEnum.NoAction
     };
 
-    private Task ReadIndexesAsync()
+    private async Task ReadIndexesAsync()
     {
         // The indexes of the keys and of the unique constraints are described with them. A hypothetical index is a leftover of a tuning tool.
         // The included columns are not keys. A columnstore index only has columns of this sort.
         var query = """
-            SELECT i.object_id, i.index_id, i.name, i.is_unique, i.has_filter, i.filter_definition, c.column_id, c.is_descending_key
+            SELECT i.object_id, i.index_id, i.name, i.is_unique, i.has_filter, i.filter_definition, c.column_id, c.is_descending_key,
+                i.type_desc, i.is_disabled
             FROM sys.indexes i
             LEFT JOIN sys.index_columns c ON c.object_id = i.object_id AND c.index_id = i.index_id AND c.key_ordinal > 0
             WHERE i.type > 0 AND i.is_primary_key = 0 AND i.is_unique_constraint = 0 AND i.is_hypothetical = 0
             ORDER BY i.object_id, i.name, i.index_id, c.key_ordinal
             """;
         var indexes = new Dictionary<(int, int), IIndex>();
-        return ReadAsync(query, row =>
+        await ReadAsync(query, row =>
         {
             var (ownerId, indexId) = (row.GetInt32(0), row.GetInt32(1));
             var owner = Tables.TryGetValue(ownerId, out var table) ? table.Indexes : Views.TryGetValue(ownerId, out var view) ? view.Indexes : null;
@@ -479,6 +564,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 index.FilterExpression = GetText(row, 5);
                 if (index.IsFiltered && index.FilterExpression is null)
                     CountUnreadableText(StructureKindEnum.Indexes);
+                Add(index, "Index kind", GetIndexKind(row.GetString(8)));
+                Add(index, "Enabled", GetText(!row.GetBoolean(9)));
                 indexes.Add((ownerId, indexId), index);
                 owner.Add(index);
             }
@@ -490,14 +577,35 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (Columns.TryGetValue(columnId, out var column) || ViewColumns.TryGetValue(columnId, out column))
                 index.Columns.Add(factory.CreateIndexColumn(column, null, row.GetBoolean(7)));
         });
+        await ReadIncludedColumnsAsync(indexes);
+    }
+
+    // Their order has no effect, so they are always in the same one. A clustered columnstore index contains the whole table.
+    private async Task ReadIncludedColumnsAsync(IDictionary<(int, int), IIndex> indexes)
+    {
+        var query = $"""
+            SELECT c.object_id, c.index_id, n.name
+            FROM sys.index_columns c
+            JOIN sys.indexes i ON i.object_id = c.object_id AND i.index_id = c.index_id
+            JOIN sys.columns n ON n.object_id = c.object_id AND n.column_id = c.column_id
+            WHERE c.is_included_column = 1 AND i.type <> {ClusteredColumnstoreType}
+            """;
+        var names = new List<((int, int) Index, string Name)>();
+        await ReadAsync(query, row => names.Add(((row.GetInt32(0), row.GetInt32(1)), row.GetString(2))));
+        foreach (var group in names.GroupBy(item => item.Index, item => item.Name))
+        {
+            if (indexes.TryGetValue(group.Key, out var index))
+                Add(index, "Included fields", string.Join(", ", group.Order(StringComparer.OrdinalIgnoreCase)));
+        }
     }
 
     private Task ReadUniqueConstraintsAsync()
     {
         var query = """
-            SELECT k.parent_object_id, k.object_id, k.name, k.is_system_named, c.column_id
+            SELECT k.parent_object_id, k.object_id, k.name, k.is_system_named, c.column_id, i.type_desc
             FROM sys.key_constraints k
             JOIN sys.index_columns c ON c.object_id = k.parent_object_id AND c.index_id = k.unique_index_id
+            JOIN sys.indexes i ON i.object_id = k.parent_object_id AND i.index_id = k.unique_index_id
             WHERE k.type = 'UQ' AND c.key_ordinal > 0
             ORDER BY k.parent_object_id, k.name, k.object_id, c.key_ordinal
             """;
@@ -511,6 +619,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             {
                 constraint = factory.CreateUniqueConstraint(row.GetString(2), []);
                 constraint.IsNameGenerated = row.GetBoolean(3);
+                Add(constraint, "Index kind", GetIndexKind(row.GetString(5)));
                 constraints.Add(row.GetInt32(1), constraint);
                 Tables[row.GetInt32(0)].UniqueConstraints.Add(constraint);
             }
@@ -521,7 +630,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     private Task ReadCheckConstraintsAsync()
     {
         var query = """
-            SELECT k.parent_object_id, k.name, k.is_system_named, k.definition
+            SELECT k.parent_object_id, k.name, k.is_system_named, k.definition, k.is_disabled, k.is_not_trusted
             FROM sys.check_constraints k
             ORDER BY k.parent_object_id, k.name, k.object_id
             """;
@@ -532,6 +641,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
             var constraint = factory.CreateCheckConstraint(row.GetString(1), GetText(row, 3));
             constraint.IsNameGenerated = row.GetBoolean(2);
+            AddState(constraint, row, 4);
             if (constraint.Expression is null)
                 CountUnreadableText(StructureKindEnum.CheckConstraints);
             table.CheckConstraints.Add(constraint);

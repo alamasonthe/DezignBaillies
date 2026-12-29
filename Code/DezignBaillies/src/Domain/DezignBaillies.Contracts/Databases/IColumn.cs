@@ -1,6 +1,6 @@
 namespace DezignBaillies.Contracts.Databases;
 
-public interface IColumn
+public interface IColumn : ISpecificDetails
 {
     public string Name { get; set; }
     public string DataType { get; set; }

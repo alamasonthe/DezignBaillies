@@ -117,7 +117,7 @@ Une base analysée avant l’ajout de `Functions` n’a pas de fonctions. Une vu
 
 Un objet qui existe dans SQL Server, PostgreSQL et SQLite a sa propre classe et sa propre table, avec seulement les propriétés vraies pour les trois. Ce qui n’existe que dans certains moteurs, par exemple les colonnes incluses d’un index ou les contraintes `EXCLUDE`, n’y a pas sa place.
 
-Un objet propre à certains moteurs, par exemple une séquence, est dans la table générique `SpecificObjects`. Ses propriétés sont en JSON dans une seule colonne : elles sont toujours lues ensemble et jamais recherchées. Les détails propres à un moteur sur un objet commun, par exemple les colonnes incluses d’un index, ne sont pas encore enregistrés.
+Un objet propre à certains moteurs, par exemple une séquence, est dans la table générique `SpecificObjects`. Ses propriétés sont en JSON dans une seule colonne : elles sont toujours lues ensemble et jamais recherchées. Les détails propres à un moteur sur un objet commun, par exemple les colonnes incluses d’un index, sont enregistrés de la même façon, dans la colonne `SpecificProperties` de cet objet. Ceux de la clé primaire sont dans `Tables.PrimaryKeyProperties`. `Tables.CreatedFor` contient le nom de la table complétée, si la base a créé la table et choisi son nom.
 
 - **Contrainte d’unicité et index unique.** Ce sont deux objets : la contrainte est une règle de la table, l’index est créé à part. L’index interne d’une clé primaire ou d’une contrainte n’est donc pas dans `Indexes`.
 - **Nom absent.** SQLite ne donne pas le nom des contraintes d’unicité. `Name` vaut alors `NULL`.

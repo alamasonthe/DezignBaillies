@@ -94,6 +94,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         StructureKindEnum.UniqueConstraints => "Unique constraints",
         StructureKindEnum.CheckConstraints => "Check constraints",
         StructureKindEnum.SpecificObjects => "Other objects of this type of database",
+        StructureKindEnum.SpecificProperties => "Other details of the tables and of their fields, keys and indexes",
         _ => part.ToString()
     };
 
@@ -183,7 +184,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         var pairs = first.Properties.Select(property => (Reference: (ComparableProperty?)property, Compared: others.GetValueOrDefault(property.Name)))
             .Concat(second.Properties.Where(property => !names.Contains(property.Name)).Select(property => (Reference: (ComparableProperty?)null, Compared: (ComparableProperty?)property)))
             .ToList();
-        var properties = pairs.Select(pair => CompareProperty(pair.Reference, pair.Compared)).ToList();
+        var properties = pairs.Select(pair => CompareProperty(pair.Reference ?? CreateAbsent(pair.Compared!), pair.Compared ?? CreateAbsent(pair.Reference!))).ToList();
 
         // The table comes before its own objects, but the order of its columns is known only after them.
         var position = Differences.Count;
@@ -201,6 +202,9 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
             Add(owner, first, DifferenceEnum.NotComparable, "At least one database does not give all its content.", properties, false, position);
         }
     }
+
+    // Without its part, nobody would know that the analysis did not look for this property.
+    private static ComparableProperty CreateAbsent(ComparableProperty other) => new() { Name = other.Name, Part = other.Part };
 
     // Only the columns of both tables count. A new column in the middle does not move the next ones.
     private static bool AddOrder(ComparableElement first, ComparableElement second,

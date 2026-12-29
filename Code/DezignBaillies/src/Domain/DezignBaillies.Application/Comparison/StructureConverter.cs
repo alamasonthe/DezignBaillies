@@ -25,6 +25,11 @@ internal class StructureConverter(IDatabaseStructure structure)
             Part = StructureKindEnum.Tables,
             SchemaName = table.SchemaName,
             Name = table.Name,
+
+            // The database chose its name, so the table that it completes recognizes it.
+            HasOwnName = table.CreatedFor is null,
+            Content = table.CreatedFor is null ? null : $"For {table.CreatedFor}",
+            Properties = ConvertSpecificProperties(table),
             Children = table.Columns.Select(Convert).ToList()
         };
         if (table.PrimaryKey is { } key)
@@ -32,7 +37,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         foreach (var child in table.ForeignKeys.Select(Convert)
             .Concat(table.UniqueConstraints.Select(Convert))
             .Concat(table.CheckConstraints.Select(Convert))
-            .Concat(table.Indexes.Select(Convert))
+            .Concat(table.Indexes.Select(index => Convert(index, table)))
             .Concat(table.Triggers.Select(Convert))
             .Concat(ConvertSpecificObjects(item => item.Table == table)))
             element.Children.Add(child);
@@ -59,6 +64,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         };
         if (column.IsComputed)
             element.Properties.Add(new() { Name = "Calculation", Value = column.ComputedExpression, IsUnreadable = column.ComputedExpression is null, IsSql = true });
+        AddSpecificProperties(element, column);
         return element;
     }
 
@@ -84,7 +90,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         HasOwnName = false,
         Content = "",
         Summary = GetNames(key.Columns),
-        Properties = [CreateName(key.Name, key.IsNameGenerated), new() { Name = "Fields", Value = GetNames(key.Columns) }]
+        Properties = [CreateName(key.Name, key.IsNameGenerated), new() { Name = "Fields", Value = GetNames(key.Columns) }, .. ConvertSpecificProperties(key)]
     };
 
     private static ComparableElement Convert(IForeignKey key)
@@ -106,7 +112,8 @@ internal class StructureConverter(IDatabaseStructure structure)
                 new() { Name = "Fields", Value = source },
                 new() { Name = "Referenced fields", Value = target },
                 new() { Name = "ON DELETE", Value = GetText(key.DeleteAction), Part = StructureKindEnum.ForeignKeyRules },
-                new() { Name = "ON UPDATE", Value = GetText(key.UpdateAction), Part = StructureKindEnum.ForeignKeyRules }
+                new() { Name = "ON UPDATE", Value = GetText(key.UpdateAction), Part = StructureKindEnum.ForeignKeyRules },
+                .. ConvertSpecificProperties(key)
             ]
         };
     }
@@ -128,7 +135,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         HasOwnName = constraint.Name is not null && constraint.IsNameGenerated != true,
         Content = GetNames(constraint.Columns),
         Summary = GetNames(constraint.Columns),
-        Properties = [CreateName(constraint.Name, constraint.IsNameGenerated), new() { Name = "Fields", Value = GetNames(constraint.Columns) }]
+        Properties = [CreateName(constraint.Name, constraint.IsNameGenerated), new() { Name = "Fields", Value = GetNames(constraint.Columns) }, .. ConvertSpecificProperties(constraint)]
     };
 
     private static ComparableElement Convert(ICheckConstraint constraint) => new()
@@ -143,7 +150,8 @@ internal class StructureConverter(IDatabaseStructure structure)
         Properties =
         [
             CreateName(constraint.Name, constraint.IsNameGenerated),
-            new() { Name = "Condition", Value = constraint.Expression, IsUnreadable = constraint.Expression is null, IsSql = true }
+            new() { Name = "Condition", Value = constraint.Expression, IsUnreadable = constraint.Expression is null, IsSql = true },
+            .. ConvertSpecificProperties(constraint)
         ]
     };
 
@@ -159,8 +167,10 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     #region Indexes and triggers
 
-    private static ComparableElement Convert(IIndex index)
+    // An index of a table that the database created can have the name of this table inside its own.
+    private static ComparableElement Convert(IIndex index, ITable? table)
     {
+        var hasOwnName = table?.CreatedFor is null || !index.Name.Contains(table.Name);
         var columns = string.Join(", ", index.Columns
             .Select(item => $"{item.Column?.Name ?? item.Expression ?? "(expression)"}{(item.IsDescending ? " descending" : "")}"));
         var element = new ComparableElement
@@ -169,6 +179,8 @@ internal class StructureConverter(IDatabaseStructure structure)
             PluralKind = "Indexes",
             Part = StructureKindEnum.Indexes,
             Name = index.Name,
+            HasOwnName = hasOwnName,
+            Content = hasOwnName ? null : columns,
             Summary = index.IsUnique ? $"{columns}, unique" : columns,
             Properties =
             [
@@ -185,6 +197,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         };
         if (index.Definition is not null)
             element.Properties.Add(new() { Name = "SQL text", Value = index.Definition, IsSql = true });
+        AddSpecificProperties(element, index);
         return element;
     }
 
@@ -219,7 +232,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         element.Properties.Add(new() { Name = "Fields", Value = view.Columns.Count.ToString(), IsUnreadable = view.Columns.Count == 0 });
         foreach (var column in view.Columns)
             element.Properties.Add(new() { Name = $"Field {column.Name}", Value = Describe(column) });
-        element.Children = view.Indexes.Select(Convert).Concat(view.Triggers.Select(Convert))
+        element.Children = view.Indexes.Select(index => Convert(index, null)).Concat(view.Triggers.Select(Convert))
             .Concat(ConvertSpecificObjects(item => item.View == view)).ToList();
         return element;
     }
@@ -247,7 +260,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     #endregion
 
-    #region Specific objects
+    #region Specific objects and properties
 
     private IEnumerable<ComparableElement> ConvertSpecificObjects(Func<ISpecificObject, bool> isWanted) =>
         structure.SpecificKinds.SelectMany(kind => kind.Objects.Where(isWanted).Select(item => Convert(kind, item)));
@@ -267,6 +280,19 @@ internal class StructureConverter(IDatabaseStructure structure)
         if (source.Definition is not null || !source.IsDefinitionReadable)
             element.Properties.Add(CreateText(source.Definition));
         return element;
+    }
+
+    private static IList<ComparableProperty> ConvertSpecificProperties(ISpecificDetails source) => source.SpecificProperties.Select(property =>
+    {
+        var converted = Convert(property);
+        converted.Part = StructureKindEnum.SpecificProperties;
+        return converted;
+    }).ToList();
+
+    private static void AddSpecificProperties(ComparableElement element, ISpecificDetails source)
+    {
+        foreach (var property in ConvertSpecificProperties(source))
+            element.Properties.Add(property);
     }
 
     private static ComparableProperty Convert(ISpecificProperty property) => new()

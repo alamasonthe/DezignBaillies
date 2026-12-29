@@ -11,4 +11,5 @@ public class Column : IColumn
     public bool IsComputed { get; set; }
     public string? ComputedExpression { get; set; }
     public bool IsAutoIncrement { get; set; }
+    public IList<ISpecificProperty> SpecificProperties { get; set; } = [];
 }

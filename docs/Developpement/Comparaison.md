@@ -15,12 +15,16 @@ Le calcul est dans le domaine. Il ne contient ni SQL ni nom de moteur. Un nouvea
 
 Les objets propres à un moteur n’en demandent même pas. Le module donne leur sorte (`ISpecificKind`), avec un nom au singulier et un nom au pluriel pour le titre de la section, puis leurs propriétés. `IDifference.GroupName` contient ce titre : l’écran ne connaît donc aucune sorte.
 
+Les détails propres à un moteur sur un objet commun (`ISpecificDetails.SpecificProperties`) s’ajoutent à ses propriétés. Une propriété absente d’un seul côté est une différence, sauf si l’analyse de ce côté n’a pas lu `SpecificProperties` : sa valeur est alors inconnue.
+
 ## Reconnaître un objet
 
 1. Par son type, son schéma et son nom exact, dans la même table ou la même vue.
 2. Sinon, par son contenu, si son nom a été choisi par la base dans au moins un des deux cas. SQL Server donne par exemple un nom différent dans chaque base.
 
 Une table n’a qu’une clé primaire : son nom ne sert jamais à la reconnaître.
+
+Une table créée par la base pour en compléter une autre, avec un nom choisi par la base (`ITable.CreatedFor`), est reconnue par la table qu’elle complète. Un index qui contient ce nom est reconnu par ses champs.
 
 ## Ne jamais conclure sans savoir
 

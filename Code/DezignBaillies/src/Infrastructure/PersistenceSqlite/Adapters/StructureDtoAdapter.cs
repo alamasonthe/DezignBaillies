@@ -65,16 +65,18 @@ internal class StructureDtoAdapter
             View = item.View is null ? null : _views[item.View],
             Definition = item.Definition,
             IsDefinitionReadable = item.IsDefinitionReadable,
-            Properties = item.Properties.Select(property => new SpecificPropertyDto
-            {
-                Name = property.Name,
-                Value = property.Value,
-                IsReadable = property.IsReadable,
-                IsSql = property.IsSql,
-                IsMinor = property.IsMinor
-            }).ToList()
+            Properties = ToSpecificProperties(item.Properties)
         };
     }
+
+    private static List<SpecificPropertyDto> ToSpecificProperties(IEnumerable<ISpecificProperty> properties) => properties.Select(property => new SpecificPropertyDto
+    {
+        Name = property.Name,
+        Value = property.Value,
+        IsReadable = property.IsReadable,
+        IsSql = property.IsSql,
+        IsMinor = property.IsMinor
+    }).ToList();
 
     private SchemaDto ToSchema(ISchema schema, int position)
     {
@@ -163,6 +165,9 @@ internal class StructureDtoAdapter
             Name = table.Name,
             PrimaryKeyName = table.PrimaryKey?.Name,
             IsPrimaryKeyNameGenerated = table.PrimaryKey?.IsNameGenerated,
+            PrimaryKeyProperties = ToSpecificProperties(table.PrimaryKey?.SpecificProperties ?? []),
+            CreatedFor = table.CreatedFor,
+            SpecificProperties = ToSpecificProperties(table.SpecificProperties),
             Columns = table.Columns.Select(ToColumn).ToList(),
             CheckConstraints = table.CheckConstraints.Select(ToCheckConstraint).ToList(),
             Triggers = table.Triggers.Select(ToTrigger).ToList()
@@ -191,7 +196,8 @@ internal class StructureDtoAdapter
             DefaultExpression = column.DefaultExpression,
             IsComputed = column.IsComputed,
             ComputedExpression = column.ComputedExpression,
-            IsAutoIncrement = column.IsAutoIncrement
+            IsAutoIncrement = column.IsAutoIncrement,
+            SpecificProperties = ToSpecificProperties(column.SpecificProperties)
         };
         _columns.Add(column, dto);
         return dto;
@@ -215,6 +221,7 @@ internal class StructureDtoAdapter
             IsFiltered = index.IsFiltered,
             FilterExpression = index.FilterExpression,
             Definition = index.Definition,
+            SpecificProperties = ToSpecificProperties(index.SpecificProperties),
             Columns = index.Columns.Select((item, columnPosition) => new IndexColumnDto
             {
                 Position = columnPosition,
@@ -233,6 +240,7 @@ internal class StructureDtoAdapter
             Position = position,
             Name = constraint.Name,
             IsNameGenerated = constraint.IsNameGenerated,
+            SpecificProperties = ToSpecificProperties(constraint.SpecificProperties),
             Columns = constraint.Columns
                 .Select((column, columnPosition) => new UniqueConstraintColumnDto { Position = columnPosition, Column = _columns[column] })
                 .ToList()
@@ -246,7 +254,8 @@ internal class StructureDtoAdapter
             Position = position,
             Name = constraint.Name,
             IsNameGenerated = constraint.IsNameGenerated,
-            Expression = constraint.Expression
+            Expression = constraint.Expression,
+            SpecificProperties = ToSpecificProperties(constraint.SpecificProperties)
         };
     }
 
@@ -272,6 +281,7 @@ internal class StructureDtoAdapter
             IsNameGenerated = foreignKey.IsNameGenerated,
             DeleteAction = foreignKey.DeleteAction,
             UpdateAction = foreignKey.UpdateAction,
+            SpecificProperties = ToSpecificProperties(foreignKey.SpecificProperties),
             ReferencedTable = _tables[foreignKey.ReferencedTable],
             ColumnPairs = foreignKey.ColumnPairs.Select((pair, index) => new ForeignKeyColumnDto
             {

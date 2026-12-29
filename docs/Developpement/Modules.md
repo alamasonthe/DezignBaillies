@@ -339,6 +339,8 @@ Ce qui n’existe pas dans les trois moteurs va dans `IDatabaseStructure.Specifi
 - **À ne pas mettre.** Ce qui change sans modifier la structure : valeur actuelle d’une séquence, identifiant interne, date, propriétaire.
 - **Lecture.** `Readings` contient aussi `SpecificObjects`. Un module qui ne lit pas encore ces objets répond `NotRead`.
 
+Un détail propre à un moteur sur un objet commun, par exemple les colonnes incluses d’un index, va dans `SpecificProperties` de cet objet (`ISpecificDetails`) : table, colonne, clé, contrainte ou index. Les règles des propriétés sont les mêmes. Un module qui ne les lit pas répond `NotRead` pour `SpecificProperties`.
+
 ### Index, contraintes et triggers SQLite
 
 - **Contraintes `CHECK`.** Aucun `PRAGMA` ne les donne : elles sont seulement dans le texte SQL de la table. Le module n’analyse pas ce texte. Si le mot `check` n’est dans aucune table, il n’y en a certainement aucune et l’état est `Complete`. Sinon il est `NotRead`, même si ce mot est par exemple dans un nom.
@@ -422,10 +424,17 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 
 Pour les index, les contraintes et les triggers :
 
-- **Index.** Ceux des tables et des vues sont lus. Les colonnes incluses ne sont pas conservées. Un index columnstore n’a pas de colonne de clé : il apparaît donc sans colonnes.
+- **Index.** Ceux des tables et des vues sont lus. Les colonnes incluses sont une propriété, dans l’ordre alphabétique, car leur ordre n’a pas d’effet. Un index columnstore n’a pas de colonne de clé : ses colonnes sont toutes incluses. S’il est clustered, il contient toute la table et elles ne sont pas répétées.
 - **Valeur par défaut.** Elle vient de sa contrainte. Un ancien objet lié avec `sp_bindefault` donne son texte `CREATE DEFAULT`.
 - **Triggers.** Ceux des tables et des vues sont lus. Ceux de la base elle-même sont avec les objets propres à SQL Server. Ceux du serveur ne sont pas lus. Un trigger chiffré ou .NET est conservé sans texte, et l’état est `Partial`.
 - **Droits.** Sans `VIEW DEFINITION` sur la base, toutes les lectures sont `Partial`.
+
+`StructureReader` lit aussi des propriétés propres à SQL Server :
+
+- **Numérotation (`IDENTITY`).** Le départ et le pas sont lus, jamais le dernier numéro donné.
+- **Collation.** Elle est donnée seulement si elle diffère de celle de la base.
+- **Contrainte.** `is_disabled` et `is_not_trusted`, pour une clé étrangère ou une contrainte `CHECK`.
+- **Table temporelle.** Sa période et sa table d’historique. Le nom `MSSQL_TemporalHistoryFor_…` contient un identifiant interne : il est remplacé par « Chosen by the database », et la table d’historique reçoit `CreatedFor`. Avant SQL Server 2016, cette lecture est ignorée.
 
 `SpecificObjectReader` lit les objets propres à SQL Server :
 

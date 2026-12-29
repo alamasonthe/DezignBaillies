@@ -39,6 +39,26 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<int>("TableId")
                         .HasColumnType("INTEGER");
 
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "SpecificProperties", "PersistenceSqlite.Dtos.CheckConstraintDto.SpecificProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("SpecificProperties")
+                                .HasColumnType("TEXT");
+                        });
+
                     b.HasKey("Id");
 
                     b.HasIndex("TableId", "Name")
@@ -84,6 +104,26 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int>("TableId")
                         .HasColumnType("INTEGER");
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "SpecificProperties", "PersistenceSqlite.Dtos.ColumnDto.SpecificProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("SpecificProperties")
+                                .HasColumnType("TEXT");
+                        });
 
                     b.HasKey("Id");
 
@@ -219,6 +259,26 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<string>("UpdateAction")
                         .HasColumnType("TEXT");
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "SpecificProperties", "PersistenceSqlite.Dtos.ForeignKeyDto.SpecificProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("SpecificProperties")
+                                .HasColumnType("TEXT");
+                        });
 
                     b.HasKey("Id");
 
@@ -370,6 +430,26 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int?>("ViewId")
                         .HasColumnType("INTEGER");
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "SpecificProperties", "PersistenceSqlite.Dtos.IndexDto.SpecificProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("SpecificProperties")
+                                .HasColumnType("TEXT");
+                        });
 
                     b.HasKey("Id");
 
@@ -734,6 +814,9 @@ namespace PersistenceSqlite.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("CreatedFor")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool?>("IsPrimaryKeyNameGenerated")
                         .HasColumnType("INTEGER");
 
@@ -749,6 +832,46 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int>("SchemaId")
                         .HasColumnType("INTEGER");
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "PrimaryKeyProperties", "PersistenceSqlite.Dtos.TableDto.PrimaryKeyProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("PrimaryKeyProperties")
+                                .HasColumnType("TEXT");
+                        });
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "SpecificProperties", "PersistenceSqlite.Dtos.TableDto.SpecificProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("SpecificProperties")
+                                .HasColumnType("TEXT");
+                        });
 
                     b.HasKey("Id");
 
@@ -846,6 +969,26 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.Property<int>("TableId")
                         .HasColumnType("INTEGER");
+
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "SpecificProperties", "PersistenceSqlite.Dtos.UniqueConstraintDto.SpecificProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("SpecificProperties")
+                                .HasColumnType("TEXT");
+                        });
 
                     b.HasKey("Id");
 

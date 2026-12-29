@@ -35,10 +35,23 @@ public class DetailsTests(TemporaryServer server)
               index IX_Filtered unique (Quantity desc, Label) where ([Quantity]>(1))
               trigger TR_Both After Insert+Delete
               trigger TR_Off After Update off
+            history of dbo.Prices
+              index ix_history of dbo.Prices (Ended, Started)
+            OldRates
+              index ix_OldRates (Ended, Started)
             Parents; key PK_Parents
               Id: auto default none
               unique UQ_Parents (Size, Code)
               trigger TR_Hidden After Insert unknown
+            Prices; key PK_Prices
+            Properties; key PK_Properties
+              Id: auto default none
+              Twice: computed ([OtherId]*(2))
+              foreign FK_Disabled NoAction NoAction
+              foreign FK_Untrusted NoAction NoAction
+              unique UQ_Name (Name)
+              check CK_Disabled ([OtherId]>(0))
+            Rates; key PK_Rates
             view Totals
               index IX_Totals unique (ParentId)
               trigger TR_View InsteadOf Update
@@ -73,6 +86,46 @@ public class DetailsTests(TemporaryServer server)
     }
 
     [Fact]
+    public async Task PropertiesThatOnlySqlServerHasAreRead()
+    {
+        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Details").ToJson());
+
+        Assert.Equal("""
+            Actions foreign FK_A: Enabled=Yes | All the rows were checked=Yes
+            Actions foreign FK_B: Enabled=Yes | All the rows were checked=Yes
+            Children key: Index kind=Clustered
+            Children.Twice: Calculation is stored=Yes
+            Children foreign generated: Enabled=Yes | All the rows were checked=Yes
+            Children foreign FK_Other: Enabled=Yes | All the rows were checked=Yes
+            Children unique generated: Index kind=Nonclustered
+            Children check generated: Enabled=Yes | All the rows were checked=Yes
+            Children check CK_Quantity: Enabled=Yes | All the rows were checked=Yes
+            Children index IX_Columns: Index kind=Nonclustered columnstore | Enabled=Yes | Included fields=OtherId, Quantity
+            Children index IX_Computed: Index kind=Nonclustered | Enabled=No
+            Children index IX_Filtered: Index kind=Nonclustered | Enabled=Yes | Included fields=OtherId
+            history of dbo.Prices index ix_history of dbo.Prices: Index kind=Clustered | Enabled=Yes
+            OldRates index ix_OldRates: Index kind=Clustered | Enabled=Yes
+            Parents key: Index kind=Clustered
+            Parents.Id: Auto-increment start=1 | Auto-increment step=1
+            Parents unique UQ_Parents: Index kind=Nonclustered
+            Prices: Period fields=Started, Ended | History table=Chosen by the database
+            Prices key: Index kind=Clustered
+            Properties key: Index kind=Nonclustered
+            Properties.Id: Auto-increment start=1000 | Auto-increment step=-5
+            Properties.Name: Collation=Latin1_General_BIN
+            Properties.Twice: Calculation is stored=No
+            Properties foreign FK_Disabled: Enabled=No | All the rows were checked=No
+            Properties foreign FK_Untrusted: Enabled=Yes | All the rows were checked=No
+            Properties unique UQ_Name: Index kind=Clustered
+            Properties check CK_Disabled: Enabled=No | All the rows were checked=No
+            Rates: Period fields=Started, Ended | History table=dbo.OldRates
+            Rates key: Index kind=Clustered
+            IX_Totals: Index kind=Clustered | Enabled=Yes
+            """, string.Join("\n", structure.Schemas.SelectMany(schema => schema.Tables).SelectMany(DescribeProperties)
+                .Concat(structure.Schemas.SelectMany(schema => schema.Views).SelectMany(view => view.Indexes).Select(index => DescribeProperties(index.Name, index)))), ignoreLineEndingDifferences: true);
+    }
+
+    [Fact]
     public async Task WhatALimitedLoginCannotSeeIsReported()
     {
         var structure = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("Details").ToJson());
@@ -90,17 +143,36 @@ public class DetailsTests(TemporaryServer server)
     // SQL Server ends the names that it chooses with other characters each time.
     private static string GetName(string? name, bool? isGenerated) => isGenerated == true ? "generated" : $"{name}{(isGenerated is null ? "?" : "")}";
 
+    private static IEnumerable<string> DescribeProperties(ITable table) => new[]
+        {
+            DescribeProperties("", table),
+            table.PrimaryKey is null ? "" : DescribeProperties(" key", table.PrimaryKey)
+        }
+        .Concat(table.Columns.Select(item => DescribeProperties($".{item.Name}", item)))
+        .Concat(table.ForeignKeys.Select(item => DescribeProperties($" foreign {GetName(item.Name, item.IsNameGenerated)}", item)))
+        .Concat(table.UniqueConstraints.Select(item => DescribeProperties($" unique {GetName(item.Name, item.IsNameGenerated)}", item)))
+        .Concat(table.CheckConstraints.Select(item => DescribeProperties($" check {GetName(item.Name, item.IsNameGenerated)}", item)))
+        .Concat(table.Indexes.Select(item => DescribeProperties($" index {item.Name.Replace(table.Name, GetName(table))}", item)))
+        .Where(text => text.Length > 0)
+        .Select(text => GetName(table) + text);
+
+    private static string DescribeProperties(string name, ISpecificDetails item) => item.SpecificProperties.Count == 0 ? ""
+        : $"{name}: {string.Join(" | ", item.SpecificProperties.Select(property => $"{property.Name}={property.Value}"))}";
+
+    // The name of a history table contains a number that changes each time.
+    private static string GetName(ITable table) => table.CreatedFor is null ? table.Name : $"history of {table.CreatedFor}";
+
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
             .. structure.Schemas.SelectMany(schema => schema.Tables).Select(table => string.Join("\n  ",
                 [
-                    $"{table.Name}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey.Name, table.PrimaryKey.IsNameGenerated)}")}",
+                    $"{GetName(table)}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey.Name, table.PrimaryKey.IsNameGenerated)}")}",
                     .. table.Columns.Where(column => column.DefaultExpression is not null || column.IsComputed || column.IsAutoIncrement)
                         .Select(column => $"{column.Name}: {(column.IsAutoIncrement ? "auto " : "")}{(column.IsComputed ? $"computed {column.ComputedExpression}" : $"default {column.DefaultExpression ?? "none"}")}"),
                     .. table.ForeignKeys.Select(key => $"foreign {GetName(key.Name, key.IsNameGenerated)} {key.DeleteAction} {key.UpdateAction}"),
                     .. table.UniqueConstraints.Select(constraint => $"unique {GetName(constraint.Name, constraint.IsNameGenerated)} {GetNames(constraint.Columns)}"),
                     .. table.CheckConstraints.Select(constraint => $"check {GetName(constraint.Name, constraint.IsNameGenerated)} {constraint.Expression ?? "unknown"}"),
-                    .. DescribeIndexes(table.Indexes),
+                    .. DescribeIndexes(table.Indexes).Select(text => text.Replace(table.Name, GetName(table))),
                     .. DescribeTriggers(table.Triggers)
                 ])),
             .. structure.Schemas.SelectMany(schema => schema.Views).Select(view =>
