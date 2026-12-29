@@ -11,8 +11,25 @@
                 <ControlTemplate TargetType="MenuItem">
                     <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"
                             CornerRadius="4">
-                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                        <DockPanel>
+                            <icons:FluentIcon x:Name="Arrow" DockPanel.Dock="Right" IconName="ic_fluent_chevron_right_16_regular" FontSize="14"
+                                              Margin="16,0,0,0" Visibility="Collapsed" />
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                            <!-- Another menu on the side. -->
+                            <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="8" VerticalOffset="-12" AllowsTransparency="True" Focusable="False"
+                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Border Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Border}"
+                                        BorderThickness="1" Padding="4" CornerRadius="6" MinWidth="160">
+                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+                                </Border>
+                            </Popup>
+                        </DockPanel>
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasItems" Value="True">
+                            <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

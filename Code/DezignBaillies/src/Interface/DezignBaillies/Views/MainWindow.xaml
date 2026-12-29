@@ -36,6 +36,9 @@
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button.ContextMenu>
                             <ContextMenu Placement="Bottom" Style="{StaticResource App.FlatMenu}">
+                                <MenuItem x:Name="ToolsMenuItem" Header="Tools" ItemContainerStyle="{StaticResource App.FlatMenuItem}">
+                                    <MenuItem x:Name="CompareMenuItem" Header="Compare databases" Click="CompareMenuItem_Click" />
+                                </MenuItem>
                                 <MenuItem Header="Modules" Click="ModulesMenuItem_Click" />
                                 <MenuItem Header="Settings" Click="SettingsMenuItem_Click" />
                                 <MenuItem Header="Close" Click="CloseButton_Click" />
@@ -105,6 +108,9 @@
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                 <pages:WelcomePage x:Name="Welcome" />
             </ContentControl>
+            <!-- A tool takes the place of the page, which stays as it was behind it. -->
+            <ContentControl x:Name="ToolHost" Grid.Row="1" Visibility="Collapsed" Focusable="False"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
             <Border x:Name="StatusBar" Grid.Row="2" Style="{StaticResource App.StatusBar}"
                     Background="{DynamicResource App.Surface}"

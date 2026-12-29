@@ -1,0 +1,533 @@
+using System.ComponentModel;
+using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+
+namespace DezignBaillies.Adapters;
+
+/// <summary>
+/// Two saved databases chosen by the user, and what is not the same in them. Every text goes from the reference to the compared database.
+/// </summary>
+public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
+{
+    private IDatabaseComparisonService _comparisons;
+    private DatabasesAdapter _databases;
+    private AnalysisAdapter _analysis;
+    private ISqlSyntaxService _syntaxes;
+    private DatabaseItemAdapter? _reference;
+    private DatabaseItemAdapter? _compared;
+    private IDatabaseComparison? _result;
+    private ComparisonRowAdapter? _selectedRow;
+    private string _search = "";
+    private string? _error;
+    private IDictionary<string, string> _analysisErrors = new Dictionary<string, string>();
+    private bool _isComparing;
+    private bool _isAnalyzing;
+    private bool _isClosed;
+    private int _lastRequest;
+    private IDictionary<string, bool> _choices = new Dictionary<string, bool>();
+    private IDictionary<string, bool> _searchChoices = new Dictionary<string, bool>();
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public event Action<string>? StatusChanged;
+
+    public ComparisonAdapter(IDatabaseComparisonService comparisons, DatabasesAdapter databases, AnalysisAdapter analysis, ISqlSyntaxService syntaxes)
+    {
+        _comparisons = comparisons;
+        _databases = databases;
+        _analysis = analysis;
+        _syntaxes = syntaxes;
+        _analysis.Completed += FollowAnalysis;
+        foreach (var filter in Filters)
+            filter.PropertyChanged += (_, change) => ShowRowsAfter(change.PropertyName);
+    }
+
+    #region Databases
+
+    public IList<DatabaseItemAdapter> References { get; set; } = [];
+
+    /// <summary>The other databases of the same type as the reference.</summary>
+    public IList<DatabaseItemAdapter> ComparableDatabases { get; set; } = [];
+
+    public DatabaseItemAdapter? Reference
+    {
+        get => _reference;
+        set
+        {
+            if (value == _reference)
+                return;
+
+            // The control forgets its selection when its list is replaced. The new one comes just after.
+            _reference = value;
+            if (value is null)
+                return;
+
+            ChooseCompared(_compared?.Database.Id);
+            _ = CompareAsync();
+        }
+    }
+
+    public DatabaseItemAdapter? Compared
+    {
+        get => _compared;
+        set
+        {
+            if (value == _compared)
+                return;
+
+            _compared = value;
+            if (value is not null)
+                _ = CompareAsync();
+        }
+    }
+
+    /// <summary>Reads the list of the databases again and keeps the choices that still exist.</summary>
+    /// <param name="openedId">The database to propose as the reference, or null.</param>
+    public async Task RefreshAsync(int? openedId = null)
+    {
+        var (databases, error) = await _databases.TryGetDatabasesAsync();
+        if (_isClosed)
+            return;
+
+        _error = error;
+        var (referenceId, comparedId) = (_reference?.Database.Id ?? openedId, _compared?.Database.Id);
+        References = databases;
+        NotifyChange(nameof(References));
+        _reference = databases.FirstOrDefault(item => item.Database.Id == referenceId);
+        ChooseCompared(comparedId);
+        await CompareAsync();
+    }
+
+    // With only one possible database, there is nothing to choose.
+    private void ChooseCompared(int? id)
+    {
+        ComparableDatabases = _reference is null ? [] : References.Where(item => _comparisons.CanCompare(_reference.Database, item.Database)).ToList();
+        NotifyChange(nameof(ComparableDatabases));
+        _compared = ComparableDatabases.FirstOrDefault(item => item.Database.Id == id) ?? (ComparableDatabases.Count == 1 ? ComparableDatabases[0] : null);
+    }
+
+    public bool CanSwap => _reference is not null && _compared is not null;
+
+    public Task SwapAsync()
+    {
+        if (!CanSwap)
+            return Task.CompletedTask;
+
+        var previous = _reference!.Database.Id;
+        _reference = _compared;
+        ChooseCompared(previous);
+        return CompareAsync();
+    }
+
+    #endregion
+
+    #region Analysis
+
+    public bool CanAnalyze => CanSwap && !IsAnalyzing;
+
+    private bool IsAnalyzing => _isAnalyzing || (_reference is not null && _analysis.IsRunning(_reference.Database)) || (_compared is not null && _analysis.IsRunning(_compared.Database));
+
+    public async Task AnalyzeAsync()
+    {
+        if (!CanAnalyze)
+            return;
+
+        _analysisErrors.Clear();
+        _isAnalyzing = true;
+        NotifyChange();
+        await Task.WhenAll(_analysis.AnalyzeAsync(_reference!.Database), _analysis.AnalyzeAsync(_compared!.Database));
+        _isAnalyzing = false;
+        await RefreshAsync();
+    }
+
+    private async void FollowAnalysis(IDatabase database, string? error)
+    {
+        if (database.Id != _reference?.Database.Id && database.Id != _compared?.Database.Id)
+            return;
+
+        if (error is not null)
+            _analysisErrors[database.Name] = error;
+
+        // Both analyses give only one comparison.
+        if (!_isAnalyzing)
+            await RefreshAsync();
+    }
+
+    /// <summary>Why an analysis asked here failed, or an empty text. The previous analysis is still compared.</summary>
+    public string Warning => string.Join(Environment.NewLine, _analysisErrors
+        .Where(item => item.Key == _reference?.Name || item.Key == _compared?.Name)
+        .Select(item => $"\"{item.Key}\" could not be analyzed: {item.Value}"));
+
+    #endregion
+
+    #region Comparison
+
+    public bool HasResult => _result is not null;
+
+    /// <summary>What to do, or why there is nothing to show. Empty with a list of differences.</summary>
+    public string Message
+    {
+        get
+        {
+            if (_error is not null)
+                return _error;
+            if (References.Count < 2)
+                return "Two saved databases are needed. Add a connection to the second one from the home page.";
+            if (_reference is null)
+                return "Choose the reference, for example the development database. Then choose the database to compare with it.";
+            if (ComparableDatabases.Count == 0)
+                return $"No other saved database has the same type as \"{_reference.Name}\". Two databases of different types cannot be compared.";
+            if (_compared is null)
+                return $"Choose the database to compare with \"{_reference.Name}\".";
+            if (new[] { _reference, _compared }.Where(item => !item.IsAnalyzed).Select(item => $"\"{item.Name}\"").ToList() is { Count: > 0 } missing)
+                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select Analyze both to read the structures.";
+            if (_isComparing)
+                return "Comparing...";
+            if (_result is null)
+                return "";
+            if (_result.Differences.Count == 0 && _result.UnreadParts.Count == 0)
+                return $"No difference. \"{_reference.Name}\" and \"{_compared.Name}\" have the same structure.";
+            return Rows.Count == 0 ? "No differences match your search and your choices." : "";
+        }
+    }
+
+    /// <summary>Explains the result in one sentence, or an empty text.</summary>
+    public string Summary
+    {
+        get
+        {
+            if (_result is null || (_result.Differences.Count == 0 && _result.UnreadParts.Count == 0))
+                return "";
+
+            return _result.UnreadParts.Count == 0 ? CountText : $"{CountText} Some parts were not completely read: they are at the end of the list.";
+        }
+    }
+
+    private string CountText => _result!.Differences.Count switch
+    {
+        0 => _result.UnreadParts.Count == 0 ? "No difference." : "No difference in what could be read.",
+        1 => "1 difference in total.",
+        var count => $"{count} differences in total."
+    };
+
+    private async Task CompareAsync()
+    {
+        var request = ++_lastRequest;
+        _result = null;
+        _selectedRow = null;
+        Rows = [];
+        _isComparing = _reference is { IsAnalyzed: true } && _compared is { IsAnalyzed: true };
+        NotifyChange();
+        if (!_isComparing)
+            return;
+
+        var (reference, compared) = (_reference!, _compared!);
+        IDatabaseComparison? result = null;
+        string? error = null;
+        try
+        {
+            // SQLite reads synchronously, and a large structure takes time.
+            result = await Task.Run(() => _comparisons.CompareAsync(reference.Database, compared.Database));
+        }
+        catch (Exception exception)
+        {
+            error = $"The databases could not be compared: {exception.Message}";
+        }
+
+        // The user may have made another choice in the meantime.
+        if (request != _lastRequest || _isClosed)
+            return;
+
+        _isComparing = false;
+        _error = error;
+        _result = result;
+        SqlSyntax = _syntaxes.GetSyntax(reference.Database);
+        ShowRows();
+        if (result is not null)
+            StatusChanged?.Invoke($"\"{reference.Name}\" compared with \"{compared.Name}\". {CountText}");
+    }
+
+    private string GetStateText(DifferenceEnum state) => GetStateText(state, _reference?.Name, _compared?.Name);
+
+    private string GetShortStateText(DifferenceEnum state) => GetStateText(state, Shorten(_reference?.Name), Shorten(_compared?.Name));
+
+    private static string GetStateText(DifferenceEnum state, string? reference, string? compared) => state switch
+    {
+        DifferenceEnum.OnlyInReference => $"Only in {reference}",
+        DifferenceEnum.OnlyInCompared => $"Only in {compared}",
+        DifferenceEnum.Different => "Different",
+        _ => "Cannot be compared"
+    };
+
+    // Similar databases often differ only by the end of their names, so the middle is removed.
+    private static string? Shorten(string? name) => name is { Length: > 24 } ? $"{name[..10]}…{name[^13..]}" : name;
+
+    #endregion
+
+    #region List
+
+    public IList<ComparisonFilterAdapter> Filters { get; set; } =
+    [
+        new() { State = DifferenceEnum.OnlyInReference },
+        new() { State = DifferenceEnum.OnlyInCompared },
+        new() { State = DifferenceEnum.Different },
+        new() { State = DifferenceEnum.NotComparable }
+    ];
+
+    /// <summary>The differences that match the search and the filters, under their headings.</summary>
+    public IList<ComparisonRowAdapter> Rows { get; set; } = [];
+
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            _search = value;
+
+            // Every new search shows all that it finds.
+            _searchChoices.Clear();
+            ShowRows();
+        }
+    }
+
+    public ComparisonRowAdapter? SelectedRow
+    {
+        get => _selectedRow;
+        set
+        {
+            _selectedRow = value;
+            NotifyChange();
+        }
+    }
+
+    private void ShowRowsAfter(string? change)
+    {
+        if (change == nameof(ComparisonFilterAdapter.IsShown))
+            ShowRows();
+    }
+
+    private bool IsSearching => !string.IsNullOrWhiteSpace(_search);
+
+    // A search has its own choices, so the list is the same again after it.
+    private IDictionary<string, bool> Choices => IsSearching ? _searchChoices : _choices;
+
+    // At first, the sections show their objects, and the objects hide their parts. A search shows everything.
+    private bool IsExpanded(string key, int level) => Choices.TryGetValue(key, out var isExpanded) ? isExpanded : level == 0 || IsSearching;
+
+    /// <summary>Shows or hides what is below a section or an object.</summary>
+    public void Expand(ComparisonRowAdapter row, bool isExpanded)
+    {
+        if (!row.HasParts || row.IsExpanded == isExpanded)
+            return;
+
+        Choices[row.Key] = isExpanded;
+        _selectedRow = row;
+        ShowRows();
+    }
+
+    /// <summary>Selects a part of the selected object, and shows it in the list.</summary>
+    public void OpenPart(ComparisonRowAdapter part)
+    {
+        if (_selectedRow is not { HasParts: true } row)
+            return;
+
+        Choices[row.Key] = true;
+        _selectedRow = part;
+        ShowRows();
+    }
+
+    private void ShowRows()
+    {
+        var key = _selectedRow?.Key;
+        Rows = CreateRows();
+        NotifyChange(nameof(Rows));
+
+        _selectedRow = Rows.FirstOrDefault(row => row.Key == key)
+            ?? Rows.FirstOrDefault(row => IsSearching ? row.Difference is not null : row.Level == 1) ?? Rows.FirstOrDefault();
+        NotifyChange();
+    }
+
+    private IList<ComparisonRowAdapter> CreateRows()
+    {
+        var rows = new List<ComparisonRowAdapter>();
+        var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool IsFound(IDifference difference) =>
+            words.All(word => $"{GetOwnerName(difference)} {difference.Name} {difference.Kind}".Contains(word, StringComparison.OrdinalIgnoreCase));
+
+        var differences = _result?.Differences ?? [];
+        var found = differences.Where(IsFound).ToList();
+        foreach (var filter in Filters)
+            filter.Take(GetStateText(filter.State), GetShortStateText(filter.State), found.Count(difference => difference.State == filter.State),
+                differences.Any(difference => difference.State == filter.State));
+
+        // What was not read is not a difference: it is always shown, and never counted with them.
+        var shown = found.Where(difference => Filters.First(filter => filter.State == difference.State).IsShown).Concat(_result?.UnreadParts.Where(IsFound) ?? []);
+        foreach (var section in shown.GroupBy(GetSectionName))
+        {
+            var isUnread = _result!.UnreadParts.Contains(section.First());
+            var count = section.Count();
+            var heading = CreateSectionRow(section.Key, count, !isUnread ? GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
+            rows.Add(heading);
+            if (!heading.IsExpanded)
+                continue;
+
+            foreach (var item in section.GroupBy(GetOwnerName))
+            {
+                var parts = item.Where(difference => difference.OwnerName is not null).ToList();
+                var row = CreateObjectRow(item.Key, item.First(), item.FirstOrDefault(difference => difference.OwnerName is null), parts.Count);
+                row.Parts = parts.Select(CreatePartRow).ToList();
+                rows.Add(row);
+                if (row.IsExpanded)
+                    rows.AddRange(row.Parts);
+            }
+        }
+        return rows;
+    }
+
+    // All the numbers of the page count differences, so they can be added and compared.
+    private static string GetCountText(int count) => count == 1 ? "1 difference" : $"{count} differences";
+
+    private static string GetExpandedText(bool isExpanded) => isExpanded ? "expanded" : "collapsed";
+
+    private ComparisonRowAdapter CreateSectionRow(string name, int count, string countText)
+    {
+        var isExpanded = IsExpanded(name, 0);
+        return new ComparisonRowAdapter
+        {
+            Key = name,
+            Name = name,
+            Count = count,
+            HasParts = true,
+            IsExpanded = isExpanded,
+            Description = $"{name}, {countText}, {GetExpandedText(isExpanded)}"
+        };
+    }
+
+    private string GetSectionName(IDifference difference) =>
+        _result!.UnreadParts.Contains(difference) ? "Not completely read" : $"{difference.OwnerKind ?? difference.Kind}s";
+
+    /// <param name="own">The difference of the object itself, or null when only its parts are different.</param>
+    private ComparisonRowAdapter CreateObjectRow(string name, IDifference any, IDifference? own, int partCount)
+    {
+        var kind = any.OwnerKind ?? any.Kind;
+        var key = $"{kind} {name}";
+        var isExpanded = partCount > 0 && IsExpanded(key, 1);
+        var more = own is null || partCount == 0 ? "" : $", {partCount} more inside";
+        var description = $"{key}, {(own is null ? GetCountText(partCount) : GetResultText(own, GetStateText))}{more}";
+        return new ComparisonRowAdapter
+        {
+            Difference = own,
+            Key = key,
+            Name = name,
+            Level = 1,
+            Result = own is null ? "" : GetResultText(own, GetShortStateText),
+            Count = partCount == 0 ? null : partCount + (own is null ? 0 : 1),
+            State = own?.State,
+            HasParts = partCount > 0,
+            IsExpanded = isExpanded,
+            Description = partCount == 0 ? description : $"{description}, {GetExpandedText(isExpanded)}"
+        };
+    }
+
+    private ComparisonRowAdapter CreatePartRow(IDifference difference) => new()
+    {
+        Difference = difference,
+        Key = GetTitle(difference),
+        Kind = difference.Kind,
+        Name = difference.Name,
+        Level = 2,
+        Result = GetResultText(difference, GetShortStateText),
+        State = difference.State,
+        Description = $"{GetTitle(difference)}, {GetResultText(difference, GetStateText)}"
+    };
+
+    private static string GetResultText(IDifference difference, Func<DifferenceEnum, string> getText) =>
+        getText(difference.State) + (difference.IsMinor ? " (minor)" : "");
+
+    // Full name of the table, or of the object itself when nothing contains it.
+    private static string GetOwnerName(IDifference difference)
+    {
+        var name = difference.OwnerName ?? difference.Name;
+        return difference.SchemaName.Length == 0 ? name : $"{difference.SchemaName}.{name}";
+    }
+
+    private static string GetTitle(IDifference difference) => difference.OwnerName is null
+        ? $"{difference.Kind} {GetOwnerName(difference)}"
+        : $"{difference.Kind} {difference.Name} of {GetOwnerName(difference)}";
+
+    #endregion
+
+    #region Selected difference
+
+    private IDifference? Selected => _selectedRow?.Difference;
+
+    public bool HasSelection => _selectedRow is not null;
+
+    /// <summary>False for an object that is the same itself. Its parts tell the differences.</summary>
+    public bool HasDetails => Selected is not null;
+
+    /// <summary>The different parts of the selected object, when it is the same itself.</summary>
+    public IList<ComparisonRowAdapter> Parts => HasDetails ? [] : _selectedRow?.Parts ?? [];
+
+    public string Title => Selected is { } difference ? GetTitle(difference) : _selectedRow?.Key ?? "";
+
+    /// <summary>What the difference means, in one sentence with the names of the databases.</summary>
+    public string Explanation => Selected switch
+    {
+        null when _selectedRow is { Level: 0 } => "Select a line of this section to see what is different.",
+        null when _selectedRow is not null => "It exists in both databases, but these parts are not the same. Select one to see what is different.",
+        null => "",
+        { State: DifferenceEnum.OnlyInReference } => $"It exists in \"{_reference!.Name}\", but not in \"{_compared!.Name}\".",
+        { State: DifferenceEnum.OnlyInCompared } => $"It exists in \"{_compared!.Name}\", but not in \"{_reference!.Name}\".",
+        { State: DifferenceEnum.NotComparable } difference => $"Cannot be compared. {difference.Reason}",
+        { IsMinor: true } => "It exists in both databases. Only a detail without effect on the data is different.",
+        _ => "It exists in both databases, but it is not the same."
+    };
+
+    /// <summary>The different ones are first.</summary>
+    public IList<ComparisonPropertyAdapter> Properties => Selected?.Properties.Where(property => !property.IsText || !HasText(property))
+        .Select(CreateProperty).OrderByDescending(property => property.IsDifferent).ToList() ?? [];
+
+    private ComparisonPropertyAdapter CreateProperty(IPropertyDifference property)
+    {
+        var reference = GetValueText(property.ReferenceValue, property.IsReferenceRead, DifferenceEnum.OnlyInCompared);
+        var compared = GetValueText(property.ComparedValue, property.IsComparedRead, DifferenceEnum.OnlyInReference);
+
+        // Everything is different in an object of only one database, so nothing stands out.
+        var isDifferent = property.State == PropertyStateEnum.Different && Selected!.State is not (DifferenceEnum.OnlyInReference or DifferenceEnum.OnlyInCompared);
+        return new ComparisonPropertyAdapter
+        {
+            Name = property.Name,
+            ReferenceText = reference,
+            ComparedText = compared,
+            IsDifferent = isDifferent,
+            Description = $"{property.Name}{(isDifferent ? ", different" : "")}. {_reference!.Name}: {reference}. {_compared!.Name}: {compared}."
+        };
+    }
+
+    private string GetValueText(string? value, bool isRead, DifferenceEnum missing) =>
+        Selected!.State == missing ? "" : isRead ? value ?? "None" : "Not read";
+
+    // Without any text, "Not read" is enough.
+    private static bool HasText(IPropertyDifference property) => property.ReferenceValue is not null || property.ComparedValue is not null;
+
+    /// <summary>The SQL texts of the selected object, line by line, or null.</summary>
+    public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)>? Lines =>
+        Selected?.Properties.FirstOrDefault(property => property.IsText && HasText(property)) is { } text ? _comparisons.CompareLines(text) : null;
+
+    /// <summary>The SQL dialect of both databases, or null.</summary>
+    public ISqlSyntax? SqlSyntax { get; set; }
+
+    #endregion
+
+    // An empty name means all the properties.
+    private void NotifyChange(string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+
+    public void Dispose()
+    {
+        _isClosed = true;
+        _analysis.Completed -= FollowAnalysis;
+    }
+}

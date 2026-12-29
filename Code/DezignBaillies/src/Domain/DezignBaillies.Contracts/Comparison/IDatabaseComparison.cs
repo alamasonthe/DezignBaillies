@@ -1,0 +1,10 @@
+namespace DezignBaillies.Contracts.Comparison;
+
+public interface IDatabaseComparison
+{
+    /// <summary>By kind, schema and name, each table before its own objects. The identical objects are absent.</summary>
+    IList<IDifference> Differences { get; set; }
+
+    /// <summary>The parts of the structures that at least one analysis did not read completely. A part never seems identical because of that.</summary>
+    IList<IDifference> UnreadParts { get; set; }
+}

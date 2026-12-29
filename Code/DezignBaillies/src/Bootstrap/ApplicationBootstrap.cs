@@ -1,6 +1,8 @@
 using DezignBaillies.Application;
+using DezignBaillies.Application.Comparison;
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts;
+using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,5 +20,6 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IDatabaseDiagramService, DatabaseDiagramService>();
         services.AddSingleton<IPerspectiveService, PerspectiveService>();
         services.AddSingleton<IFavoriteService, FavoriteService>();
+        services.AddSingleton<IDatabaseComparisonService, DatabaseComparisonService>();
     }
 }

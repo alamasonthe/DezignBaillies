@@ -70,9 +70,11 @@ public class ThemingTests
                     var main = new MainWindow(settings, connections, databases, analysis,
                         new DiagramAdapter(provider.GetRequiredService<IDatabaseExplorationService>(),
                             provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>(), provider.GetRequiredService<IFavoriteService>()),
-                        provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules);
+                        provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules,
+                        new ComparisonAdapterTests.ServiceStub());
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(() => CheckTitleAsync(main, analysis));
+                    WelcomePageChecks.Run(ComparisonAdapterTests.CheckPageAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckWorkspaceAsync);
                     var modulesPage = new ModulesPage(modules);
@@ -175,6 +177,18 @@ public class ThemingTests
         Assert.Equal(($"Sales 2 - {name}", "Sales 2"), (main.Title, text.Text));
         var page = (WorkspacePage)((System.Windows.Controls.ContentControl)main.FindName("PageHost")).Content;
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+
+        // A tool covers the page, which is the same one after it.
+        var pageHost = (System.Windows.Controls.ContentControl)main.FindName("PageHost");
+        var toolHost = (System.Windows.Controls.ContentControl)main.FindName("ToolHost");
+        ((System.Windows.Controls.MenuItem)main.FindName("CompareMenuItem")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent));
+        var tool = Assert.IsType<ComparisonPage>(toolHost.Content);
+        Assert.Equal((System.Windows.Visibility.Collapsed, System.Windows.Visibility.Visible), (pageHost.Visibility, toolHost.Visibility));
+        ((System.Windows.Controls.Button)tool.FindName("BackButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Null(toolHost.Content);
+        Assert.Same(page, pageHost.Content);
+        Assert.Equal((System.Windows.Visibility.Visible, $"Sales 2 - {name}"), (pageHost.Visibility, main.Title));
+
         ((System.Windows.Controls.Button)page.FindName("BackButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.Equal((name, "Open a database"), (main.Title, text.Text));
     }

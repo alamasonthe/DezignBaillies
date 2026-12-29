@@ -16,4 +16,7 @@ public class DatabaseItemAdapter
 
     /// <summary>For the screen readers.</summary>
     public string Status => IsOpen ? "Open now" : "";
+
+    /// <summary>Read by the screen readers in a list of choices.</summary>
+    public override string ToString() => Name;
 }

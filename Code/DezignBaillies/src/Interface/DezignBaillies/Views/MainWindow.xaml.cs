@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using DezignBaillies.Adapters;
+using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Views.DialogHost;
@@ -31,13 +32,16 @@ namespace DezignBaillies.Views
 
         private string _noDatabaseText;
 
+        private IDatabaseComparisonService _comparisons;
+
         // The settings are written one after the other.
         private Task _panelsSaving = Task.CompletedTask;
 
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
             AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, ISqlSyntaxService syntaxes,
-            ModulesAdapter modules)
+            ModulesAdapter modules, IDatabaseComparisonService comparisons)
         {
+            _comparisons = comparisons;
             _modules = modules;
             _settings = settings;
             InitializeComponent();
@@ -56,7 +60,7 @@ namespace DezignBaillies.Views
             _actions.Opened += ShowWorkspace;
             _actions.Edited += FollowEditedDatabase;
             _actions.Removed += LeaveRemovedDatabase;
-            _actions.ListChanged += Welcome.RefreshAsync;
+            _actions.ListChanged += RefreshListsAsync;
             Welcome.Actions = _actions;
             Welcome.AllRequested += ShowDatabases;
             InitializeDatabasesPanel();
@@ -69,8 +73,16 @@ namespace DezignBaillies.Views
             Closed += (_, _) =>
             {
                 ThemeService.ThemeChanged -= UpdateThemeButton;
+                CloseTool();
                 CloseWorkspace();
             };
+        }
+
+        private async Task RefreshListsAsync()
+        {
+            await Welcome.RefreshAsync();
+            if (ToolHost.Content is ComparisonPage page)
+                await page.RefreshAsync();
         }
 
         internal void SetModalBackground(bool visible)
@@ -131,6 +143,8 @@ namespace DezignBaillies.Views
 
         public void ShowWorkspace(WorkspaceAdapter workspace)
         {
+            CloseTool();
+
             // Another database may be open.
             (PageHost.Content as WorkspacePage)?.Dispose();
             _workspace = workspace;
@@ -164,6 +178,38 @@ namespace DezignBaillies.Views
 
         #endregion
 
+        #region Tools
+
+        private async void CompareMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (ToolHost.Content is not null)
+                return;
+
+            var comparison = new ComparisonAdapter(_comparisons, _actions.Databases, _actions.Analysis, _actions.Syntaxes);
+            comparison.StatusChanged += status => StatusText.Text = status;
+            var page = new ComparisonPage(comparison);
+            page.CloseRequested += CloseTool;
+            ToolHost.Content = page;
+            ToolHost.Visibility = Visibility.Visible;
+            PageHost.Visibility = Visibility.Collapsed;
+            await page.RefreshAsync(_workspace?.DatabaseId);
+        }
+
+        // The diagram, its place and an unfinished perspective are still there.
+        private void CloseTool()
+        {
+            if (ToolHost.Content is not ComparisonPage page)
+                return;
+
+            page.Dispose();
+            ToolHost.Content = null;
+            ToolHost.Visibility = Visibility.Collapsed;
+            PageHost.Visibility = Visibility.Visible;
+            MenuButton.Focus();
+        }
+
+        #endregion
+
         #region Panel of the databases
 
         private void InitializeDatabasesPanel()
@@ -172,7 +218,11 @@ namespace DezignBaillies.Views
             {
                 CloseDatabases();
                 if (_workspace?.DatabaseId == item.Database.Id)
+                {
+                    // A tool may hide it.
+                    CloseTool();
                     return;
+                }
 
                 // A perspective may be unfinished.
                 if (PageHost.Content is not WorkspacePage page || page.ConfirmClose())
@@ -283,6 +333,8 @@ namespace DezignBaillies.Views
 
             // The database location may have changed.
             await LoadDatabasesAsync(_actions.Databases.PrepareStorageAsync());
+            if (ToolHost.Content is ComparisonPage comparison)
+                await comparison.RefreshAsync();
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)

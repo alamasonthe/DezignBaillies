@@ -113,6 +113,7 @@ Integration
 Unit
 ├── Domain.DezignBaillies.Application
 │   ├── CatalogServiceTests
+│   ├── DatabaseComparisonServiceTests
 │   ├── DatabaseDiagramServiceTests
 │   ├── DatabaseNamingTests
 │   ├── DatabaseServiceTests
@@ -124,6 +125,7 @@ Unit
 │   └── TextProtectionTests
 ├── Interface.Theming
 │   ├── AnalysisAdapterTests
+│   ├── ComparisonAdapterTests
 │   ├── ConnectionsAdapterTests
 │   ├── DatabasesAdapterTests
 │   ├── DiagramAdapterTests

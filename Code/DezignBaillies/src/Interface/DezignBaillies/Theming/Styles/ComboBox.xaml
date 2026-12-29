@@ -33,6 +33,7 @@
                                               Grid.Column="0"
                                               Content="{TemplateBinding SelectionBoxItem}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                               ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -50,13 +51,22 @@
                                      FocusVisualStyle="{x:Null}"
                                      Visibility="Hidden" />
 
+                                <!-- The whole field opens the list, except when a text can be typed. -->
                                 <ToggleButton x:Name="DropDownToggleButton"
-                                          Grid.Column="1"
+                                          Grid.ColumnSpan="2"
+                                          HorizontalContentAlignment="Right"
                                           Background="Transparent"
                                           BorderBrush="Transparent"
                                           BorderThickness="0"
                                           Focusable="False"
                                           IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="Transparent">
+                                                <ContentPresenter HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
                                     <TextBlock Text="⌄"
                                            Foreground="{DynamicResource App.TextMuted}"
                                            FontSize="12"
@@ -87,6 +97,8 @@
                         <Trigger Property="IsEditable" Value="True">
                             <Setter TargetName="ContentSite" Property="Visibility" Value="Hidden" />
                             <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="DropDownToggleButton" Property="Grid.Column" Value="1" />
+                            <Setter TargetName="DropDownToggleButton" Property="Grid.ColumnSpan" Value="1" />
                         </Trigger>
 
                         <Trigger Property="IsKeyboardFocusWithin" Value="True">

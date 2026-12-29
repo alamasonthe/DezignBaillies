@@ -1,0 +1,457 @@
+using DezignBaillies.Application;
+using DezignBaillies.Application.Comparison;
+using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.Persistence;
+using Xunit;
+
+namespace Unit.Comparison;
+
+[Trait("Nature", "Unit")]
+public class DatabaseComparisonServiceTests
+{
+    private EntityFactory Factory { get; set; } = new();
+    private RepositoryStub Repository { get; set; } = new();
+    private SyntaxServiceStub Syntaxes { get; set; } = new();
+
+    #region Databases
+
+    [Fact]
+    public async Task OnlyTwoAnalyzedDatabasesOfTheSameTypeAreCompared()
+    {
+        var service = new DatabaseComparisonService(Repository, Syntaxes);
+        var (first, second, other, none) = (CreateDatabase(1, "one"), CreateDatabase(2, "one"), CreateDatabase(3, "two"), CreateDatabase(4, null));
+
+        Assert.True(service.CanCompare(first, second));
+        Assert.False(service.CanCompare(first, first));
+        Assert.False(service.CanCompare(first, other));
+        Assert.False(service.CanCompare(none, none));
+        Assert.False(service.CanCompare(none, first));
+
+        Repository.Structures[1] = Read([]);
+        Assert.Null(await service.CompareAsync(first, second));
+    }
+
+    [Fact]
+    public async Task IdenticalStructuresHaveNoDifference()
+    {
+        var result = await CompareAsync(CreateFull(), CreateFull());
+
+        Assert.Empty(result.Differences);
+        Assert.Empty(result.UnreadParts);
+    }
+
+    #endregion
+
+    #region Names
+
+    [Fact]
+    public async Task MissingTableIsOneDifferenceWithItsContent()
+    {
+        var table = CreateTable("Orders", CreateColumn("Id", "int"), CreateColumn("Note", "text", true));
+        table.PrimaryKey = Factory.CreatePrimaryKey("PK_Orders", [table.Columns[0]]);
+
+        var difference = Assert.Single((await CompareAsync(Read([table]), Read([]))).Differences);
+        Assert.Equal(("Table", "dbo", "Orders", DifferenceEnum.OnlyInReference), (difference.Kind, difference.SchemaName, difference.Name, difference.State));
+        Assert.Equal(["Field Id=int, required", "Field Note=text, accepts NULL", "Primary key PK_Orders=Id"],
+            difference.Properties.Select(property => $"{property.Name}={property.ReferenceValue}"));
+        Assert.All(difference.Properties, property => Assert.Null(property.ComparedValue));
+
+        difference = Assert.Single((await CompareAsync(Read([]), Read([table]))).Differences);
+        Assert.Equal(DifferenceEnum.OnlyInCompared, difference.State);
+        Assert.Equal("int, required", difference.Properties[0].ComparedValue);
+    }
+
+    [Fact]
+    public async Task RenamedTableAndOtherCaseAreTwoDifferences()
+    {
+        var result = await CompareAsync(Read([CreateTable("Orders")]), Read([CreateTable("ORDERS")]));
+
+        Assert.Equal([DifferenceEnum.OnlyInReference, DifferenceEnum.OnlyInCompared], result.Differences.Select(difference => difference.State));
+    }
+
+    [Fact]
+    public async Task SameNameInTwoSchemasIsNotTheSameTable()
+    {
+        var other = Factory.CreateTable("archive", "Orders", [CreateColumn("Id", "int")], null, []);
+        var result = await CompareAsync(Read([CreateTable("Orders", CreateColumn("Id", "int")), other]), Read([CreateTable("Orders", CreateColumn("Id", "int"))]));
+
+        Assert.Equal("archive", Assert.Single(result.Differences).SchemaName);
+    }
+
+    [Fact]
+    public async Task GeneratedNamesAreMatchedByContent()
+    {
+        ITable Create(string suffix)
+        {
+            var target = CreateTable("Customers", CreateColumn("Id", "int"));
+            var table = CreateTable("Orders", CreateColumn("Id", "int"), CreateColumn("CustomerId", "int"));
+            table.PrimaryKey = Factory.CreatePrimaryKey($"PK__Orders__{suffix}", [table.Columns[0]]);
+            table.PrimaryKey.IsNameGenerated = true;
+            table.ForeignKeys.Add(Factory.CreateForeignKey($"FK__Orders__{suffix}", target, [(table.Columns[1], target.Columns[0])]));
+            table.ForeignKeys[0].IsNameGenerated = true;
+            table.UniqueConstraints.Add(Factory.CreateUniqueConstraint(null, [table.Columns[1]]));
+            table.CheckConstraints.Add(Factory.CreateCheckConstraint($"CK__Orders__{suffix}", suffix == "1" ? "([Id]>(0))" : "( [Id] > (0) )"));
+            table.CheckConstraints[0].IsNameGenerated = true;
+            return table;
+        }
+
+        Assert.Empty((await CompareAsync(Read([Create("1")]), Read([Create("2")]))).Differences);
+    }
+
+    [Fact]
+    public async Task ChosenNameMatchesAGeneratedOneAsAMinorDifferenceOrNot()
+    {
+        ITable Create(string name, bool isGenerated)
+        {
+            var table = CreateTable("Orders", CreateColumn("Id", "int"));
+            table.UniqueConstraints.Add(Factory.CreateUniqueConstraint(name, [table.Columns[0]]));
+            table.UniqueConstraints[0].IsNameGenerated = isGenerated;
+            return table;
+        }
+
+        var difference = Assert.Single((await CompareAsync(Read([Create("UQ_Orders", false)]), Read([Create("UQ__1", true)]))).Differences);
+        Assert.Equal((DifferenceEnum.Different, true, "Unique constraint", "Orders"), (difference.State, difference.IsMinor, difference.Kind, difference.OwnerName));
+
+        // Two chosen names are two objects.
+        Assert.Equal(2, (await CompareAsync(Read([Create("UQ_1", false)]), Read([Create("UQ_2", false)]))).Differences.Count);
+    }
+
+    [Fact]
+    public async Task UnreadContentWithoutNameCannotBeCompared()
+    {
+        var table = CreateTable("Orders");
+        table.CheckConstraints.Add(Factory.CreateCheckConstraint(null, null));
+
+        var difference = Assert.Single((await CompareAsync(Read([table]), Read([CreateTable("Orders")]))).Differences);
+        Assert.Equal(DifferenceEnum.NotComparable, difference.State);
+        Assert.NotNull(difference.Reason);
+    }
+
+    #endregion
+
+    #region Details
+
+    [Fact]
+    public async Task EachChangedDetailIsFoundOnItsObject()
+    {
+        var compared = CreateFull();
+        var orders = compared.Schemas[0].Tables.Single(table => table.Name == "Orders");
+        orders.Columns[1].DataType = "bigint";
+        orders.Columns[2].IsNullable = false;
+        orders.Columns[2].DefaultExpression = "(1)";
+        orders.Columns[0].IsAutoIncrement = false;
+        orders.Columns[3].ComputedExpression = "[Price]*3";
+        orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.Cascade;
+        orders.Indexes[0].IsUnique = true;
+        orders.CheckConstraints[0].Expression = "[Price]>1";
+        orders.Triggers[0].IsEnabled = false;
+        compared.Schemas[0].Views[0].Definition = "SELECT 2";
+        compared.Schemas[0].StoredProcedures[0].Parameters[0].DataType = "bigint";
+        compared.Schemas[0].Functions[0].Definition = "RETURN 'a  b'";
+
+        var result = await CompareAsync(CreateFull(), compared);
+
+        Assert.Equal(
+            [
+                "Orders.Id: Auto-increment Yes > No",
+                "Orders.CustomerId: Type int > bigint",
+                "Orders.Price: Accepts NULL Yes > No, Default value (0) > (1)",
+                "Orders.Total: Calculation [Price]*2 > [Price]*3",
+                "Orders.FK_Orders: ON DELETE No action > Cascade",
+                "Orders.IX_Orders: Unique No > Yes",
+                "Orders.CK_Orders: Condition [Price]>0 > [Price]>1",
+                "Orders.TR_Orders: Enabled Yes > No",
+                ".OrderList: SQL text SELECT 1 > SELECT 2",
+                ".AddOrder: Parameter @Id int, input, position 1 > bigint, input, position 1",
+                ".GetText: SQL text RETURN 'a b' > RETURN 'a  b'"
+            ],
+            result.Differences.Select(difference => $"{difference.OwnerName}.{difference.Name}: " + string.Join(", ", difference.Properties
+                .Where(property => property.State == PropertyStateEnum.Different)
+                .Select(property => $"{property.Name} {property.ReferenceValue} > {property.ComparedValue}"))));
+        Assert.All(result.Differences, difference => Assert.False(difference.IsMinor));
+    }
+
+    [Fact]
+    public async Task LinkToTheSameNameInAnotherSchemaIsDifferent()
+    {
+        ITable Create(string schema)
+        {
+            var target = Factory.CreateTable(schema, "Customers", [CreateColumn("Id", "int")], null, []);
+            var table = CreateTable("Orders", CreateColumn("CustomerId", "int"));
+            table.ForeignKeys.Add(Factory.CreateForeignKey("FK_Orders", target, [(table.Columns[0], target.Columns[0])]));
+            return table;
+        }
+
+        var property = Assert.Single(Assert.Single((await CompareAsync(Read([Create("dbo")]), Read([Create("archive")]))).Differences).Properties,
+            property => property.State == PropertyStateEnum.Different);
+        Assert.Equal(("dbo.Customers (Id)", "archive.Customers (Id)"), (property.ReferenceValue, property.ComparedValue));
+    }
+
+    [Fact]
+    public async Task ColumnOrderIsMinorAndIgnoresNewColumns()
+    {
+        var (id, name, note) = (CreateColumn("Id", "int"), CreateColumn("Name", "text"), CreateColumn("Note", "text"));
+
+        // The new column is not another order.
+        var difference = Assert.Single((await CompareAsync(Read([CreateTable("Orders", id, name)]), Read([CreateTable("Orders", id, note, name)]))).Differences);
+        Assert.Equal(("Field", "Note"), (difference.Kind, difference.Name));
+
+        difference = Assert.Single((await CompareAsync(Read([CreateTable("Orders", id, name)]), Read([CreateTable("Orders", name, id)]))).Differences);
+        Assert.Equal(("Table", true, DifferenceEnum.Different), (difference.Kind, difference.IsMinor, difference.State));
+        var property = Assert.Single(difference.Properties);
+        Assert.Equal(("Id, Name", "Name, Id"), (property.ReferenceValue, property.ComparedValue));
+    }
+
+    [Fact]
+    public async Task TableComesBeforeItsOwnObjects()
+    {
+        var result = await CompareAsync(
+            Read([CreateTable("Orders", CreateColumn("Id", "int"), CreateColumn("Name", "text")), CreateTable("Zones")]),
+            Read([CreateTable("Orders", CreateColumn("Name", "text"), CreateColumn("Id", "bigint")), CreateTable("Areas")]));
+
+        Assert.Equal(["Areas", "Orders", "Id", "Zones"], result.Differences.Select(difference => difference.Name));
+    }
+
+    #endregion
+
+    #region Unread parts
+
+    [Theory]
+    [InlineData(ReadingStateEnum.NotRead, 0)]
+    [InlineData(ReadingStateEnum.Partial, 1)]
+    public async Task UnreadPartIsNeverMissingNorIdentical(ReadingStateEnum state, int count)
+    {
+        var table = CreateTable("Orders", CreateColumn("Id", "int"));
+        table.Indexes.Add(Factory.CreateIndex("IX_Orders", false, [Factory.CreateIndexColumn(table.Columns[0], null, false)]));
+        var compared = Read([CreateTable("Orders", CreateColumn("Id", "int"))]);
+        compared.Readings[StructureKindEnum.Indexes] = Factory.CreateStructureReading(state, "Permission needed.");
+
+        var result = await CompareAsync(Read([table]), compared);
+
+        Assert.Equal(count, result.Differences.Count);
+        Assert.All(result.Differences, difference => Assert.Equal(DifferenceEnum.NotComparable, difference.State));
+        var part = Assert.Single(result.UnreadParts);
+        Assert.Equal(("Indexes", "Complete"), (part.Name, part.Properties[0].ReferenceValue));
+        Assert.EndsWith("read. Permission needed.", part.Properties[0].ComparedValue);
+    }
+
+    [Fact]
+    public async Task PropertyNotReadIsUnknownWithoutADifference()
+    {
+        var reference = Read([CreateTable("Orders", CreateColumn("Id", "int"))]);
+        reference.Schemas[0].Tables[0].Columns[0].DefaultExpression = "(0)";
+        var compared = Read([CreateTable("Orders", CreateColumn("Id", "bigint"))]);
+        compared.Readings[StructureKindEnum.ColumnDefaults] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
+        compared.Readings[StructureKindEnum.AutoIncrements] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
+
+        // Listed for its type only.
+        var difference = Assert.Single((await CompareAsync(reference, compared)).Differences);
+        Assert.Equal("Type", Assert.Single(difference.Properties, property => property.State == PropertyStateEnum.Different).Name);
+        Assert.All(difference.Properties.Where(property => property.Name is "Default value" or "Auto-increment"), property =>
+            Assert.Equal((PropertyStateEnum.Unknown, false), (property.State, property.IsComparedRead)));
+    }
+
+    [Fact]
+    public async Task OldAnalysisDoesNotMakeObjectsMissing()
+    {
+        var old = Read([CreateTable("Orders")]);
+        old.Readings.Clear();
+
+        var result = await CompareAsync(Read([CreateTable("Orders"), CreateTable("Zones")]), old);
+
+        Assert.Equal(DifferenceEnum.NotComparable, Assert.Single(result.Differences).State);
+        Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, result.UnreadParts.Count);
+    }
+
+    [Fact]
+    public async Task HiddenTextCannotBeCompared()
+    {
+        var view = Factory.CreateView("dbo", "Secret", [CreateColumn("Id", "int")], null);
+        var hidden = Factory.CreateView("dbo", "Secret", [CreateColumn("Id", "int")], null);
+
+        var difference = Assert.Single((await CompareAsync(Read([], [view]), Read([], [hidden]))).Differences);
+        Assert.Equal(DifferenceEnum.NotComparable, difference.State);
+
+        // The columns still tell that they are not the same.
+        hidden.Columns[0].DataType = "bigint";
+        difference = Assert.Single((await CompareAsync(Read([], [view]), Read([], [hidden]))).Differences);
+        Assert.Equal(DifferenceEnum.Different, difference.State);
+    }
+
+    #endregion
+
+    #region Texts
+
+    [Theory]
+    [InlineData("SELECT  a,b\r\nFROM t", "SELECT a , b FROM t\n", true)]
+    [InlineData("SELECT ab", "SELECT a b", false)]
+    [InlineData("SELECT a", "select a", false)]
+    [InlineData("SELECT 'a  b'", "SELECT 'a b'", false)]
+    [InlineData("SELECT 'it''s  ' + a", "SELECT 'it''s  '+a", true)]
+    [InlineData("SELECT [a  b]", "SELECT [a b]", false)]
+    [InlineData("SELECT a -- b\n, c", "SELECT a -- b, c", false)]
+    [InlineData("SELECT /* a  b */ c", "SELECT /* a b */  c", true)]
+    [InlineData("SELECT /* a /* b */ 'c  d' */ e", "SELECT /* a /* b */ 'c d' */ e", true)]
+    public async Task SpacingDoesNotMatterOutsideStringsAndNames(string first, string second, bool areEqual) =>
+        Assert.Equal(areEqual, await AreEqualAsync(first, second));
+
+    [Theory]
+    [InlineData("$f$ SELECT  1 $f$", "$f$ SELECT 1 $f$", false)]
+    [InlineData("$code$ SELECT  1 $code$", "$code$ SELECT 1 $code$", true)]
+    [InlineData("$code$ SELECT 'a  b' $code$", "$code$ SELECT 'a b' $code$", false)]
+    [InlineData("$code$ SELECT", "$code$   SELECT", true)]
+    [InlineData("E'a\\'  b'", "E'a\\' b'", false)]
+    public async Task DialectTellsWhatIsCode(string first, string second, bool areEqual) =>
+        Assert.Equal(areEqual, await AreEqualAsync(first, second));
+
+    [Fact]
+    public async Task WithoutDialectOnlyTheEndsOfTheLinesAreIgnored()
+    {
+        Syntaxes.Syntax = null;
+        Assert.True(await AreEqualAsync("SELECT 1  \r\nFROM t\r\n", "SELECT 1\nFROM t"));
+        Assert.False(await AreEqualAsync("SELECT  1", "SELECT 1"));
+    }
+
+    private async Task<bool> AreEqualAsync(string first, string second)
+    {
+        IDatabaseStructure Create(string text) => Read([], null, null, [Factory.CreateFunction("dbo", "GetText", text)]);
+        return (await CompareAsync(Create(first), Create(second))).Differences.Count == 0;
+    }
+
+    [Fact]
+    public void ChangedLinesFaceEachOther()
+    {
+        Assert.Equal(
+            [("a", "a", false), ("b", "x", true), ("c", "c", false), (null, "d", true), ("e", "  e", false)],
+            CompareLines("a\r\nb\r\nc\r\ne", "a\nx\nc\nd\n  e", PropertyStateEnum.Different));
+        Assert.Equal([("a", null, true)], CompareLines("a", null, PropertyStateEnum.Different));
+
+        // An empty line keeps its place, without a mark.
+        Assert.Equal([("", null, false), ("a", "b", true)], CompareLines("\na", "b", PropertyStateEnum.Different));
+
+        // The same text on other lines.
+        Assert.All(CompareLines("a b", "a\nb", PropertyStateEnum.Same), line => Assert.False(line.IsDifferent));
+
+        // Only the spacing in a string changed.
+        Assert.Equal([("'a b'", "'a  b'", true)], CompareLines("'a b'", "'a  b'", PropertyStateEnum.Different));
+    }
+
+    [Fact]
+    public void VeryLongTextsAreStillCompared()
+    {
+        string Create(string prefix) => string.Join('\n', Enumerable.Range(0, 6000).Select(index => $"{prefix}{index}").Prepend("start").Append("end"));
+
+        var lines = CompareLines(Create("a"), Create("b"), PropertyStateEnum.Different);
+
+        Assert.Equal((6002, 6000), (lines.Count, lines.Count(line => line.IsDifferent)));
+    }
+
+    private IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(string? first, string? second, PropertyStateEnum state) =>
+        new DatabaseComparisonService(Repository, Syntaxes)
+            .CompareLines(new PropertyDifference { Name = "SQL text", ReferenceValue = first, ComparedValue = second, State = state });
+
+    #endregion
+
+    #region Data
+
+    private async Task<IDatabaseComparison> CompareAsync(IDatabaseStructure reference, IDatabaseStructure compared)
+    {
+        (Repository.Structures[1], Repository.Structures[2]) = (reference, compared);
+        var result = await new DatabaseComparisonService(Repository, Syntaxes).CompareAsync(CreateDatabase(1, "one"), CreateDatabase(2, "one"));
+        Assert.NotNull(result);
+        return result;
+    }
+
+    private IDatabase CreateDatabase(int id, string? type) =>
+        Factory.CreateDatabase(id, $"Database {id}", null, type is null ? null : Factory.CreateConnectionSettings(type, "{}"), null, Factory.CreateDatabaseStructure([]));
+
+    private IDatabaseStructure Read(IList<ITable> tables, IList<IView>? views = null, IList<IStoredProcedure>? procedures = null, IList<IFunction>? functions = null)
+    {
+        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", tables, views ?? [], procedures ?? [], functions ?? [])]);
+        foreach (var part in Enum.GetValues<StructureKindEnum>())
+            structure.Readings[part] = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
+        return structure;
+    }
+
+    private IColumn CreateColumn(string name, string type, bool isNullable = false) => Factory.CreateColumn(name, type, isNullable);
+
+    private ITable CreateTable(string name, params IColumn[] columns) => Factory.CreateTable("dbo", name, columns, null, []);
+
+    // One object of each kind.
+    private IDatabaseStructure CreateFull()
+    {
+        var customers = CreateTable("Customers", CreateColumn("Id", "int"));
+        var orders = CreateTable("Orders", CreateColumn("Id", "int"), CreateColumn("CustomerId", "int"), CreateColumn("Price", "money", true), CreateColumn("Total", "money"));
+        orders.Columns[0].IsAutoIncrement = true;
+        orders.Columns[2].DefaultExpression = "(0)";
+        orders.Columns[3].IsComputed = true;
+        orders.Columns[3].ComputedExpression = "[Price]*2";
+        orders.PrimaryKey = Factory.CreatePrimaryKey("PK_Orders", [orders.Columns[0]]);
+        orders.ForeignKeys.Add(Factory.CreateForeignKey("FK_Orders", customers, [(orders.Columns[1], customers.Columns[0])]));
+        orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.NoAction;
+        orders.UniqueConstraints.Add(Factory.CreateUniqueConstraint("UQ_Orders", [orders.Columns[1]]));
+        orders.CheckConstraints.Add(Factory.CreateCheckConstraint("CK_Orders", "[Price]>0"));
+        orders.Indexes.Add(Factory.CreateIndex("IX_Orders", false, [Factory.CreateIndexColumn(orders.Columns[2], null, true)]));
+        orders.Triggers.Add(Factory.CreateTrigger("TR_Orders", TriggerTimingEnum.After, [TriggerEventEnum.Insert], "CREATE TRIGGER"));
+        orders.Triggers[0].IsEnabled = true;
+        return Read([orders, customers], [Factory.CreateView("dbo", "OrderList", [CreateColumn("Id", "int")], "SELECT 1")],
+            [Factory.CreateStoredProcedure("dbo", "AddOrder", [Factory.CreateProcedureParameter("@Id", "int", ParameterDirectionEnum.Input)], "SELECT 1")],
+            [Factory.CreateFunction("dbo", "GetText", "RETURN 'a b'")]);
+    }
+
+    private class SyntaxServiceStub : ISqlSyntaxService
+    {
+        public ISqlSyntax? Syntax { get; set; } = new SyntaxStub();
+
+        public ISqlSyntax? GetSyntax(IDatabase database) => Syntax;
+    }
+
+    private class SpanStub : ISqlSpan
+    {
+        public SqlSpanEnum Kind { get; set; }
+        public required string Start { get; set; }
+        public string? End { get; set; }
+        public bool IsEndEscapedByDoubling { get; set; }
+        public char? EscapeCharacter { get; set; }
+        public bool IsTagged { get; set; }
+        public bool IsNested { get; set; }
+    }
+
+    private class SyntaxStub : ISqlSyntax
+    {
+        public IList<string> Keywords { get; set; } = [];
+        public IList<string> Types { get; set; } = [];
+        public IList<string> Functions { get; set; } = [];
+        public IList<ISqlSpan> Spans { get; set; } =
+        [
+            new SpanStub { Kind = SqlSpanEnum.Comment, Start = "--" },
+            new SpanStub { Kind = SqlSpanEnum.Comment, Start = "/*", End = "*/", IsNested = true },
+            new SpanStub { Kind = SqlSpanEnum.Code, Start = "$code$", End = "$code$" },
+            new SpanStub { Kind = SqlSpanEnum.Text, Start = "$$", End = "$$", IsTagged = true },
+            new SpanStub { Kind = SqlSpanEnum.Text, Start = "'", End = "'", IsEndEscapedByDoubling = true },
+            new SpanStub { Kind = SqlSpanEnum.Text, Start = "E'", End = "'", EscapeCharacter = '\\' },
+            new SpanStub { Kind = SqlSpanEnum.Name, Start = "[", End = "]", IsEndEscapedByDoubling = true }
+        ];
+        public string VariablePrefixes { get; set; } = "@";
+        public string NameCharacters { get; set; } = "_$";
+    }
+
+    private class RepositoryStub : IDatabaseRepository
+    {
+        public IDictionary<int, IDatabaseStructure> Structures { get; set; } = new Dictionary<int, IDatabaseStructure>();
+
+        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => Task.FromResult(Structures.TryGetValue(databaseId, out var structure) ? structure : null);
+        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IList<IDatabase>> GetAllAsync() => throw new NotSupportedException();
+        public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
+        public Task<bool> AddAsync(IDatabase database) => throw new NotSupportedException();
+        public Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
+        public Task DeleteAsync(IDatabase database) => throw new NotSupportedException();
+        public Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt) => throw new NotSupportedException();
+    }
+
+    #endregion
+}

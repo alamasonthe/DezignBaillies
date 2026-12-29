@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using DezignBaillies.Contracts.Contributions;
 
 namespace DezignBaillies.Views.Controls;
@@ -14,6 +15,8 @@ public partial class TextViewer : UserControl
     public static DependencyProperty SyntaxProperty { get; set; } = DependencyProperty.Register(nameof(Syntax), typeof(ISqlSyntax),
         typeof(TextViewer), new PropertyMetadata(null, (sender, e) => ((TextViewer)sender).ShowColors((ISqlSyntax?)e.NewValue)));
 
+    private LineMarker? _marker;
+
     public TextViewer()
     {
         InitializeComponent();
@@ -21,6 +24,12 @@ public partial class TextViewer : UserControl
         // An address in the text must not open a browser.
         Editor.Options.EnableHyperlinks = false;
         Editor.Options.EnableEmailHyperlinks = false;
+
+        // The text is never edited, so the Tab key goes to the next control.
+        var keys = Editor.TextArea.DefaultInputHandler.Editing.InputBindings;
+        foreach (var binding in keys.OfType<KeyBinding>().Where(binding => binding.Key == Key.Tab).ToList())
+            keys.Remove(binding);
+        Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => Scrolled?.Invoke();
         Editor.TextArea.TextView.Margin = new Thickness(6, 0, 0, 0);
         Editor.TextArea.SetBinding(AutomationProperties.NameProperty,
             new System.Windows.Data.Binding { Source = this, Path = new PropertyPath(AutomationProperties.NameProperty) });
@@ -38,6 +47,39 @@ public partial class TextViewer : UserControl
         get => (ISqlSyntax?)GetValue(SyntaxProperty);
         set => SetValue(SyntaxProperty, value);
     }
+
+    /// <summary>Shows a text beside another one. The line numbers would be wrong, because empty lines keep both texts at the same height.</summary>
+    /// <param name="lines">A null line only exists in the other text.</param>
+    internal void ShowLines(IList<(string? Line, bool IsDifferent)> lines)
+    {
+        Editor.ShowLineNumbers = false;
+        if (_marker is null)
+        {
+            _marker = new LineMarker();
+            Editor.TextArea.LeftMargins.Add(_marker);
+            Editor.TextArea.TextView.BackgroundRenderers.Add(_marker);
+        }
+
+        var numbers = lines.Select((item, index) => (item.Line, item.IsDifferent, Number: index + 1)).ToList();
+        _marker.MissingLines = numbers.Where(item => item.Line is null).Select(item => item.Number).ToHashSet();
+        _marker.ChangedLines = numbers.Where(item => item.IsDifferent && item.Line is not null).Select(item => item.Number).ToHashSet();
+        Text = string.Join('\n', lines.Select(item => item.Line));
+        Editor.TextArea.TextView.InvalidateLayer(_marker.Layer);
+        _marker.InvalidateVisual();
+    }
+
+    internal event Action? Scrolled;
+
+    /// <summary>Goes to the same place as another viewer.</summary>
+    internal void ScrollLike(TextViewer other)
+    {
+        Editor.ScrollToVerticalOffset(other.Editor.VerticalOffset);
+        Editor.ScrollToHorizontalOffset(other.Editor.HorizontalOffset);
+    }
+
+    /// <summary>Shows a line with some of the previous ones.</summary>
+    internal void ScrollToLine(int number) =>
+        Editor.ScrollToVerticalOffset(Math.Max(0, number - 4) * Editor.TextArea.TextView.DefaultLineHeight);
 
     private void ShowColors(ISqlSyntax? syntax) =>
         Editor.SyntaxHighlighting = syntax is null ? null : new SqlHighlighting(syntax);

@@ -25,11 +25,12 @@ Liste du 29 décembre 2026.
    exploration, perspectives, vues, procédures.
    Ajouter un README.
 
-21. Comparaison
-    Vrai besoin métier : montrer les différences
-    entre deux bases, par exemple la dev et la prod,
-    ou entre une base et une analyse enregistrée.
-    À préciser ensemble avant tout code.
+21. Comparaison (fait)
+    Menu Tools > Compare databases.
+    Deux bases enregistrées du même type.
+    Lecture seule, à partir des analyses.
+    À voir ensuite : ce qui est propre à chaque moteur,
+    et comparer une base avec une ancienne analyse.
 
 21 bis. Éléments communs aux trois moteurs
         (fait, PostgreSQL à essayer)
@@ -37,8 +38,7 @@ Liste du 29 décembre 2026.
         colonnes calculées et actions des liens
         sont lus et enregistrés.
         Ensuite : une table générique
-        pour ce qui est propre à chaque moteur,
-        puis l'écran de comparaison.
+        pour ce qui est propre à chaque moteur.
 
 23. Copie des éléments définis par l'utilisateur
     Copier les perspectives avec leurs favoris

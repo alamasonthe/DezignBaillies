@@ -1,0 +1,18 @@
+<UserControl x:Class="DezignBaillies.Views.Controls.TextComparison"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:controls="clr-namespace:DezignBaillies.Views.Controls"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root" Focusable="False">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="1" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <controls:TextViewer x:Name="ReferenceText" Syntax="{Binding Syntax, ElementName=Root}"
+                             AutomationProperties.Name="{Binding ReferenceName, ElementName=Root, StringFormat=SQL text of {0}}" />
+        <Border Grid.Column="1" Background="{DynamicResource App.Border}" />
+        <controls:TextViewer x:Name="ComparedText" Grid.Column="2" Syntax="{Binding Syntax, ElementName=Root}"
+                             AutomationProperties.Name="{Binding ComparedName, ElementName=Root, StringFormat=SQL text of {0}}" />
+    </Grid>
+</UserControl>
