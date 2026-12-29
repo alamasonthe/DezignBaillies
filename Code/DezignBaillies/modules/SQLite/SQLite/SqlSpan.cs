@@ -1,0 +1,12 @@
+using DezignBaillies.Contracts.Contributions;
+
+namespace SQLite;
+
+public class SqlSpan : ISqlSpan
+{
+    public required SqlSpanEnum Kind { get; set; }
+    public required string Start { get; set; }
+    public string? End { get; set; }
+    public bool IsEndEscapedByDoubling { get; set; }
+    public bool IsNested { get; set; }
+}

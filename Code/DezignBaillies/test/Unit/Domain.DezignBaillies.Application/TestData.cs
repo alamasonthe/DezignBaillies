@@ -20,6 +20,7 @@ internal class TestContributionInfo : IContributionInfo
     public ContributionTypeEnum? Type { get; set; }
     public string? Format { get; set; } = "test";
     public string? FileExtension { get; set; } = "txt";
+    public string? Dialect { get; set; } = "test";
     public string Label { get; set; } = "Example";
     public string Description { get; set; } = "Example contribution.";
 }
@@ -80,6 +81,16 @@ internal class TestConnectionPage : IConnectionPage
 {
     public string GetDatabaseName() => "Entered name";
     public string GetConnectionSettingsJson() => "entered";
+}
+
+internal class TestSqlSyntax : ISqlSyntax
+{
+    public IList<string> Keywords { get; set; } = [];
+    public IList<string> Types { get; set; } = [];
+    public IList<string> Functions { get; set; } = [];
+    public IList<ISqlSpan> Spans { get; set; } = [];
+    public string VariablePrefixes { get; set; } = "";
+    public string NameCharacters { get; set; } = "";
 }
 
 internal class TestDatabaseAnalysis : IDatabaseAnalysis

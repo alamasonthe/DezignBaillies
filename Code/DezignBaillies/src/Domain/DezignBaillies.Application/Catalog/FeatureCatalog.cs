@@ -13,4 +13,7 @@ public class FeatureCatalog : IFeatureCatalog
 
     public IDictionary<string, ICatalogEntry<IDiagramVisualization>> DiagramViewers { get; set; }
         = new Dictionary<string, ICatalogEntry<IDiagramVisualization>>();
+
+    public IDictionary<string, ICatalogEntry<ISqlSyntax>> SqlSyntaxes { get; set; }
+        = new Dictionary<string, ICatalogEntry<ISqlSyntax>>();
 }

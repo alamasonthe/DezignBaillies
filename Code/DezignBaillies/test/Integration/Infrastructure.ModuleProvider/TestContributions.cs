@@ -34,6 +34,16 @@ public class TestDiagramVisualization : IDiagramVisualization
     public object? GetSettingsPage(string settingsJson) => null;
 }
 
+public class TestSqlSyntax : ISqlSyntax
+{
+    public IList<string> Keywords { get; set; } = ["SELECT"];
+    public IList<string> Types { get; set; } = [];
+    public IList<string> Functions { get; set; } = [];
+    public IList<ISqlSpan> Spans { get; set; } = [];
+    public string VariablePrefixes { get; set; } = "";
+    public string NameCharacters { get; set; } = "";
+}
+
 public class WpfDiagramGeneration : TestDiagramGeneration { }
 
 public class FailingContribution : TestDiagramGeneration

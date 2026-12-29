@@ -15,7 +15,13 @@ public static class Palettes
         ["Danger"] = "#C62828",
         ["StatusSuccess"] = "#2E7D32",
         ["StatusWarning"] = "#ED6C02",
-        ["ModalOverlay"] = "#000000"
+        ["ModalOverlay"] = "#000000",
+        ["CodeKeyword"] = "#0B4FB3",
+        ["CodeType"] = "#6B2FA0",
+        ["CodeText"] = "#9A3412",
+        ["CodeComment"] = "#2F6B34",
+        ["CodeNumber"] = "#0A6470",
+        ["CodeVariable"] = "#9D174D"
     };
 
     public static IDictionary<string, string> Dark { get; set; } = new Dictionary<string, string>
@@ -31,7 +37,13 @@ public static class Palettes
         ["Danger"] = "#F87171",
         ["StatusSuccess"] = "#4ADE80",
         ["StatusWarning"] = "#FB923C",
-        ["ModalOverlay"] = "#000000"
+        ["ModalOverlay"] = "#000000",
+        ["CodeKeyword"] = "#93C5FD",
+        ["CodeType"] = "#D8B4FE",
+        ["CodeText"] = "#FDBA74",
+        ["CodeComment"] = "#9BD69B",
+        ["CodeNumber"] = "#7DE0E8",
+        ["CodeVariable"] = "#F9A8D4"
     };
 
     public static IDictionary<string, string> HighContrast { get; set; } = new Dictionary<string, string>
@@ -47,6 +59,12 @@ public static class Palettes
         ["Danger"] = "#C62828",
         ["StatusSuccess"] = "#2E7D32",
         ["StatusWarning"] = "#EF6C00",
-        ["ModalOverlay"] = "#000000"
+        ["ModalOverlay"] = "#000000",
+        ["CodeKeyword"] = "#00308F",
+        ["CodeType"] = "#4A0072",
+        ["CodeText"] = "#6B1500",
+        ["CodeComment"] = "#0B3D0B",
+        ["CodeNumber"] = "#003840",
+        ["CodeVariable"] = "#6A0036"
     };
 }

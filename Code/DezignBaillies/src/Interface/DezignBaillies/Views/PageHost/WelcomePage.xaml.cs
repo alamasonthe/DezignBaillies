@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
@@ -17,6 +18,7 @@ public partial class WelcomePage : UserControl
     public AnalysisAdapter Analysis { get; set; } = null!;
     public DiagramAdapter Diagrams { get; set; } = null!;
     public IPerspectiveService Perspectives { get; set; } = null!;
+    public ISqlSyntaxService Syntaxes { get; set; } = null!;
     public PanelsAdapter Panels { get; set; } = new();
 
     /// <summary>Gives the database to show. The receiver disposes it.</summary>
@@ -105,7 +107,11 @@ public partial class WelcomePage : UserControl
     {
         var item = (DatabaseItemAdapter)((Button)sender).DataContext;
         var window = Window.GetWindow(this);
-        var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives) { Panels = Panels };
+        var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives)
+        {
+            Panels = Panels,
+            SqlSyntax = Syntaxes.GetSyntax(item.Database)
+        };
 
         // Only one database can be opened at a time.
         DatabaseList.IsEnabled = false;

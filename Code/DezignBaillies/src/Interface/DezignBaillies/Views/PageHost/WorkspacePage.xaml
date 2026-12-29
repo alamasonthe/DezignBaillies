@@ -161,7 +161,8 @@
                 <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.PanelSplitter}"
                               DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
                 <Border x:Name="SqlPanel" Grid.Column="4" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.SidePanel}">
-                    <pages:SqlPanel x:Name="SqlContent" DataContext="{Binding DataContext.SqlSource, ElementName=PanelGrid}" />
+                    <pages:SqlPanel x:Name="SqlContent" DataContext="{Binding DataContext.SqlSource, ElementName=PanelGrid}"
+                                    Syntax="{Binding DataContext.SqlSyntax, ElementName=PanelGrid}" />
                 </Border>
             </Grid>
         </DockPanel>

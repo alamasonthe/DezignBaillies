@@ -1,6 +1,7 @@
 using System.Windows;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
@@ -22,7 +23,8 @@ namespace DezignBaillies.Views
         private Task _panelsSaving = Task.CompletedTask;
 
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
-            AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, ModulesAdapter modules)
+            AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, ISqlSyntaxService syntaxes,
+            ModulesAdapter modules)
         {
             _modules = modules;
             _settings = settings;
@@ -32,6 +34,7 @@ namespace DezignBaillies.Views
             Welcome.Analysis = analysis;
             Welcome.Diagrams = diagrams;
             Welcome.Perspectives = perspectives;
+            Welcome.Syntaxes = syntaxes;
             Welcome.Panels = _panels;
             _panels.Chosen += () => _panelsSaving = SavePanelsAsync(_panelsSaving);
             analysis.StatusChanged += status => StatusText.Text = status;

@@ -11,6 +11,7 @@ L’énumération `ContributionTypeEnum` définit les types reconnus. Chaque typ
 | `DatabaseAnalysis` | `IDatabaseAnalysis` | Se connecter à une base et la transformer en modèle du domaine. La page et le test de connexion en font partie. | SQLite, SQL Server, Oracle |
 | `DiagramGeneration` | `IDiagramGeneration` | Transformer le modèle du domaine en diagramme, sous forme de texte. | Draw.io, Mermaid |
 | `DiagramVisualization` | `IDiagramVisualization` | Afficher un diagramme déjà généré. | Draw.io, Mermaid |
+| `SqlSyntax` | `ISqlSyntax` | Décrire un dialecte SQL, pour colorer ses textes. | SQLite, Transact-SQL |
 
 Le modèle du domaine est le pivot : l’analyse le produit et la génération le lit. Chaque contribution peut donc être remplacée sans toucher aux autres.
 
@@ -28,6 +29,7 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
     {
       "id": "sqlite.database-analysis",
       "type": "DatabaseAnalysis",
+      "dialect": "sqlite",
       "label": "SQLite",
       "description": "Reads tables, columns, primary keys and foreign keys.",
       "entryPoints": [
@@ -35,6 +37,20 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
           "interface": "Wpf",
           "assembly": "SQLiteWPF.dll",
           "className": "SQLiteWPF.DatabaseAnalysis"
+        }
+      ],
+      "active": true
+    },
+    {
+      "id": "sqlite.sql-syntax",
+      "type": "SqlSyntax",
+      "dialect": "sqlite",
+      "label": "SQLite syntax",
+      "description": "Describes the words, strings, comments and names of the SQL texts.",
+      "entryPoints": [
+        {
+          "assembly": "SQLite.dll",
+          "className": "SQLite.SqlSyntax"
         }
       ],
       "active": true
@@ -49,6 +65,7 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
 | `type` | Oui | Nom exact d’une valeur de `ContributionTypeEnum`. |
 | `format` | Pour `DiagramGeneration` et `DiagramVisualization` | Format du diagramme produit ou affiché, en minuscules, par exemple `drawio`. |
 | `fileExtension` | Pour `DiagramGeneration` | Extension des fichiers de ce format, sans point, en lettres et chiffres. Elle peut différer du format, par exemple `mmd` pour Mermaid. |
+| `dialect` | Pour `SqlSyntax`. Conseillé pour `DatabaseAnalysis` | Dialecte SQL, en minuscules, par exemple `sqlite` ou `tsql`. |
 | `label`, `description` | Oui | Textes en anglais, affichés dans l’application. |
 | `entryPoints` | Oui | Un point d’entrée par type d’interface pris en charge. |
 | `active` | Non | Seules les contributions dont la valeur est `true` sont chargées. |
@@ -77,7 +94,7 @@ Le point d’entrée organise librement l’intérieur du module : analyse, page
 
 | Projet | Contenu | Références |
 |---|---|---|
-| `SQLite` | Analyse et format des paramètres, sans interface. | Contracts |
+| `SQLite` | Analyse, format des paramètres et syntaxe SQL, sans interface. | Contracts |
 | `SQLiteWPF` | Pages WPF et point d’entrée WPF. | Contracts, `SQLite` |
 
 Le point d’entrée se trouve hors du projet d’analyse pour deux raisons :
@@ -87,9 +104,26 @@ Le point d’entrée se trouve hors du projet d’analyse pour deux raisons :
 
 `SQLiteWPF.DatabaseAnalysis` crée l’analyse, lui transmet les appels sans interface et ajoute les pages. Pour prendre en charge une autre technologie, il faut une valeur dans `InterfaceTypeEnum`, un projet avec son point d’entrée et une ligne dans `module.json`. L’analyse et l’identifiant de la contribution ne changent pas.
 
+## Dialecte SQL
+
+Une contribution `SqlSyntax` décrit un dialecte SQL pour colorer ses textes. Elle contient seulement des données : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
+
+Le champ `dialect` relie l’analyse d’une base à cette syntaxe, comme `format` relie un générateur à un visualiseur. La syntaxe peut donc venir d’un autre module que l’analyse, et servir à plusieurs types de bases.
+
+`ISqlSyntaxService` cherche la syntaxe d’une base, à partir du dialecte de sa contribution d’analyse :
+
+- Si plusieurs syntaxes ont le même dialecte, la première par ordre de libellé est utilisée, comme pour les visualiseurs.
+- Si l’analyse n’a pas de dialecte, ou si aucune syntaxe ne lui correspond, le texte s’affiche sans couleur. La base reste utilisable.
+- Le dialecte est lu dans `module.json`, pas dans la base enregistrée. Une base déjà enregistrée n’a donc pas besoin d’une nouvelle analyse.
+
+Les listes de mots de `SqlSyntax.cs` viennent des documentations officielles, lues le 29 décembre 2026 :
+
+- SQL Server : [mots réservés](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/reserved-keywords-transact-sql), [types](https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-types-transact-sql), [synonymes des types](https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-type-synonyms-transact-sql), [fonctions](https://learn.microsoft.com/en-us/sql/t-sql/functions/functions), [options SET](https://learn.microsoft.com/en-us/sql/t-sql/statements/set-statements-transact-sql) et [commentaires imbriqués](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/slash-star-comment-transact-sql). Les mots des clauses viennent des pages des instructions, par exemple [CREATE VIEW](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-view-transact-sql) et [FROM](https://learn.microsoft.com/en-us/sql/t-sql/queries/from-transact-sql).
+- SQLite : [mots-clés](https://www.sqlite.org/lang_keywords.html), [types](https://www.sqlite.org/datatype3.html), [paramètres et textes](https://www.sqlite.org/lang_expr.html), et les fonctions [de base](https://www.sqlite.org/lang_corefunc.html), [d’agrégation](https://www.sqlite.org/lang_aggfunc.html), [de date](https://www.sqlite.org/lang_datefunc.html), [mathématiques](https://www.sqlite.org/lang_mathfunc.html), [de fenêtre](https://www.sqlite.org/windowfunctions.html) et [JSON](https://www.sqlite.org/json1.html).
+
 ## Chargement au démarrage
 
-Le chargement est identique pour les trois types de contributions.
+Le chargement est identique pour tous les types de contributions.
 
 ```mermaid
 flowchart TB
@@ -116,6 +150,7 @@ Une contribution en erreur est écartée seule. Les autres contributions du modu
 - Son identifiant, son libellé ou sa description manque.
 - Elle génère ou affiche un diagramme sans indiquer son `format`.
 - Elle génère un diagramme sans `fileExtension` valide.
+- Elle décrit une syntaxe sans indiquer son `dialect`.
 - Sa DLL ou sa classe est introuvable, ou sa création échoue.
 - Sa classe n’implémente pas le contrat de son type.
 - Son identifiant est déjà utilisé. La première contribution chargée est gardée.
@@ -130,9 +165,9 @@ Les autres modules continuent de se charger. Chaque rejet est écrit dans le jou
 
 ## Utilisation du catalogue
 
-`IFeatureCatalog` contient uniquement des contributions fonctionnelles, rangées par type dans `DatabaseAnalyses`, `DiagramGenerators` et `DiagramViewers`. La clé est toujours l’identifiant de la contribution.
+`IFeatureCatalog` contient uniquement des contributions fonctionnelles, rangées par type dans `DatabaseAnalyses`, `DiagramGenerators`, `DiagramViewers` et `SqlSyntaxes`. La clé est toujours l’identifiant de la contribution.
 
-L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDatabaseAnalysisService`, `IDiagramGenerationService` ou `IDiagramVisualizationService`, en indiquant l’identifiant de la contribution.
+L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDatabaseAnalysisService`, `IDiagramGenerationService` ou `IDiagramVisualizationService`, en indiquant l’identifiant de la contribution. `ISqlSyntaxService` reçoit la base et trouve lui-même la contribution.
 
 ## Réglages des diagrammes
 

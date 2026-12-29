@@ -16,6 +16,12 @@ public interface IContributionInfo
     /// <summary>Extension of the generated files, without a dot, or null for the contributions that generate nothing.</summary>
     string? FileExtension { get; set; }
 
+    /// <summary>
+    /// SQL dialect, for example "sqlite". It links the analysis of a database to the syntax of its SQL texts, even from another module.
+    /// Null for the diagrams, and for an analysis without dialect.
+    /// </summary>
+    string? Dialect { get; set; }
+
     string Label { get; set; }
     string Description { get; set; }
 }

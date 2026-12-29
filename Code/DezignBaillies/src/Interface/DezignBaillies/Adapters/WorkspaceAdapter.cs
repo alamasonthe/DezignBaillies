@@ -68,6 +68,9 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public PerspectivesAdapter Perspectives { get; set; }
 
+    /// <summary>The SQL dialect of the database, or null.</summary>
+    public ISqlSyntax? SqlSyntax { get; set; }
+
     /// <summary>State of the panels around the diagram.</summary>
     public PanelsAdapter Panels { get; set; } = new();
 

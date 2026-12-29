@@ -1,5 +1,5 @@
 DÉSIGN'BAILLIES : À FAIRE
-Liste du 28 décembre 2026.
+Liste du 29 décembre 2026.
 
 
 À FAIRE EN PREMIER
@@ -25,7 +25,8 @@ Liste du 28 décembre 2026.
 4 bis. Panneau SQL (FAIT)
    Lire et copier le SQL à côté du diagramme.
    Régler et masquer les deux panneaux.
-   Plus tard : colorer le SQL, par module.
+   Colorer le SQL, par module
+   (fait, à essayer).
 
 
 EXPLORATION
@@ -84,6 +85,26 @@ GIT
 19. Fusionner dev dans main (FAIT)
     Vues, procédures, fonctions, recherche inverse
     et panneau SQL.
+
+
+OUTILS DE BASE DE DONNÉES
+
+À préciser ensemble avant tout code.
+Le SQL propre à chaque base viendra des modules,
+avec leur propre type de contribution.
+Aucune modification d'une vraie base sans accord explicite.
+
+20. Création
+    Créer une base, ou son script,
+    à partir d'une structure.
+
+21. Comparaison
+    Montrer les différences entre deux bases,
+    ou entre une base et une analyse enregistrée.
+
+22. Migration
+    Produire le script qui fait passer
+    d'une structure à l'autre.
 
 
 À SURVEILLER

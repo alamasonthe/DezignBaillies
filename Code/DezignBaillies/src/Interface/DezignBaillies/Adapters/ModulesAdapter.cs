@@ -63,6 +63,7 @@ public class ModulesAdapter(IModuleLoadReport report)
             ContributionTypeEnum.DatabaseAnalysis => "Database analysis",
             ContributionTypeEnum.DiagramGeneration => "Diagram generation",
             ContributionTypeEnum.DiagramVisualization => "Diagram visualization",
+            ContributionTypeEnum.SqlSyntax => "SQL syntax",
             _ => "Unknown type"
         };
     }

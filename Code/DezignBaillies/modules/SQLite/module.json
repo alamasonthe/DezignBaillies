@@ -7,6 +7,7 @@
     {
       "id": "sqlite.database-analysis",
       "type": "DatabaseAnalysis",
+      "dialect": "sqlite",
       "label": "SQLite",
       "description": "Reads tables, columns, primary keys and foreign keys.",
       "entryPoints": [
@@ -14,6 +15,20 @@
           "interface": "Wpf",
           "assembly": "SQLiteWPF.dll",
           "className": "SQLiteWPF.DatabaseAnalysis"
+        }
+      ],
+      "active": true
+    },
+    {
+      "id": "sqlite.sql-syntax",
+      "type": "SqlSyntax",
+      "dialect": "sqlite",
+      "label": "SQLite syntax",
+      "description": "Describes the words, strings, comments and names of the SQL texts.",
+      "entryPoints": [
+        {
+          "assembly": "SQLite.dll",
+          "className": "SQLite.SqlSyntax"
         }
       ],
       "active": true

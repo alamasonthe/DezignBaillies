@@ -11,7 +11,9 @@ using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Theming;
+using DezignBaillies.Theming.Services;
 using DezignBaillies.Views.Controls;
 using DezignBaillies.Views.PageHost;
 using DesignSystem.Icons;
@@ -64,6 +66,7 @@ internal static class WelcomePageChecks
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         page.Analysis = analysis;
         page.Perspectives = new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub());
+        page.Syntaxes = new SyntaxServiceStub();
         WorkspaceAdapter? opened = null;
         page.DatabaseOpened += workspace => opened = workspace;
         await page.LoadAsync(page.Databases.PrepareStorageAsync());
@@ -83,6 +86,7 @@ internal static class WelcomePageChecks
         rows[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Single(diagrams.Requested);
         Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Viewer));
+        Assert.IsType<SqlHighlightingTests.SyntaxStub>(opened.SqlSyntax);
 
         rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(("Archives", null), (opened.Name, opened.Viewer));
@@ -101,7 +105,10 @@ internal static class WelcomePageChecks
         var exploration = new DiagramAdapterTests.ExplorationStub { Structure = WorkspaceAdapterTests.CreateStructure("Orders", "Customers") };
         var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
             false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub()),
-            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()));
+            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()))
+        {
+            SqlSyntax = new SqlHighlightingTests.SyntaxStub()
+        };
         var page = new WorkspacePage(workspace);
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
@@ -256,6 +263,10 @@ internal static class WelcomePageChecks
         Assert.Equal((item.Source.Definition, true, true, 2), (editor.Text, editor.IsReadOnly, editor.ShowLineNumbers, editor.LineCount));
         Assert.Equal("SQL of the view Totals", AutomationProperties.GetName(editor.TextArea));
 
+        // The colors are those of the current theme.
+        var word = editor.TextArea.TextView.VisualLines[0].Elements[0];
+        Assert.Equal((6, Application.Current.FindResource("App.CodeKeyword")), (word.DocumentLength, word.TextRunProperties.ForegroundBrush));
+
         editor.Select(0, 11);
         Assert.Equal("CREATE VIEW", editor.SelectedText);
         Assert.Equal((true, true), (ApplicationCommands.Copy.CanExecute(null, editor.TextArea), ApplicationCommands.SelectAll.CanExecute(null, editor.TextArea)));
@@ -406,4 +417,9 @@ internal static class WelcomePageChecks
     }
 
     private static T Find<T>(FrameworkElement page, string name) => Assert.IsType<T>(page.FindName(name));
+
+    private class SyntaxServiceStub : ISqlSyntaxService
+    {
+        public ISqlSyntax? GetSyntax(IDatabase database) => new SqlHighlightingTests.SyntaxStub();
+    }
 }

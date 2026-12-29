@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using DezignBaillies.Contracts.Contributions;
 
 namespace DezignBaillies.Views.Controls;
 
@@ -9,6 +10,9 @@ public partial class TextViewer : UserControl
 {
     public static DependencyProperty TextProperty { get; set; } = DependencyProperty.Register(nameof(Text), typeof(string),
         typeof(TextViewer), new PropertyMetadata("", (sender, e) => ((TextViewer)sender).ShowText((string?)e.NewValue)));
+
+    public static DependencyProperty SyntaxProperty { get; set; } = DependencyProperty.Register(nameof(Syntax), typeof(ISqlSyntax),
+        typeof(TextViewer), new PropertyMetadata(null, (sender, e) => ((TextViewer)sender).ShowColors((ISqlSyntax?)e.NewValue)));
 
     public TextViewer()
     {
@@ -27,6 +31,16 @@ public partial class TextViewer : UserControl
         get => (string)GetValue(TextProperty);
         set => SetValue(TextProperty, value);
     }
+
+    /// <summary>The SQL dialect of the text, or null to show it without colors.</summary>
+    public ISqlSyntax? Syntax
+    {
+        get => (ISqlSyntax?)GetValue(SyntaxProperty);
+        set => SetValue(SyntaxProperty, value);
+    }
+
+    private void ShowColors(ISqlSyntax? syntax) =>
+        Editor.SyntaxHighlighting = syntax is null ? null : new SqlHighlighting(syntax);
 
     private void ShowText(string? text)
     {

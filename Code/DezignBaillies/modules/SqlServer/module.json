@@ -7,6 +7,7 @@
     {
       "id": "sqlserver.database-analysis",
       "type": "DatabaseAnalysis",
+      "dialect": "tsql",
       "label": "SQL Server",
       "description": "Reads schemas, tables, columns, primary keys and foreign keys.",
       "entryPoints": [
@@ -14,6 +15,20 @@
           "interface": "Wpf",
           "assembly": "SqlServerWPF.dll",
           "className": "SqlServerWPF.DatabaseAnalysis"
+        }
+      ],
+      "active": true
+    },
+    {
+      "id": "sqlserver.sql-syntax",
+      "type": "SqlSyntax",
+      "dialect": "tsql",
+      "label": "Transact-SQL syntax",
+      "description": "Describes the words, strings, comments and names of the SQL texts.",
+      "entryPoints": [
+        {
+          "assembly": "SqlServer.dll",
+          "className": "SqlServer.SqlSyntax"
         }
       ],
       "active": true

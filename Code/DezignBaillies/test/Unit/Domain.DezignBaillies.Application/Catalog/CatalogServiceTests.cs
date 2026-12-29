@@ -20,7 +20,8 @@ public class CatalogServiceTests
         var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
         var generation = Create("generation", DiagramGeneration, new TestDiagramGeneration());
         var visualization = Create("visualization", DiagramVisualization, new TestDiagramVisualization());
-        var module = CreateModule(analysis, generation, visualization);
+        var syntax = Create("syntax", SqlSyntax, new TestSqlSyntax());
+        var module = CreateModule(analysis, generation, visualization, syntax);
 
         await BuildAsync(module);
 
@@ -30,6 +31,7 @@ public class CatalogServiceTests
         Assert.Same(module.ModuleInfo, entry.ModuleInfo);
         Assert.Same(generation.Instance, Catalog.DiagramGenerators["generation"].Instance);
         Assert.Same(visualization.Instance, Catalog.DiagramViewers["visualization"].Instance);
+        Assert.Same(syntax.Instance, Catalog.SqlSyntaxes["syntax"].Instance);
         Assert.Same(module, Assert.Single(Report.Modules));
         Assert.Null(module.ErrorMessage);
         Assert.Empty(Logger.Lines);
@@ -56,6 +58,35 @@ public class CatalogServiceTests
         broken.ContributionInfo.Description = description;
 
         await CheckOnlyThisContributionIsRejectedAsync(broken);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public async Task OnlySyntaxNeedsADialect(string? dialect)
+    {
+        var broken = Create("broken", SqlSyntax, new TestSqlSyntax());
+        broken.ContributionInfo.Dialect = dialect;
+        var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
+        analysis.ContributionInfo.Dialect = dialect;
+
+        await BuildAsync(CreateModule(broken, analysis));
+
+        Assert.Equal((LoadStatusEnum.NotLoaded, "The SQL dialect is missing."), (broken.Status, broken.ErrorMessage));
+        Assert.Empty(Catalog.SqlSyntaxes);
+        Assert.Single(Catalog.DatabaseAnalyses);
+    }
+
+    [Fact]
+    public async Task SyntaxCannotReuseTheIdOfAnotherType()
+    {
+        var syntax = Create("same", SqlSyntax, new TestSqlSyntax());
+        var analysis = Create("same", DatabaseAnalysis, new TestDatabaseAnalysis());
+
+        await BuildAsync(CreateModule(syntax, analysis));
+
+        Assert.Equal(LoadStatusEnum.NotLoaded, analysis.Status);
+        Assert.Empty(Catalog.DatabaseAnalyses);
     }
 
     [Theory]
@@ -104,6 +135,7 @@ public class CatalogServiceTests
     [InlineData(DatabaseAnalysis)]
     [InlineData(DiagramGeneration)]
     [InlineData(DiagramVisualization)]
+    [InlineData(SqlSyntax)]
     public async Task ContributionThatDoesNotImplementItsContractIsRejected(ContributionTypeEnum type)
     {
         await CheckOnlyThisContributionIsRejectedAsync(Create("broken", type, new object()));

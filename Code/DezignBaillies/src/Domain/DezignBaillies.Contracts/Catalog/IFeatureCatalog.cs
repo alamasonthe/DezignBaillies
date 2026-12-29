@@ -8,4 +8,5 @@ public interface IFeatureCatalog
     IDictionary<string, ICatalogEntry<IDatabaseAnalysis>> DatabaseAnalyses { get; set; }
     IDictionary<string, ICatalogEntry<IDiagramGeneration>> DiagramGenerators { get; set; }
     IDictionary<string, ICatalogEntry<IDiagramVisualization>> DiagramViewers { get; set; }
+    IDictionary<string, ICatalogEntry<ISqlSyntax>> SqlSyntaxes { get; set; }
 }

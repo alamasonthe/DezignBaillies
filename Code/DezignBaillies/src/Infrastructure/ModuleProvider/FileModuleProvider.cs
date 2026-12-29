@@ -81,6 +81,7 @@ public class FileModuleProvider(string rootPath, IInterfaceContext interfaceCont
             Id = manifest.Id ?? string.Empty,
             Format = manifest.Format,
             FileExtension = manifest.FileExtension,
+            Dialect = manifest.Dialect,
             Label = manifest.Label ?? string.Empty,
             Description = manifest.Description ?? string.Empty
         };

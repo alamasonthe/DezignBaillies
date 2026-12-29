@@ -106,6 +106,12 @@ public class CatalogService
             return;
         }
 
+        if (info.Type == ContributionTypeEnum.SqlSyntax && string.IsNullOrWhiteSpace(info.Dialect))
+        {
+            Reject(contribution, "The SQL dialect is missing.");
+            return;
+        }
+
         switch (info.Type)
         {
             case ContributionTypeEnum.DatabaseAnalysis:
@@ -116,6 +122,9 @@ public class CatalogService
                 break;
             case ContributionTypeEnum.DiagramVisualization:
                 AddToCatalog(_catalog.DiagramViewers, module, contribution);
+                break;
+            case ContributionTypeEnum.SqlSyntax:
+                AddToCatalog(_catalog.SqlSyntaxes, module, contribution);
                 break;
             default:
                 Reject(contribution, "The contribution type is unknown.");
@@ -147,7 +156,8 @@ public class CatalogService
     {
         return _catalog.DatabaseAnalyses.ContainsKey(contributionId)
             || _catalog.DiagramGenerators.ContainsKey(contributionId)
-            || _catalog.DiagramViewers.ContainsKey(contributionId);
+            || _catalog.DiagramViewers.ContainsKey(contributionId)
+            || _catalog.SqlSyntaxes.ContainsKey(contributionId);
     }
 
     private static bool IsComplete(IModuleInfo module)

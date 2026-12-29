@@ -12,6 +12,7 @@ using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views;
@@ -68,7 +69,7 @@ public class ThemingTests
                     var main = new MainWindow(settings, connections, databases, analysis,
                         new DiagramAdapter(provider.GetRequiredService<IDatabaseExplorationService>(),
                             provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>()),
-                        provider.GetRequiredService<IPerspectiveService>(), modules);
+                        provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules);
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckWorkspaceAsync);

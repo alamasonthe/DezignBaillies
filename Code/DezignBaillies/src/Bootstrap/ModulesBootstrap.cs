@@ -2,12 +2,14 @@ using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Application.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Application.ModuleFeatures.DiagramVisualization;
+using DezignBaillies.Application.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Application.Modules;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Contracts.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using ModuleProvider;
@@ -32,6 +34,7 @@ public static class ModulesBootstrap
         services.AddSingleton<IDatabaseAnalysisService, DatabaseAnalysisService>();
         services.AddSingleton<IDiagramGenerationService, DiagramGenerationService>();
         services.AddSingleton<IDiagramVisualizationService, DiagramVisualizationService>();
+        services.AddSingleton<ISqlSyntaxService, SqlSyntaxService>();
     }
 
     public static Task InitializeModulesAsync(this IServiceProvider provider)

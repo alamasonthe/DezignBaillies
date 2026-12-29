@@ -8,6 +8,7 @@ using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
 using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Contracts.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using ModuleProvider;
@@ -92,7 +93,7 @@ public class FileModuleProviderTests
     }
 
     [Fact]
-    public async Task ThreeContributionTypesAreLoadedAndUsable()
+    public async Task EveryContributionTypeIsLoadedAndUsable()
     {
         using var services = CreateServices("TestModules/AllTypes");
         await services.InitializeModulesAsync();
@@ -107,6 +108,28 @@ public class FileModuleProviderTests
         var generator = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].ContributionInfo;
         Assert.Equal(("test", "txt"), (generator.Format, generator.FileExtension));
         Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));
+        Assert.Equal(["SELECT"], GetSyntax(services, "all.analysis")!.Keywords);
+    }
+
+    [Theory]
+    [InlineData("Modules", "sqlite.database-analysis", "AUTOINCREMENT")]
+    [InlineData("SqlServerModule", "sqlserver.database-analysis", "SCHEMABINDING")]
+    public async Task DatabaseModulesProvideTheSyntaxOfTheirDialect(string folder, string analysisId, string keyword)
+    {
+        using var services = CreateServices(folder);
+        await services.InitializeModulesAsync();
+        Assert.Contains(keyword, GetSyntax(services, analysisId)!.Keywords);
+
+        // Without its syntax, a database stays usable.
+        services.GetRequiredService<IFeatureCatalog>().SqlSyntaxes.Clear();
+        Assert.Null(GetSyntax(services, analysisId));
+    }
+
+    private static ISqlSyntax? GetSyntax(IServiceProvider services, string analysisId)
+    {
+        var factory = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>();
+        return services.GetRequiredService<ISqlSyntaxService>().GetSyntax(factory.CreateDatabase(1, "Sales", null,
+            factory.CreateConnectionSettings(analysisId, "{}"), null, factory.CreateDatabaseStructure([])));
     }
 
     [Fact]

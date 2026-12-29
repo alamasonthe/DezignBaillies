@@ -21,6 +21,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 11. Partir d’une fonction | Fait |
 | 12. Voir ce qui utilise une table | Fait |
 | 13. Lire le SQL à côté du diagramme | Fait |
+| 14. Colorer le SQL | À tester |
 
 ## Interaction : explorer et composer
 
@@ -160,5 +161,12 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Le diagramme garde toujours au moins 200 pixels. Si la fenêtre est trop étroite pour les deux panneaux, seul le dernier ouvert est affiché. Les largeurs choisies reviennent quand elle s’agrandit.
 - Les largeurs et les panneaux masqués sont enregistrés avec le thème, dans les paramètres de l’utilisateur.
 - Quand sa place change, un diagramme que l’utilisateur n’a pas déplacé est de nouveau ajusté. Sinon, le centre de la vue ne bouge pas.
-- **Limite :** le texte n’est pas coloré. La coloration dépend du dialecte SQL, donc du module de la base.
 - **À tester :** choisir une vue, une procédure et une fonction, copier une partie du texte, changer la largeur des panneaux, les masquer, puis fermer et rouvrir l’application.
+
+### 14. Colorer le SQL
+- Dans le panneau SQL, les mots-clés, les types et les fonctions, les textes, les commentaires, les nombres et les variables ont chacun leur couleur.
+- La syntaxe est une contribution à part, distincte de l’analyse (voir [Modules](Modules.md)). Sans elle, le texte s’affiche sans couleur.
+- Les couleurs suivent le thème. Elles restent lisibles sur le fond et sur la sélection (contraste d’au moins 4,5).
+- Un mot dans un texte, un commentaire ou un nom entre délimiteurs n’est pas coloré comme un mot-clé. Un nom après un point non plus.
+- **Limite :** l’éditeur reconnaît des mots, il ne lit pas la requête. Une colonne qui porte le nom d’un mot-clé ou d’un type, par exemple `Date`, est colorée si elle est écrite sans crochets ni point. Dans SQL Server, les noms fréquents comme `Level` ou `Type` ne sont donc pas traités comme des mots-clés.
+- **À tester :** une vue, une procédure et une fonction, puis changer de thème.
