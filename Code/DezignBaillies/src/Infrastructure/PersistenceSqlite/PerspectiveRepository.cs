@@ -35,7 +35,7 @@ public class PerspectiveRepository : IPerspectiveRepository
     public async Task<bool> AddAsync(IDatabase database, IPerspective perspective)
     {
         await using var context = _storage.OpenContext();
-        await CheckDatabaseAsync(context, database);
+        await context.CheckDatabaseAsync(database);
         var dto = new PerspectiveDto
         {
             DatabaseId = database.Id!.Value,
@@ -53,7 +53,7 @@ public class PerspectiveRepository : IPerspectiveRepository
     public async Task<bool> UpdateAsync(IDatabase database, IPerspective perspective)
     {
         await using var context = _storage.OpenContext();
-        await CheckDatabaseAsync(context, database);
+        await context.CheckDatabaseAsync(database);
         var dto = await context.Perspectives
             .Include(item => item.Tables)
             .FirstOrDefaultAsync(item => item.Id == perspective.Id && item.DatabaseId == database.Id)
@@ -67,17 +67,10 @@ public class PerspectiveRepository : IPerspectiveRepository
     public async Task DeleteAsync(IDatabase database, IPerspective perspective)
     {
         await using var context = _storage.OpenContext();
-        await CheckDatabaseAsync(context, database);
+        await context.CheckDatabaseAsync(database);
         await context.Perspectives
             .Where(item => item.Id == perspective.Id && item.DatabaseId == database.Id)
             .ExecuteDeleteAsync();
-    }
-
-    // The location of the application database may have changed since the database was opened.
-    private static async Task CheckDatabaseAsync(ApplicationDbContext context, IDatabase database)
-    {
-        if (!await context.Databases.AnyAsync(item => item.Id == database.Id && item.Name == database.Name))
-            throw new InvalidOperationException("The database is no longer in the application database.");
     }
 
     private static IList<PerspectiveTableDto> CreateTables(IPerspective perspective) => perspective.Tables.Index()

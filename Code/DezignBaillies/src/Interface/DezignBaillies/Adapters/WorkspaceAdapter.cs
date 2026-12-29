@@ -32,7 +32,10 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private IDiagramOptions? _shownOptions;
     private ColumnDisplayAdapter _columnDisplay;
     private ColumnDisplayAdapter _shownColumnDisplay;
-    private int _tableCount;
+    private IDiagramContent? _shownContent;
+    private ISet<(string SchemaName, string TableName, string ColumnName)>? _favorites;
+    private HashSet<(string SchemaName, string TableName, string ColumnName)> _savingFavorites = [];
+    private bool _isClosed;
     private string _search = "";
     private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
 
@@ -106,10 +109,11 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             if (Diagram is null)
                 return "";
 
+            var count = _shownContent!.Structure.Schemas.Sum(schema => schema.Tables.Count);
             var missing = _shownItem is PerspectiveItemAdapter item
                 ? item.Perspective.Tables.Count - Perspectives.FindTables(_shownStructure!, item).Count
                 : 0;
-            return missing > 0 ? $"{GetCountText(_tableCount)}, {missing} missing" : GetCountText(_tableCount);
+            return missing > 0 ? $"{GetCountText(count)}, {missing} missing" : GetCountText(count);
         }
     }
 
@@ -132,7 +136,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public DiagramLayoutEnum Layout
     {
         get => _options?.Layout ?? AvailableLayouts[0];
-        set => ChangeOptions(value, ShowTypes);
+        set => ChangeOptions(value, ShowTypes, ShowFavorites);
     }
 
     /// <summary>The present layout, and what a switch does.</summary>
@@ -146,16 +150,28 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public bool ShowTypes
     {
         get => _options?.ShowTypes ?? true;
-        set => ChangeOptions(Layout, value);
+        set => ChangeOptions(Layout, value, ShowFavorites);
     }
 
     /// <summary>The types have no place without the columns, but the choice stays for their return.</summary>
     public bool CanShowTypes => HasSelection && _columnDisplay.Display != ColumnDisplayEnum.None;
 
+    /// <summary>Whether the user sees and changes their favorite columns in the diagram.</summary>
+    public bool ShowFavorites
+    {
+        get => _options?.ShowFavorites ?? true;
+        set => ChangeOptions(Layout, ShowTypes, value);
+    }
+
+    /// <summary>The favorites are chosen where they matter, if the viewer can show them. The choice of the option stays.</summary>
+    public bool CanShowFavorites => HasSelection && _favorites is not null && Viewer is null or IFavoriteViewer
+        && _columnDisplay.Display is ColumnDisplayEnum.All or ColumnDisplayEnum.KeysAndFavorites;
+
     public IList<ColumnDisplayAdapter> AvailableColumnDisplays { get; set; } =
     [
         new() { Display = ColumnDisplayEnum.All, Name = "All fields", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
         new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
+        new() { Display = ColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
         new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
     ];
 
@@ -184,13 +200,81 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             item.IsSelected = item == display;
     }
 
-    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes)
+    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, bool showFavorites)
     {
-        if (!HasSelection || (layout == Layout && showTypes == ShowTypes))
+        if (!HasSelection || (layout == Layout && showTypes == ShowTypes && showFavorites == ShowFavorites))
             return;
 
-        _options = _diagrams.CreateOptions(layout, showTypes);
+        _options = _diagrams.CreateOptions(layout, showTypes, showFavorites);
         ShowSelection();
+    }
+
+    #endregion
+
+    #region Favorites
+
+    // The star changes at once. It comes back when the change cannot be saved.
+    private async void ToggleFavorite(string columnId)
+    {
+        var content = _shownContent!;
+        if (FindColumn(content, columnId) is not { } column || !_savingFavorites.Add(column))
+            return;
+
+        var isFavorite = !_favorites!.Contains(column);
+        MarkFavorite(column, isFavorite);
+        var error = await _diagrams.SaveFavoriteAsync(_database, column, isFavorite);
+        _savingFavorites.Remove(column);
+        if (error is not null)
+        {
+            MarkFavorite(column, !isFavorite);
+            DiagramFailed?.Invoke($"The favorites could not be saved: {error}");
+        }
+
+        // The shown columns depend on the favorites. After a failure, the diagram changes only if it was renewed in the meantime.
+        if (!_isClosed && HasSelection && _columnDisplay.Display == ColumnDisplayEnum.KeysAndFavorites && (error is null || content != _shownContent))
+            ShowSelection(_tables.FirstOrDefault(item => (item.Table.SchemaName, item.Table.Name) == (column.SchemaName, column.TableName))?.Id ?? "");
+    }
+
+    private static (string SchemaName, string TableName, string ColumnName)? FindColumn(IDiagramContent content, string columnId)
+    {
+        var column = content.ColumnIds.FirstOrDefault(item => item.Value == columnId).Key;
+        var table = content.TableIds.Keys.FirstOrDefault(table => table.Columns.Contains(column));
+        return table is null ? null : (table.SchemaName, table.Name, column.Name);
+    }
+
+    private void MarkFavorite((string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    {
+        if (isFavorite)
+            _favorites!.Add(column);
+        else
+            _favorites!.Remove(column);
+
+        // The diagram may have changed during the saving.
+        var table = _shownContent!.TableIds.Keys.FirstOrDefault(table => (table.SchemaName, table.Name) == (column.SchemaName, column.TableName));
+        var shown = table?.Columns.FirstOrDefault(item => item.Name == column.ColumnName);
+        if (shown is null || !_shownContent.FavoriteColumns.ContainsKey(_shownContent.ColumnIds[shown]))
+            return;
+
+        _shownContent.FavoriteColumns[_shownContent.ColumnIds[shown]] = isFavorite;
+        ShowFavoriteColumns(Viewer);
+    }
+
+    private void ShowFavoriteColumns(object? viewer)
+    {
+        if (viewer is IFavoriteViewer favoriteViewer)
+            favoriteViewer.FavoriteColumns = _shownOptions!.ShowFavorites && _favorites is not null ? _shownContent!.FavoriteColumns : null;
+    }
+
+    // They are kept by name, so a new analysis does not change them. After a failure, there is no star until the next reading.
+    private async Task LoadFavoritesAsync()
+    {
+        if (_favorites is not null)
+            return;
+
+        var (favorites, error) = await _diagrams.LoadFavoritesAsync(_database);
+        _favorites = favorites;
+        if (error is not null)
+            DiagramFailed?.Invoke($"The favorites could not be read: {error}");
     }
 
     #endregion
@@ -538,6 +622,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        _isClosed = true;
         _analysis.Completed -= RenewStructure;
         Perspectives.Opened -= Show;
         Perspectives.Deleted -= Leave;
@@ -564,6 +649,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         var (structure, isLarge, options, columns, error) = await _diagrams.LoadAsync(_database);
         if (_structure is null)
             await Perspectives.LoadAsync();
+        await LoadFavoritesAsync();
 
         // The page is closed or waits for a more recent structure.
         if (loading != _lastLoading)
@@ -614,7 +700,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         var item = _selectedItem;
         var options = _options!;
         var columnDisplay = _columnDisplay;
-        var content = _diagrams.Exploration.GetContent(structure, exploration, columnDisplay.Display);
+        var content = _diagrams.Exploration.GetContent(structure, exploration, columnDisplay.Display,
+            _favorites ?? new HashSet<(string SchemaName, string TableName, string ColumnName)>());
         var tableIds = content.TableIds.Values;
         if (canKeepDiagram && Diagram is not null && structure == _shownStructure && options == _shownOptions && columnDisplay == _shownColumnDisplay
             && tableIds.ToHashSet().SetEquals(_shownTableIds))
@@ -654,7 +741,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _shownItem = item;
         _shownOptions = options;
         _shownColumnDisplay = columnDisplay;
-        _tableCount = content.Structure.Schemas.Sum(schema => schema.Tables.Count);
+        _shownContent = content;
         ShowDiagram(diagram, content.ExplorableTables, continuedViewer, changedTableId);
         return null;
     }
@@ -664,6 +751,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         if (continuedViewer is not null)
         {
             continuedViewer.ClickableTables = explorableTables;
+            ShowFavoriteColumns(continuedViewer);
             continuedViewer.Show(diagram.Text, changedTableId!);
             diagram.Viewer = continuedViewer;
         }
@@ -672,6 +760,12 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             viewer.ClickableTables = explorableTables;
             viewer.TableClicked += ToggleTable;
             viewer.TableDragged += DragTable;
+        }
+
+        if (continuedViewer is null && diagram.Viewer is IFavoriteViewer favoriteViewer)
+        {
+            favoriteViewer.FavoriteClicked += ToggleFavorite;
+            ShowFavoriteColumns(favoriteViewer);
         }
 
         ReplaceDiagram(diagram);

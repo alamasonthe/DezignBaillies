@@ -24,6 +24,6 @@ public class DiagramGenerationService : IDiagramGenerationService
 
         // The catalog only accepts generators with a format. Only the generator understands the settings.
         var settings = await _settings.GetJsonSectionSettings(entry.ContributionInfo.Format!) ?? "{}";
-        return await entry.Instance.GenerateDiagramAsync(content.Structure, content.TableIds, options, settings);
+        return await entry.Instance.GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, options, settings);
     }
 }

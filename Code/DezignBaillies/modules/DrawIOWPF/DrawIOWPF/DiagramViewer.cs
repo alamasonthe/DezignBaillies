@@ -8,12 +8,13 @@ using Microsoft.Web.WebView2.Wpf;
 namespace DrawIOWPF;
 
 /// <summary>Shows a diagram, or the reason why it cannot be shown.</summary>
-internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IDisposable
+internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IFavoriteViewer, IDisposable
 {
     private CoreWebView2Environment _environment;
     private string _diagram;
     private bool _isReady;
     private IList<string>? _selectedTables;
+    private IDictionary<string, bool>? _favoriteColumns;
 
     // This control draws like the rest of WPF, so the application can dim it and draw above it.
     // Its transparent background avoids a white flash before the page is ready. Nothing can be dropped into the page.
@@ -53,6 +54,18 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IDispos
     }
 
     public event Action<string>? TableDragged;
+
+    public IDictionary<string, bool>? FavoriteColumns
+    {
+        get => _favoriteColumns;
+        set
+        {
+            _favoriteColumns = value;
+            SendFavorites();
+        }
+    }
+
+    public event Action<string>? FavoriteClicked;
 
     private static DependencyProperty AccentProperty { get; set; } =
         DependencyProperty.Register("Accent", typeof(Brush), typeof(DiagramViewer));
@@ -95,6 +108,10 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IDispos
     private void SendSelection() =>
         Send(SelectedTables is null ? "selection" : $"selection\n{string.Join('\t', SelectedTables)}");
 
+    // After the first line, one line for each column that has a star: its id, then 1 for a favorite.
+    private void SendFavorites() =>
+        Send(string.Join('\n', (FavoriteColumns ?? new Dictionary<string, bool>()).Select(item => $"{item.Key}\t{(item.Value ? 1 : 0)}").Prepend("favorites")));
+
     // Before the page is ready, the last values wait. After an error, the message stays.
     private void Send(string message)
     {
@@ -122,7 +139,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IDispos
     }
 
     // The page sends "ready" when it can receive the theme and the diagram, "clicked" or "dragged"
-    // with the id of a table, or "failed" with a reason. Any other message is ignored.
+    // with the id of a table, "favorite" with the id of a column, or "failed" with a reason. Any other message is ignored.
     private void ReceiveMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         var message = e.TryGetWebMessageAsString().Split(' ', 2);
@@ -132,12 +149,17 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IDispos
                 _isReady = true;
                 SendTheme();
                 SendSelection();
+                SendFavorites();
                 SendDiagram(null);
                 break;
 
             // Only the tables announced to the page are accepted.
             case ["clicked", var id] when ClickableTables.Contains(id):
                 TableClicked?.Invoke(id);
+                break;
+
+            case ["favorite", var id] when FavoriteColumns?.ContainsKey(id) == true:
+                FavoriteClicked?.Invoke(id);
                 break;
 
             // The browser does not support a drag and drop inside its events, so it starts just after.

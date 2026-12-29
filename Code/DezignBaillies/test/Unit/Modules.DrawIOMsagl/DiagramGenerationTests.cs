@@ -117,8 +117,8 @@ public class DiagramGenerationTests
     [Fact]
     public async Task TableKeepsItsIdWhenTheOthersAreHidden()
     {
-        var content = Exploration.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]), ColumnDisplayEnum.All);
-        var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, new DiagramOptions(), "{}"));
+        var content = Exploration.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]), ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}"));
 
         Assert.Equal([("table1", "Countries"), ("table5", "Lines"), ("table6", "Products")],
             GetTables(cells).Select(cell => (Get(cell, "id"), Get(cell, "value"))));
@@ -209,11 +209,25 @@ public class DiagramGenerationTests
     public async Task ForeignKeyTowardATableOutsideTheDiagramIsMarkedWithoutLink(ColumnDisplayEnum columns)
     {
         var structure = TestStructure.Create("Customers: Id", "Orders: Id, CustomerId > Customers");
-        var content = Exploration.GetContent(structure, Exploration.Start([structure.Schemas[0].Tables[1]]), columns);
-        var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, new DiagramOptions(), "{}"));
+        var content = Exploration.GetContent(structure, Exploration.Start([structure.Schemas[0].Tables[1]]), columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}"));
         Assert.Single(GetTables(cells));
         Assert.Equal(["PK", "FK"], cells.Where(cell => Get(cell, "id").EndsWith(".key")).Select(cell => Get(cell, "value")));
         Assert.Empty(GetLinks(cells));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RowsKeepASpaceForTheFavoritesWithoutWritingThem(bool showTypes)
+    {
+        async Task<IList<XElement>> GetAsync(bool showFavorites) => GetCells(await GenerateAsync(Shop,
+            options: new DiagramOptions { ShowTypes = showTypes, ShowFavorites = showFavorites }));
+        var (with, without) = (await GetAsync(true), await GetAsync(false));
+        Assert.Equal(without.Select(cell => (Get(cell, "id"), Get(cell, "value"))), with.Select(cell => (Get(cell, "id"), Get(cell, "value"))));
+        static double GetWidth(XElement cell) => GetBox(cell).Right - GetBox(cell).Left;
+        Assert.All(GetTables(with).Zip(GetTables(without)), pair => Assert.InRange(GetWidth(pair.First) - GetWidth(pair.Second), 0, 24));
+        Assert.Contains(GetTables(with).Zip(GetTables(without)), pair => GetWidth(pair.First) - GetWidth(pair.Second) == 24);
     }
 
     [Fact]
@@ -316,8 +330,8 @@ public class DiagramGenerationTests
     private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}", IDiagramOptions? options = null,
         ColumnDisplayEnum columns = ColumnDisplayEnum.All)
     {
-        var content = Exploration.GetContent(structure, null, columns);
-        return new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, options ?? new DiagramOptions(), settings);
+        var content = Exploration.GetContent(structure, null, columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        return new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, options ?? new DiagramOptions(), settings);
     }
 
     private static DatabaseExplorationService Exploration { get; set; } = new(null!, new EntityFactory(), null!);

@@ -53,5 +53,6 @@ public interface IDatabaseExplorationService
     IExploration? Renew(IDatabaseStructure structure, IExploration exploration);
 
     /// <summary>Returns the explored tables and the foreign keys between them, or the entire database without exploration.</summary>
-    IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns);
+    IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
+        ISet<(string SchemaName, string TableName, string ColumnName)> favorites);
 }

@@ -247,6 +247,81 @@ public class DiagramViewerTests
             await Task.Delay(50, TestContext.Current.CancellationToken);
     });
 
+    [Fact]
+    public void StarReactsInsteadOfItsTableAndFollowsTheDiagram() => Run(async window =>
+    {
+        var browser = await ShowAsync(window, CreateRows(0), "a");
+        var viewer = (DiagramViewer)window.Content;
+        var (tables, stars) = (new List<string>(), new List<string>());
+        viewer.TableClicked += tables.Add;
+        viewer.FavoriteClicked += stars.Add;
+        Assert.Equal("", await GetStarsAsync());
+
+        viewer.FavoriteColumns = new Dictionary<string, bool> { ["a.1"] = false, ["a.2"] = true, ["missing"] = true };
+        await WaitForStarsAsync("star,Add to the favorites star favorite,Remove from the favorites");
+
+        // The first star is at the end of the first row. The rest of the row still belongs to the table.
+        await MoveAsync(browser, await GetXAsync(108), await GetYAsync(13), false);
+        Assert.Equal("0 pointer", await EvaluateAsync(browser, "document.querySelectorAll('.hovered').length + ' ' + getComputedStyle(container).cursor"));
+        await ClickAsync(108, 13);
+        await ClickAsync(108, 39);
+        await ClickAsync(60, 13);
+
+        // A drag that starts on a star moves the diagram.
+        var x = await GetXAsync(108);
+        await PressAsync(browser, x, await GetYAsync(13));
+        await MoveAsync(browser, x + 30, await GetYAsync(13), true);
+        await MoveAsync(browser, x + 60, await GetYAsync(13), true);
+        await ReleaseAsync(browser, x + 60, await GetYAsync(13));
+        Assert.Equal(Math.Round(x + 60, 3), Math.Round(await GetXAsync(108), 3));
+
+        await EvaluateAsync(browser, "host.postMessage('favorite missing'); host.postMessage('favorite other'); host.postMessage('favorite');");
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(["a.1", "a.2", "missing"], stars);
+        Assert.Equal(["a"], tables);
+
+        // Too small, a star is hidden and its place belongs to the table.
+        await EvaluateAsync(browser, "zoom(0.2)");
+        Assert.Equal("none", await EvaluateAsync(browser, "getComputedStyle(document.querySelector('.star')).display"));
+        await ClickAsync(108, 13);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(["a", "a"], tables);
+        await EvaluateAsync(browser, "zoom(5)");
+
+        // The stars follow a new diagram, then disappear.
+        viewer.Show(CreateRows(200), "a");
+        while (await EvaluateAsync(browser, "String(tables.get('a').y)") != "200")
+            await Task.Delay(50, TestContext.Current.CancellationToken);
+        Assert.Equal("true", await EvaluateAsync(browser, "String(document.querySelector('.star').getBBox().y > 200)"));
+        viewer.FavoriteColumns = null;
+        await WaitForStarsAsync("");
+
+        Task<string?> GetStarsAsync() => EvaluateAsync(browser,
+            "[...document.querySelectorAll('.star')].map(star => star.getAttribute('class') + ',' + star.textContent).join(' ')");
+        async Task WaitForStarsAsync(string expected)
+        {
+            while (await GetStarsAsync() != expected)
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+        }
+
+        async Task<double> GetXAsync(double x) => double.Parse((await EvaluateAsync(browser, FormattableString.Invariant($"String(({x} - view.left) * view.scale)")))!, CultureInfo.InvariantCulture);
+        async Task<double> GetYAsync(double y) => double.Parse((await EvaluateAsync(browser, FormattableString.Invariant($"String(({y} - view.top) * view.scale)")))!, CultureInfo.InvariantCulture);
+        async Task ClickAsync(double x, double y)
+        {
+            await PressAsync(browser, await GetXAsync(x), await GetYAsync(y));
+            await ReleaseAsync(browser, await GetXAsync(x), await GetYAsync(y));
+        }
+    });
+
+    // A table with two rows of 26 pixels.
+    private static string CreateRows(int y) => $"""
+        <mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
+        <mxCell id="a" value="" vertex="1" parent="1"><mxGeometry y="{y}" width="120" height="52" as="geometry"/></mxCell>
+        <mxCell id="a.1" value="Id" vertex="1" parent="a"><mxGeometry width="120" height="26" as="geometry"/></mxCell>
+        <mxCell id="a.2" value="Name" vertex="1" parent="a"><mxGeometry y="26" width="120" height="26" as="geometry"/></mxCell>
+        </root></mxGraphModel></diagram></mxfile>
+        """;
+
     private static string CreateTables(params (string Id, int X, int Y)[] tables) => $"""
         <mxfile><diagram><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>
         {string.Concat(tables.Select(table => $"""<mxCell id="{table.Id}" value="{table.Id}" vertex="1" parent="1"><mxGeometry x="{table.X}" y="{table.Y}" width="120" height="40" as="geometry"/></mxCell>"""))}

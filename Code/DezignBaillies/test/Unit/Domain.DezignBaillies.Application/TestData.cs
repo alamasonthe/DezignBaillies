@@ -124,7 +124,8 @@ internal class TestDiagramGeneration : IDiagramGeneration
     public string? ReceivedSettings { get; set; }
     public IDiagramOptions? ReceivedOptions { get; set; }
 
-    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDictionary<ITable, string> tableIds, IDiagramOptions options, string settingsJson)
+    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDictionary<ITable, string> tableIds,
+        IDictionary<IColumn, string> columnIds, IDiagramOptions options, string settingsJson)
     {
         ReceivedOptions = options;
         ReceivedStructure = structure;

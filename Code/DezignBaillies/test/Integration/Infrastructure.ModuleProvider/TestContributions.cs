@@ -22,7 +22,8 @@ public class TestDatabaseAnalysis(IEntityFactory factory) : IDatabaseAnalysis
 
 public class TestDiagramGeneration : IDiagramGeneration
 {
-    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDictionary<ITable, string> tableIds, IDiagramOptions options, string settingsJson) => Task.FromResult("diagram");
+    public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDictionary<ITable, string> tableIds,
+        IDictionary<IColumn, string> columnIds, IDiagramOptions options, string settingsJson) => Task.FromResult("diagram");
     public object? GetSettingsPage(string settingsJson) => null;
 }
 

@@ -69,7 +69,7 @@ public class ThemingTests
                     using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
                     var main = new MainWindow(settings, connections, databases, analysis,
                         new DiagramAdapter(provider.GetRequiredService<IDatabaseExplorationService>(),
-                            provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>()),
+                            provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>(), provider.GetRequiredService<IFavoriteService>()),
                         provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules);
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(() => CheckTitleAsync(main, analysis));
@@ -165,7 +165,7 @@ public class ThemingTests
         var name = main.Title;
         var factory = new EntityFactory();
         main.ShowWorkspace(new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
-            new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), new DiagramAdapterTests.DiagramsStub(), new DiagramAdapterTests.StorageStub()),
+            new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), new DiagramAdapterTests.DiagramsStub(), new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub()),
             new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub())));
         Assert.Equal($"Sales - {name}", main.Title);
         var page = (WorkspacePage)((System.Windows.Controls.ContentControl)main.FindName("PageHost")).Content;

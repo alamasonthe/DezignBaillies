@@ -22,29 +22,29 @@ internal class DrawIOWriter(DrawIOSettings settings)
         "shape=partialRectangle;connectable=0;fillColor=none;top=0;left=0;bottom=0;right=0;overflow=hidden;"
         + "align=left;spacingLeft=6;";
 
-    internal string Write(IList<TableBox> boxes, IList<TableLink> links, IDictionary<ITable, string> tableIds)
+    internal string Write(IList<TableBox> boxes, IList<TableLink> links, IDictionary<ITable, string> tableIds, IDictionary<IColumn, string> columnIds)
     {
         var root = new XElement("root",
             new XElement("mxCell", new XAttribute("id", "0")),
             new XElement("mxCell", new XAttribute("id", PageId), new XAttribute("parent", "0")));
 
         foreach (var box in boxes)
-            root.Add(CreateTable(box, tableIds[box.Table]));
+            root.Add(CreateTable(box, tableIds[box.Table], columnIds));
         foreach (var (index, link) in links.Index())
-            root.Add(CreateLink(link, $"link{index + 1}", tableIds));
+            root.Add(CreateLink(link, $"link{index + 1}", tableIds, columnIds));
 
         return new XElement("mxfile",
             new XElement("diagram", new XAttribute("id", "database"), new XAttribute("name", "Database"),
                 new XElement("mxGraphModel", new XAttribute("page", "0"), new XAttribute("grid", "1"), root))).ToString();
     }
 
-    private static IEnumerable<XElement> CreateTable(TableBox box, string tableId)
+    private static IEnumerable<XElement> CreateTable(TableBox box, string tableId, IDictionary<IColumn, string> columnIds)
     {
         yield return CreateShape(tableId, PageId, box.Title, $"{TableStyle}startSize={box.TitleHeight.ToString(CultureInfo.InvariantCulture)};", box.X, box.Y, box.Width, box.Height);
 
         foreach (var (index, column) in box.Table.Columns.Index())
         {
-            var rowId = $"{tableId}.{index + 1}";
+            var rowId = columnIds[column];
             yield return CreateShape(rowId, tableId, "", RowStyle,
                 0, box.TitleHeight + index * TableBox.RowHeight, box.Width, TableBox.RowHeight);
             yield return CreateShape($"{rowId}.key", rowId, box.GetKeyText(column), CellStyle,
@@ -67,7 +67,7 @@ internal class DrawIOWriter(DrawIOSettings settings)
     }
 
     // The path was found from the foreign key, but the arrow goes from the referenced key to the foreign key.
-    private XElement CreateLink(TableLink link, string id, IDictionary<ITable, string> tableIds)
+    private XElement CreateLink(TableLink link, string id, IDictionary<ITable, string> tableIds, IDictionary<IColumn, string> columnIds)
     {
         var geometry = new XElement("mxGeometry", new XAttribute("relative", "1"), new XAttribute("as", "geometry"));
         if (link.Bends.Count > 0)
@@ -76,14 +76,12 @@ internal class DrawIOWriter(DrawIOSettings settings)
 
         return new XElement("mxCell", new XAttribute("id", id), new XAttribute("style", GetLinkStyle(link)),
             new XAttribute("edge", "1"), new XAttribute("parent", PageId),
-            new XAttribute("source", GetEndId(tableIds[link.Target.Table], link.Target, link.TargetColumn)),
-            new XAttribute("target", GetEndId(tableIds[link.Source.Table], link.Source, link.SourceColumn)), geometry);
+            new XAttribute("source", GetEndId(link.Target, link.TargetColumn, tableIds, columnIds)),
+            new XAttribute("target", GetEndId(link.Source, link.SourceColumn, tableIds, columnIds)), geometry);
     }
 
-    private static string GetEndId(string tableId, TableBox box, IColumn? column)
-    {
-        return box.HasRow(column) ? $"{tableId}.{box.Table.Columns.IndexOf(column!) + 1}" : tableId;
-    }
+    private static string GetEndId(TableBox box, IColumn? column, IDictionary<ITable, string> tableIds, IDictionary<IColumn, string> columnIds) =>
+        box.HasRow(column) ? columnIds[column!] : tableIds[box.Table];
 
     private string GetLinkStyle(TableLink link)
     {

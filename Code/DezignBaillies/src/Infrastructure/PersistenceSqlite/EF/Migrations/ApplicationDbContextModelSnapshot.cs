@@ -88,6 +88,35 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("Databases");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.FavoriteColumnDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ColumnName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("DatabaseId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SchemaName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TableName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DatabaseId", "SchemaName", "TableName", "ColumnName")
+                        .IsUnique();
+
+                    b.ToTable("FavoriteColumns");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.ForeignKeyColumnDto", b =>
                 {
                     b.Property<int>("Id")
@@ -525,6 +554,15 @@ namespace PersistenceSqlite.EF.Migrations
                     b.HasOne("PersistenceSqlite.Dtos.TableDto", null)
                         .WithMany("Columns")
                         .HasForeignKey("TableId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.FavoriteColumnDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
+                        .WithMany()
+                        .HasForeignKey("DatabaseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

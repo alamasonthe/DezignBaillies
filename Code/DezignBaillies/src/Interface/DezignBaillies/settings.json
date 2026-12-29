@@ -4,6 +4,7 @@
     "FullDiagramTableLimit": "50",
     "DiagramLayout": "Horizontal",
     "ShowTypes": "true",
+    "ShowFavorites": "true",
     "ColumnDisplay": "All"
   },
   "drawio": {

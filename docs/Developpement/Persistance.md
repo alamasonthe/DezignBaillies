@@ -5,6 +5,7 @@ L’application enregistre ses données dans un fichier SQLite, avec Entity Fram
 - `IApplicationStorage` prépare la base.
 - `IDatabaseRepository` lit et enregistre les bases analysées, leur connexion et leur structure.
 - `IPerspectiveRepository` lit et enregistre les perspectives d’une base.
+- `IFavoriteRepository` lit et enregistre les champs favoris d’une base.
 
 Le chemin du fichier est le paramètre `DatabasePath`.
 
@@ -12,7 +13,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 
 | Emplacement | Contenu |
 |---|---|
-| Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository` et `PerspectiveRepository`. |
+| Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository`, `PerspectiveRepository` et `FavoriteRepository`. |
 | `Dtos` | Les classes enregistrées, une par table. Leur nom se termine par `Dto`. |
 | `Adapters` | La conversion entre les DTO et le domaine. |
 | `EF` | La création et la mise à jour de la base : `ApplicationDbContext`, `DatabaseUpdater` et `DesignTimeDbContextFactory`. |
@@ -21,7 +22,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 ## Changer de technologie
 
 1. Créer un projet à côté de `PersistenceSqlite`, nommé selon sa technologie, par exemple `PersistencePostgreSql`.
-2. Y implémenter `IApplicationStorage`, `IDatabaseRepository` et `IPerspectiveRepository`.
+2. Y implémenter `IApplicationStorage`, `IDatabaseRepository`, `IPerspectiveRepository` et `IFavoriteRepository`.
 3. Dans Bootstrap, remplacer la référence du projet et les enregistrements de `InfrastructureBootstrap`.
 
 Le domaine, l’interface et les modules ne changent pas. Les données existantes ne sont pas reprises automatiquement. Le paramètre `DatabasePath` désigne un fichier : une technologie sans fichier demande aussi d’adapter **Settings**.
@@ -108,6 +109,10 @@ Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré
 | `PerspectiveTables` | Les tables d’une perspective, dans l’ordre choisi. | Schéma et nom dans la perspective |
 
 Une table est enregistrée par son schéma et son nom, sans lien vers `Tables`, car chaque analyse remplace la structure. Une table disparue reste donc dans la perspective et revient si elle existe de nouveau. Supprimer une base supprime ses perspectives.
+
+## Favoris
+
+La table `FavoriteColumns` contient les champs favoris d’une base, uniques par schéma, table et colonne. Ils sont enregistrés par leurs noms, pour la même raison que les tables des perspectives, et reviennent aussi avec leur colonne. Supprimer une base supprime ses favoris.
 
 ## Modifier le modèle
 

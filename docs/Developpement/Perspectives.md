@@ -26,6 +26,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 16. Alléger la barre d’action | Fait |
 | 17. Masquer tous les champs | Fait |
 | 18. Montrer seulement les clés | Fait |
+| 19. Champs favoris | Fait |
 
 ## Interaction : explorer et composer
 
@@ -71,7 +72,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 |---|---|---|---|
 | `DiagramLayout` | `"Horizontal"` | Disposition à l’ouverture d’une base : `Horizontal` ou `Vertical`. La barre d’action la change ensuite pour cette base | 2 |
 | `ShowTypes` | `"true"` | Affiche le type des colonnes à l’ouverture d’une base. La barre d’action le change ensuite pour cette base | 2 |
-| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All`, `Keys` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
+| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All`, `Keys`, `KeysAndFavorites` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
 | `FullDiagramTableLimit` | `"50"` | Nombre de tables au-delà duquel la page s’ouvre sur l’exploration | 3 |
 
 ## Les incréments
@@ -204,3 +205,12 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Un lien peut partir d’une colonne unique qui n’est pas une clé. Elle est montrée si ce lien est dessiné.
 - Une table sans clé est un rectangle avec son nom. **Types** reste utilisable.
 - **À tester :** les trois choix sur une table, une vue et une perspective.
+
+### 19. Champs favoris
+- Une étoile au bout de chaque champ dit s’il est favori : vide ou pleine. Un clic change ce choix et l’enregistre aussitôt, sans explorer la table. Les clés n’ont pas d’étoile, car elles sont toujours montrées.
+- Un bouton à côté de **Types** montre ou masque les étoiles.
+- Le choix **Keys and favorites** montre les clés et les favoris. Y retirer une étoile masque le champ, et la table reste en place.
+- Les favoris valent pour tous les diagrammes de la base. Ils sont dans la table `FavoriteColumns`, par noms de schéma, de table et de colonne, car **Analyze** recrée les colonnes. Le favori d’une colonne disparue est gardé sans message, et retrouvé si elle revient.
+- En dessous de 30 % de zoom, les étoiles sont masquées, car elles sont trop petites pour être cliquées.
+- Les étoiles ne peuvent pas être changées au clavier.
+- **À tester :** choisir des favoris avec **All fields**, passer à **Keys and favorites**, retirer une étoile, relancer **Analyze**, puis enregistrer avec **Save**.

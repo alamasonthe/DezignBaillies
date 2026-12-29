@@ -1,3 +1,4 @@
+using DezignBaillies.Contracts.Databases;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using PersistenceSqlite.Dtos;
@@ -22,6 +23,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<FunctionDependencyDto> FunctionDependencies { get; set; }
     public DbSet<PerspectiveDto> Perspectives { get; set; }
     public DbSet<PerspectiveTableDto> PerspectiveTables { get; set; }
+    public DbSet<FavoriteColumnDto> FavoriteColumns { get; set; }
 
     public ApplicationDbContext(DbContextOptions options) : base(options)
     {
@@ -31,6 +33,13 @@ public class ApplicationDbContext : DbContext
     {
         // Without pooling, the file is released as soon as it is no longer used.
         return new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ToString();
+    }
+
+    // The location of the application database may have changed since the database was opened.
+    public async Task CheckDatabaseAsync(IDatabase database)
+    {
+        if (!await Databases.AnyAsync(item => item.Id == database.Id && item.Name == database.Name))
+            throw new InvalidOperationException("The database is no longer in the application database.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -46,7 +55,11 @@ public class ApplicationDbContext : DbContext
         perspective.HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.PerspectiveId);
         modelBuilder.Entity<PerspectiveTableDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName }).IsUnique();
 
-        // Deleting a database also deletes its whole structure and its perspectives.
+        var favorite = modelBuilder.Entity<FavoriteColumnDto>();
+        favorite.HasOne<DatabaseDto>().WithMany().HasForeignKey(item => item.DatabaseId);
+        favorite.HasIndex(item => new { item.DatabaseId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
+
+        // Deleting a database also deletes its whole structure, its perspectives and its favorites.
         database.HasMany(item => item.Schemas).WithOne().HasForeignKey(item => item.DatabaseId);
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<TableDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.TableId);

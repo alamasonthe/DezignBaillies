@@ -8,6 +8,9 @@ public enum ColumnDisplayEnum
     /// <summary>The columns of the primary key and of the foreign keys, and the columns where a shown link starts.</summary>
     Keys,
 
+    /// <summary>The same columns, and the favorites.</summary>
+    KeysAndFavorites,
+
     /// <summary>Only the name of the tables.</summary>
     None
 }

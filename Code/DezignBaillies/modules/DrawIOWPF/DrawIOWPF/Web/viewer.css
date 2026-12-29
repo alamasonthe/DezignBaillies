@@ -49,6 +49,34 @@ html, body, #diagram {
   stroke: var(--accent);
 }
 
+/* An empty star and a full star differ by their shape too, not only by their color. */
+.star {
+  fill: transparent;
+  stroke: var(--text);
+  stroke-width: 1.2px;
+  stroke-opacity: 0.6;
+  stroke-linejoin: round;
+}
+
+.star:hover {
+  stroke-opacity: 1;
+  stroke-width: 2px;
+}
+
+.star.favorite {
+  fill: var(--accent);
+  stroke: var(--accent);
+  stroke-opacity: 1;
+}
+
+.distant .star {
+  display: none;
+}
+
+#diagram.on-star:not(:active) {
+  cursor: pointer;
+}
+
 @keyframes fade {
   to { opacity: 0; }
 }

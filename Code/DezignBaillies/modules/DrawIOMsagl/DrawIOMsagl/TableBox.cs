@@ -1,3 +1,4 @@
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 
 namespace DrawIOMsagl;
@@ -9,6 +10,7 @@ internal class TableBox
     private static double CharacterWidth { get; set; } = 7;
     private static double CellMargin { get; set; } = 16;
 
+    private static double FavoriteWidth { get; set; } = 24;
     private static double MinimumTitleHeight { get; set; } = 30;
     private static double LinkEndSpacing { get; set; } = 10;
 
@@ -29,17 +31,18 @@ internal class TableBox
     internal double Width => KeyWidth + NameWidth + TypeWidth;
     internal double Height => TitleHeight + Table.Columns.Count * RowHeight;
 
-    internal TableBox(ITable table, string title, bool showTypes)
+    internal TableBox(ITable table, string title, IDiagramOptions options)
     {
         Table = table;
         Title = title;
         KeyWidth = GetWidth(table.Columns.Select(GetKeyText));
         NameWidth = GetWidth(table.Columns.Select(column => column.Name));
-        TypeWidth = showTypes ? GetWidth(table.Columns.Select(column => column.DataType)) : 0;
+        TypeWidth = options.ShowTypes ? GetWidth(table.Columns.Select(column => column.DataType)) : 0;
 
-        // The last cell of the rows takes the space of a long title.
-        var missingWidth = Math.Max(0, GetWidth([title]) - Width);
-        if (showTypes)
+        // The last cell of the rows takes the space of the mark of the favorites and of a long title.
+        var markWidth = options.ShowFavorites && table.Columns.Count > 0 ? FavoriteWidth : 0;
+        var missingWidth = Math.Max(markWidth, GetWidth([title]) - Width);
+        if (options.ShowTypes)
             TypeWidth += missingWidth;
         else
             NameWidth += missingWidth;

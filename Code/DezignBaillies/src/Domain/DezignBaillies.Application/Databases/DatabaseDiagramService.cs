@@ -11,6 +11,7 @@ public class DatabaseDiagramService : IDatabaseDiagramService
 {
     private static string LayoutKey { get; set; } = "DiagramLayout";
     private static string ShowTypesKey { get; set; } = "ShowTypes";
+    private static string ShowFavoritesKey { get; set; } = "ShowFavorites";
 
     private IFeatureCatalog _catalog;
     private IDiagramGenerationService _generation;
@@ -33,11 +34,13 @@ public class DatabaseDiagramService : IDatabaseDiagramService
             options.Layout = layout;
         if (bool.TryParse(await _settings.GetSetting(ShowTypesKey), out var showTypes))
             options.ShowTypes = showTypes;
+        if (bool.TryParse(await _settings.GetSetting(ShowFavoritesKey), out var showFavorites))
+            options.ShowFavorites = showFavorites;
         return options;
     }
 
-    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) =>
-        new DiagramOptions { Layout = layout, ShowTypes = showTypes };
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, bool showFavorites) =>
+        new DiagramOptions { Layout = layout, ShowTypes = showTypes, ShowFavorites = showFavorites };
 
     public async Task<IDatabaseDiagram> GenerateAsync(IDiagramContent content, IDiagramOptions options)
     {
@@ -47,6 +50,10 @@ public class DatabaseDiagramService : IDatabaseDiagramService
 
         // A diagram that cannot be shown is not generated.
         FindViewer(generator.Format!);
+
+        // Without column to mark, no space is lost.
+        if (options.ShowFavorites && content.FavoriteColumns.Count == 0)
+            options = CreateOptions(options.Layout, options.ShowTypes, false);
 
         // Modules may work synchronously, so the generation runs in the background.
         var text = await Task.Run(() => _generation.GenerateDiagramAsync(generator.Id, content, options));

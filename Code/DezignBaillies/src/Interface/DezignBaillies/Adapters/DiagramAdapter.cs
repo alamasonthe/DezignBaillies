@@ -5,7 +5,7 @@ using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Adapters;
 
-public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams, IDiagramStorage storage)
+public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams, IDiagramStorage storage, IFavoriteService favorites)
 {
     public event Action<string>? StatusChanged;
 
@@ -30,7 +30,36 @@ public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDi
     /// <summary>Rules to move from table to table.</summary>
     public IDatabaseExplorationService Exploration => exploration;
 
-    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) => diagrams.CreateOptions(layout, showTypes);
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, bool showFavorites) =>
+        diagrams.CreateOptions(layout, showTypes, showFavorites);
+
+    /// <returns>The favorite columns of a database, or the reason of the failure.</returns>
+    public async Task<(ISet<(string SchemaName, string TableName, string ColumnName)>? Favorites, string? Error)> LoadFavoritesAsync(IDatabase database)
+    {
+        try
+        {
+            return (await favorites.GetAllAsync(database), null);
+        }
+        catch (Exception error)
+        {
+            // Entity Framework reports a storage problem with several types of exception.
+            return (null, error.Message);
+        }
+    }
+
+    /// <returns>The reason of the failure, or null when the choice is saved.</returns>
+    public async Task<string?> SaveFavoriteAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    {
+        try
+        {
+            await favorites.SaveAsync(database, column, isFavorite);
+            return null;
+        }
+        catch (Exception error)
+        {
+            return error.Message;
+        }
+    }
 
     /// <param name="name">Name shown to the user.</param>
     /// <returns>The diagram without its viewer, or the reason of the failure.</returns>

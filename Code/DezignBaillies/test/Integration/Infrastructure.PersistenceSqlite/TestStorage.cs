@@ -86,7 +86,11 @@ internal class NinthVersionMigration : AddStoredProcedureDependencies;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261228224755_AddFunctions")]
-internal class CurrentVersionMigration : AddFunctions;
+internal class TenthVersionMigration : AddFunctions;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261229113010_AddFavoriteColumns")]
+internal class CurrentVersionMigration : AddFavoriteColumns;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

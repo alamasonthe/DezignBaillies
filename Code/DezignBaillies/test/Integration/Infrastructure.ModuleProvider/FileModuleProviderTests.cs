@@ -90,7 +90,7 @@ public class FileModuleProviderTests
         var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
         var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children], [], [], [])]);
 
-        var content = services.GetRequiredService<IDatabaseExplorationService>().GetContent(structure, null, ColumnDisplayEnum.All);
+        var content = services.GetRequiredService<IDatabaseExplorationService>().GetContent(structure, null, ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
         var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, content, new DiagramOptions());
         Assert.StartsWith("<mxfile>", diagram);
         Assert.Contains("table2.1", diagram);

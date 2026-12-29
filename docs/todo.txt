@@ -72,7 +72,7 @@ A. Aucun champ (fait)
 
 B. PK et FK uniquement (fait)
 
-C. Champs favoris, en plus de B
+C. Champs favoris, en plus de B (fait)
    Champs signalés comme principaux,
    définis par l'utilisateur.
    Utilisables quel que soit le diagramme.

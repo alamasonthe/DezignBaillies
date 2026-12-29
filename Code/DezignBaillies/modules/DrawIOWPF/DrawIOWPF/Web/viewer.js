@@ -22,6 +22,13 @@ let hovered;
 // Tables outlined while the user composes a list. Without list, it is undefined and no table can be dragged.
 let selected;
 
+// Columns that have a star at the end of their row, by id, and whether each one is a favorite.
+let favorites = new Map();
+
+// Width of the space where a star reacts, in the units of the diagram. Below this scale, the stars are too small to be used.
+const starWidth = 24;
+const minimalStarScale = 0.3;
+
 // Below this distance, in pixels, the mouse has not moved: it is a click.
 const clickTolerance = 4;
 
@@ -43,6 +50,7 @@ function draw(diagram) {
   bounds = graph.getGraphBounds();
   tables = new Map(graph.getChildVertices(graph.getDefaultParent()).map(cell => [cell.id, graph.view.getState(cell)]));
   outline();
+  drawStars();
 }
 
 // The changed table stays at the same place of the window, with the same zoom. When it is new or removed, another table stays.
@@ -108,13 +116,49 @@ function outline() {
   }
 }
 
-function findTable(event) {
+// Returns the place of a star, at the end of the row of its column, or nothing when the diagram does not contain the column.
+function getStar(id) {
+  const row = graph.view.getState(graph.getModel().getCell(id));
+  return row && { x: row.x + row.width - starWidth, y: row.y, width: starWidth, height: row.height };
+}
+
+// As the outline, the stars belong to the page, never to the diagram.
+function drawStars() {
+  drawing?.querySelectorAll('.star').forEach(star => star.remove());
+  if (!drawing)
+    return;
+
+  for (const [id, isFavorite] of favorites) {
+    const place = getStar(id);
+    if (!place)
+      continue;
+
+    const points = Array.from({ length: 10 }, (_, index) => {
+      const [radius, angle] = [index % 2 ? 3 : 7, index * Math.PI / 5];
+      return `${place.x + place.width / 2 + radius * Math.sin(angle)},${place.y + place.height / 2 - radius * Math.cos(angle)}`;
+    });
+    const star = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    star.setAttribute('points', points.join(' '));
+    star.setAttribute('class', isFavorite ? 'star favorite' : 'star');
+    const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+    title.textContent = isFavorite ? 'Remove from the favorites' : 'Add to the favorites';
+    star.append(title);
+    drawing.append(star);
+  }
+}
+
+function findStar(event) {
+  return view.scale < minimalStarScale ? undefined : [...favorites.keys()].find(id => contains(getStar(id), event));
+}
+
+function contains(area, event) {
   const x = view.left + event.clientX / view.scale;
   const y = view.top + event.clientY / view.scale;
-  return [...tables.keys()].find(id => {
-    const table = tables.get(id);
-    return x >= table.x && x <= table.x + table.width && y >= table.y && y <= table.y + table.height;
-  });
+  return area && x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height;
+}
+
+function findTable(event) {
+  return [...tables.keys()].find(id => contains(tables.get(id), event));
 }
 
 // The pointer and a frame show that a table reacts to a click.
@@ -158,6 +202,7 @@ function resize() {
 function update() {
   size.width = container.clientWidth;
   size.height = container.clientHeight;
+  drawing.classList.toggle('distant', view.scale < minimalStarScale);
   drawing.setAttribute('viewBox',
     [view.left, view.top, container.clientWidth / view.scale, container.clientHeight / view.scale].join(' '));
 }
@@ -177,17 +222,23 @@ function start() {
   let pressed;
   container.addEventListener('pointerdown', event => {
     container.setPointerCapture(event.pointerId);
-    pressed = event.button === 0 ? { x: event.clientX, y: event.clientY, id: findTable(event) } : undefined;
+    pressed = event.button === 0 ? { x: event.clientX, y: event.clientY, id: findTable(event), star: findStar(event) } : undefined;
   });
   container.addEventListener('pointerup', event => {
-    if (clickable.has(pressed?.id) && pressed.id === findTable(event))
+    if (pressed?.star !== undefined) {
+      if (pressed.star === findStar(event))
+        host.postMessage(`favorite ${pressed.star}`);
+    } else if (clickable.has(pressed?.id) && pressed.id === findTable(event))
       host.postMessage(`clicked ${pressed.id}`);
     pressed = undefined;
   });
   container.addEventListener('pointerleave', () => hover(undefined));
   container.addEventListener('pointermove', event => {
     if (!container.hasPointerCapture(event.pointerId)) {
-      hover(findTable(event));
+      // The star reacts instead of its table.
+      const isOnStar = findStar(event) !== undefined;
+      container.classList.toggle('on-star', isOnStar);
+      hover(isOnStar ? undefined : findTable(event));
       return;
     }
 
@@ -243,6 +294,12 @@ host.addEventListener('message', event => {
   if (kind === 'selection') {
     selected = lines[0]?.split('\t');
     outline();
+    return;
+  }
+
+  if (kind === 'favorites') {
+    favorites = new Map(lines.map(line => line.split('\t')).map(([id, value]) => [id, value === '1']));
+    drawStars();
     return;
   }
 

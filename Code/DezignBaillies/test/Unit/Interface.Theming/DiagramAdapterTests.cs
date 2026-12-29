@@ -64,7 +64,7 @@ public class DiagramAdapterTests
     private static async Task<(string? Error, IList<string> Statuses)> SaveAsync(StorageStub storage)
     {
         var statuses = new List<string>();
-        var adapter = new DiagramAdapter(new ExplorationStub(), new DiagramsStub(), storage);
+        var adapter = new DiagramAdapter(new ExplorationStub(), new DiagramsStub(), storage, new FavoritesStub());
         adapter.StatusChanged += statuses.Add;
         return (await adapter.SaveAsync(new DatabaseDiagram { Text = "text\n" }, "C:\\Diagrams\\Sales.mmd"), statuses);
     }
@@ -72,7 +72,7 @@ public class DiagramAdapterTests
     private static async Task<(object? Viewer, string? Error, IList<string> Statuses)> OpenAsync(DiagramsStub diagrams)
     {
         var statuses = new List<string>();
-        var adapter = new DiagramAdapter(new ExplorationStub(), diagrams, new StorageStub());
+        var adapter = new DiagramAdapter(new ExplorationStub(), diagrams, new StorageStub(), new FavoritesStub());
         adapter.StatusChanged += statuses.Add;
         var (diagram, error) = await adapter.GenerateAsync("Sales", new DiagramContent { Structure = new DatabaseStructure() }, new DiagramOptions());
         if (diagram is not null)
@@ -131,16 +131,36 @@ public class DiagramAdapterTests
 
         public IExploration? Renew(IDatabaseStructure structure, IExploration exploration) => Rules.Renew(structure, exploration);
 
-        public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns)
+        public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
+            ISet<(string SchemaName, string TableName, string ColumnName)> favorites)
         {
             RequestedColumns.Add(columns);
             if (exploration is null)
-                return new DiagramContent { Structure = structure };
+                return Rules.GetContent(structure, exploration, columns, favorites);
 
             Explored.Add(string.Join(' ', exploration.StartTables.Select(table => table.Name)));
-            var content = Rules.GetContent(structure, exploration, columns);
+            var content = Rules.GetContent(structure, exploration, columns, favorites);
             Visible = content.TableIds.Keys.Select(table => table.Name).Order().ToList();
             return new DiagramContent { Structure = Neighborhood, TableIds = content.TableIds, ExplorableTables = content.ExplorableTables };
+        }
+    }
+
+    internal class FavoritesStub : IFavoriteService
+    {
+        public ISet<(string SchemaName, string TableName, string ColumnName)> Saved { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
+        public string? Error { get; set; }
+        public Task Saving { get; set; } = Task.CompletedTask;
+
+        public Task<ISet<(string SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database) =>
+            Error is null ? Task.FromResult<ISet<(string SchemaName, string TableName, string ColumnName)>>(Saved.ToHashSet()) : throw new InvalidOperationException(Error);
+
+        public async Task SaveAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+        {
+            await Saving;
+            if (Error is not null)
+                throw new InvalidOperationException(Error);
+
+            Assert.True(isFavorite ? Saved.Add(column) : Saved.Remove(column));
         }
     }
 
@@ -156,8 +176,8 @@ public class DiagramAdapterTests
 
         public Task<IDiagramOptions> GetDefaultOptionsAsync() => Task.FromResult(DefaultOptions);
 
-        public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes) =>
-            new DiagramOptions { Layout = layout, ShowTypes = showTypes };
+        public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, bool showFavorites) =>
+            new DiagramOptions { Layout = layout, ShowTypes = showTypes, ShowFavorites = showFavorites };
 
         Task<IDatabaseDiagram> IDatabaseDiagramService.GenerateAsync(IDiagramContent content, IDiagramOptions options)
         {

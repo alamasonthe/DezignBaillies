@@ -17,6 +17,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     private TaskCompletionSource<IDatabaseStructure> Structure { get; set; } = new();
     private AnalysisAdapter Analysis { get; set; }
     private PerspectivesAdapterTests.RepositoryStub Perspectives { get; set; } = new();
+    private DiagramAdapterTests.FavoritesStub Favorites { get; set; } = new();
     private IList<string> Errors { get; set; } = [];
 
     public WorkspaceAdapterTests()
@@ -250,6 +251,111 @@ public sealed class WorkspaceAdapterTests : IDisposable
         await workspace.AnalyzeAsync();
         Assert.Equal((none, ColumnDisplayEnum.None), (workspace.ColumnDisplay, Exploration.RequestedColumns[^1]));
     }
+
+    [Fact]
+    public async Task StarChangesTheFavoriteWithoutANewDiagram()
+    {
+        using var workspace = await OpenFavoritesAsync();
+        var viewer = (ExplorableViewerStub)workspace.Viewer!;
+        Assert.True(workspace.CanShowFavorites && workspace.ShowFavorites);
+        Assert.Equal([("table1.2", false), ("table1.3", false)], GetStars(viewer));
+
+        viewer.ClickStar("table1.2");
+        viewer.ClickStar("unknown");
+        Assert.Equal([("table1.2", true), ("table1.3", false)], GetStars(viewer));
+        Assert.Equal(("dbo", "Orders", "Date"), Assert.Single(Favorites.Saved));
+
+        // A failure restores the star.
+        Favorites.Error = "The disk is full.";
+        viewer.ClickStar("table1.2");
+        Assert.Equal([("table1.2", true), ("table1.3", false)], GetStars(viewer));
+        Assert.Equal(["The favorites could not be saved: The disk is full."], Errors);
+        Favorites.Error = null;
+        viewer.ClickStar("table1.2");
+        Assert.Empty(Favorites.Saved);
+        Assert.Single(Diagrams.Requested);
+        Assert.Empty(viewer.Shown);
+    }
+
+    [Fact]
+    public async Task RemovedFavoriteIsHiddenAndItsTableStaysInPlace()
+    {
+        Favorites.Saved.Add(("dbo", "Orders", "Date"));
+        Exploration.DefaultColumns = ColumnDisplayEnum.KeysAndFavorites;
+        using var workspace = await OpenFavoritesAsync();
+        var viewer = (ExplorableViewerStub)workspace.Viewer!;
+        Assert.Equal([("table1.2", true)], GetStars(viewer));
+
+        // A second click during the saving is ignored.
+        var saving = new TaskCompletionSource();
+        Favorites.Saving = saving.Task;
+        viewer.ClickStar("table1.2");
+        viewer.ClickStar("table1.2");
+        Assert.Equal([("table1.2", false)], GetStars(viewer));
+        Assert.Empty(viewer.Shown);
+
+        saving.SetResult();
+        Assert.Equal("table1", Assert.Single(viewer.Shown).TableId);
+        Assert.Empty(GetStars(viewer));
+        Assert.Empty(Favorites.Saved);
+        Assert.Same(viewer, workspace.Viewer);
+    }
+
+    [Fact]
+    public async Task FavoritesStayAfterAnAnalysisAndTheirStarsCanBeHidden()
+    {
+        using var workspace = await OpenFavoritesAsync();
+        ((ExplorableViewerStub)workspace.Viewer!).ClickStar("table1.3");
+        Structure.SetResult(Exploration.Structure = CreateFavorites("Added", "Date", "Comment"));
+        await workspace.AnalyzeAsync();
+        Assert.Equal([("table1.2", false), ("table1.3", false), ("table1.4", true)], GetStars((ExplorableViewerStub)workspace.Viewer!));
+
+        workspace.ShowFavorites = false;
+        Assert.Null(((ExplorableViewerStub)workspace.Viewer!).FavoriteColumns);
+        Assert.False(Diagrams.RequestedOptions[^1].ShowFavorites);
+
+        // The choice of the option stays while the stars have no place.
+        workspace.ShowFavorites = true;
+        workspace.ColumnDisplay = workspace.AvailableColumnDisplays[^1];
+        Assert.Equal((false, true), (workspace.CanShowFavorites, workspace.ShowFavorites));
+        workspace.ColumnDisplay = workspace.AvailableColumnDisplays[0];
+        Diagrams.Viewer = new ViewerStub();
+        workspace.ShowTypes = false;
+        Assert.False(workspace.CanShowFavorites);
+    }
+
+    [Fact]
+    public async Task UnreadableFavoritesAreExplainedAndHaveNoStar()
+    {
+        Favorites.Error = "The table is missing.";
+        using var workspace = await OpenFavoritesAsync();
+        Assert.Equal(["The favorites could not be read: The table is missing."], Errors);
+        Assert.False(workspace.CanShowFavorites);
+        Assert.Null(((ExplorableViewerStub)workspace.Viewer!).FavoriteColumns);
+
+        Favorites.Error = null;
+        Structure.SetResult(CreateFavorites("Date", "Comment"));
+        await workspace.AnalyzeAsync();
+        Assert.True(workspace.CanShowFavorites);
+    }
+
+    private async Task<WorkspaceAdapter> OpenFavoritesAsync()
+    {
+        Exploration.Structure = CreateFavorites("Date", "Comment");
+        Diagrams.Viewer = new ExplorableViewerStub();
+        return await OpenAsync(1, true);
+    }
+
+    private IDatabaseStructure CreateFavorites(params string[] columns)
+    {
+        var id = Factory.CreateColumn("Id", "int", false);
+        var table = Factory.CreateTable("dbo", "Orders", [id, .. columns.Select(name => Factory.CreateColumn(name, "int", true))],
+            Factory.CreatePrimaryKey(null, [id]), []);
+        return Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [table], [], [], [])]);
+    }
+
+    private static IEnumerable<(string, bool)> GetStars(ExplorableViewerStub viewer) =>
+        viewer.FavoriteColumns!.Select(item => (item.Key, item.Value));
 
     [Fact]
     public async Task OnlyTheLastSelectedTableIsShown()
@@ -1008,8 +1114,12 @@ public sealed class WorkspaceAdapterTests : IDisposable
         return structure;
     }
 
-    private sealed class ExplorableViewerStub : IExplorableViewer, IDisposable
+    private sealed class ExplorableViewerStub : IExplorableViewer, IFavoriteViewer, IDisposable
     {
+        public IDictionary<string, bool>? FavoriteColumns { get; set; }
+        public event Action<string>? FavoriteClicked;
+        public void ClickStar(string columnId) => FavoriteClicked?.Invoke(columnId);
+
         public WorkspaceAdapter Workspace { get; set; } = null!;
         public IList<string> ClickableTables { get; set; } = [];
         public IList<(string Diagram, string TableId)> Shown { get; set; } = [];
@@ -1032,7 +1142,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     {
         Exploration.Error = "The database is locked.";
         using var workspace = new WorkspaceAdapter(CreateDatabase(1), true, Analysis,
-            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()), new PerspectivesAdapterTests.ServiceStub(Perspectives));
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub(), Favorites), new PerspectivesAdapterTests.ServiceStub(Perspectives));
         Assert.Equal("The database is locked.", await workspace.OpenAsync());
         Assert.False(workspace.HasStructure);
         Assert.Empty(Diagrams.Requested);
@@ -1053,7 +1163,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     private async Task<WorkspaceAdapter> OpenAsync(int id, bool isAnalyzed)
     {
         var workspace = new WorkspaceAdapter(CreateDatabase(id), isAnalyzed, Analysis,
-            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub()), new PerspectivesAdapterTests.ServiceStub(Perspectives));
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub(), Favorites), new PerspectivesAdapterTests.ServiceStub(Perspectives));
         workspace.DiagramFailed += Errors.Add;
         Assert.Null(await workspace.OpenAsync());
         return workspace;

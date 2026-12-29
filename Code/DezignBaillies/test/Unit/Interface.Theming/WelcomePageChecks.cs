@@ -62,7 +62,7 @@ internal static class WelcomePageChecks
     {
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramAdapterTests.DiagramsStub();
-        page.Diagrams = new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), diagrams, new DiagramAdapterTests.StorageStub());
+        page.Diagrams = new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), diagrams, new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub());
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         page.Analysis = analysis;
         page.Perspectives = new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub());
@@ -104,7 +104,7 @@ internal static class WelcomePageChecks
         var diagrams = new DiagramAdapterTests.DiagramsStub { Viewer = viewer };
         var exploration = new DiagramAdapterTests.ExplorationStub { Structure = WorkspaceAdapterTests.CreateStructure("Orders", "Customers") };
         var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub()),
+            false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub()),
             new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()))
         {
             SqlSyntax = new SqlHighlightingTests.SyntaxStub()
@@ -192,7 +192,7 @@ internal static class WelcomePageChecks
     private static void CheckActionBar(WorkspacePage page, IList<object> otherIcons)
     {
         var icons = new IconService();
-        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "FieldsButton", "TypesButton" }
+        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "FieldsButton", "TypesButton", "FavoritesButton" }
             .Select(name => Assert.IsAssignableFrom<ButtonBase>(page.FindName(name))).ToList();
         Assert.All(buttons, button => Assert.NotEmpty(Assert.IsType<string>(button.ToolTip)));
         Assert.All(buttons, button => Assert.NotEmpty(AutomationProperties.GetName(button)));
