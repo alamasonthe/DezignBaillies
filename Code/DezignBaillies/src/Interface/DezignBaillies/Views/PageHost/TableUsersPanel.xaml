@@ -23,8 +23,7 @@
                         <Button DockPanel.Dock="Right" DataContext="{Binding Item}" Style="{StaticResource App.AddButton}" Margin="0,0,6,0" Click="Add_Click" />
                         <Button DataContext="{Binding Item}" Style="{StaticResource App.PanelItemButton}" Click="Item_Click"
                                 Content="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DockPanel}}"
-                                IsEnabled="{Binding HasTables, Mode=OneWay}"
-                                ToolTip="{Binding Notice, Mode=OneWay}" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="{Binding Notice, Mode=OneWay}"
                                 AutomationProperties.Name="{Binding DataContext.Description, Mode=OneWay, RelativeSource={RelativeSource AncestorType=DockPanel}}"
                                 AutomationProperties.HelpText="{Binding Notice, Mode=OneWay}">
                             <Button.ContentTemplate>

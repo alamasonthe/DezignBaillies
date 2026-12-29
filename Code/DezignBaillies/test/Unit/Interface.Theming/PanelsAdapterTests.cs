@@ -1,0 +1,79 @@
+using System.Windows;
+using DezignBaillies.Adapters;
+using Xunit;
+
+namespace Unit;
+
+public class PanelsAdapterTests
+{
+    private static PanelsAdapter Create(double width, bool hasSql = true)
+    {
+        var panels = new PanelsAdapter { TotalWidth = width };
+        panels.SetContent(true, hasSql);
+        return panels;
+    }
+
+    private static (double Tables, double Sql) GetWidths(PanelsAdapter panels) => (GetWidth(panels.Tables), GetWidth(panels.Sql));
+
+    // Same rule as a column of the page.
+    private static double GetWidth(PanelAdapter panel) => Math.Max(panel.MinWidth, Math.Min(panel.MaxWidth, panel.Column.Value));
+
+    [Fact]
+    public void PanelsLeaveEnoughPlaceToTheDiagram()
+    {
+        var panels = Create(1000);
+        Assert.Equal((260, 300), GetWidths(panels));
+        panels.Sql.Column = new GridLength(500);
+        panels.CompleteResize();
+        Assert.Equal((260, 500), GetWidths(panels));
+
+        // The SQL text gives its place first, then the tables. The choice comes back with a larger window.
+        panels.TotalWidth = 700;
+        Assert.Equal((260, 240), GetWidths(panels));
+        panels.TotalWidth = 645;
+        Assert.Equal((245, 200), GetWidths(panels));
+        panels.TotalWidth = 1000;
+        Assert.Equal((260, 500), GetWidths(panels));
+        Assert.Equal((300, 540), (panels.Tables.MaxWidth, panels.Sql.MaxWidth));
+    }
+
+    [Fact]
+    public void NarrowWindowShowsTheLastOpenedPanel()
+    {
+        var panels = Create(470);
+        Assert.Equal((260, 0), GetWidths(panels));
+        panels.Toggle(panels.Sql);
+        Assert.Equal((0, 270), GetWidths(panels));
+        Assert.Equal(("Show the tables panel", "Hide the SQL panel"), (panels.Tables.ToggleText, panels.Sql.ToggleText));
+
+        // The other panel comes back when this one has nothing to show, or when the window grows.
+        panels.SetContent(true, false);
+        Assert.Equal((260, 0), GetWidths(panels));
+        panels.SetContent(true, true);
+        Assert.Equal((0, 270), GetWidths(panels));
+        panels.TotalWidth = 1000;
+        Assert.Equal((260, 300), GetWidths(panels));
+    }
+
+    [Fact]
+    public void HiddenPanelKeepsItsWidthAndTheChoiceOfTheUser()
+    {
+        var panels = Create(1000);
+        var choices = 0;
+        panels.Chosen += () => choices++;
+        panels.Sql.Column = new GridLength(400);
+        panels.Toggle(panels.Sql);
+        Assert.Equal((260, 0), GetWidths(panels));
+
+        // A column without width is not a choice.
+        panels.Sql.Column = new GridLength(0);
+        panels.SetContent(true, false);
+        panels.SetContent(true, true);
+        Assert.False(panels.Sql.IsShown);
+        panels.Toggle(panels.Sql);
+        Assert.Equal((260, 400), GetWidths(panels));
+        Assert.Equal(2, choices);
+        panels.SetContent(false, false);
+        Assert.Equal((0, 0), GetWidths(panels));
+    }
+}

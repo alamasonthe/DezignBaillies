@@ -68,6 +68,9 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
     public PerspectivesAdapter Perspectives { get; set; }
 
+    /// <summary>State of the panels around the diagram.</summary>
+    public PanelsAdapter Panels { get; set; } = new();
+
     /// <summary>The diagram shown at this moment, or null.</summary>
     public IDatabaseDiagram? Diagram { get; set; }
 
@@ -105,6 +108,13 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public bool HasSelection => _isEntireDatabase || _exploration is not null;
 
     private string SelectionName => _selectedItem?.Name ?? Name;
+
+    #region SQL text
+
+    /// <summary>The view, the stored procedure or the function shown at this moment, or null.</summary>
+    public DependentItemAdapter? SqlSource => _shownItem as DependentItemAdapter;
+
+    #endregion
 
     #region Options
 
@@ -165,11 +175,20 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         ShowSelection();
     }
 
-    /// <summary>Shows the tables that a view, a stored procedure or a function uses and the links between them, without their neighbors.</summary>
+    /// <summary>
+    /// Shows the tables that a view, a stored procedure or a function uses and the links between them, without their neighbors.
+    /// Without table, only its SQL text is shown.
+    /// </summary>
     public void ShowTables(DependentItemAdapter item)
     {
-        if (!item.HasTables)
+        if (!item.HasTables && GetEditedTables().Count == 0)
+        {
+            _exploration = null;
+            Select(item, false);
+            ClearDiagram(item);
+            _diagrams.ShowStatus($"\"{item.Name}\" has no diagram.");
             return;
+        }
 
         _exploration = Explore(_diagrams.Exploration.Start(GetTables(item)));
         Select(item, false);
@@ -337,6 +356,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             _exploration.StartTables = Perspectives.FindTables(structure, perspective);
         else if (_exploration is not null && _selectedItem is DependentItemAdapter item)
             _exploration.StartTables = GetTables(Find(item));
+        else if (_selectedItem is DependentItemAdapter previous && Find(previous) is { HasTables: true } found)
+            _exploration = Explore(_diagrams.Exploration.Start(GetTables(found)));
 
         // A small database is shown entirely when nothing is chosen, or when the chosen tables no longer exist.
         _exploration = _exploration is null ? null : _diagrams.Exploration.Renew(structure, _exploration);
@@ -350,7 +371,11 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private void SelectExploration(ListItemAdapter? item, bool isEntireDatabase)
     {
         if (_exploration is null)
-            Select(null, isEntireDatabase);
+        {
+            // An object without table has only its SQL text.
+            var source = item is DependentItemAdapter { HasTables: false } previous ? Find(previous) : null;
+            Select(source, source is null && isEntireDatabase);
+        }
         else
             Select(item switch
             {
@@ -436,6 +461,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
             if (HasSelection)
                 return "The diagram is being generated...";
+            if (SqlSource is { HasTables: false } source)
+                return source.Notice!;
             if (_structure is not null)
                 return $"{GetCountText(_tables.Count)}. Choose a table to explore its neighbors, or open the entire database.";
 
@@ -499,11 +526,11 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
         var lostSelection = GetLostSelectionText();
         ShowTables(structure, isLarge);
-        if (_exploration is not null)
+        if (_exploration is not null || _selectedItem is not null)
             lostSelection = null;
         if (!HasSelection)
         {
-            ClearDiagram();
+            ClearDiagram(_selectedItem);
             if (lostSelection is not null)
                 DiagramFailed?.Invoke($"{lostSelection} Choose another table.");
             return null;
@@ -594,12 +621,12 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         ShowSelectedTables();
     }
 
-    private void ClearDiagram()
+    private void ClearDiagram(ListItemAdapter? item = null)
     {
         // A diagram still being generated is ignored.
         _lastRequest++;
         _shownExploration = null;
-        _shownItem = null;
+        _shownItem = item;
         ReplaceDiagram(null);
     }
 
@@ -615,5 +642,9 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private static string GetCountText(int count) => count == 1 ? "1 table" : $"{count} tables";
 
     // An empty name refreshes every property.
-    private void NotifyChange() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
+    private void NotifyChange()
+    {
+        Panels.SetContent(HasStructure, SqlSource is not null);
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
+    }
 }

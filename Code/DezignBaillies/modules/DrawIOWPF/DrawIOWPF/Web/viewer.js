@@ -6,6 +6,10 @@ const margin = 20;
 
 // Visible part of the diagram, in the units of the diagram.
 const view = { left: 0, top: 0, scale: 1 };
+
+// Size of the window at the last update, and whether the user still sees the diagram as it was fitted.
+const size = { width: 0, height: 0 };
+let isFitted = false;
 let graph;
 let drawing;
 let bounds;
@@ -53,6 +57,7 @@ function show(diagram, changed) {
     return;
   }
 
+  isFitted = false;
   view.left += tables.get(anchor).x - previous.get(anchor).x;
   view.top += tables.get(anchor).y - previous.get(anchor).y;
   if (tables.has(changed) && !previous.has(changed))
@@ -130,10 +135,29 @@ function fit() {
   view.scale = Math.min(1, (width - 2 * margin) / bounds.width, (height - 2 * margin) / bounds.height);
   view.left = bounds.x + (bounds.width - width / view.scale) / 2;
   view.top = bounds.y + (bounds.height - height / view.scale) / 2;
+  isFitted = true;
+  update();
+}
+
+// A diagram that the user has not moved fits again. Otherwise, the center of the window stays in place.
+function resize() {
+  const { clientWidth: width, clientHeight: height } = container;
+  if (!width || !height)
+    return;
+
+  if (isFitted) {
+    fit();
+    return;
+  }
+
+  view.left += (size.width - width) / 2 / view.scale;
+  view.top += (size.height - height) / 2 / view.scale;
   update();
 }
 
 function update() {
+  size.width = container.clientWidth;
+  size.height = container.clientHeight;
   drawing.setAttribute('viewBox',
     [view.left, view.top, container.clientWidth / view.scale, container.clientHeight / view.scale].join(' '));
 }
@@ -141,6 +165,7 @@ function update() {
 // The given point of the window stays in place.
 function zoom(factor, x = container.clientWidth / 2, y = container.clientHeight / 2) {
   const scale = Math.min(Math.max(view.scale * factor, 0.002), 8);
+  isFitted = false;
   view.left += x / view.scale - x / scale;
   view.top += y / view.scale - y / scale;
   view.scale = scale;
@@ -186,11 +211,12 @@ function start() {
       hover(undefined);
     }
 
+    isFitted = false;
     view.left -= event.movementX / view.scale;
     view.top -= event.movementY / view.scale;
     update();
   });
-  window.addEventListener('resize', update);
+  window.addEventListener('resize', resize);
   document.getElementById('zoomIn').addEventListener('click', () => zoom(1.2));
   document.getElementById('zoomOut').addEventListener('click', () => zoom(1 / 1.2));
   document.getElementById('fit').addEventListener('click', fit);

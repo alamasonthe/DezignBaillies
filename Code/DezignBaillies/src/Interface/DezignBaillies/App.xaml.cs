@@ -37,6 +37,7 @@ namespace DezignBaillies
 
             await mainWindow.LoadThemeAsync();
             mainWindow.Show();
+            await mainWindow.LoadPanelsAsync();
             await mainWindow.LoadDatabasesAsync(preparation);
         }
 

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using DezignBaillies.Adapters;
 using DezignBaillies.Views.DialogHost;
@@ -35,6 +36,21 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         if (_workspace.HasStructure && !_workspace.HasSelection)
             SearchBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
+
+    #region Panels
+
+    // The grid of the panels itself may be larger than its visible part.
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        _workspace.Panels.TotalWidth = e.NewSize.Width - TablesSplitter.Width - SqlSplitter.Width;
+
+    private void Panel_Click(object sender, RoutedEventArgs e) => _workspace.Panels.Toggle((PanelAdapter)((FrameworkElement)sender).DataContext);
+
+    private void Splitter_DragCompleted(object sender, DragCompletedEventArgs e) => _workspace.Panels.CompleteResize();
+
+    // The arrow keys also move a splitter.
+    private void Splitter_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _workspace.Panels.CompleteResize();
+
+    #endregion
 
     /// <returns>False when the user wants to stay on the page to finish a perspective.</returns>
     public bool ConfirmClose() => PerspectiveContent.ConfirmDiscard(Window.GetWindow(this)!);

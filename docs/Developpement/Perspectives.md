@@ -20,6 +20,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 10. Partir d’une procédure stockée | Fait |
 | 11. Partir d’une fonction | Fait |
 | 12. Voir ce qui utilise une table | Fait |
+| 13. Lire le SQL à côté du diagramme | Fait |
 
 ## Interaction : explorer et composer
 
@@ -116,26 +117,26 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Un clic dessine les tables de la vue et les liens définis entre elles, sans leurs voisines. Un clic dans le diagramme permet ensuite d’explorer.
 - Le parcours suit les vues utilisées par la vue, à n’importe quelle profondeur. Chaque table apparaît une fois.
 - **Analyze** garde la vue choisie et relit ses tables. Si elle a disparu, un message le dit.
-- Une vue sans table, par exemple une constante, est grisée. Son infobulle donne la raison.
-- Une vue dont les tables ne sont pas connues est grisée aussi, et un texte l’explique au-dessus de la liste. **Analyze** est proposé seulement si la base a été analysée avant cette version. Sinon, l’infobulle de la vue donne la raison, par exemple une permission SQL Server manquante ou une table disparue.
+- Une vue sans table, par exemple une constante, est atténuée. Un clic montre seulement son SQL. Son infobulle donne la raison.
+- Une vue dont les tables ne sont pas connues est atténuée aussi, et un texte l’explique au-dessus de la liste. **Analyze** est proposé seulement si la base a été analysée avant cette version. Sinon, l’infobulle de la vue donne la raison, par exemple une permission SQL Server manquante ou une table disparue.
 - **À tester :** **Analyze**, clic sur plusieurs vues, exploration, puis ajout d’une vue à une perspective avec **+**.
 
 ### 9. Partir d’une vue SQLite
 - SQLite n’a pas de catalogue de dépendances. Quand il prépare une requête sur la vue, il demande l’autorisation de lire chaque table : le module note ces tables. La requête n’est jamais exécutée.
-- Une vue que SQLite ne peut pas préparer est grisée, avec la raison donnée par SQLite. C’est le cas si une table a disparu, ou si la vue utilise une fonction ajoutée par un autre outil.
+- Une vue que SQLite ne peut pas préparer est atténuée, avec la raison donnée par SQLite. C’est le cas si une table a disparu, ou si la vue utilise une fonction ajoutée par un autre outil.
 - **À tester :** la même chose avec une base SQLite.
 
 ### 10. Partir d’une procédure stockée
 - L’onglet **Procedures** apparaît seulement si l’analyse a trouvé des procédures. Il se comporte comme **Views** : même recherche, même clic, même **+**. SQLite n’a pas de procédures, donc pas d’onglet.
 - Le parcours suit les vues utilisées et les procédures appelées, à n’importe quelle profondeur, même si une procédure s’appelle elle-même. Les tables lues et modifiées sont affichées.
-- Une procédure sans table connue est grisée. Son infobulle donne la raison.
+- Une procédure sans table connue est atténuée. Son infobulle donne la raison.
 - **Limite :** le SQL dynamique est invisible pour SQL Server. Une procédure qui en utilise peut avoir d’autres tables, sans que l’application puisse le signaler.
 - **À tester :** **Analyze**, clic sur plusieurs procédures, exploration, puis ajout d’une procédure à une perspective avec **+**.
 
 ### 11. Partir d’une fonction
 - L’onglet **Functions** apparaît seulement si l’analyse a trouvé des fonctions. Il se comporte comme **Views** et **Procedures**. Les fonctions de SQLite ne sont pas dans la base, donc il n’a pas cet onglet.
 - Une vue ou une procédure affiche aussi les tables lues par les fonctions qu’elle utilise. Il faut relancer **Analyze** une fois sur les bases déjà analysées.
-- Beaucoup de fonctions ne lisent aucune table, par exemple un calcul. Elles sont grisées, avec la raison dans l’infobulle.
+- Beaucoup de fonctions ne lisent aucune table, par exemple un calcul. Elles sont atténuées, avec la raison dans l’infobulle.
 - **Limite :** SQL Server ne connaît pas les tables lues par une fonction écrite en .NET. Une vue qui en utilise une peut avoir d’autres tables : seul le journal le signale.
 - L’entête de chaque onglet est une icône, pour que les cinq tiennent sur une ligne dans un panneau de 260 pixels. Le nom de l’onglet est au-dessus de son contenu et dans l’infobulle de l’icône. Pendant l’édition d’une perspective, le nombre de ses tables reste visible à côté de son icône.
 - **À tester :** **Analyze**, clic sur une fonction, puis sur une vue et une procédure qui en utilisent.
@@ -149,3 +150,15 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - **Analyze** met la liste à jour. Elle se ferme si plus rien n’utilise la table.
 - **Limite :** pour une vue SQLite, seules les tables sont connues, pas les vues traversées. « through » n’apparaît donc jamais.
 - **À tester :** clic sur l’icône de plusieurs tables, clic sur un objet, retour, puis édition d’une perspective.
+
+### 13. Lire le SQL à côté du diagramme
+- Un panneau à droite montre le SQL de la vue, de la procédure ou de la fonction affichée, avec ses numéros de ligne. Le texte peut être sélectionné et copié, pas modifié. C’est celui de la dernière analyse.
+- Une vue, une procédure ou une fonction sans diagramme peut aussi être choisie : son SQL est affiché, et la raison remplace le diagramme.
+- Pour une table, une perspective ou la base entière, le panneau laisse sa place au diagramme. Il revient avec l’objet suivant, sauf si l’utilisateur l’a masqué.
+- Si le SQL ne peut pas être lu, par exemple parce qu’il est chiffré, un texte le dit.
+- Les deux panneaux changent de largeur avec la souris, ou avec les flèches du clavier quand leur bord a le focus. Un bouton dans la ligne du titre, de chaque côté, les masque et les affiche.
+- Le diagramme garde toujours au moins 200 pixels. Si la fenêtre est trop étroite pour les deux panneaux, seul le dernier ouvert est affiché. Les largeurs choisies reviennent quand elle s’agrandit.
+- Les largeurs et les panneaux masqués sont enregistrés avec le thème, dans les paramètres de l’utilisateur.
+- Quand sa place change, un diagramme que l’utilisateur n’a pas déplacé est de nouveau ajusté. Sinon, le centre de la vue ne bouge pas.
+- **Limite :** le texte n’est pas coloré. La coloration dépend du dialecte SQL, donc du module de la base.
+- **À tester :** choisir une vue, une procédure et une fonction, copier une partie du texte, changer la largeur des panneaux, les masquer, puis fermer et rouvrir l’application.

@@ -5,7 +5,7 @@
              xmlns:pages="clr-namespace:DezignBaillies.Views.PageHost"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Background="{DynamicResource App.Background}"
-             AllowDrop="True" PreviewDragOver="Page_PreviewDragOver" DragOver="Page_DragOver">
+             SizeChanged="Page_SizeChanged" AllowDrop="True" PreviewDragOver="Page_PreviewDragOver" DragOver="Page_DragOver">
     <UserControl.Resources>
         <!-- This tab exists only when the last analysis found something to show in it. -->
         <Style x:Key="OptionalTab" TargetType="TabItem" BasedOn="{StaticResource App.PanelTabItem}">
@@ -21,6 +21,8 @@
             <DockPanel DockPanel.Dock="Top" Height="40">
                 <Button Style="{StaticResource App.IconButton}" Content="ic_fluent_arrow_left_20_regular" Margin="5,0"
                         ToolTip="Back to databases" AutomationProperties.Name="Back to databases" Click="Back_Click" />
+                <Button x:Name="TablesPanelButton" DataContext="{Binding Panels.Tables}" Style="{StaticResource App.PanelToggleButton}" Tag="left" Click="Panel_Click" />
+                <Button x:Name="SqlPanelButton" DockPanel.Dock="Right" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.PanelToggleButton}" Tag="right" Click="Panel_Click" />
                 <TextBlock x:Name="DatabaseName" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource App.StandardSubtitleTextBlock}"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
@@ -55,107 +57,112 @@
                     </WrapPanel>
                 </DockPanel>
             </Border>
-            <Border x:Name="TablePanel" DockPanel.Dock="Left" Width="260" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,1,0">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasStructure}" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <TabControl x:Name="PanelTabs" Style="{StaticResource App.Controls.TabControl}" BorderThickness="0"
-                            ItemContainerStyle="{StaticResource App.PanelTabItem}">
-                    <TabItem Header="Tables" icons:PanelTab.IconName="ic_fluent_table_20_regular">
-                        <Grid>
-                            <DockPanel>
-                                <DockPanel.Style>
-                                    <Style TargetType="DockPanel">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding TableUsers}" Value="{x:Null}">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </DockPanel.Style>
-                                <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search tables" Margin="10" Text="{Binding Search}" />
-                                <TextBlock x:Name="UsersNotice" DockPanel.Dock="Top" Text="{Binding UsersNotice, Mode=OneWay}"
-                                           Style="{StaticResource App.OptionalTextBlock}" Margin="12,0,12,10" TextWrapping="Wrap" />
-                                <Button x:Name="EntireDatabaseButton" DockPanel.Dock="Top" Content="Entire database" Click="EntireDatabase_Click">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource App.PanelItemButton}">
+            <Grid x:Name="PanelGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{Binding Panels.Tables.Column, Mode=TwoWay}" MinWidth="{Binding Panels.Tables.MinWidth, Mode=OneWay}" MaxWidth="{Binding Panels.Tables.MaxWidth}" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="{Binding Panels.DiagramWidth}" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="{Binding Panels.Sql.Column, Mode=TwoWay}" MinWidth="{Binding Panels.Sql.MinWidth, Mode=OneWay}" MaxWidth="{Binding Panels.Sql.MaxWidth}" />
+                </Grid.ColumnDefinitions>
+                <Border x:Name="TablePanel" DataContext="{Binding Panels.Tables}" Style="{StaticResource App.SidePanel}">
+                    <TabControl x:Name="PanelTabs" DataContext="{Binding DataContext, ElementName=PanelGrid}" Style="{StaticResource App.Controls.TabControl}" BorderThickness="0"
+                                ItemContainerStyle="{StaticResource App.PanelTabItem}">
+                        <TabItem Header="Tables" icons:PanelTab.IconName="ic_fluent_table_20_regular">
+                            <Grid>
+                                <DockPanel>
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsEntireDatabase}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+                                                <DataTrigger Binding="{Binding TableUsers}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </Button.Style>
-                                </Button>
-                                <Separator DockPanel.Dock="Top" Background="{DynamicResource App.Border}" Margin="0,4" />
-                                <Grid>
-                                    <TextBlock x:Name="NoMatch" Text="No tables match your search." Margin="12" TextWrapping="Wrap">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
+                                    </DockPanel.Style>
+                                    <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search tables" Margin="10" Text="{Binding Search}" />
+                                    <TextBlock x:Name="UsersNotice" DockPanel.Dock="Top" Text="{Binding UsersNotice, Mode=OneWay}"
+                                               Style="{StaticResource App.OptionalTextBlock}" Margin="12,0,12,10" TextWrapping="Wrap" />
+                                    <Button x:Name="EntireDatabaseButton" DockPanel.Dock="Top" Content="Entire database" Click="EntireDatabase_Click">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource App.PanelItemButton}">
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding HasNoMatch}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    <DataTrigger Binding="{Binding IsEntireDatabase}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource App.Selection}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                        </Button.Style>
+                                    </Button>
+                                    <Separator DockPanel.Dock="Top" Background="{DynamicResource App.Border}" Margin="0,4" />
+                                    <Grid>
+                                        <TextBlock x:Name="NoMatch" Text="No tables match your search." Margin="12" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasNoMatch}" Value="False">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
 
-                                    <ItemsControl x:Name="TableList" ItemsSource="{Binding MatchingTables}" Style="{StaticResource App.PanelList}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <DockPanel>
-                                                    <Button DockPanel.Dock="Right" Style="{StaticResource App.AddButton}" Margin="0,0,6,0" Click="Add_Click" />
-                                                    <Button DockPanel.Dock="Right" Style="{StaticResource App.UsersButton}" Margin="0,0,6,0" Click="Users_Click" />
-                                                    <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="Table_Click"
-                                                            PreviewMouseLeftButtonDown="Table_MouseDown" PreviewMouseMove="Table_MouseMove" />
-                                                </DockPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Grid>
-                            </DockPanel>
-                            <pages:TableUsersPanel x:Name="UsersContent" Closed="Users_Closed" Opened="Dependent_Opened" Toggled="Dependent_Toggled">
-                                <pages:TableUsersPanel.Style>
-                                    <Style TargetType="UserControl">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding TableUsers}" Value="{x:Null}">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </pages:TableUsersPanel.Style>
-                            </pages:TableUsersPanel>
-                        </Grid>
-                    </TabItem>
-                    <TabItem x:Name="ViewsTab" Header="Views" icons:PanelTab.IconName="ic_fluent_eye_20_regular" DataContext="{Binding Views}" Style="{StaticResource OptionalTab}">
-                        <pages:DependentPanel x:Name="ViewsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
-                    </TabItem>
-                    <TabItem x:Name="ProceduresTab" Header="Procedures" icons:PanelTab.IconName="ic_fluent_script_20_regular" DataContext="{Binding StoredProcedures}" Style="{StaticResource OptionalTab}">
-                        <pages:DependentPanel x:Name="ProceduresContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
-                    </TabItem>
-                    <TabItem x:Name="FunctionsTab" Header="Functions" icons:PanelTab.IconName="ic_fluent_math_formula_20_regular" DataContext="{Binding Functions}" Style="{StaticResource OptionalTab}">
-                        <pages:DependentPanel x:Name="FunctionsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
-                    </TabItem>
-                    <TabItem x:Name="PerspectivesTab" Header="{Binding Perspectives.Title, Mode=OneWay}" AllowDrop="True"
-                             icons:PanelTab.IconName="ic_fluent_bookmark_20_regular" icons:PanelTab.Badge="{Binding Perspectives.Badge, Mode=OneWay}"
-                             DragEnter="PerspectivesTab_DragEnter" DragOver="Perspective_DragOver" Drop="Perspective_Drop">
-                        <pages:PerspectivePanel x:Name="PerspectiveContent" DataContext="{Binding Perspectives}" AllowDrop="True"
-                                                DragOver="Perspective_DragOver" Drop="Perspective_Drop" />
-                    </TabItem>
-                </TabControl>
-            </Border>
-            <Grid>
-                <TextBlock x:Name="Message" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource App.MutedTextBlock}" Margin="24"
+                                        <ItemsControl x:Name="TableList" ItemsSource="{Binding MatchingTables}" Style="{StaticResource App.PanelList}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource App.AddButton}" Margin="0,0,6,0" Click="Add_Click" />
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource App.UsersButton}" Margin="0,0,6,0" Click="Users_Click" />
+                                                        <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="Table_Click"
+                                                                PreviewMouseLeftButtonDown="Table_MouseDown" PreviewMouseMove="Table_MouseMove" />
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Grid>
+                                </DockPanel>
+                                <pages:TableUsersPanel x:Name="UsersContent" Closed="Users_Closed" Opened="Dependent_Opened" Toggled="Dependent_Toggled">
+                                    <pages:TableUsersPanel.Style>
+                                        <Style TargetType="UserControl">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding TableUsers}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </pages:TableUsersPanel.Style>
+                                </pages:TableUsersPanel>
+                            </Grid>
+                        </TabItem>
+                        <TabItem x:Name="ViewsTab" Header="Views" icons:PanelTab.IconName="ic_fluent_eye_20_regular" DataContext="{Binding Views}" Style="{StaticResource OptionalTab}">
+                            <pages:DependentPanel x:Name="ViewsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
+                        </TabItem>
+                        <TabItem x:Name="ProceduresTab" Header="Procedures" icons:PanelTab.IconName="ic_fluent_script_20_regular" DataContext="{Binding StoredProcedures}" Style="{StaticResource OptionalTab}">
+                            <pages:DependentPanel x:Name="ProceduresContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
+                        </TabItem>
+                        <TabItem x:Name="FunctionsTab" Header="Functions" icons:PanelTab.IconName="ic_fluent_math_formula_20_regular" DataContext="{Binding Functions}" Style="{StaticResource OptionalTab}">
+                            <pages:DependentPanel x:Name="FunctionsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
+                        </TabItem>
+                        <TabItem x:Name="PerspectivesTab" Header="{Binding Perspectives.Title, Mode=OneWay}" AllowDrop="True"
+                                 icons:PanelTab.IconName="ic_fluent_bookmark_20_regular" icons:PanelTab.Badge="{Binding Perspectives.Badge, Mode=OneWay}"
+                                 DragEnter="PerspectivesTab_DragEnter" DragOver="Perspective_DragOver" Drop="Perspective_Drop">
+                            <pages:PerspectivePanel x:Name="PerspectiveContent" DataContext="{Binding Perspectives}" AllowDrop="True"
+                                                    DragOver="Perspective_DragOver" Drop="Perspective_Drop" />
+                        </TabItem>
+                    </TabControl>
+                </Border>
+                <GridSplitter x:Name="TablesSplitter" Grid.Column="1" DataContext="{Binding Panels.Tables}" Style="{StaticResource App.PanelSplitter}"
+                              DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
+                <TextBlock x:Name="Message" Grid.Column="2" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource App.MutedTextBlock}" Margin="24"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-                <ContentPresenter x:Name="Viewer" Content="{Binding Viewer, Mode=OneWay}" />
+                <ContentPresenter x:Name="Viewer" Grid.Column="2" Content="{Binding Viewer, Mode=OneWay}" />
+                <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.PanelSplitter}"
+                              DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
+                <Border x:Name="SqlPanel" Grid.Column="4" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.SidePanel}">
+                    <pages:SqlPanel x:Name="SqlContent" DataContext="{Binding DataContext.SqlSource, ElementName=PanelGrid}" />
+                </Border>
             </Grid>
         </DockPanel>
 

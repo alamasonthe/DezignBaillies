@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DezignBaillies.Adapters;
@@ -194,7 +195,7 @@ internal static class WelcomePageChecks
         Assert.Equal(Visibility.Visible, Find<TextBlock>(panel, "Notice").Visibility);
         var list = Find<ItemsControl>(panel, "List");
         var constant = (Button)GetFirstRow(list).Children[1];
-        Assert.Equal(("Constant", false, "This view uses no table of this database."), (constant.Content, constant.IsEnabled, constant.ToolTip));
+        Assert.Equal(("Constant", true, "This view uses no table of this database."), (constant.Content, constant.Opacity < 1, constant.ToolTip));
         Find<SearchField>(panel, "SearchBox").Text = "totals";
         page.UpdateLayout();
         var row = GetFirstRow(list);
@@ -211,6 +212,7 @@ internal static class WelcomePageChecks
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(panel, "NoMatch").Visibility));
 
         CheckTableUsers(page, workspace, exploration);
+        CheckPanels(page, workspace);
         procedures.IsSelected = true;
         page.UpdateLayout();
         panel = Find<DependentPanel>(page, "ProceduresContent");
@@ -232,6 +234,64 @@ internal static class WelcomePageChecks
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
         Assert.Equal(0, tabs.SelectedIndex);
+    }
+
+    private static void CheckPanels(WorkspacePage page, WorkspaceAdapter workspace)
+    {
+        var item = workspace.Views.Items.First(view => view.Name == "Totals");
+        item.Source.Definition = "CREATE VIEW Totals AS\r\n\tSELECT 1";
+        workspace.Show(null);
+        page.UpdateLayout();
+        var button = Find<Button>(page, "SqlPanelButton");
+        var panel = Find<Border>(page, "SqlPanel");
+        Assert.Equal((false, Visibility.Collapsed), (button.IsEnabled, panel.Visibility));
+        workspace.ShowTables(item);
+        page.UpdateLayout();
+        Assert.Equal((true, Visibility.Visible, "Hide the SQL panel"), (button.IsEnabled, panel.Visibility, AutomationProperties.GetName(button)));
+        Assert.Equal((260, 300), (Find<Border>(page, "TablePanel").ActualWidth, panel.ActualWidth));
+        var content = Find<SqlPanel>(page, "SqlContent");
+        Assert.Equal("Totals", Find<TextBlock>(content, "Title").Text);
+        var viewer = Find<TextViewer>(content, "Viewer");
+        var editor = Find<ICSharpCode.AvalonEdit.TextEditor>(viewer, "Editor");
+        Assert.Equal((item.Source.Definition, true, true, 2), (editor.Text, editor.IsReadOnly, editor.ShowLineNumbers, editor.LineCount));
+        Assert.Equal("SQL of the view Totals", AutomationProperties.GetName(editor.TextArea));
+
+        editor.Select(0, 11);
+        Assert.Equal("CREATE VIEW", editor.SelectedText);
+        Assert.Equal((true, true), (ApplicationCommands.Copy.CanExecute(null, editor.TextArea), ApplicationCommands.SelectAll.CanExecute(null, editor.TextArea)));
+        editor.TextArea.PerformTextInput("x");
+        Assert.Equal(item.Source.Definition, editor.Text);
+
+        // The width follows the splitter, and comes back with the panel.
+        Find<Grid>(page, "PanelGrid").ColumnDefinitions[4].Width = new GridLength(250);
+        Assert.Equal(250, workspace.Panels.Sql.Width);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        page.UpdateLayout();
+        Assert.Equal((Visibility.Collapsed, "Show the SQL panel"), (panel.Visibility, AutomationProperties.GetName(button)));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        page.UpdateLayout();
+        Assert.Equal((Visibility.Visible, 250), (panel.Visibility, panel.ActualWidth));
+        Find<Button>(page, "TablesPanelButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        page.UpdateLayout();
+        Assert.Equal(Visibility.Collapsed, Find<Border>(page, "TablePanel").Visibility);
+        Find<Button>(page, "TablesPanelButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        page.UpdateLayout();
+
+        // A narrow window shows one panel, and the diagram keeps its place.
+        page.Measure(new Size(480, 400));
+        page.Arrange(new Rect(0, 0, 480, 400));
+        page.UpdateLayout();
+        Assert.Equal((Visibility.Visible, Visibility.Collapsed), (Find<Border>(page, "TablePanel").Visibility, panel.Visibility));
+        Assert.InRange(Find<ContentPresenter>(page, "Viewer").ActualWidth, 200, 220);
+        page.Measure(new Size(800, 600));
+        page.Arrange(new Rect(0, 0, 800, 600));
+        page.UpdateLayout();
+        Assert.Equal((Visibility.Visible, Visibility.Visible), (Find<Border>(page, "TablePanel").Visibility, panel.Visibility));
+
+        // Without SQL text, only the reason is shown.
+        workspace.ShowTables(workspace.Views.Items.First(view => view.Name == "Names"));
+        page.UpdateLayout();
+        Assert.Equal(("The SQL text of this view cannot be read.", Visibility.Collapsed), (Find<TextBlock>(content, "Notice").Text, viewer.Visibility));
     }
 
     private static void CheckTableUsers(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)

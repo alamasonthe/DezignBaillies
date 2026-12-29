@@ -710,6 +710,83 @@ public sealed class WorkspaceAdapterTests : IDisposable
     }
 
     [Fact]
+    public async Task SqlTextFollowsTheDiagram()
+    {
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        Exploration.Structure.Schemas[0].Views[0].Definition = "CREATE VIEW Totals";
+        using var workspace = await OpenAsync(1, true);
+        Assert.Equal((null, true, false), (workspace.SqlSource?.Name, workspace.Panels.Tables.IsShown, workspace.Panels.Sql.IsShown));
+
+        var totals = workspace.Views.Items[^1];
+        workspace.ShowTables(totals);
+        Assert.Equal(("SQL of the view Totals", "CREATE VIEW Totals", null), (workspace.SqlSource!.SqlTitle, workspace.SqlSource.SqlText, workspace.SqlSource.SqlNotice));
+        Assert.True(workspace.Panels.Sql.IsShown);
+        workspace.ShowTables(workspace.Views.Items[1]);
+        Assert.Equal(("", "The SQL text of this view cannot be read."), (workspace.SqlSource.SqlText, workspace.SqlSource.SqlNotice));
+
+        // The choice of the user is kept for the next object.
+        workspace.Panels.Toggle(workspace.Panels.Sql);
+        workspace.Show(workspace.MatchingTables[0]);
+        Assert.Null(workspace.SqlSource);
+        Assert.False(workspace.Panels.Sql.IsAvailable);
+        workspace.ShowTables(totals);
+        Assert.Equal((true, false), (workspace.Panels.Sql.IsAvailable, workspace.Panels.Sql.IsShown));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ObjectWithoutTableShowsOnlyItsSqlText(bool isLarge)
+    {
+        Exploration.IsLarge = isLarge;
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        Exploration.Structure.Schemas[0].Views[2].Definition = "SELECT 1";
+        using var workspace = await OpenAsync(1, true);
+        var constant = workspace.Views.Items[0];
+        workspace.ShowTables(constant);
+        Assert.Equal((constant, true, "SELECT 1"), (workspace.SqlSource, constant.IsSelected, workspace.SqlSource!.SqlText));
+        Assert.Equal((null, false, false, false), (workspace.Diagram, workspace.CanSave, workspace.HasSelection, workspace.IsEntireDatabase));
+        Assert.Equal("This view uses no table of this database.", workspace.Message);
+        workspace.ShowTypes = false;
+        Assert.Null(workspace.Diagram);
+
+        // The next analysis keeps the object, then finds its tables.
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+        Assert.Equal(("Constant", null, false), (workspace.SqlSource?.Name, workspace.Diagram, workspace.IsEntireDatabase));
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        Exploration.Structure.Schemas[0].Views[2].Dependencies!.Tables.Add(Exploration.Structure.Schemas[0].Tables[1]);
+        await workspace.AnalyzeAsync();
+        Assert.Equal(("Constant", "Table2"), (workspace.SqlSource?.Name, Exploration.Explored[^1]));
+        Assert.Empty(Errors);
+
+        // The object disappears.
+        workspace.ShowTables(workspace.Views.Items[2]);
+        Assert.Equal("Old", workspace.SqlSource!.Name);
+        Exploration.Structure = CreateChain();
+        await workspace.AnalyzeAsync();
+        Assert.Equal((null, !isLarge), (workspace.SqlSource?.Name, workspace.IsEntireDatabase));
+        Assert.StartsWith("The view \"Old\" no longer exists", Assert.Single(Errors));
+    }
+
+    [Fact]
+    public async Task EditedPerspectiveStaysVisibleBesideAnObjectWithoutTable()
+    {
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        using var workspace = await OpenAsync(1, true);
+        workspace.Perspectives.Start();
+        workspace.ShowTables(workspace.Views.Items[0]);
+        Assert.Null(workspace.Diagram);
+        workspace.Perspectives.Toggle(workspace.MatchingTables[0]);
+        Assert.Equal(["Table1"], GetVisible(workspace));
+        Assert.Equal("Constant", workspace.SqlSource?.Name);
+        workspace.ShowTables(workspace.Views.Items[2]);
+        Assert.Equal(["Table1"], GetVisible(workspace));
+        Assert.Equal("Old", workspace.SqlSource?.Name);
+    }
+
+    [Fact]
     public async Task ViewShowsItsTablesThenTheUserExplores()
     {
         var viewer = new ExplorableViewerStub();
@@ -740,10 +817,11 @@ public sealed class WorkspaceAdapterTests : IDisposable
         workspace.Show(workspace.MatchingTables[4]);
         Assert.False(totals.IsSelected);
 
-        // A view without known table changes nothing.
+        // A view without known table replaces the diagram with its SQL text.
         views.Search = "";
-        workspace.ShowTables(views.MatchingItems[2]);
         Assert.Equal("Sales - Table5", workspace.DiagramName);
+        workspace.ShowTables(views.MatchingItems[2]);
+        Assert.Equal((null, "Old"), (workspace.Diagram, workspace.SqlSource?.Name));
         views.Search = "unknown";
         Assert.True(views.HasNoMatch);
         Assert.Empty(Errors);

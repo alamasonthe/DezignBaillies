@@ -22,6 +22,11 @@ Liste du 28 décembre 2026.
    exploration, perspectives, vues, procédures.
    Ajouter un README.
 
+4 bis. Panneau SQL (FAIT)
+   Lire et copier le SQL à côté du diagramme.
+   Régler et masquer les deux panneaux.
+   Plus tard : colorer le SQL, par module.
+
 
 EXPLORATION
 
@@ -76,8 +81,9 @@ TECHNIQUE
 
 GIT
 
-19. Fusionner dev dans main
-    Vues et procédures.
+19. Fusionner dev dans main (FAIT)
+    Vues, procédures, fonctions, recherche inverse
+    et panneau SQL.
 
 
 À SURVEILLER

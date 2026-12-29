@@ -17,6 +17,7 @@ public partial class WelcomePage : UserControl
     public AnalysisAdapter Analysis { get; set; } = null!;
     public DiagramAdapter Diagrams { get; set; } = null!;
     public IPerspectiveService Perspectives { get; set; } = null!;
+    public PanelsAdapter Panels { get; set; } = new();
 
     /// <summary>Gives the database to show. The receiver disposes it.</summary>
     public event Action<WorkspaceAdapter>? DatabaseOpened;
@@ -104,7 +105,7 @@ public partial class WelcomePage : UserControl
     {
         var item = (DatabaseItemAdapter)((Button)sender).DataContext;
         var window = Window.GetWindow(this);
-        var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives);
+        var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives) { Panels = Panels };
 
         // Only one database can be opened at a time.
         DatabaseList.IsEnabled = false;

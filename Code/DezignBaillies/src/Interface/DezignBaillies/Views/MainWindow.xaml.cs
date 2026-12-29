@@ -16,6 +16,11 @@ namespace DezignBaillies.Views
 
         private ModulesAdapter _modules;
 
+        private PanelsAdapter _panels = new();
+
+        // The settings are written one after the other.
+        private Task _panelsSaving = Task.CompletedTask;
+
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
             AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, ModulesAdapter modules)
         {
@@ -27,6 +32,8 @@ namespace DezignBaillies.Views
             Welcome.Analysis = analysis;
             Welcome.Diagrams = diagrams;
             Welcome.Perspectives = perspectives;
+            Welcome.Panels = _panels;
+            _panels.Chosen += () => _panelsSaving = SavePanelsAsync(_panelsSaving);
             analysis.StatusChanged += status => StatusText.Text = status;
             diagrams.StatusChanged += status => StatusText.Text = status;
             analysis.Completed += ShowAnalysisResult;
@@ -57,6 +64,31 @@ namespace DezignBaillies.Views
                 // Keep the default theme if the settings file is inaccessible.
             }
             ThemeService.ApplyTheme(theme);
+        }
+
+        internal async Task LoadPanelsAsync()
+        {
+            try
+            {
+                await _settings.LoadPanelsAsync(_panels);
+            }
+            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            {
+                // Keep the default panels if the settings file is inaccessible.
+            }
+        }
+
+        private async Task SavePanelsAsync(Task previous)
+        {
+            await previous;
+            try
+            {
+                await _settings.SavePanelsAsync(_panels);
+            }
+            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            {
+                // The choice remains until the application closes. It is not worth a message.
+            }
         }
 
         internal Task LoadDatabasesAsync(Task<string?> preparation) => Welcome.LoadAsync(preparation);

@@ -84,6 +84,10 @@
             <DataTrigger Binding="{Binding IsSelected, FallbackValue=False}" Value="True">
                 <Setter Property="Background" Value="{DynamicResource App.Selection}" />
             </DataTrigger>
+            <!-- A view, a procedure or a function without diagram. Its SQL text can be read. -->
+            <DataTrigger Binding="{Binding HasTables, FallbackValue=True}" Value="False">
+                <Setter Property="Opacity" Value="0.6" />
+            </DataTrigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="0.45" />
             </Trigger>

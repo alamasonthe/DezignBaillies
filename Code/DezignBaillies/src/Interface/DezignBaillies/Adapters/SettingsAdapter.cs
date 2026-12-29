@@ -1,3 +1,4 @@
+using System.Globalization;
 using DesignSystem.Themes;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Dtos;
@@ -27,6 +28,31 @@ public class SettingsAdapter(ISettingsService service)
     }
 
     public Task<bool> SaveThemeAsync(string name) => service.SaveSetting(ThemeKey, name);
+
+    /// <summary>A missing or invalid value keeps the default one.</summary>
+    public async Task LoadPanelsAsync(PanelsAdapter panels)
+    {
+        foreach (var panel in new[] { panels.Tables, panels.Sql })
+        {
+            if (int.TryParse(await service.GetSetting(GetWidthKey(panel)), CultureInfo.InvariantCulture, out var width))
+                panel.Width = Math.Max(width, panel.SmallestWidth);
+            if (bool.TryParse(await service.GetSetting(GetOpenKey(panel)), out var isOpen))
+                panel.IsOpen = isOpen;
+        }
+    }
+
+    public async Task SavePanelsAsync(PanelsAdapter panels)
+    {
+        foreach (var panel in new[] { panels.Tables, panels.Sql })
+        {
+            await service.SaveSetting(GetWidthKey(panel), ((int)panel.Width).ToString(CultureInfo.InvariantCulture));
+            await service.SaveSetting(GetOpenKey(panel), panel.IsOpen ? "true" : "false");
+        }
+    }
+
+    private static string GetWidthKey(PanelAdapter panel) => $"{panel.Name}Width";
+
+    private static string GetOpenKey(PanelAdapter panel) => $"{panel.Name}Open";
 
     public async Task<Setting?> SaveChangesAsync(IList<Setting> settings)
     {
