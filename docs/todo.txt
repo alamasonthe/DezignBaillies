@@ -66,11 +66,11 @@ AFFICHAGE DES CHAMPS
 
 But : alléger le schéma aux parties utiles.
 
-A. Aucun champ (à tester)
+A. Aucun champ (fait)
    Juste des carrés avec les tables.
    Les liens entre les tables sont toujours visibles.
 
-B. PK et FK uniquement
+B. PK et FK uniquement (fait)
 
 C. Champs favoris, en plus de B
    Champs signalés comme principaux,

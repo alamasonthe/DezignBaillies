@@ -204,6 +204,18 @@ public class DiagramGenerationTests
     }
 
     [Fact]
+    public async Task LinksKeepTheirColumnsWhenOnlyTheKeysAreShown()
+    {
+        var structure = TestStructure.Create("Customers: Id, Name", "Orders: Id, Date, Comment, CustomerId > Customers");
+        var cells = GetCells(await GenerateAsync(structure, columns: ColumnDisplayEnum.Keys));
+        var names = cells.Where(cell => Get(cell, "id").EndsWith(".name")).ToDictionary(cell => Get(cell, "id"), cell => Get(cell, "value"));
+        Assert.Equal(["Id", "Id", "CustomerId"], names.Values);
+        var link = Assert.Single(GetLinks(cells));
+        Assert.Equal(("Id", "CustomerId"), (names[Get(link, "source") + ".name"], names[Get(link, "target") + ".name"]));
+        Assert.Equal([30 + 26, 30 + 2 * 26], GetTables(cells).Select(GetBox).Select(box => box.Bottom - box.Top));
+    }
+
+    [Fact]
     public async Task TableWithManyForeignKeysGrowsToSeparateTheirArrows()
     {
         var structure = TestStructure.Create([.. Enumerable.Range(1, 12).Select(index => $"Parent{index}: Id"),

@@ -232,7 +232,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Exploration.DefaultColumns = ColumnDisplayEnum.None;
         Exploration.Structure = CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
-        var (all, none) = (workspace.AvailableColumnDisplays[0], workspace.AvailableColumnDisplays[1]);
+        var (all, none) = (workspace.AvailableColumnDisplays[0], workspace.AvailableColumnDisplays[^1]);
         Assert.Equal((none, true, false), (workspace.ColumnDisplay, none.IsSelected, all.IsSelected));
 
         workspace.ColumnDisplay = none;

@@ -5,6 +5,9 @@ public enum ColumnDisplayEnum
 {
     All,
 
+    /// <summary>The columns of the primary key and of the foreign keys, and the columns where a shown link starts.</summary>
+    Keys,
+
     /// <summary>Only the name of the tables.</summary>
     None
 }

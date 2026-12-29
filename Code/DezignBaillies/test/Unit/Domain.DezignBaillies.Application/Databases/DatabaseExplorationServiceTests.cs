@@ -365,8 +365,43 @@ public class DatabaseExplorationServiceTests
         Assert.Contains(Tables.Values, table => table.Columns.Count > 0);
     }
 
+    // Line has a primary key of two columns, one is also a foreign key. Its Code references a unique column of Product.
+    [Theory]
+    [InlineData(null, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:")]
+    [InlineData("Order", "Order: Id, CustomerId | Line: OrderId, Number, Code | Customer: Id")]
+    [InlineData("Product", "Line: OrderId, Number, Code | Product: Id, Code")]
+    [InlineData("Customer", "Order: Id, CustomerId | Customer: Id")]
+    [InlineData("Note", "Note:")]
+    public void OnlyKeysAndLinkedColumnsAreShown(string? start, string expected)
+    {
+        ITable Create(string name, int keyCount, params string[] columns)
+        {
+            var created = columns.Select(column => Factory.CreateColumn(column, "int", false)).ToList();
+            return Factory.CreateTable("dbo", name, created, keyCount == 0 ? null : Factory.CreatePrimaryKey(null, created.Take(keyCount).ToList()), []);
+        }
+
+        void Link(ITable source, int sourceColumn, ITable target, int targetColumn) => source.ForeignKeys.Add(
+            Factory.CreateForeignKey("key", target, [(source.Columns[sourceColumn], target.Columns[targetColumn])]));
+
+        var order = Create("Order", 1, "Id", "Date", "CustomerId");
+        var line = Create("Line", 2, "OrderId", "Number", "Price", "Code");
+        var product = Create("Product", 1, "Id", "Name", "Code");
+        var customer = Create("Customer", 1, "Id", "Name");
+        var note = Create("Note", 0, "Text");
+        Link(order, 2, customer, 0);
+        Link(line, 0, order, 0);
+        Link(line, 3, product, 2);
+        ITable[] tables = [order, line, product, customer, note];
+        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", tables, [], [], [])]);
+
+        var exploration = start is null ? null : CreateService().Start(tables.Single(table => table.Name == start));
+        var shown = CreateService().GetContent(structure, exploration, ColumnDisplayEnum.Keys).Structure.Schemas.Single().Tables;
+        Assert.Equal(expected, string.Join(" | ", shown.Select(table => $"{table.Name}: {string.Join(", ", table.Columns.Select(column => column.Name))}".Trim())));
+    }
+
     [Theory]
     [InlineData(null, ColumnDisplayEnum.All)]
+    [InlineData("Keys", ColumnDisplayEnum.Keys)]
     [InlineData("None", ColumnDisplayEnum.None)]
     [InlineData("7", ColumnDisplayEnum.All)]
     public async Task DefaultColumnsComeFromTheSettings(string? value, ColumnDisplayEnum expected)

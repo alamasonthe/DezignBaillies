@@ -24,7 +24,8 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 14. Colorer le SQL | À tester |
 | 15. Explorer une base PostgreSQL | À tester |
 | 16. Alléger la barre d’action | Fait |
-| 17. Masquer tous les champs | À tester |
+| 17. Masquer tous les champs | Fait |
+| 18. Montrer seulement les clés | Fait |
 
 ## Interaction : explorer et composer
 
@@ -70,7 +71,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 |---|---|---|---|
 | `DiagramLayout` | `"Horizontal"` | Disposition à l’ouverture d’une base : `Horizontal` ou `Vertical`. La barre d’action la change ensuite pour cette base | 2 |
 | `ShowTypes` | `"true"` | Affiche le type des colonnes à l’ouverture d’une base. La barre d’action le change ensuite pour cette base | 2 |
-| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
+| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All`, `Keys` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
 | `FullDiagramTableLimit` | `"50"` | Nombre de tables au-delà duquel la page s’ouvre sur l’exploration | 3 |
 
 ## Les incréments
@@ -196,3 +197,10 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - **Types** est désactivé sans champ, et retrouve son état avec les champs.
 - **Save** enregistre le diagramme affiché, donc sans champ.
 - **À tester :** passer d’un choix à l’autre sur une table, une vue, une perspective et la base entière, dans les deux dispositions.
+
+### 18. Montrer seulement les clés
+- Le choix **Keys only** montre les colonnes de la clé primaire et des clés étrangères, dans l’ordre de la table.
+- Une clé étrangère vers une table absente du diagramme reste montrée. Comme avec tous les champs, elle n’a alors pas la marque **FK**.
+- Un lien peut partir d’une colonne unique qui n’est pas une clé. Elle est montrée si ce lien est dessiné.
+- Une table sans clé est un rectangle avec son nom. **Types** reste utilisable.
+- **À tester :** les trois choix sur une table, une vue et une perspective.

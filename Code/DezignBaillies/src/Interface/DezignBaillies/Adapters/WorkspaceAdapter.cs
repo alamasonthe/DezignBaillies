@@ -155,6 +155,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public IList<ColumnDisplayAdapter> AvailableColumnDisplays { get; set; } =
     [
         new() { Display = ColumnDisplayEnum.All, Name = "All fields", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
+        new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
         new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
     ];
 

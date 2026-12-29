@@ -193,17 +193,25 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     private static bool IsExplorable(ITable table, ILookup<ITable, ITable> neighbors, HashSet<ITable> visible, IExploration exploration) =>
         neighbors[table].Any(neighbor => neighbor != table && (exploration.ExpandedTables.Contains(table) || !visible.Contains(neighbor)));
 
-    private static IList<IColumn> GetShownColumns(ITable table, ColumnDisplayEnum columns) => columns switch
+    private static IList<IColumn> GetShownColumns(ITable table, ColumnDisplayEnum columns, HashSet<IColumn> linkedColumns) => columns switch
     {
+        ColumnDisplayEnum.Keys => table.Columns.Where(column => linkedColumns.Contains(column) || IsKey(table, column)).ToList(),
         ColumnDisplayEnum.None => [],
         _ => table.Columns
     };
 
+    // A foreign key toward a table that is not shown is still a key.
+    private static bool IsKey(ITable table, IColumn column) => table.PrimaryKey?.Columns.Contains(column) == true
+        || table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column));
+
     // The tables are copied, because the foreign keys toward the other tables and the columns not shown are removed.
     private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables, ColumnDisplayEnum columns)
     {
+        // A foreign key can reference a unique column that belongs to no key.
+        var linkedColumns = tables.SelectMany(table => table.ForeignKeys)
+            .SelectMany(key => key.ColumnPairs, (_, pair) => pair.ReferencedColumn).ToHashSet();
         var copies = tables.ToDictionary(table => table, table =>
-            _factory.CreateTable(table.SchemaName, table.Name, GetShownColumns(table, columns), table.PrimaryKey, []));
+            _factory.CreateTable(table.SchemaName, table.Name, GetShownColumns(table, columns, linkedColumns), table.PrimaryKey, []));
         foreach (var (table, copy) in copies)
         {
             foreach (var key in table.ForeignKeys.Where(key => tables.Contains(key.ReferencedTable)))
