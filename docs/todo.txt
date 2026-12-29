@@ -8,7 +8,7 @@ Liste du 28 décembre 2026.
    Suivre les tables lues dans les fonctions utilisées
    par les vues et les procédures.
 
-2. Recherche inverse
+2. Recherche inverse (FAIT)
    Pour une table, lister les vues, les procédures
    et les fonctions qui l'utilisent.
 

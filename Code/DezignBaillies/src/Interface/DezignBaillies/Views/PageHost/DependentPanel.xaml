@@ -5,17 +5,8 @@
              Focusable="False">
     <DockPanel>
         <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="{Binding SearchLabel, Mode=OneWay}" Margin="10" Text="{Binding Search}" />
-        <TextBlock x:Name="Notice" DockPanel.Dock="Top" Margin="12,0,12,10" TextWrapping="Wrap" Text="{Binding Notice, Mode=OneWay}">
-            <TextBlock.Style>
-                <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Notice}" Value="{x:Null}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </TextBlock.Style>
-        </TextBlock>
+        <TextBlock x:Name="Notice" DockPanel.Dock="Top" Text="{Binding Notice, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
+                   Margin="12,0,12,10" TextWrapping="Wrap" />
         <Grid>
             <TextBlock x:Name="NoMatch" Text="{Binding NoMatchText, Mode=OneWay}" Margin="12" TextWrapping="Wrap">
                 <TextBlock.Style>

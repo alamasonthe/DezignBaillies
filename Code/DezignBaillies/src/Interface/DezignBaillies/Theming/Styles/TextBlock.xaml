@@ -44,6 +44,15 @@
         <Setter Property="FontSize" Value="12" />
     </Style>
 
+    <!-- Takes no place when there is no text. -->
+    <Style x:Key="App.OptionalTextBlock" TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
+        <Style.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="App.SectionLabelText" TargetType="{x:Type TextBlock}">
         <Setter Property="FontSize" Value="14" />
         <Setter Property="LineHeight" Value="25" />

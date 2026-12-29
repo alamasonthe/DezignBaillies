@@ -12,6 +12,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 {
     private WorkspaceAdapter _workspace;
     private Point _pressedPoint;
+    private UIElement? _usersButton;
 
     public event Action? CloseRequested;
 
@@ -56,6 +57,20 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
 
     private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Show(GetTable(sender));
+
+    // The keyboard goes to the list, then comes back to the same row.
+    private void Users_Click(object sender, RoutedEventArgs e)
+    {
+        _workspace.ShowUsers(GetTable(sender));
+        _usersButton = (UIElement)sender;
+        UsersContent.FocusBack();
+    }
+
+    private void Users_Closed()
+    {
+        _workspace.HideUsers();
+        _usersButton?.Focus();
+    }
 
     private void Dependent_Opened(DependentItemAdapter item) => _workspace.ShowTables(item);
 

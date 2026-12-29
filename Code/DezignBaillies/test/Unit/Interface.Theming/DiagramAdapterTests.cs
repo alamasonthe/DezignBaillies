@@ -114,6 +114,8 @@ public class DiagramAdapterTests
 
         public IList<ITable>? FindTables(IDependentObject source) => Rules.FindTables(source);
 
+        public IDictionary<ITable, IList<ITableUser>> FindUsers(IDatabaseStructure structure) => Rules.FindUsers(structure);
+
         public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) => Rules.GetTableIds(structure);
 
         public IExploration? Toggle(IDatabaseStructure structure, IExploration exploration, string tableId) =>

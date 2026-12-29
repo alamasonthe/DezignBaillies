@@ -269,6 +269,43 @@ public class DatabaseExplorationServiceTests
     }
 
     [Fact]
+    public void UsersOfATableAreFoundByTheShortestWay()
+    {
+        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", [], [], [], [])]);
+        var schema = structure.Schemas[0];
+        string? Find(string table) => CreateService().FindUsers(structure).TryGetValue(Tables[table], out var users)
+            ? string.Join(", ", users.Select(user => user.Through is null ? user.Source.Name : $"{user.Source.Name} through {user.Through.Name}"))
+            : null;
+
+        var getCountry = Factory.CreateFunction("dbo", "GetCountry", null);
+        getCountry.Dependencies = Factory.CreateDependencies([Tables["Country"]], [], [], []);
+        schema.Functions.Add(getCountry);
+        var customers = Factory.CreateView("dbo", "Customers", [], null);
+        customers.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [], [], [getCountry]);
+        schema.Views.Add(customers);
+        var import = Factory.CreateStoredProcedure("dbo", "Import", [], null);
+        import.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [customers], [], []);
+        schema.StoredProcedures.Add(import);
+
+        // A direct use wins over a use through another object, which is the one named by the source.
+        Assert.Equal("Customers, Import", Find("Customer"));
+        Assert.Equal("Customers through GetCountry, Import through Customers, GetCountry", Find("Country"));
+        Assert.Null(Find("Product"));
+
+        // The shortest way is kept, even when it is found in the last list.
+        import.Dependencies.Functions.Add(getCountry);
+        Assert.Equal("Customers through GetCountry, Import through GetCountry, GetCountry", Find("Country"));
+
+        // Objects that use each other, then an object whose tables are not known.
+        getCountry.Dependencies.Views.Add(customers);
+        Assert.Equal("Customers, Import, GetCountry through Customers", Find("Customer"));
+        var old = Factory.CreateView("dbo", "Old", [], null);
+        schema.Views.Add(old);
+        customers.Dependencies.Views.Add(old);
+        Assert.Equal("Customers, Import, GetCountry through Customers", Find("Customer"));
+    }
+
+    [Fact]
     public void TablesAreFoundThroughTheFunctions()
     {
         IFunction Create(string name, string[] tables, IList<IView> views, params IFunction[] functions)

@@ -41,24 +41,49 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     public IList<ITable>? FindTables(IDependentObject source)
     {
-        // Each object is read once, so objects that call each other do not block.
-        var objects = new HashSet<IDependentObject> { source };
-        var waiting = new Queue<IDependentObject>(objects);
-        var tables = new HashSet<ITable>();
-        while (waiting.TryDequeue(out var current))
-        {
-            if (current.Dependencies is null)
-                return null;
+        var dependencies = FindUsedObjects(source).Select(item => item.Object.Dependencies).ToList();
+        return dependencies.Contains(null) ? null : dependencies.SelectMany(item => item!.Tables).Distinct().ToList();
+    }
 
-            tables.UnionWith(current.Dependencies.Tables);
-            var usedObjects = current.Dependencies.Views
-                .Concat<IDependentObject>(current.Dependencies.StoredProcedures)
-                .Concat(current.Dependencies.Functions);
-            foreach (var used in usedObjects.Where(objects.Add))
-                waiting.Enqueue(used);
+    public IDictionary<ITable, IList<ITableUser>> FindUsers(IDatabaseStructure structure)
+    {
+        var users = new Dictionary<ITable, IList<ITableUser>>();
+        foreach (var source in structure.Schemas.SelectMany(GetDependentObjects))
+        {
+            var found = new HashSet<ITable>();
+            foreach (var (used, through) in FindUsedObjects(source))
+            {
+                foreach (var table in (used.Dependencies?.Tables ?? []).Where(found.Add))
+                {
+                    if (!users.ContainsKey(table))
+                        users.Add(table, []);
+                    users[table].Add(new TableUser { Source = source, Through = through });
+                }
+            }
         }
 
-        return tables.ToList();
+        return users;
+    }
+
+    private static IEnumerable<IDependentObject> GetDependentObjects(ISchema schema) =>
+        schema.Views.Concat<IDependentObject>(schema.StoredProcedures).Concat(schema.Functions);
+
+    // Gives the source, then the objects that it uses, the nearest ones first, with the object used by the source to reach them.
+    // Each object is read once, so objects that call each other do not block.
+    private static IEnumerable<(IDependentObject Object, IDependentObject? Through)> FindUsedObjects(IDependentObject source)
+    {
+        var objects = new HashSet<IDependentObject> { source };
+        var waiting = new Queue<(IDependentObject Object, IDependentObject? Through)>([(source, null)]);
+        while (waiting.TryDequeue(out var current))
+        {
+            yield return current;
+            if (current.Object.Dependencies is not { } dependencies)
+                continue;
+
+            var usedObjects = dependencies.Views.Concat<IDependentObject>(dependencies.StoredProcedures).Concat(dependencies.Functions);
+            foreach (var used in usedObjects.Where(objects.Add))
+                waiting.Enqueue((used, current.Through ?? used));
+        }
     }
 
     public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) =>

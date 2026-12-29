@@ -19,6 +19,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 9. Partir d’une vue SQLite | Fait |
 | 10. Partir d’une procédure stockée | Fait |
 | 11. Partir d’une fonction | Fait |
+| 12. Voir ce qui utilise une table | Fait |
 
 ## Interaction : explorer et composer
 
@@ -138,3 +139,13 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - **Limite :** SQL Server ne connaît pas les tables lues par une fonction écrite en .NET. Une vue qui en utilise une peut avoir d’autres tables : seul le journal le signale.
 - L’entête de chaque onglet est une icône, pour que les cinq tiennent sur une ligne dans un panneau de 260 pixels. Le nom de l’onglet est au-dessus de son contenu et dans l’infobulle de l’icône. Pendant l’édition d’une perspective, le nombre de ses tables reste visible à côté de son icône.
 - **À tester :** **Analyze**, clic sur une fonction, puis sur une vue et une procédure qui en utilisent.
+
+### 12. Voir ce qui utilise une table
+- Dans l’onglet **Tables**, une icône et un nombre indiquent combien de vues, de procédures et de fonctions utilisent la table. Sans utilisation connue, il n’y a pas d’icône. Pendant l’édition d’une perspective, **+** ou la coche prend cette place.
+- Un clic sur l’icône remplace la liste des tables par « Used by » et le nom de la table. Le diagramme ne change pas. La flèche ramène aux tables, avec la même recherche et la même position.
+- « through X » indique que l’objet n’utilise pas la table lui-même : X est l’objet qu’il utilise pour l’atteindre. Le chemin le plus court est gardé. À longueur égale, les vues passent avant les procédures, puis les fonctions. Un objet qui utilise la table des deux façons est affiché sans « through ».
+- Un clic sur un objet dessine ses tables, comme depuis son onglet. La liste reste ouverte.
+- Si les tables de certains objets ne sont pas connues, un texte donne leur nombre au-dessus des tables et dans la liste : une table sans icône est peut-être utilisée.
+- **Analyze** met la liste à jour. Elle se ferme si plus rien n’utilise la table.
+- **Limite :** pour une vue SQLite, seules les tables sont connues, pas les vues traversées. « through » n’apparaît donc jamais.
+- **À tester :** clic sur l’icône de plusieurs tables, clic sur un objet, retour, puis édition d’une perspective.

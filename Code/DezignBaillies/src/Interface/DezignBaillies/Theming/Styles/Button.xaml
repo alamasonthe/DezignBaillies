@@ -236,4 +236,35 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Number of objects that use the table of the row. Its place is given to the button above while a perspective is edited. -->
+    <Style x:Key="App.UsersButton" TargetType="Button" BasedOn="{StaticResource App.FluentButton}">
+        <Setter Property="Width" Value="Auto" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="Content" Value="{Binding UserCount}" />
+        <Setter Property="ToolTip" Value="{Binding UsersText, Mode=OneWay}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding UsersText, Mode=OneWay}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding Name}" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Margin="5,0">
+                        <icons:FluentIcon IconName="ic_fluent_document_search_20_regular" IsHitTestVisible="False" />
+                        <TextBlock Text="{Binding}" Style="{DynamicResource App.StandardTextBlock}" Margin="3,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding UserCount}" Value="0">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding CanAdd}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsAdded}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
 </ResourceDictionary>

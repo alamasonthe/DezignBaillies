@@ -32,6 +32,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private IDiagramOptions? _shownOptions;
     private int _tableCount;
     private string _search = "";
+    private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -311,12 +312,14 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _structure = structure;
         _isLarge = isLarge;
         var ids = _diagrams.Exploration.GetTableIds(structure);
+        _users = _diagrams.Exploration.FindUsers(structure);
         var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
         _tables = structure.Schemas.SelectMany(schema => schema.Tables)
             .Select(table => new TableItemAdapter
             {
                 Table = table,
                 Id = ids[table],
+                UserCount = _users.TryGetValue(table, out var users) ? users.Count : 0,
                 Name = hasSeveralSchemas ? $"{table.SchemaName}.{table.Name}" : table.Name
             })
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
@@ -325,6 +328,9 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         Views.Renew(structure, _tables);
         StoredProcedures.Renew(structure, _tables);
         Functions.Renew(structure, _tables);
+
+        // The list of a table that nothing uses any more is closed.
+        TableUsers = TableUsers is null ? null : CreateTableUsers(Find(TableUsers.Table));
 
         // A table of the perspective may exist again, and a view or a procedure may use other tables.
         if (_exploration is not null && _selectedItem is PerspectiveItemAdapter perspective && perspective != Perspectives.Edited)
@@ -359,6 +365,61 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         var search = Search.Trim();
         MatchingTables = _tables.Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToList();
         NotifyChange();
+    }
+
+    #endregion
+
+    #region Table users
+
+    /// <summary>What uses the table chosen by the user, shown in place of the tables, or null.</summary>
+    public TableUsersAdapter? TableUsers { get; set; }
+
+    /// <summary>Tells that the lists of users are perhaps incomplete, or null.</summary>
+    public string? UsersNotice => GetDependentLists().Sum(list => list.Items.Count(item => item.Tables is null)) switch
+    {
+        0 => null,
+        1 => "The tables used by 1 object are not known, so some uses may be missing.",
+        var count => $"The tables used by {count} objects are not known, so some uses may be missing."
+    };
+
+    /// <summary>Lists what uses a table. The diagram does not change.</summary>
+    public void ShowUsers(TableItemAdapter table)
+    {
+        TableUsers = CreateTableUsers(table);
+        NotifyChange();
+    }
+
+    /// <summary>Goes back to the tables.</summary>
+    public void HideUsers()
+    {
+        TableUsers = null;
+        NotifyChange();
+    }
+
+    private IList<DependentListAdapter> GetDependentLists() => [Views, StoredProcedures, Functions];
+
+    // Finds the same table, by schema and name, in the last analysis.
+    private TableItemAdapter? Find(TableItemAdapter item) =>
+        _tables.FirstOrDefault(other => other.Table.SchemaName == item.Table.SchemaName && other.Table.Name == item.Table.Name);
+
+    private TableUsersAdapter? CreateTableUsers(TableItemAdapter? table)
+    {
+        if (table is null || !_users.TryGetValue(table.Table, out var tableUsers))
+            return null;
+
+        var users = tableUsers.ToDictionary(user => user.Source, user => user.Through);
+        var names = GetDependentLists().SelectMany(list => list.Items).ToDictionary(item => item.Source, item => item.Name);
+        var rows = new List<object>();
+        foreach (var list in GetDependentLists())
+        {
+            var items = list.Items.Where(item => users.ContainsKey(item.Source))
+                .Select(item => new TableUserAdapter { Item = item, Through = users[item.Source] is { } through ? names[through] : null })
+                .ToList();
+            if (items.Count > 0)
+                rows.AddRange([list.Title, .. items]);
+        }
+
+        return new TableUsersAdapter { Table = table, Rows = rows };
     }
 
     #endregion

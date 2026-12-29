@@ -669,6 +669,46 @@ public sealed class WorkspaceAdapterTests : IDisposable
         return structure;
     }
 
+    private static string GetUsers(WorkspaceAdapter workspace) => string.Join(", ", workspace.TableUsers!.Rows
+        .Select(row => row is TableUserAdapter user ? user.Description : $"[{row}]"));
+
+    [Fact]
+    public async Task UsersOfATableTakeThePlaceOfTheTables()
+    {
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        using var workspace = await OpenAsync(1, true);
+        Assert.Equal([2, 2, 1, 3, 1], workspace.MatchingTables.Take(5).Select(table => table.UserCount));
+        Assert.Equal(("Used by 3 objects", "Used by 1 object"), (workspace.MatchingTables[3].UsersText, workspace.MatchingTables[4].UsersText));
+        Assert.Equal("The tables used by 1 object are not known, so some uses may be missing.", workspace.UsersNotice);
+
+        workspace.Search = "table4";
+        var explored = Exploration.Explored.Count;
+        workspace.ShowUsers(Assert.Single(workspace.MatchingTables));
+        Assert.Equal("Used by Table4", workspace.TableUsers!.Title);
+        Assert.Equal("[Views], Names, Totals, through Names, [Procedures], Import, through Totals", GetUsers(workspace));
+        Assert.Equal((explored, true), (Exploration.Explored.Count, workspace.IsEntireDatabase));
+
+        // The list stays when one of its objects is shown, and follows the next analysis.
+        var totals = workspace.TableUsers.Rows.OfType<TableUserAdapter>().First(user => user.Item.Name == "Totals").Item;
+        workspace.ShowTables(totals);
+        Assert.Equal(("Table1 Table4", true), (Exploration.Explored[^1], totals.IsSelected));
+        Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
+        Exploration.Structure.Schemas[0].StoredProcedures.RemoveAt(0);
+        Structure.SetResult(Exploration.Structure);
+        await workspace.AnalyzeAsync();
+        Assert.Equal("[Views], Names, Totals, through Names", GetUsers(workspace));
+        Assert.True(workspace.TableUsers!.Rows.OfType<TableUserAdapter>().Last().Item.IsSelected);
+
+        workspace.HideUsers();
+        Assert.Equal((true, "table4", 1), (workspace.TableUsers is null, workspace.Search, workspace.MatchingTables.Count));
+
+        // Nothing uses the table any more.
+        workspace.ShowUsers(workspace.MatchingTables[0]);
+        Exploration.Structure = CreateChain();
+        await workspace.AnalyzeAsync();
+        Assert.Equal((true, null, 0), (workspace.TableUsers is null, workspace.UsersNotice, workspace.MatchingTables[0].UserCount));
+    }
+
     [Fact]
     public async Task ViewShowsItsTablesThenTheUserExplores()
     {

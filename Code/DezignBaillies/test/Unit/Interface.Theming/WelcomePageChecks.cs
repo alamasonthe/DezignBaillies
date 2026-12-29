@@ -129,7 +129,7 @@ internal static class WelcomePageChecks
         Assert.Equal(Visibility.Visible, panel.Visibility);
         page.UpdateLayout();
         var list = Find<ItemsControl>(page, "TableList");
-        var row = (Button)GetFirstRow(list).Children[1];
+        var row = (Button)GetFirstRow(list).Children[2];
         Assert.Equal("Customers", row.Content);
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Customers", Assert.Single(exploration.Explored));
@@ -210,6 +210,7 @@ internal static class WelcomePageChecks
         Find<SearchField>(panel, "SearchBox").Text = "nothing";
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(panel, "NoMatch").Visibility));
 
+        CheckTableUsers(page, workspace, exploration);
         procedures.IsSelected = true;
         page.UpdateLayout();
         panel = Find<DependentPanel>(page, "ProceduresContent");
@@ -231,6 +232,38 @@ internal static class WelcomePageChecks
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
         Assert.Equal(0, tabs.SelectedIndex);
+    }
+
+    private static void CheckTableUsers(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
+    {
+        Find<TabControl>(page, "PanelTabs").SelectedIndex = 0;
+        Find<SearchField>(page, "SearchBox").Text = "Table4";
+        page.UpdateLayout();
+        var tables = Find<ItemsControl>(page, "TableList");
+        var button = (Button)GetFirstRow(tables).Children[1];
+        Assert.Equal((Visibility.Visible, 3, "Used by 3 objects"), (button.Visibility, button.Content, AutomationProperties.GetName(button)));
+
+        // The button that adds the table takes this place during the edition of a perspective.
+        workspace.Perspectives.Start();
+        Assert.Equal((Visibility.Collapsed, Visibility.Visible), (button.Visibility, GetFirstRow(tables).Children[0].Visibility));
+        workspace.Perspectives.Cancel();
+
+        var panel = Find<TableUsersPanel>(page, "UsersContent");
+        Assert.Equal(Visibility.Collapsed, panel.Visibility);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        page.UpdateLayout();
+        Assert.Equal((Visibility.Visible, "Used by Table4"), (panel.Visibility, Find<TextBlock>(panel, "Title").Text));
+        Assert.StartsWith("The tables used by 1 object", Find<TextBlock>(panel, "Notice").Text);
+        var list = Find<ItemsControl>(panel, "List");
+        Assert.Equal("Views", ((TextBlock)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(0), 0)).Text);
+        var row = (Button)((DockPanel)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(2), 0)).Children[1];
+        Assert.Equal("Totals, through Names", AutomationProperties.GetName(row));
+        row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Table1 Table4", exploration.Explored[^1]);
+        Assert.Equal(Visibility.Visible, panel.Visibility);
+
+        Find<Button>(panel, "BackButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal((Visibility.Collapsed, "Table4", 1), (panel.Visibility, Find<SearchField>(page, "SearchBox").Text, tables.Items.Count));
     }
 
     private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceAdapter workspace)

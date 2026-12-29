@@ -7,13 +7,18 @@ namespace DezignBaillies.Adapters;
 public sealed class DependentListAdapter(
     string kind, Func<ISchema, IEnumerable<IDependentObject>> getObjects, IDatabaseExplorationService exploration) : INotifyPropertyChanged
 {
-    private IList<DependentItemAdapter> _items = [];
     private string _search = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>All the objects, whatever the search.</summary>
+    public IList<DependentItemAdapter> Items { get; set; } = [];
+
     /// <summary>Whether the last analysis found some of these objects.</summary>
-    public bool HasItems => _items.Count > 0;
+    public bool HasItems => Items.Count > 0;
+
+    /// <summary>Title of these objects among others.</summary>
+    public string Title => $"{char.ToUpperInvariant(kind[0])}{kind[1..]}s";
 
     public string SearchLabel => $"Search {kind}s";
 
@@ -38,7 +43,7 @@ public sealed class DependentListAdapter(
     {
         get
         {
-            var unknown = _items.Where(item => item.Tables is null).ToList();
+            var unknown = Items.Where(item => item.Tables is null).ToList();
             if (unknown.Count == 0)
                 return null;
 
@@ -54,7 +59,7 @@ public sealed class DependentListAdapter(
     {
         var items = tables.ToDictionary(item => item.Table);
         var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0 || getObjects(schema).Any()) > 1;
-        _items = structure.Schemas.SelectMany(getObjects)
+        Items = structure.Schemas.SelectMany(getObjects)
             .Select(source => new DependentItemAdapter
             {
                 Source = source,
@@ -68,12 +73,12 @@ public sealed class DependentListAdapter(
 
     /// <summary>Finds the same object, by schema and name, in the last analysis.</summary>
     public DependentItemAdapter? Find(DependentItemAdapter item) =>
-        _items.FirstOrDefault(other => other.Source.SchemaName == item.Source.SchemaName && other.Source.Name == item.Source.Name);
+        Items.FirstOrDefault(other => other.Source.SchemaName == item.Source.SchemaName && other.Source.Name == item.Source.Name);
 
     /// <summary>An object is added when all its tables are in the perspective being edited.</summary>
     public void FollowTables()
     {
-        foreach (var item in _items.Where(item => item.HasTables))
+        foreach (var item in Items.Where(item => item.HasTables))
         {
             item.IsAdded = item.Tables!.All(table => table.IsAdded);
             item.CanAdd = item.Tables!.Any(table => table.CanAdd);
@@ -84,7 +89,7 @@ public sealed class DependentListAdapter(
     private void ShowMatchingItems()
     {
         var search = Search.Trim();
-        MatchingItems = _items.Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToList();
+        MatchingItems = Items.Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToList();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
     }
 }
