@@ -15,6 +15,7 @@ using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
 using DezignBaillies.Theming;
 using DezignBaillies.Theming.Services;
 using DezignBaillies.Views.Controls;
+using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
 using DesignSystem.Icons;
 using Xunit;
@@ -32,7 +33,7 @@ internal static class WelcomePageChecks
         {
             Actions = new DatabaseActions
             {
-                Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog(), TimeProvider.System),
+                Databases = new DatabasesAdapter(databases, databases, new DisplaySettingsAdapterTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
                 Analysis = analysis
             }
         };
@@ -133,9 +134,10 @@ internal static class WelcomePageChecks
         var viewer = new WorkspaceAdapterTests.ViewerStub();
         var diagrams = new DiagramAdapterTests.DiagramsStub { Viewer = viewer };
         var exploration = new DiagramAdapterTests.ExplorationStub { Structure = WorkspaceAdapterTests.CreateStructure("Orders", "Customers") };
+        await CheckDisplaySettingsAsync();
         var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
             false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub()),
-            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()))
+            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()), new DisplaySettingsAdapterTests.RepositoryStub().CreateService())
         {
             SqlSyntax = new SqlHighlightingTests.SyntaxStub()
         };
@@ -405,6 +407,28 @@ internal static class WelcomePageChecks
 
         Find<Button>(panel, "BackButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal((Visibility.Collapsed, "Table4", 1), (panel.Visibility, Find<SearchField>(page, "SearchBox").Text, tables.Items.Count));
+    }
+
+    // The application adds the choice below the page of the module.
+    private static async Task CheckDisplaySettingsAsync()
+    {
+        var repository = new DisplaySettingsAdapterTests.RepositoryStub();
+        var sales = repository.Add(1, "Sales");
+        repository.Add(2, "Archives");
+        var settings = new DisplaySettingsAdapter(repository.CreateService());
+        await settings.LoadAsync("test", sales);
+        var panel = new DisplaySettingsPanel(settings);
+        var dialog = new ModalDialog("Edit connection", new TextBlock()) { Footer = panel };
+        Assert.Same(panel, dialog.Footer);
+        dialog.Footer = null;
+
+        panel.Measure(new Size(560, 300));
+        panel.Arrange(new Rect(0, 0, 560, 300));
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        var box = (ComboBox)panel.FindName("SourceBox");
+        Assert.Equal((2, "Its own"), (box.Items.Count, box.SelectedItem?.ToString()));
+        box.SelectedIndex = 1;
+        Assert.Equal("Same as Archives", settings.Selected?.Name);
     }
 
     private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceAdapter workspace)

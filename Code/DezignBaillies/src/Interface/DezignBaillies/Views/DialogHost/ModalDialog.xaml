@@ -22,6 +22,7 @@
                 <RowDefinition Height="40" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid Style="{StaticResource App.TopBar}">
@@ -46,7 +47,9 @@
             <ContentControl x:Name="ContentHost" Grid.Row="1"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
-            <Border Grid.Row="2" Background="{DynamicResource App.Surface}"
+            <ContentControl x:Name="FooterHost" Grid.Row="2" HorizontalContentAlignment="Stretch" Focusable="False" />
+
+            <Border Grid.Row="3" Background="{DynamicResource App.Surface}"
                     BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0" Padding="16,10">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource App.StatusBar}">

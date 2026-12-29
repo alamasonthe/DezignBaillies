@@ -45,15 +45,12 @@ Liste du 29 décembre 2026.
            (fait).
         3. PostgreSQL et détails de SQLite (fait).
 
-23. Copie des éléments définis par l'utilisateur
-    Copier les perspectives avec leurs favoris
-    et les champs favoris d'une base enregistrée
-    vers une autre, par exemple de la dev à la prod,
-    sans avoir à les refaire.
-    Les retrouver par les noms de schéma, de table
-    et de champ. Signaler ceux qui manquent.
-    Écrire seulement dans la base de l'application,
-    jamais dans les bases analysées.
+23. Réglages d'affichage d'une base (fait)
+    Choisis dans la fenêtre de connexion :
+    les siens, ou les mêmes qu'une autre base du même type,
+    par exemple la dev et la prod.
+    Ils contiennent les perspectives, les favoris,
+    la disposition, les types et les champs montrés.
 
 4 bis. Panneau SQL (FAIT)
    Lire et copier le SQL à côté du diagramme.

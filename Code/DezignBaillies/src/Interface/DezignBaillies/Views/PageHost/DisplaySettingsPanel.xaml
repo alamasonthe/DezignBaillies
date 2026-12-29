@@ -1,0 +1,17 @@
+<UserControl x:Class="DezignBaillies.Views.PageHost.DisplaySettingsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0" Margin="24,0" Padding="0,14,0,18">
+        <StackPanel>
+            <DockPanel>
+                <TextBlock Text="Display settings" Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Margin="0,0,16,0" />
+                <ComboBox x:Name="SourceBox" Style="{StaticResource App.StandardComboBox}" BorderBrush="{DynamicResource App.Border}"
+                          Background="{DynamicResource App.Background}" Height="30" Padding="8,2" DisplayMemberPath="Name"
+                          ItemsSource="{Binding Items, Mode=OneWay}" SelectedItem="{Binding Selected}" AutomationProperties.Name="Display settings" />
+            </DockPanel>
+            <TextBlock Text="Databases with the same settings share their perspectives, their favorites and the look of their diagrams."
+                       Style="{StaticResource App.CaptionTextBlock}" TextWrapping="Wrap" Margin="0,8,0,0" />
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -20,7 +20,7 @@ public interface IDatabaseService
     /// <returns>The reason why the name is refused, or null when the database is saved.</returns>
     Task<string?> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings);
 
-    /// <summary>Forgets a database, with its analysis, its perspectives and its favorites. The database itself is not changed.</summary>
+    /// <summary>Forgets a database, with its analysis, and with its perspectives and its favorites unless another database uses them. The database itself is not changed.</summary>
     Task RemoveAsync(IDatabase database);
 
     /// <summary>Saves that the user has just opened a database.</summary>

@@ -117,6 +117,14 @@ internal class SixteenthVersionMigration : AddSpecificObjects;
 internal class SeventeenthVersionMigration : AddSpecificProperties;
 
 [DbContext(typeof(NextVersionDbContext))]
+[Migration("20261229222244_AddDisplayModels")]
+internal class EighteenthVersionMigration : AddDisplayModels;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261229225657_AddDisplaySettings")]
+internal class NineteenthVersionMigration : AddDisplaySettings;
+
+[DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
 internal class NextVersionMigration : Migration
 {

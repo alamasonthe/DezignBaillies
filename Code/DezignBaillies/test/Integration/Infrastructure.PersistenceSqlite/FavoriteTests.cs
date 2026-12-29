@@ -82,9 +82,9 @@ public sealed class FavoriteTests : IDisposable
     {
         var database = await AddDatabaseAsync("Sales");
         await Favorites.AddAsync(database, ("dbo", "Orders", "Date"));
+        await Databases.DeleteAsync(database);
         await using var context = new ApplicationDbContext(new DbContextOptionsBuilder()
             .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options);
-        await context.Databases.ExecuteDeleteAsync(TestContext.Current.CancellationToken);
         Assert.False(await context.FavoriteColumns.AnyAsync(TestContext.Current.CancellationToken));
     }
 

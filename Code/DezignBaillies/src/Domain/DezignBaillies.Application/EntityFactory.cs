@@ -1,5 +1,6 @@
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Application;
@@ -203,6 +204,16 @@ public class EntityFactory : IEntityFactory
             Tables = new List<(string SchemaName, string TableName)>(tables),
             FavoriteColumns = new HashSet<(string SchemaName, string TableName, string ColumnName)>(favoriteColumns ?? new HashSet<(string SchemaName, string TableName, string ColumnName)>())
         };
+    }
+
+    public IDisplayModel CreateDisplayModel(int id, string name, IDatabase? owner, IList<IDatabase> databases)
+    {
+        return new DisplayModel { Id = id, Name = name, Owner = owner, Databases = databases };
+    }
+
+    public IDisplaySettings CreateDisplaySettings(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks, ColumnDisplayEnum columnDisplay)
+    {
+        return new DisplaySettings { Layout = layout, ShowTypes = showTypes, Marks = marks, ColumnDisplay = columnDisplay };
     }
 
     public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction)

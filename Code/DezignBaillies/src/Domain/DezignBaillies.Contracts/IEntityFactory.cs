@@ -1,3 +1,4 @@
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Contracts;
@@ -72,6 +73,12 @@ public interface IEntityFactory
     /// <summary>Without favorite columns, the last value is null.</summary>
     public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables,
         ISet<(string SchemaName, string TableName, string ColumnName)>? favoriteColumns = null);
+
+    /// <param name="owner">The database created with this model, or null when it was removed.</param>
+    /// <param name="databases">The databases that use this model.</param>
+    public IDisplayModel CreateDisplayModel(int id, string name, IDatabase? owner, IList<IDatabase> databases);
+
+    public IDisplaySettings CreateDisplaySettings(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks, ColumnDisplayEnum columnDisplay);
 
     public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction);
 }

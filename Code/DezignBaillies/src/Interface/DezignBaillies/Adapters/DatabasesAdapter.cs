@@ -5,7 +5,7 @@ using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Adapters;
 
-public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService databases, IFeatureCatalog catalog, TimeProvider time)
+public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService databases, IDisplayModelService displayModels, IFeatureCatalog catalog, TimeProvider time)
 {
     /// <returns>The reason why databases cannot be saved, or null when everything is ready.</returns>
     public Task<string?> PrepareStorageAsync()
@@ -17,6 +17,7 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
     public async Task<IList<DatabaseItemAdapter>> GetDatabasesAsync()
     {
         var tableCounts = await databases.GetTableCountsAsync();
+        var borrowedModels = await displayModels.GetBorrowedAsync();
 
         // The last opened first. The versions that did not save the opening saved the analysis.
         // The analyzed databases without a known date come next, then the others.
@@ -24,7 +25,7 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
             .OrderByDescending(database => database.LastOpenedAt ?? database.LastAnalyzedAt)
             .ThenByDescending(database => IsAnalyzed(database, tableCounts))
             .ThenByDescending(database => database.Id)
-            .Select(database => CreateItem(database, tableCounts))
+            .Select(database => CreateItem(database, tableCounts, borrowedModels))
             .ToList();
     }
 
@@ -44,13 +45,15 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
     private static bool IsAnalyzed(IDatabase database, IDictionary<int, int> tableCounts) =>
         database.Id is { } id && tableCounts.ContainsKey(id);
 
-    private DatabaseItemAdapter CreateItem(IDatabase database, IDictionary<int, int> tableCounts)
+    private DatabaseItemAdapter CreateItem(IDatabase database, IDictionary<int, int> tableCounts, IDictionary<int, IDisplayModel> borrowedModels)
     {
         var isAnalyzed = IsAnalyzed(database, tableCounts);
         var details = new List<string> { GetSource(database.ConnectionSettings) };
         details.Add(isAnalyzed ? AnalysisAdapter.GetTableText(tableCounts[database.Id!.Value]) : "Not analyzed");
         if (database.LastAnalyzedAt is { } date)
             details.Add($"Analyzed {GetLocalText(date)}");
+        if (database.Id is { } id && borrowedModels.TryGetValue(id, out var model))
+            details.Add($"Display of {DisplaySettingsAdapter.GetSourceName(model)}");
 
         return new DatabaseItemAdapter
         {

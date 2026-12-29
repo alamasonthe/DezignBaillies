@@ -191,7 +191,7 @@ public class PerspectivesAdapterTests
     private async Task<PerspectivesAdapter> CreateAsync(IList<TableItemAdapter> tables)
     {
         var database = Factory.CreateDatabase(1, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
-        var perspectives = new PerspectivesAdapter(database, new ServiceStub(Repository));
+        var perspectives = new PerspectivesAdapter(database, new ServiceStub(Repository), new DisplaySettingsAdapterTests.RepositoryStub().CreateService());
         perspectives.Opened += item => Opened.Add(item.Name);
         await perspectives.LoadAsync();
         perspectives.RenewTables(tables);

@@ -18,17 +18,17 @@ public class FavoriteRepository : IFavoriteRepository
     public async Task<ISet<(string SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database)
     {
         await using var context = _storage.OpenContext();
-        var dtos = await context.FavoriteColumns.AsNoTracking().Where(dto => dto.DatabaseId == database.Id).ToListAsync();
+        var modelId = await context.GetDisplayModelIdAsync(database);
+        var dtos = await context.FavoriteColumns.AsNoTracking().Where(dto => dto.DisplayModelId == modelId).ToListAsync();
         return dtos.Select(dto => (dto.SchemaName, dto.TableName, dto.ColumnName)).ToHashSet();
     }
 
     public async Task AddAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column)
     {
         await using var context = _storage.OpenContext();
-        await context.CheckDatabaseAsync(database);
         context.FavoriteColumns.Add(new FavoriteColumnDto
         {
-            DatabaseId = database.Id!.Value,
+            DisplayModelId = await context.GetDisplayModelIdAsync(database),
             SchemaName = column.SchemaName,
             TableName = column.TableName,
             ColumnName = column.ColumnName
@@ -46,9 +46,9 @@ public class FavoriteRepository : IFavoriteRepository
     public async Task RemoveAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column)
     {
         await using var context = _storage.OpenContext();
-        await context.CheckDatabaseAsync(database);
+        var modelId = await context.GetDisplayModelIdAsync(database);
         await context.FavoriteColumns
-            .Where(dto => dto.DatabaseId == database.Id && dto.SchemaName == column.SchemaName
+            .Where(dto => dto.DisplayModelId == modelId && dto.SchemaName == column.SchemaName
                 && dto.TableName == column.TableName && dto.ColumnName == column.ColumnName)
             .ExecuteDeleteAsync();
     }

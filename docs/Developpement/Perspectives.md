@@ -29,6 +29,7 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 19. Champs favoris | Fait |
 | 20. Champs favoris d’une perspective | Fait |
 | 21. Montrer les champs utilisés | Fait |
+| 22. Partager les réglages d’affichage entre plusieurs bases | Fait |
 
 ## Interaction : explorer et composer
 
@@ -72,7 +73,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 
 | Clé | Défaut | Rôle | Incrément |
 |---|---|---|---|
-| `DiagramLayout` | `"Horizontal"` | Disposition à l’ouverture d’une base : `Horizontal` ou `Vertical`. La barre d’action la change ensuite pour cette base | 2 |
+| `DiagramLayout` | `"Horizontal"` | Disposition d’une base dont l’affichage n’a jamais été changé : `Horizontal` ou `Vertical`. La barre d’action enregistre ensuite celle de la base | 2 |
 | `ShowTypes` | `"true"` | Affiche le type des colonnes à l’ouverture d’une base. La barre d’action le change ensuite pour cette base | 2 |
 | `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All`, `Keys`, `KeysAndFavorites`, `KeysAndAllFavorites`, `KeysAndUsedColumns` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
 | `FullDiagramTableLimit` | `"50"` | Nombre de tables au-delà duquel la page s’ouvre sur l’exploration | 3 |
@@ -234,3 +235,17 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une va
 - Limite : du SQL dynamique est un texte que le moteur ne lit pas, et rien ne le signale. Un champ utilisé seulement là est masqué.
 - Ce que chaque moteur sait est décrit dans [les modules](Modules.md).
 - **À tester :** choisir **Analyze**, ouvrir une vue, une procédure et une fonction avec ce choix, explorer une voisine, revenir à une table, puis comparer avec le SQL affiché à droite.
+
+### 22. Partager les réglages d’affichage entre plusieurs bases
+- Les réglages d’affichage d’une base contiennent ses perspectives, ses champs favoris, la disposition, l’affichage des types, les marques et les champs montrés. Chaque base a les siens.
+- La disposition, les types, les marques et les champs montrés sont enregistrés à chaque changement, dès que le diagramme est dessiné. Un choix qui ne peut pas être dessiné n’est donc pas gardé. Tant que rien n’est changé, la base suit `settings.json`. Le thème et la largeur des panneaux restent communs à toutes les bases.
+- Ces choix valent pour toute la base, pas pour une perspective ou une exploration. Comme avant, **Keys and all favorites** et **Keys and used fields** sont remplacés à l’écran quand ils n’ont pas de sens, et reviennent ensuite.
+- En bas de la fenêtre de connexion, **Display settings** propose **Its own** ou **Same as** une autre base du même type. La ligne est absente s’il n’y en a pas. Le choix s’applique seulement quand la fenêtre est validée. L’application ajoute cette ligne sous la page du module, qui ne la connaît pas.
+- Seuls des réglages réellement utilisés sont proposés. Une base qui utilise ceux d’une autre n’apparaît donc pas : il suffit de choisir cette autre base.
+- Dans la liste des bases, la ligne de détail se termine par **Display of** et le nom de l’autre base.
+- Le partage n’est pas une copie : un changement depuis une base vaut pour toutes. La confirmation de suppression d’une perspective nomme les autres bases concernées.
+- Une table ou un champ absent d’une des bases reste enregistré. En modification, la table porte la mention « missing ». Seul l’utilisateur la retire, et elle disparaît alors pour toutes les bases.
+- Les réglages propres de la base sont mis de côté, sans changement, et reviennent avec **Its own**.
+- Si la base est ouverte, sa page se met à jour. Une perspective non enregistrée demande d’abord une confirmation. En cas de refus, seule la connexion est enregistrée.
+- Quand une base est retirée, ses réglages restent si une autre les utilise, avec la mention « removed ». Ils sont supprimés quand la dernière base les quitte, après une confirmation.
+- **À tester :** lier une base de développement à celle de production avec le crayon, l’ouvrir, changer la disposition et un favori, ouvrir l’autre base, puis revenir à **Its own**.

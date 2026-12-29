@@ -18,6 +18,7 @@ public class DatabaseActions
     public AnalysisAdapter Analysis { get; set; } = null!;
     public DiagramAdapter Diagrams { get; set; } = null!;
     public IPerspectiveService Perspectives { get; set; } = null!;
+    public IDisplayModelService DisplayModels { get; set; } = null!;
     public ISqlSyntaxService Syntaxes { get; set; } = null!;
     public PanelsAdapter Panels { get; set; } = new();
 
@@ -26,6 +27,12 @@ public class DatabaseActions
 
     /// <summary>The name or the connection of a database was changed.</summary>
     public event Action<IDatabase>? Edited;
+
+    /// <summary>A database now uses other display settings.</summary>
+    public event Action<IDatabase>? DisplayChanged;
+
+    /// <summary>Asks the user whether the open page can leave its display settings.</summary>
+    public Func<IDatabase, bool> CanChangeDisplay { get; set; } = _ => true;
 
     public event Action<IDatabase>? Removed;
 
@@ -52,7 +59,7 @@ public class DatabaseActions
         _isOpening = true;
         try
         {
-            var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives)
+            var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives, DisplayModels)
             {
                 Panels = Panels,
                 SqlSyntax = Syntaxes.GetSyntax(item.Database)
@@ -115,13 +122,17 @@ public class DatabaseActions
         {
             var settings = Connections.CreateConnectionSettings(item.ContributionId);
             var naming = await Databases.GetNamingAsync();
-            var name = Connections.Connect(settings, naming, page => ShowConnectionPage($"New connection - {item.Label}", page, owner));
+            var display = new DisplaySettingsAdapter(DisplayModels);
+            await display.LoadAsync(item.ContributionId, null);
+            var name = Connections.Connect(settings, naming, page => ShowConnectionPage($"New connection - {item.Label}", page, display, owner));
             if (name is null)
                 return null;
 
             var (database, refusal) = await Databases.AddAsync(name, settings);
             if (refusal is not null)
                 DialogService.ShowError(owner, "New connection", $"The connection '{item.Label}' could not be created: {refusal}");
+            else if (display.IsChanged)
+                await SaveDisplayAsync(display, database!, owner);
 
             return database;
         }
@@ -134,16 +145,26 @@ public class DatabaseActions
     }
 
     // Cancel, Close and a click outside the dialog all return false.
-    private static bool ShowConnectionPage(string title, IConnectionPage page, Window owner)
+    private static bool ShowConnectionPage(string title, IConnectionPage page, DisplaySettingsAdapter display, Window owner)
     {
         var dialog = new ModalDialog(title, (FrameworkElement)page, "ic_fluent_database_24_regular")
         {
             Owner = owner,
             Width = 560,
             SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize
+            ResizeMode = ResizeMode.NoResize,
+            Footer = display.HasChoice ? new DisplaySettingsPanel(display) : null
         };
         return dialog.ShowDialog() == true;
+    }
+
+    private static async Task<bool> SaveDisplayAsync(DisplaySettingsAdapter display, IDatabase database, Window window)
+    {
+        if (await display.SaveAsync(database) is not { } error)
+            return true;
+
+        DialogService.ShowError(window, "Display settings", $"The connection \"{database.Name}\" is saved, but its display settings could not be changed: {error}");
+        return false;
     }
 
     #endregion
@@ -168,12 +189,15 @@ public class DatabaseActions
         if (!CanChange(database, title, window))
             return;
 
+        bool isDisplayChanged;
         try
         {
             var settings = Connections.GetConnectionSettings(database);
+            var display = new DisplaySettingsAdapter(DisplayModels);
+            await display.LoadAsync(settings.ContributionId, database);
             var naming = await Databases.GetNamingAsync(database);
             var name = Connections.Connect(settings, naming,
-                page => ShowConnectionPage($"{title} - {Connections.GetLabel(settings.ContributionId)}", page, window));
+                page => ShowConnectionPage($"{title} - {Connections.GetLabel(settings.ContributionId)}", page, display, window));
             if (name is null)
                 return;
 
@@ -182,6 +206,8 @@ public class DatabaseActions
                 DialogService.ShowError(window, title, $"The connection \"{database.Name}\" could not be saved: {refusal}");
                 return;
             }
+
+            isDisplayChanged = display.IsChanged && ConfirmDisplay(display, database, window) && await SaveDisplayAsync(display, database, window);
         }
         catch (Exception error)
         {
@@ -191,8 +217,15 @@ public class DatabaseActions
         }
 
         Edited?.Invoke(database);
+        if (isDisplayChanged)
+            DisplayChanged?.Invoke(database);
         await NotifyListAsync();
     }
+
+    // When the user refuses, only the connection is saved.
+    private bool ConfirmDisplay(DisplaySettingsAdapter display, IDatabase database, Window window) =>
+        (display.GetLossQuestion(database) is not { } question || DialogService.Confirm(window, "Display settings", question, "Continue"))
+        && CanChangeDisplay(database);
 
     public async Task RemoveAsync(IDatabase database, Window window)
     {
@@ -200,8 +233,8 @@ public class DatabaseActions
         if (!CanChange(database, title, window))
             return;
 
-        var message = $"\"{database.Name}\" will be removed from this application, with its analysis, its perspectives and its favorites. "
-            + "This cannot be undone. The database itself will not be changed.";
+        var message = $"\"{database.Name}\" will be removed from this application, with its analysis. "
+            + "Its perspectives and its favorites are deleted too, except those that other databases share. This cannot be undone. The database itself will not be changed.";
         if (!DialogService.Confirm(window, title, message, "Remove"))
             return;
 

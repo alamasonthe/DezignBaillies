@@ -20,6 +20,7 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IDatabaseDiagramService, DatabaseDiagramService>();
         services.AddSingleton<IPerspectiveService, PerspectiveService>();
         services.AddSingleton<IFavoriteService, FavoriteService>();
+        services.AddSingleton<IDisplayModelService, DisplayModelService>();
         services.AddSingleton<IDatabaseComparisonService, DatabaseComparisonService>();
     }
 }

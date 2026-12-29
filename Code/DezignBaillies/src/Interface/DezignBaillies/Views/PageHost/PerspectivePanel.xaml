@@ -89,7 +89,7 @@
                                             Margin="0,0,6,0" ToolTip="Remove from the perspective" Click="Remove_Click"
                                             AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} from the perspective'}" />
                                     <TextBlock DockPanel.Dock="Right" Text="missing" VerticalAlignment="Center" Margin="0,0,6,0"
-                                               ToolTip="This table no longer exists in the database.">
+                                               ToolTip="This table does not exist in this database.">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
                                                 <Style.Triggers>

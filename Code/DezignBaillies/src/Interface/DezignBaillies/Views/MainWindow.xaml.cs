@@ -37,7 +37,7 @@ namespace DezignBaillies.Views
         private Task _panelsSaving = Task.CompletedTask;
 
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
-            AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, ISqlSyntaxService syntaxes,
+            AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, IDisplayModelService displayModels, ISqlSyntaxService syntaxes,
             ModulesAdapter modules, IDatabaseComparisonService comparisons)
         {
             _comparisons = comparisons;
@@ -53,11 +53,14 @@ namespace DezignBaillies.Views
                 Analysis = analysis,
                 Diagrams = diagrams,
                 Perspectives = perspectives,
+                DisplayModels = displayModels,
                 Syntaxes = syntaxes,
                 Panels = _panels
             };
             _actions.Opened += ShowWorkspace;
             _actions.Edited += FollowEditedDatabase;
+            _actions.DisplayChanged += RenewDisplay;
+            _actions.CanChangeDisplay = CanChangeDisplay;
             _actions.Removed += LeaveRemovedDatabase;
             _actions.ListChanged += RefreshListsAsync;
             Welcome.Actions = _actions;
@@ -180,6 +183,16 @@ namespace DezignBaillies.Views
         {
             if (_workspace?.DatabaseId == database.Id)
                 _workspace!.TakeConnection(database);
+        }
+
+        // An unfinished perspective belongs to the display settings that the database leaves.
+        private bool CanChangeDisplay(IDatabase database) =>
+            _workspace?.DatabaseId != database.Id || PageHost.Content is not WorkspacePage page || page.ConfirmClose();
+
+        private async void RenewDisplay(IDatabase database)
+        {
+            if (_workspace?.DatabaseId == database.Id)
+                await _workspace!.RenewDisplayAsync();
         }
 
         private void LeaveRemovedDatabase(IDatabase database)

@@ -11,7 +11,7 @@ public class DatabaseItemAdapter : INotifyPropertyChanged
     public required IDatabase Database { get; set; }
     public required string Name { get; set; }
 
-    /// <summary>Type of the database and result of its last analysis.</summary>
+    /// <summary>Type of the database, result of its last analysis, and source of its display settings when it is another database.</summary>
     public required string Details { get; set; }
     public bool IsAnalyzed { get; set; }
 

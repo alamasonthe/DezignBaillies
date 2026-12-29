@@ -35,6 +35,7 @@ public class DatabaseRepository : IDatabaseRepository
     {
         await using var context = _storage.OpenContext();
         var dto = database.ToDto(_protection);
+        dto.DisplayModel = dto.OwnDisplayModel = new DisplayModelDto { Name = database.Name };
         context.Databases.Add(dto);
         try
         {
@@ -52,8 +53,8 @@ public class DatabaseRepository : IDatabaseRepository
     public async Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings)
     {
         await using var context = _storage.OpenContext();
-        var dto = await FindAsync(context.Databases, database, CancellationToken.None);
-        dto.Name = name;
+        var dto = await FindAsync(context.Databases.Include(item => item.OwnDisplayModel), database, CancellationToken.None);
+        dto.Name = dto.OwnDisplayModel!.Name = name;
         dto.SetConnectionSettings(connectionSettings, _protection);
         try
         {
@@ -71,9 +72,13 @@ public class DatabaseRepository : IDatabaseRepository
     {
         await using var context = _storage.OpenContext();
 
-        // The structure, the perspectives and the favorites are deleted with their database.
+        await using var transaction = await context.Database.BeginTransactionAsync();
+
+        // The structure is deleted with its database. The perspectives and the favorites stay for the other databases that use them.
         context.Databases.Remove(await FindAsync(context.Databases, database, CancellationToken.None));
         await context.SaveChangesAsync();
+        await context.DeleteLostDisplayModelsAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt)

@@ -27,6 +27,10 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private bool _isLarge;
     private IExploration? _exploration;
     private IExploration? _shownExploration;
+    private IDisplayModelService _displayModels;
+    private (IDiagramOptions Options, ColumnDisplayEnum Columns) _defaultDisplay;
+    private (IDiagramOptions Options, ColumnDisplayAdapter Columns)? _savedDisplay;
+    private Task _displaySaving = Task.CompletedTask;
     private IDiagramOptions? _options;
     private IDiagramOptions? _shownOptions;
     private ColumnDisplayAdapter _columnDisplay;
@@ -48,7 +52,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     /// <summary>The user starts to drag a table of the diagram.</summary>
     public event Action<TableItemAdapter>? TableDragged;
 
-    public WorkspaceAdapter(IDatabase database, bool isAnalyzed, AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives)
+    public WorkspaceAdapter(IDatabase database, bool isAnalyzed, AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives,
+        IDisplayModelService displayModels)
     {
         _database = database;
         _isAnalyzed = isAnalyzed;
@@ -57,7 +62,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         Views = new DependentListAdapter("view", schema => schema.Views, diagrams.Exploration);
         StoredProcedures = new DependentListAdapter("procedure", schema => schema.StoredProcedures, diagrams.Exploration);
         Functions = new DependentListAdapter("function", schema => schema.Functions, diagrams.Exploration);
-        Perspectives = new PerspectivesAdapter(database, perspectives);
+        _displayModels = displayModels;
+        Perspectives = new PerspectivesAdapter(database, perspectives, displayModels);
         Perspectives.Opened += Show;
         Perspectives.Deleted += Leave;
         Perspectives.SelectionChanged += FollowEditedTables;
@@ -226,6 +232,8 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             NotifyChange();
             if (value != previous)
                 ShowSelection();
+            else
+                SaveDisplay(_options!, value);
         }
     }
 
@@ -265,6 +273,74 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
 
         _options = _diagrams.CreateOptions(layout, showTypes, marks);
         ShowSelection();
+    }
+
+    // Without saved settings, the database follows the ones of the application until the user changes something.
+    private async Task LoadDisplayAsync()
+    {
+        IDisplaySettings? settings = null;
+        try
+        {
+            settings = await _displayModels.GetSettingsAsync(_database);
+        }
+        catch (Exception error)
+        {
+            DiagramFailed?.Invoke($"The display settings could not be read: {error.Message}");
+        }
+
+        _options = settings is null ? _defaultDisplay.Options : _diagrams.CreateOptions(settings.Layout, settings.ShowTypes, settings.Marks);
+        _columnDisplay = Find(settings?.ColumnDisplay ?? _defaultDisplay.Columns);
+        _savedDisplay = (_options, _columnDisplay);
+    }
+
+    // Called when the diagram is shown, so a choice that cannot be drawn never returns at the next opening.
+    private void SaveDisplay(IDiagramOptions options, ColumnDisplayAdapter columns)
+    {
+        if (_savedDisplay == (options, columns))
+            return;
+
+        _savedDisplay = (options, columns);
+        _displaySaving = SaveDisplayAsync(_displaySaving, options, columns.Display);
+    }
+
+    // The choices are saved one after the other.
+    private async Task SaveDisplayAsync(Task previous, IDiagramOptions options, ColumnDisplayEnum columns)
+    {
+        await previous;
+        try
+        {
+            await _displayModels.SaveSettingsAsync(_database, options, columns);
+        }
+        catch (Exception error)
+        {
+            DiagramFailed?.Invoke($"The display settings could not be saved: {error.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Takes the perspectives, the favorites and the look that the database now uses. What the user explored stays, but an edited perspective is forgotten.
+    /// </summary>
+    public async Task RenewDisplayAsync()
+    {
+        if (Perspectives.IsEditing)
+            Perspectives.Cancel();
+        await Perspectives.LoadAsync();
+        _favorites = null;
+        await LoadFavoritesAsync();
+
+        // Without analysis, the look is read with the first structure.
+        if (_structure is null || _isClosed)
+            return;
+
+        await LoadDisplayAsync();
+        if (_isClosed)
+            return;
+
+        if (_selectedItem is PerspectiveItemAdapter)
+            ShowOpening(!_isLarge);
+        else if (HasSelection)
+            ShowSelection("", true);
+        NotifyChange();
     }
 
     #endregion
@@ -791,8 +867,10 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         // The user may have changed the options since the first loading.
         if (_structure is null)
         {
-            _options = options;
-            _columnDisplay = Find(columns);
+            _defaultDisplay = (options!, columns);
+            await LoadDisplayAsync();
+            if (loading != _lastLoading)
+                return null;
         }
 
         var lostSelection = GetLostSelectionText();
@@ -847,6 +925,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             _shownContent = content;
             RefreshMarks();
             NotifyChange();
+            SaveDisplay(options, columnDisplay);
             return null;
         }
 
@@ -880,6 +959,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _shownColumnDisplay = columnDisplay;
         _shownContent = content;
         ShowDiagram(diagram, content.ExplorableTables, continuedViewer, changedTableId);
+        SaveDisplay(options, columnDisplay);
         return null;
     }
 

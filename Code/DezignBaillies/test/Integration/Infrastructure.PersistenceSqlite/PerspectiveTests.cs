@@ -138,10 +138,9 @@ public sealed class PerspectiveTests : IDisposable
     {
         var database = await AddDatabaseAsync("Sales");
         await Perspectives.AddAsync(database, Factory.CreatePerspective(null, "Billing", [("dbo", "Orders")]));
-
+        await Databases.DeleteAsync(database);
         await using var context = new ApplicationDbContext(new DbContextOptionsBuilder()
             .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options);
-        await context.Databases.ExecuteDeleteAsync(TestContext.Current.CancellationToken);
         Assert.False(await context.PerspectiveTables.AnyAsync(TestContext.Current.CancellationToken));
     }
 

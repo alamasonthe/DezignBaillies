@@ -1328,12 +1328,61 @@ public sealed class WorkspaceAdapterTests : IDisposable
         public void Dispose() => DisposeCount++;
     }
 
+    private DisplaySettingsAdapterTests.RepositoryStub Models { get; set; } = new();
+
+    [Fact]
+    public async Task LookOfTheDiagramsReturnsAtTheNextOpening()
+    {
+        var sales = Models.Add(1, "Sales");
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        using (var workspace = await OpenAsync(1, true))
+        {
+            Assert.Empty(Models.Settings);
+            workspace.Layout = DiagramLayoutEnum.Vertical;
+            workspace.ShowTypes = false;
+            workspace.ColumnDisplay = workspace.AvailableColumnDisplays[1];
+
+            // A choice that cannot be drawn is not kept.
+            Diagrams.Error = "Too large.";
+            workspace.Layout = DiagramLayoutEnum.Horizontal;
+            Diagrams.Error = null;
+        }
+
+        using var reopened = await OpenAsync(1, true);
+        Assert.Equal((DiagramLayoutEnum.Vertical, false, ColumnDisplayEnum.Keys), (reopened.Layout, reopened.ShowTypes, reopened.ColumnDisplay.Display));
+        Assert.Equal((DiagramLayoutEnum.Vertical, false), (Diagrams.RequestedOptions[^1].Layout, Diagrams.RequestedOptions[^1].ShowTypes));
+        Assert.Single(Models.Settings);
+    }
+
+    [Fact]
+    public async Task OtherDisplaySettingsReplaceThePerspectivesAndTheLook()
+    {
+        var sales = Models.Add(1, "Sales");
+        Models.Add(2, "Archives");
+        Models.Settings[2] = Factory.CreateDisplaySettings(DiagramLayoutEnum.Vertical, false, [], ColumnDisplayEnum.None);
+        Exploration.Structure = CreateStructure("Orders", "Customers");
+        Perspectives.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));
+        using var workspace = await OpenAsync(1, true);
+        workspace.Perspectives.Edit(workspace.Perspectives.Items[0]);
+
+        Perspectives.Saved.Clear();
+        Perspectives.Saved.Add(Factory.CreatePerspective(2, "Stock", [("dbo", "Customers")]));
+        await Models.UseAsync(sales, Models.Models[1]);
+        await workspace.RenewDisplayAsync();
+
+        Assert.Equal((false, "Stock"), (workspace.Perspectives.IsEditing, Assert.Single(workspace.Perspectives.Items).Name));
+        Assert.Equal((true, DiagramLayoutEnum.Vertical, false, ColumnDisplayEnum.None),
+            (workspace.IsEntireDatabase, workspace.Layout, workspace.ShowTypes, workspace.ColumnDisplay.Display));
+        Assert.Contains("It will also disappear from \"Archives\".", (await workspace.Perspectives.GetDeleteQuestionAsync(workspace.Perspectives.Items[0])).Question);
+        Assert.Empty(Errors);
+    }
+
     [Fact]
     public async Task UnreadableStructureIsExplained()
     {
         Exploration.Error = "The database is locked.";
         using var workspace = new WorkspaceAdapter(CreateDatabase(1), true, Analysis,
-            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub(), Favorites), new PerspectivesAdapterTests.ServiceStub(Perspectives));
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub(), Favorites), new PerspectivesAdapterTests.ServiceStub(Perspectives), new DisplaySettingsAdapterTests.RepositoryStub().CreateService());
         Assert.Equal("The database is locked.", await workspace.OpenAsync());
         Assert.False(workspace.HasStructure);
         Assert.Empty(Diagrams.Requested);
@@ -1354,7 +1403,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
     private async Task<WorkspaceAdapter> OpenAsync(int id, bool isAnalyzed)
     {
         var workspace = new WorkspaceAdapter(CreateDatabase(id), isAnalyzed, Analysis,
-            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub(), Favorites), new PerspectivesAdapterTests.ServiceStub(Perspectives));
+            new DiagramAdapter(Exploration, Diagrams, new DiagramAdapterTests.StorageStub(), Favorites), new PerspectivesAdapterTests.ServiceStub(Perspectives), Models.CreateService());
         workspace.DiagramFailed += Errors.Add;
         Assert.Null(await workspace.OpenAsync());
         return workspace;

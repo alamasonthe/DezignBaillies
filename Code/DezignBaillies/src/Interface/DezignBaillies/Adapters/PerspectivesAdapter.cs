@@ -5,7 +5,7 @@ using DezignBaillies.Contracts.Databases;
 namespace DezignBaillies.Adapters;
 
 /// <summary>The perspectives of an opened database, and the one that the user creates or modifies.</summary>
-public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService perspectives) : INotifyPropertyChanged
+public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService perspectives, IDisplayModelService displayModels) : INotifyPropertyChanged
 {
     private IList<TableItemAdapter> _allTables = [];
     private string _name = "";
@@ -74,6 +74,21 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
     public string DiscardQuestion => _edited is null
         ? "The new perspective is not saved. Do you want to discard it?"
         : $"The changes to the perspective \"{_edited.Name}\" are not saved. Do you want to discard them?";
+
+    /// <returns>The question to ask before a deletion, or the reason why the other databases concerned are unknown.</returns>
+    public async Task<(string? Question, string? Error)> GetDeleteQuestionAsync(PerspectiveItemAdapter item)
+    {
+        try
+        {
+            var names = await displayModels.GetSharedNamesAsync(database);
+            var question = $"Do you want to delete the perspective \"{item.Name}\"? The tables of the database are not affected.";
+            return (names.Count == 0 ? question : $"{question} It will also disappear from {string.Join(", ", names.Select(name => $"\"{name}\""))}.", null);
+        }
+        catch (Exception error)
+        {
+            return (null, error.Message);
+        }
+    }
 
     public async Task LoadAsync()
     {
@@ -244,7 +259,7 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         return null;
     }
 
-    /// <summary>Each analysis creates new tables. The edited perspective keeps the ones that no longer exist, marked as missing.</summary>
+    /// <summary>Each analysis creates new tables. The edited perspective keeps the ones that this database does not have, marked as missing.</summary>
     public void RenewTables(IList<TableItemAdapter> tables)
     {
         var names = GetTableNames();

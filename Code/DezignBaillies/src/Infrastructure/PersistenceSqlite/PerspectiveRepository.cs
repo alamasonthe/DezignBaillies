@@ -21,12 +21,13 @@ public class PerspectiveRepository : IPerspectiveRepository
     public async Task<IList<IPerspective>> GetAllAsync(IDatabase database)
     {
         await using var context = _storage.OpenContext();
+        var modelId = await context.GetDisplayModelIdAsync(database);
         var dtos = await context.Perspectives
             .AsNoTracking()
             .Include(dto => dto.Tables)
             .Include(dto => dto.FavoriteColumns)
             .AsSplitQuery()
-            .Where(dto => dto.DatabaseId == database.Id)
+            .Where(dto => dto.DisplayModelId == modelId)
             .ToListAsync();
         return dtos
             .Select(dto => _factory.CreatePerspective(dto.Id, dto.Name,
@@ -38,10 +39,9 @@ public class PerspectiveRepository : IPerspectiveRepository
     public async Task<bool> AddAsync(IDatabase database, IPerspective perspective)
     {
         await using var context = _storage.OpenContext();
-        await context.CheckDatabaseAsync(database);
         var dto = new PerspectiveDto
         {
-            DatabaseId = database.Id!.Value,
+            DisplayModelId = await context.GetDisplayModelIdAsync(database),
             Name = perspective.Name,
             Tables = CreateTables(perspective),
             FavoriteColumns = CreateFavorites(perspective)
@@ -57,12 +57,12 @@ public class PerspectiveRepository : IPerspectiveRepository
     public async Task<bool> UpdateAsync(IDatabase database, IPerspective perspective)
     {
         await using var context = _storage.OpenContext();
-        await context.CheckDatabaseAsync(database);
+        var modelId = await context.GetDisplayModelIdAsync(database);
         var dto = await context.Perspectives
             .Include(item => item.Tables)
             .Include(item => item.FavoriteColumns)
             .AsSplitQuery()
-            .FirstOrDefaultAsync(item => item.Id == perspective.Id && item.DatabaseId == database.Id)
+            .FirstOrDefaultAsync(item => item.Id == perspective.Id && item.DisplayModelId == modelId)
             ?? throw new InvalidOperationException("The perspective is no longer in the application database.");
 
         dto.Name = perspective.Name;
@@ -96,8 +96,8 @@ public class PerspectiveRepository : IPerspectiveRepository
         var context = _storage.OpenContext();
         try
         {
-            await context.CheckDatabaseAsync(database);
-            if (!await context.Perspectives.AnyAsync(item => item.Id == perspective.Id && item.DatabaseId == database.Id))
+            var modelId = await context.GetDisplayModelIdAsync(database);
+            if (!await context.Perspectives.AnyAsync(item => item.Id == perspective.Id && item.DisplayModelId == modelId))
                 throw new InvalidOperationException("The perspective is no longer in the application database.");
             return context;
         }
@@ -111,9 +111,9 @@ public class PerspectiveRepository : IPerspectiveRepository
     public async Task DeleteAsync(IDatabase database, IPerspective perspective)
     {
         await using var context = _storage.OpenContext();
-        await context.CheckDatabaseAsync(database);
+        var modelId = await context.GetDisplayModelIdAsync(database);
         await context.Perspectives
-            .Where(item => item.Id == perspective.Id && item.DatabaseId == database.Id)
+            .Where(item => item.Id == perspective.Id && item.DisplayModelId == modelId)
             .ExecuteDeleteAsync();
     }
 

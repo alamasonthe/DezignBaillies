@@ -282,7 +282,7 @@ public class ComparisonAdapterTests
             Databases.TableCounts[Databases.Databases.Count] = 1;
     }
 
-    private ComparisonAdapter Create() => new(Service, new DatabasesAdapter(Databases, Databases, new FeatureCatalog(), TimeProvider.System),
+    private ComparisonAdapter Create() => new(Service, new DatabasesAdapter(Databases, Databases, new DisplaySettingsAdapterTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
         new AnalysisAdapter(Structures), new SyntaxServiceStub());
 
     private async Task<ComparisonAdapter> CreateWithDifferencesAsync()

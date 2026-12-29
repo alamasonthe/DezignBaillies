@@ -32,7 +32,7 @@ public class DatabasesAdapterTests
         databases.Add("Failed", "sqlite");
         databases.TableCounts = new Dictionary<int, int> { [1] = 1, [2] = 0, [4] = 2, [5] = 3 };
 
-        var items = await new DatabasesAdapter(databases, databases, catalog, new ParisTime()).GetDatabasesAsync();
+        var items = await new DatabasesAdapter(databases, databases, new DisplaySettingsAdapterTests.RepositoryStub().CreateService(), catalog, new ParisTime()).GetDatabasesAsync();
 
         Assert.Equal(
             [
@@ -48,7 +48,7 @@ public class DatabasesAdapterTests
         // The last opening counts more than the last analysis.
         databases.Databases[1].LastOpenedAt = new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero);
         databases.Databases[3].LastOpenedAt = new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
-        items = await new DatabasesAdapter(databases, databases, catalog, new ParisTime()).GetDatabasesAsync();
+        items = await new DatabasesAdapter(databases, databases, new DisplaySettingsAdapterTests.RepositoryStub().CreateService(), catalog, new ParisTime()).GetDatabasesAsync();
         Assert.Equal(["Sales", "New", "Old", "warehouse", "Failed", "Empty"], items.Select(item => item.Name));
     }
 

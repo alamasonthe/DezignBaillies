@@ -4,8 +4,9 @@ L’application enregistre ses données dans un fichier SQLite, avec Entity Fram
 
 - `IApplicationStorage` prépare la base.
 - `IDatabaseRepository` lit et enregistre les bases analysées, leur connexion et leur structure.
-- `IPerspectiveRepository` lit et enregistre les perspectives d’une base.
-- `IFavoriteRepository` lit et enregistre les champs favoris d’une base.
+- `IDisplayModelRepository` lit les modèles d’affichage, change celui d’une base et enregistre ses réglages.
+- `IPerspectiveRepository` lit et enregistre les perspectives du modèle utilisé par une base.
+- `IFavoriteRepository` lit et enregistre les champs favoris de ce modèle.
 
 Le chemin du fichier est le paramètre `DatabasePath`.
 
@@ -13,7 +14,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 
 | Emplacement | Contenu |
 |---|---|
-| Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository`, `PerspectiveRepository` et `FavoriteRepository`. |
+| Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository`, `DisplayModelRepository`, `PerspectiveRepository` et `FavoriteRepository`. |
 | `Dtos` | Les classes enregistrées, une par table. Leur nom se termine par `Dto`. |
 | `Adapters` | La conversion entre les DTO et le domaine. |
 | `EF` | La création et la mise à jour de la base : `ApplicationDbContext`, `DatabaseUpdater` et `DesignTimeDbContextFactory`. |
@@ -22,7 +23,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 ## Changer de technologie
 
 1. Créer un projet à côté de `PersistenceSqlite`, nommé selon sa technologie, par exemple `PersistencePostgreSql`.
-2. Y implémenter `IApplicationStorage`, `IDatabaseRepository`, `IPerspectiveRepository` et `IFavoriteRepository`.
+2. Y implémenter `IApplicationStorage`, `IDatabaseRepository`, `IDisplayModelRepository`, `IPerspectiveRepository` et `IFavoriteRepository`.
 3. Dans Bootstrap, remplacer la référence du projet et les enregistrements de `InfrastructureBootstrap`.
 
 Le domaine, l’interface et les modules ne changent pas. Les données existantes ne sont pas reprises automatiquement. Le paramètre `DatabasePath` désigne un fichier : une technologie sans fichier demande aussi d’adapter **Settings**.
@@ -74,7 +75,7 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 
 ### Retrait d’une base
 
-`DeleteAsync` retire la base de l’application avec sa structure, ses perspectives et ses favoris. La vraie base n’est jamais touchée. L’opération est définitive.
+`DeleteAsync` retire la base de l’application avec sa structure. Son modèle d’affichage est supprimé aussi, sauf si une autre base l’utilise. La vraie base n’est jamais touchée. L’opération est définitive.
 
 ## Structure des bases
 
@@ -142,19 +143,28 @@ Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré
 
 `GetTableCountsAsync` compte les tables sans charger les structures.
 
+## Modèles d’affichage
+
+La table `DisplayModels` contient les modèles, qui possèdent les perspectives et les favoris. À l’écran, un modèle s’appelle **Display settings**. La colonne `Settings` contient en JSON la disposition, les types, les marques et les champs montrés, ou rien tant que l’utilisateur ne les change pas. Une base a deux liens vers cette table :
+
+- `OwnDisplayModelId` : son propre modèle, créé, renommé et retiré avec elle ;
+- `DisplayModelId` : celui qu’elle utilise, le sien ou celui d’une autre base.
+
+Les dépôts des perspectives et des favoris cherchent le modèle utilisé à chaque opération. Un modèle est supprimé quand aucun de ces liens ne le désigne plus. Deux modèles peuvent avoir le même nom : une nouvelle base peut reprendre celui d’une base retirée.
+
 ## Perspectives
 
 | Table | Contenu | Unicité |
 |---|---|---|
-| `Perspectives` | Les perspectives d’une base. | Nom dans la base, sans tenir compte des majuscules |
+| `Perspectives` | Les perspectives d’un modèle d’affichage. | Nom dans le modèle, sans tenir compte des majuscules |
 | `PerspectiveTables` | Les tables d’une perspective, dans l’ordre choisi. | Schéma et nom dans la perspective |
 | `PerspectiveFavoriteColumns` | Les champs favoris d’une perspective, même ceux d’une table qui l’a quittée. | Schéma, table et colonne dans la perspective |
 
-Une table est enregistrée par son schéma et son nom, sans lien vers `Tables`, car chaque analyse remplace la structure. Une table disparue reste donc dans la perspective et revient si elle existe de nouveau. Supprimer une base supprime ses perspectives, et supprimer une perspective supprime ses favoris.
+Une table est enregistrée par son schéma et son nom, sans lien vers `Tables`, car chaque analyse remplace la structure. Une table disparue reste donc dans la perspective et revient si elle existe de nouveau. Supprimer un modèle supprime ses perspectives, et supprimer une perspective supprime ses favoris.
 
 ## Favoris
 
-La table `FavoriteColumns` contient les champs favoris d’une base, uniques par schéma, table et colonne. Ils sont enregistrés par leurs noms, pour la même raison que les tables des perspectives, et reviennent aussi avec leur colonne. Supprimer une base supprime ses favoris.
+La table `FavoriteColumns` contient les champs favoris d’un modèle d’affichage, uniques par schéma, table et colonne. Ils sont enregistrés par leurs noms, pour la même raison que les tables des perspectives, et reviennent aussi avec leur colonne. Supprimer un modèle supprime ses favoris.
 
 ## Modifier le modèle
 

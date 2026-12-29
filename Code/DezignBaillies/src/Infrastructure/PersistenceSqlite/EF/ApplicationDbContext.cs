@@ -30,6 +30,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<ProcedureParameterDto> ProcedureParameters { get; set; }
     public DbSet<FunctionDto> Functions { get; set; }
     public DbSet<FunctionDependencyDto> FunctionDependencies { get; set; }
+    public DbSet<DisplayModelDto> DisplayModels { get; set; }
     public DbSet<PerspectiveDto> Perspectives { get; set; }
     public DbSet<PerspectiveTableDto> PerspectiveTables { get; set; }
     public DbSet<PerspectiveFavoriteColumnDto> PerspectiveFavoriteColumns { get; set; }
@@ -46,11 +47,14 @@ public class ApplicationDbContext : DbContext
     }
 
     // The location of the application database may have changed since the database was opened.
-    public async Task CheckDatabaseAsync(IDatabase database)
-    {
-        if (!await Databases.AnyAsync(item => item.Id == database.Id && item.Name == database.Name))
-            throw new InvalidOperationException("The database is no longer in the application database.");
-    }
+    /// <returns>The identifier of the display model that the database uses.</returns>
+    public async Task<int> GetDisplayModelIdAsync(IDatabase database) =>
+        await Databases.Where(item => item.Id == database.Id && item.Name == database.Name).Select(item => (int?)item.DisplayModelId).SingleOrDefaultAsync()
+            ?? throw new InvalidOperationException("The database is no longer in the application database.");
+
+    /// <summary>Deletes the models, with their perspectives and their favorites, whose database was removed and that no other one uses.</summary>
+    public Task DeleteLostDisplayModelsAsync() =>
+        DisplayModels.Where(model => !Databases.Any(item => item.OwnDisplayModelId == model.Id || item.DisplayModelId == model.Id)).ExecuteDeleteAsync();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -58,20 +62,32 @@ public class ApplicationDbContext : DbContext
         database.Property(item => item.Name).UseCollation("NOCASE");
         database.HasIndex(item => item.Name).IsUnique();
 
+        modelBuilder.Entity<DisplayModelDto>().ComplexProperty(item => item.Settings, settings =>
+        {
+            settings.ToJson();
+            settings.Property(item => item!.Layout).HasConversion<string>();
+            settings.Property(item => item!.ColumnDisplay).HasConversion<string>();
+            settings.PrimitiveCollection(item => item!.Marks).ElementType().HasConversion<string>();
+        });
+
+        // A model stays as long as a database owns it or uses it.
+        database.HasOne(item => item.OwnDisplayModel).WithOne().HasForeignKey<DatabaseDto>(item => item.OwnDisplayModelId).OnDelete(DeleteBehavior.Restrict);
+        database.HasOne(item => item.DisplayModel).WithMany().HasForeignKey(item => item.DisplayModelId).OnDelete(DeleteBehavior.Restrict);
+
         var perspective = modelBuilder.Entity<PerspectiveDto>();
         perspective.Property(item => item.Name).UseCollation("NOCASE");
-        perspective.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique();
-        perspective.HasOne<DatabaseDto>().WithMany().HasForeignKey(item => item.DatabaseId);
+        perspective.HasIndex(item => new { item.DisplayModelId, item.Name }).IsUnique();
+        perspective.HasOne<DisplayModelDto>().WithMany().HasForeignKey(item => item.DisplayModelId);
         perspective.HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.PerspectiveId);
         modelBuilder.Entity<PerspectiveTableDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName }).IsUnique();
         perspective.HasMany(item => item.FavoriteColumns).WithOne().HasForeignKey(item => item.PerspectiveId);
         modelBuilder.Entity<PerspectiveFavoriteColumnDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
 
         var favorite = modelBuilder.Entity<FavoriteColumnDto>();
-        favorite.HasOne<DatabaseDto>().WithMany().HasForeignKey(item => item.DatabaseId);
-        favorite.HasIndex(item => new { item.DatabaseId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
+        favorite.HasOne<DisplayModelDto>().WithMany().HasForeignKey(item => item.DisplayModelId);
+        favorite.HasIndex(item => new { item.DisplayModelId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
 
-        // Deleting a database also deletes its whole structure, its perspectives and its favorites.
+        // Deleting a database also deletes its whole structure.
         database.HasMany(item => item.Schemas).WithOne().HasForeignKey(item => item.DatabaseId);
         modelBuilder.Entity<SchemaDto>().HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.SchemaId);
         modelBuilder.Entity<TableDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.TableId);

@@ -38,8 +38,10 @@ public partial class PerspectivePanel : UserControl
     {
         var window = Window.GetWindow(this)!;
         var item = GetPerspective(sender);
-        var question = $"Do you want to delete the perspective \"{item.Name}\"? The tables of the database are not affected.";
-        if (DialogService.Confirm(window, "Delete perspective", question, "Delete") && await Perspectives.DeleteAsync(item) is { } error)
+        var (question, readingError) = await Perspectives.GetDeleteQuestionAsync(item);
+        if (question is null)
+            DialogService.ShowError(window, "Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {readingError}");
+        else if (DialogService.Confirm(window, "Delete perspective", question, "Delete") && await Perspectives.DeleteAsync(item) is { } error)
             DialogService.ShowError(window, "Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {error}");
     }
 

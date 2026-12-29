@@ -148,6 +148,9 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("DisplayModelId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsAnalyzed")
                         .HasColumnType("INTEGER");
 
@@ -162,15 +165,56 @@ namespace PersistenceSqlite.EF.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<int>("OwnDisplayModelId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ProtectedConnectionSettings")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DisplayModelId");
+
                     b.HasIndex("Name")
                         .IsUnique();
 
+                    b.HasIndex("OwnDisplayModelId")
+                        .IsUnique();
+
                     b.ToTable("Databases");
+                });
+
+            modelBuilder.Entity("PersistenceSqlite.Dtos.DisplayModelDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Settings", "PersistenceSqlite.Dtos.DisplayModelDto.Settings#DisplaySettingsDto", b1 =>
+                        {
+                            b1.Property<string>("ColumnDisplay")
+                                .IsRequired();
+
+                            b1.Property<string>("Layout")
+                                .IsRequired();
+
+                            b1.PrimitiveCollection<string>("Marks")
+                                .IsRequired();
+
+                            b1.Property<bool>("ShowTypes");
+
+                            b1
+                                .ToJson("Settings")
+                                .HasColumnType("TEXT");
+                        });
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DisplayModels");
                 });
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.FavoriteColumnDto", b =>
@@ -183,7 +227,7 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("DatabaseId")
+                    b.Property<int>("DisplayModelId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SchemaName")
@@ -196,7 +240,7 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DatabaseId", "SchemaName", "TableName", "ColumnName")
+                    b.HasIndex("DisplayModelId", "SchemaName", "TableName", "ColumnName")
                         .IsUnique();
 
                     b.ToTable("FavoriteColumns");
@@ -471,7 +515,7 @@ namespace PersistenceSqlite.EF.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<int>("DatabaseId")
+                    b.Property<int>("DisplayModelId")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Name")
@@ -481,7 +525,7 @@ namespace PersistenceSqlite.EF.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("DatabaseId", "Name")
+                    b.HasIndex("DisplayModelId", "Name")
                         .IsUnique();
 
                     b.ToTable("Perspectives");
@@ -1121,11 +1165,30 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.DatabaseDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.DisplayModelDto", "DisplayModel")
+                        .WithMany()
+                        .HasForeignKey("DisplayModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("PersistenceSqlite.Dtos.DisplayModelDto", "OwnDisplayModel")
+                        .WithOne()
+                        .HasForeignKey("PersistenceSqlite.Dtos.DatabaseDto", "OwnDisplayModelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DisplayModel");
+
+                    b.Navigation("OwnDisplayModel");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.FavoriteColumnDto", b =>
                 {
-                    b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
+                    b.HasOne("PersistenceSqlite.Dtos.DisplayModelDto", null)
                         .WithMany()
-                        .HasForeignKey("DatabaseId")
+                        .HasForeignKey("DisplayModelId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -1249,9 +1312,9 @@ namespace PersistenceSqlite.EF.Migrations
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
                 {
-                    b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
+                    b.HasOne("PersistenceSqlite.Dtos.DisplayModelDto", null)
                         .WithMany()
-                        .HasForeignKey("DatabaseId")
+                        .HasForeignKey("DisplayModelId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -69,6 +69,13 @@ public partial class ModalDialog : Window
         return 1;
     }
 
+    /// <summary>What the application adds between the page and its actions, or null.</summary>
+    public object? Footer
+    {
+        get => FooterHost.Content;
+        set => FooterHost.Content = value;
+    }
+
     public bool DismissOnOutsideClick { get; set; } = true;
 
     // WPF disables the native window while a child dialog or file picker is active.

@@ -65,12 +65,12 @@ public class ThemingTests
                     var connections = new ConnectionsAdapter(provider.GetRequiredService<IFeatureCatalog>(),
                         provider.GetRequiredService<IDatabaseAnalysisService>());
                     var databases = new DatabasesAdapter(provider.GetRequiredService<IApplicationStorage>(),
-                        provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IFeatureCatalog>(), TimeProvider.System);
+                        provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IDisplayModelService>(), provider.GetRequiredService<IFeatureCatalog>(), TimeProvider.System);
                     using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
                     var main = new MainWindow(settings, connections, databases, analysis,
                         new DiagramAdapter(provider.GetRequiredService<IDatabaseExplorationService>(),
                             provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>(), provider.GetRequiredService<IFavoriteService>()),
-                        provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules,
+                        provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<IDisplayModelService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules,
                         new ComparisonAdapterTests.ServiceStub());
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(() => CheckTitleAsync(main, analysis));
@@ -170,7 +170,7 @@ public class ThemingTests
         Assert.Equal("Open a database", text.Text);
         var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
             new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), new DiagramAdapterTests.DiagramsStub(), new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub()),
-            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()));
+            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()), new DisplaySettingsAdapterTests.RepositoryStub().CreateService());
         main.ShowWorkspace(workspace);
         Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));
         workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null, factory.CreateDatabaseStructure([])));

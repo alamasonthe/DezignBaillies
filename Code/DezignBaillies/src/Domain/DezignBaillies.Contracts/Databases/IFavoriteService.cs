@@ -1,7 +1,7 @@
 namespace DezignBaillies.Contracts.Databases;
 
 /// <summary>
-/// The favorite columns of a database, for all its diagrams. They are kept by name, so they survive an analysis.
+/// The favorite columns of the display model that a database uses, for all its diagrams. They are kept by name, so they survive an analysis.
 /// A column that disappears is found again when it returns.
 /// </summary>
 public interface IFavoriteService

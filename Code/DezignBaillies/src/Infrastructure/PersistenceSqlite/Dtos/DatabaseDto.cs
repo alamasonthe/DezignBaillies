@@ -21,6 +21,14 @@ public class DatabaseDto
 
     // Unknown until the database is opened by a version that saves it.
     public DateTimeOffset? LastOpenedAt { get; set; }
+
+    // Created and renamed with the database.
+    public int OwnDisplayModelId { get; set; }
+    public DisplayModelDto? OwnDisplayModel { get; set; }
+
+    // The one of the perspectives and favorites that the user sees. It can be the one of another database.
+    public int DisplayModelId { get; set; }
+    public DisplayModelDto? DisplayModel { get; set; }
     public IList<SchemaDto> Schemas { get; set; } = [];
     public IList<StructureReadingDto> Readings { get; set; } = [];
     public IList<SpecificKindDto> SpecificKinds { get; set; } = [];
