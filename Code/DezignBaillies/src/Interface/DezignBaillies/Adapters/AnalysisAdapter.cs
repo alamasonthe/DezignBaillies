@@ -6,8 +6,12 @@ public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDis
 {
     private CancellationTokenSource _closing = new();
     private ISet<int?> _running = new HashSet<int?>();
+    private IDictionary<int, string> _errors = new Dictionary<int, string>();
 
     public event Action<string>? StatusChanged;
+
+    /// <summary>The analysis of a database is now waiting or in progress.</summary>
+    public event Action<IDatabase>? Started;
 
     /// <summary>Gives the analyzed database and the reason of the failure, or null after a success.</summary>
     public event Action<IDatabase, string?>? Completed;
@@ -15,12 +19,16 @@ public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDis
     /// <summary>Tells whether the analysis of a database is waiting or in progress.</summary>
     public bool IsRunning(IDatabase database) => _running.Contains(database.Id);
 
+    /// <summary>Why the last analysis of a database failed, or null. It is forgotten when the application closes.</summary>
+    public string? GetError(IDatabase database) => database.Id is { } id && _errors.TryGetValue(id, out var error) ? error : null;
+
     /// <summary>Analyzes a database, unless its analysis is already running. The result is given by Completed.</summary>
     public async Task AnalyzeAsync(IDatabase database)
     {
         if (!_running.Add(database.Id))
             return;
 
+        Started?.Invoke(database);
         string? error;
         try
         {
@@ -36,6 +44,12 @@ public sealed class AnalysisAdapter(IDatabaseStructureService structures) : IDis
             _running.Remove(database.Id);
         }
 
+        if (database.Id is { } id)
+        {
+            _errors.Remove(id);
+            if (error is not null)
+                _errors.Add(id, error);
+        }
         Completed?.Invoke(database, error);
     }
 

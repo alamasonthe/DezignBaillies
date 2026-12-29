@@ -19,6 +19,7 @@ public partial class WelcomePage : UserControl
     {
         InitializeComponent();
         RecentList.Opened += async item => await Actions.OpenAsync(item, Window.GetWindow(this)!);
+        RecentList.AnalyzeRequested += async item => await Actions.Analysis.AnalyzeAsync(item.Database);
         RecentList.EditRequested += async item => await Actions.EditAsync(item.Database, Window.GetWindow(this)!);
         RecentList.RemoveRequested += async item => await Actions.RemoveAsync(item.Database, Window.GetWindow(this)!);
     }
@@ -37,13 +38,16 @@ public partial class WelcomePage : UserControl
     /// <summary>Shows the last databases saved at this moment.</summary>
     public async Task RefreshAsync()
     {
-        var (databases, error) = await Actions.Databases.TryGetDatabasesAsync();
+        var (databases, error) = await Actions.GetDatabasesAsync();
         Show(databases, error);
     }
 
+    /// <summary>Shows which databases are being analyzed.</summary>
+    public void ShowAnalyses() => RecentList.ShowAnalyses(Actions.Analysis);
+
     private void Show(IList<DatabaseItemAdapter> databases, string? storageError)
     {
-        RecentList.Items = databases.Take(RecentCount).ToList();
+        RecentList.Items = DatabaseItemAdapter.Merge(RecentList.Items, databases.Take(RecentCount).ToList());
         AllButton.Content = $"All databases ({databases.Count})";
         StorageError.Text = storageError ?? "";
         LoadingText.Visibility = Visibility.Collapsed;

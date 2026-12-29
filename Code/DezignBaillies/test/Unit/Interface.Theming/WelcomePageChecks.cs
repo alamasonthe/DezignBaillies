@@ -27,9 +27,14 @@ internal static class WelcomePageChecks
     internal static async Task CheckAsync()
     {
         var databases = new DatabasesAdapterTests.DatabasesStub();
+        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         var page = new WelcomePage
         {
-            Actions = new DatabaseActions { Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog(), TimeProvider.System) }
+            Actions = new DatabaseActions
+            {
+                Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog(), TimeProvider.System),
+                Analysis = analysis
+            }
         };
         page.Actions.ListChanged += page.RefreshAsync;
         var preparation = new TaskCompletionSource<string?>();
@@ -60,6 +65,7 @@ internal static class WelcomePageChecks
         all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(1, requests);
         CheckDatabasesPanel(await page.Actions.Databases.GetDatabasesAsync());
+        await CheckAnalysisInPanelAsync(page.Actions);
 
         databases.StorageError = "The database is locked.";
         await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
@@ -487,7 +493,7 @@ internal static class WelcomePageChecks
         var message = Find<TextBlock>(panel, "Message");
         IEnumerable<string> GetNames() => list.Items.Select(item => item.Name);
 
-        panel.Clear();
+        panel.Clear(500);
         Assert.Equal("Loading databases...", message.Text);
         panel.Show(items, 1, null);
         Assert.Equal(["A", "Archives", "B", "C", "D", "Sales"], GetNames());
@@ -498,7 +504,7 @@ internal static class WelcomePageChecks
         Assert.Equal(["Archives"], GetNames());
         search.Text = "unknown";
         Assert.Equal((0, "No databases match your search."), (list.Items.Count, message.Text));
-        panel.Clear();
+        panel.Clear(500);
         Assert.Equal("", search.Text);
         panel.Show([], null, null);
         Assert.Equal("No databases yet.", message.Text);
@@ -509,6 +515,47 @@ internal static class WelcomePageChecks
         Assert.Equal(Visibility.Visible, Find<TextBlock>(panel, "NoTypeText").Visibility);
         panel.Types = [new() { ContributionId = "one", Label = "One", ModuleName = "First module" }];
         Assert.Equal(Visibility.Collapsed, Find<TextBlock>(panel, "NoTypeText").Visibility);
+    }
+
+    // The lines stay the same, because a new line would lose the keyboard and close the panel.
+    private static async Task CheckAnalysisInPanelAsync(DatabaseActions actions)
+    {
+        var structure = new TaskCompletionSource<IDatabaseStructure>();
+        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => structure.Task });
+        actions.Analysis = analysis;
+        var panel = new DatabasesPanel();
+        var list = Find<DatabaseList>(panel, "List");
+        panel.AnalyzeRequested += async item => await actions.Analysis.AnalyzeAsync(item.Database);
+        actions.Analysis.Started += _ => panel.ShowAnalyses(actions.Analysis);
+        panel.Clear(500);
+        panel.Show((await actions.GetDatabasesAsync()).Databases, null, null);
+        panel.Measure(new Size(double.PositiveInfinity, 400));
+        panel.Arrange(new Rect(panel.DesiredSize));
+        panel.UpdateLayout();
+        Assert.InRange(panel.ActualWidth, 320, 500);
+
+        var rows = Find<ItemsControl>(list, "Rows").ItemContainerGenerator;
+        var container = (ContentPresenter)rows.ContainerFromIndex(0);
+        var row = (Grid)((Border)VisualTreeHelper.GetChild(container, 0)).Child;
+        var item = list.Items[0];
+        var button = row.Children.OfType<Button>().Single(child => AutomationProperties.GetName(child) == $"Analyze {item.Name}");
+        var details = item.Details;
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal((true, "Analyzing...", ""), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
+        Assert.Equal((true, "The analysis is running"), (button.IsEnabled, button.ToolTip));
+        Assert.Single(list.Items, other => other.IsAnalyzing);
+
+        // A panel opened again also shows it.
+        Assert.Single((await actions.GetDatabasesAsync()).Databases, other => other.IsAnalyzing);
+
+        structure.SetException(new InvalidOperationException("No password."));
+        while (actions.Analysis.IsRunning(item.Database))
+            await Dispatcher.Yield(DispatcherPriority.Background);
+        panel.Show((await actions.GetDatabasesAsync()).Databases, null, null);
+        Assert.Same(item, list.Items[0]);
+        Assert.Same(container, rows.ContainerFromIndex(0));
+        Assert.Equal((false, details, "The last analysis failed: No password."), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
     }
 
     private static T Find<T>(FrameworkElement page, string name) => Assert.IsType<T>(page.FindName(name));

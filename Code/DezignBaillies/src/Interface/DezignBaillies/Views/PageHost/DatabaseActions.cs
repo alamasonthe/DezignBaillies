@@ -32,6 +32,15 @@ public class DatabaseActions
     /// <summary>The list of the saved databases, or its order, is no longer the same.</summary>
     public event Func<Task>? ListChanged;
 
+    /// <returns>The saved databases with the state of their analysis, or no database and the reason of the failure.</returns>
+    public async Task<(IList<DatabaseItemAdapter> Databases, string? Error)> GetDatabasesAsync()
+    {
+        var (databases, error) = await Databases.TryGetDatabasesAsync();
+        foreach (var item in databases)
+            item.TakeAnalysis(Analysis);
+        return (databases, error);
+    }
+
     #region Open
 
     public async Task OpenAsync(DatabaseItemAdapter item, Window window)

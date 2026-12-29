@@ -61,6 +61,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         Perspectives.Opened += Show;
         Perspectives.Deleted += Leave;
         Perspectives.SelectionChanged += FollowEditedTables;
+        _analysis.Started += ShowStart;
         _analysis.Completed += RenewStructure;
         _shownColumnDisplay = _columnDisplay = AvailableColumnDisplays[0];
     }
@@ -737,12 +738,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     /// <returns>The reason of the failure, or null when the database can be shown.</returns>
     public Task<string?> OpenAsync() => _isAnalyzed ? LoadAsync() : Task.FromResult<string?>(null);
 
-    public async Task AnalyzeAsync()
-    {
-        var analysis = _analysis.AnalyzeAsync(_database);
-        NotifyChange();
-        await analysis;
-    }
+    public Task AnalyzeAsync() => _analysis.AnalyzeAsync(_database);
 
     /// <returns>The reason of the failure, or null when the file is written.</returns>
     public Task<string?> SaveAsync(IDatabaseDiagram diagram, string path) => _diagrams.SaveAsync(diagram, path);
@@ -750,6 +746,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _isClosed = true;
+        _analysis.Started -= ShowStart;
         _analysis.Completed -= RenewStructure;
         Perspectives.Opened -= Show;
         Perspectives.Deleted -= Leave;
@@ -757,6 +754,13 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _lastLoading++;
         _lastRequest++;
         ReplaceDiagram(null);
+    }
+
+    // The analysis may start from the list of the databases.
+    private void ShowStart(IDatabase database)
+    {
+        if (database.Id == _database.Id)
+            NotifyChange();
     }
 
     private async void RenewStructure(IDatabase database, string? analysisError)

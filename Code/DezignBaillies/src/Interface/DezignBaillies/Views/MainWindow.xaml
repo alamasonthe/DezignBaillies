@@ -73,7 +73,7 @@
                     </Button>
                     <Popup x:Name="DatabasesPopup" PlacementTarget="{Binding ElementName=DatabasesButton}" Placement="Bottom"
                            StaysOpen="False" AllowsTransparency="True">
-                        <pages:DatabasesPanel x:Name="DatabasesContent" Width="430" MaxHeight="460" />
+                        <pages:DatabasesPanel x:Name="DatabasesContent" MaxHeight="460" />
                     </Popup>
                 </DockPanel>
 

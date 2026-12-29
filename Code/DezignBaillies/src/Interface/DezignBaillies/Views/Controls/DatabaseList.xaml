@@ -12,9 +12,10 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <Button Style="{StaticResource App.ListRowButton}" Click="Open_Click"
-                                AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Details}"
+                                AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding DetailsText, Mode=OneWay}"
                                 AutomationProperties.ItemStatus="{Binding Status, Mode=OneWay}">
                             <DockPanel Margin="16,8,10,8">
                                 <icons:FluentIcon Style="{StaticResource App.FluentIcon}" IconName="ic_fluent_database_24_regular"
@@ -34,15 +35,43 @@
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource App.StandardSubtitleTextBlock}"
                                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                    <TextBlock Text="{Binding Details}" Style="{StaticResource App.MutedTextBlock}"
-                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Details}" Margin="0,2" />
+                                    <TextBlock Text="{Binding DetailsText, Mode=OneWay}" Style="{StaticResource App.CaptionTextBlock}"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding DetailsText, Mode=OneWay}" Margin="0,2"
+                                               AutomationProperties.LiveSetting="Polite" />
+                                    <!-- Without a maximum width, a long message would widen the whole list. -->
+                                    <TextBlock Text="{Binding ErrorText, Mode=OneWay}" ToolTip="{Binding ErrorText, Mode=OneWay}"
+                                               Foreground="{DynamicResource App.Danger}" MaxWidth="340" MaxHeight="45" HorizontalAlignment="Left"
+                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource App.CaptionTextBlock}">
+                                                <Style.Triggers>
+                                                    <Trigger Property="Text" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </DockPanel>
                         </Button>
-                        <Button Grid.Column="1" Style="{StaticResource App.IconButton}" Content="ic_fluent_edit_20_regular"
+                        <!-- A disabled button would lose the keyboard, and the panel of the title bar would close. A second click does nothing. -->
+                        <Button Grid.Column="1" Content="ic_fluent_arrow_sync_20_regular" ToolTip="{Binding AnalyzeText, Mode=OneWay}" Click="Analyze_Click"
+                                AutomationProperties.Name="{Binding Name, StringFormat='Analyze {0}'}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource App.IconButton}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAnalyzing}" Value="True">
+                                            <Setter Property="Opacity" Value="0.4" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Grid.Column="2" Style="{StaticResource App.IconButton}" Content="ic_fluent_edit_20_regular"
                                 ToolTip="Edit the connection" Click="Edit_Click"
                                 AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}" />
-                        <Button Grid.Column="2" Style="{StaticResource App.IconButton}" Content="ic_fluent_delete_20_regular"
+                        <Button Grid.Column="3" Style="{StaticResource App.IconButton}" Content="ic_fluent_delete_20_regular"
                                 Margin="0,0,8,0" ToolTip="Remove from the application" Click="Remove_Click"
                                 AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" />
                     </Grid>

@@ -16,6 +16,7 @@ public partial class DatabasesPanel : UserControl
     private DispatcherTimer _typesTimer = new() { Interval = TimeSpan.FromMilliseconds(SystemParameters.MenuShowDelay) };
 
     public event Action<DatabaseItemAdapter>? Opened;
+    public event Action<DatabaseItemAdapter>? AnalyzeRequested;
     public event Action<DatabaseItemAdapter>? EditRequested;
     public event Action<DatabaseItemAdapter>? RemoveRequested;
     public event Action<DatabaseAnalysisItemAdapter>? NewRequested;
@@ -30,17 +31,25 @@ public partial class DatabasesPanel : UserControl
     {
         InitializeComponent();
         List.Opened += item => Opened?.Invoke(item);
+        List.AnalyzeRequested += item => AnalyzeRequested?.Invoke(item);
         List.EditRequested += item => EditRequested?.Invoke(item);
         List.RemoveRequested += item => RemoveRequested?.Invoke(item);
         _typesTimer.Tick += (_, _) => FollowMouse();
+        // The panel keeps its width while it is open. Otherwise it would move at each letter of a search.
+        SizeChanged += (_, change) => MinWidth = Math.Max(MinWidth, change.NewSize.Width);
         IsVisibleChanged += (_, _) => CloseTypes();
         IsKeyboardFocusWithinChanged += (_, _) => FollowKeyboard();
         TypesBorder.IsKeyboardFocusWithinChanged += (_, _) => FollowKeyboard();
     }
 
+    private static double SmallestWidth { get; set; } = 320;
+
     /// <summary>Forgets the previous search and list, and waits for the keyboard.</summary>
-    public void Clear()
+    /// <param name="availableWidth">Place in the window. The panel is as wide as its longest line, but never wider than this.</param>
+    public void Clear(double availableWidth)
     {
+        MinWidth = SmallestWidth;
+        MaxWidth = Math.Max(SmallestWidth, availableWidth);
         _items = [];
         _error = null;
         _isLoaded = false;
@@ -58,10 +67,17 @@ public partial class DatabasesPanel : UserControl
             item.IsOpen = item.Database.Id == openedId;
 
         // An alphabetical list is easier to scan. The most recent databases are on the home page.
-        _items = items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _items = DatabaseItemAdapter.Merge(_items, items).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         _error = error;
         _isLoaded = true;
         ShowMatchingItems();
+    }
+
+    /// <summary>Shows which databases are being analyzed.</summary>
+    public void ShowAnalyses(AnalysisAdapter analysis)
+    {
+        foreach (var item in _items)
+            item.TakeAnalysis(analysis);
     }
 
     private void ShowMatchingItems()

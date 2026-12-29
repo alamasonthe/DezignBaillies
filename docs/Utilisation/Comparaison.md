@@ -13,7 +13,7 @@ Dans le menu en haut à gauche, choisissez **Tools**, puis **Compare databases**
 - Les deux flèches échangent les bases.
 - La date de la dernière analyse est sous chaque base. **Analyze both** relit les deux structures.
 
-La comparaison utilise les analyses enregistrées. Si une base a changé depuis, il faut la relire.
+La comparaison utilise les analyses enregistrées. La comparaison utilise les analyses enregistrées. Si une base a changé depuis, il faut la relire. On peut aussi le faire sans ouvrir la base : dans la liste des bases de la barre de titre, chaque ligne a un bouton **Analyze**.
 
 ## Lire le résultat
 

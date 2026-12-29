@@ -44,6 +44,11 @@
         <Setter Property="FontSize" Value="12" />
     </Style>
 
+    <!-- Details under a name. -->
+    <Style x:Key="App.CaptionTextBlock" TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+
     <!-- Takes no place when there is no text. -->
     <Style x:Key="App.OptionalTextBlock" TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
         <Style.Triggers>

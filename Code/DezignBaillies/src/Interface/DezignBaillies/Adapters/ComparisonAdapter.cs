@@ -39,6 +39,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
         _databases = databases;
         _analysis = analysis;
         _syntaxes = syntaxes;
+        _analysis.Started += ShowStart;
         _analysis.Completed += FollowAnalysis;
         foreach (var filter in Filters)
             filter.PropertyChanged += (_, change) => ShowRowsAfter(change.PropertyName);
@@ -141,6 +142,9 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
         _isAnalyzing = false;
         await RefreshAsync();
     }
+
+    // The analysis may start from the list of the databases.
+    private void ShowStart(IDatabase database) => NotifyChange();
 
     private async void FollowAnalysis(IDatabase database, string? error)
     {
@@ -528,6 +532,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _isClosed = true;
+        _analysis.Started -= ShowStart;
         _analysis.Completed -= FollowAnalysis;
     }
 }

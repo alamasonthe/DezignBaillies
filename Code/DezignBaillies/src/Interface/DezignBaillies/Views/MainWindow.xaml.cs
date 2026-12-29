@@ -66,6 +66,7 @@ namespace DezignBaillies.Views
             _panels.Chosen += () => _panelsSaving = SavePanelsAsync(_panelsSaving);
             analysis.StatusChanged += status => StatusText.Text = status;
             diagrams.StatusChanged += status => StatusText.Text = status;
+            analysis.Started += _ => ShowAnalyses();
             analysis.Completed += ShowAnalysisResult;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closing += (_, e) => e.Cancel = PageHost.Content is WorkspacePage page && !page.ConfirmClose();
@@ -130,11 +131,22 @@ namespace DezignBaillies.Views
 
         internal Task LoadDatabasesAsync(Task<string?> preparation) => Welcome.LoadAsync(preparation);
 
+        private void ShowAnalyses()
+        {
+            Welcome.ShowAnalyses();
+            DatabasesContent.ShowAnalyses(_actions.Analysis);
+        }
+
         // The user may be on any page when an analysis ends.
         private async void ShowAnalysisResult(IDatabase database, string? error)
         {
             await Welcome.RefreshAsync();
-            if (error is not null)
+            var isShown = DatabasesPopup.IsOpen;
+            if (isShown)
+                await LoadDatabasesPanelAsync();
+
+            // The panel shows the error under the name of the database. A dialog would close the panel.
+            if (error is not null && !isShown)
                 DialogService.ShowError(this, "Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
         }
 
@@ -227,6 +239,7 @@ namespace DezignBaillies.Views
                 if (PageHost.Content is not WorkspacePage page || page.ConfirmClose())
                     await _actions.OpenAsync(item, this);
             };
+            DatabasesContent.AnalyzeRequested += async item => await _actions.Analysis.AnalyzeAsync(item.Database);
             DatabasesContent.EditRequested += async item =>
             {
                 CloseDatabases();
@@ -259,9 +272,15 @@ namespace DezignBaillies.Views
         private async void ShowDatabases()
         {
             DatabasesPopup.IsOpen = true;
-            DatabasesContent.Clear();
+            var margin = 16;
+            DatabasesContent.Clear(ActualWidth - DatabasesButton.TranslatePoint(new Point(), this).X - margin);
             DatabasesContent.Types = _actions.Connections.GetDatabaseAnalyses();
-            var (databases, error) = await _actions.Databases.TryGetDatabasesAsync();
+            await LoadDatabasesPanelAsync();
+        }
+
+        private async Task LoadDatabasesPanelAsync()
+        {
+            var (databases, error) = await _actions.GetDatabasesAsync();
             DatabasesContent.Show(databases, _workspace?.DatabaseId, error);
         }
 
