@@ -21,7 +21,6 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private IDatabaseStructure? _structure;
     private IList<TableItemAdapter> _tables = [];
     private IDatabaseStructure? _shownStructure;
-    private IList<string> _shownTableIds = [];
     private ListItemAdapter? _selectedItem;
     private ListItemAdapter? _shownItem;
     private bool _isEntireDatabase;
@@ -33,8 +32,10 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private ColumnDisplayAdapter _columnDisplay;
     private ColumnDisplayAdapter _shownColumnDisplay;
     private IDiagramContent? _shownContent;
+    private IDiagramContent? _requestedContent;
+    private IDatabaseStructure? _requestedStructure;
     private ISet<(string SchemaName, string TableName, string ColumnName)>? _favorites;
-    private HashSet<(string SchemaName, string TableName, string ColumnName)> _savingFavorites = [];
+    private HashSet<(IPerspective? Perspective, (string SchemaName, string TableName, string ColumnName) Column)> _savingMarks = [];
     private bool _isClosed;
     private string _search = "";
     private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
@@ -136,7 +137,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public DiagramLayoutEnum Layout
     {
         get => _options?.Layout ?? AvailableLayouts[0];
-        set => ChangeOptions(value, ShowTypes, ShowFavorites);
+        set => ChangeOptions(value, ShowTypes, Marks);
     }
 
     /// <summary>The present layout, and what a switch does.</summary>
@@ -150,119 +151,203 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     public bool ShowTypes
     {
         get => _options?.ShowTypes ?? true;
-        set => ChangeOptions(Layout, value, ShowFavorites);
+        set => ChangeOptions(Layout, value, Marks);
     }
 
     /// <summary>The types have no place without the columns, but the choice stays for their return.</summary>
-    public bool CanShowTypes => HasSelection && _columnDisplay.Display != ColumnDisplayEnum.None;
+    public bool CanShowTypes => HasSelection && ColumnDisplay.Display != ColumnDisplayEnum.None;
 
     /// <summary>Whether the user sees and changes their favorite columns in the diagram.</summary>
     public bool ShowFavorites
     {
-        get => _options?.ShowFavorites ?? true;
-        set => ChangeOptions(Layout, ShowTypes, value);
+        get => Marks.Contains(ColumnMarkEnum.Favorite);
+        set => ShowMark(ColumnMarkEnum.Favorite, value);
     }
 
+    /// <summary>Whether the user sees and changes the favorite columns of the perspective in the diagram.</summary>
+    public bool ShowPerspectiveFavorites
+    {
+        get => Marks.Contains(ColumnMarkEnum.PerspectiveFavorite);
+        set => ShowMark(ColumnMarkEnum.PerspectiveFavorite, value);
+    }
+
+    // The kinds of marks chosen by the user, always in the same order.
+    private IList<ColumnMarkEnum> Marks => _options?.Marks ?? Enum.GetValues<ColumnMarkEnum>();
+
+    private void ShowMark(ColumnMarkEnum mark, bool isShown) =>
+        ChangeOptions(Layout, ShowTypes, Enum.GetValues<ColumnMarkEnum>().Where(item => item == mark ? isShown : Marks.Contains(item)).ToList());
+
     /// <summary>The favorites are chosen where they matter, if the viewer can show them. The choice of the option stays.</summary>
-    public bool CanShowFavorites => HasSelection && _favorites is not null && Viewer is null or IFavoriteViewer
-        && _columnDisplay.Display is ColumnDisplayEnum.All or ColumnDisplayEnum.KeysAndFavorites;
+    public bool CanShowFavorites => CanMark && _favorites is not null;
+
+    /// <summary>The favorites of a perspective need a perspective, shown or being edited. The choice of the option stays.</summary>
+    public bool CanShowPerspectiveFavorites => CanMark && HasPerspective;
 
     public IList<ColumnDisplayAdapter> AvailableColumnDisplays { get; set; } =
     [
         new() { Display = ColumnDisplayEnum.All, Name = "All fields", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
         new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
         new() { Display = ColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
+        new() { Display = ColumnDisplayEnum.KeysAndAllFavorites, Name = "Keys and all favorites", IconName = "ic_fluent_bookmark_multiple_20_regular" },
         new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
     ];
 
-    /// <summary>The columns that the tables show.</summary>
+    /// <summary>
+    /// The columns that the tables show. Without perspective, its favorites are not shown, but this choice returns with the next perspective.
+    /// </summary>
     public ColumnDisplayAdapter ColumnDisplay
     {
-        get => _columnDisplay;
+        get => _columnDisplay.Display == ColumnDisplayEnum.KeysAndAllFavorites && !HasPerspective
+            ? AvailableColumnDisplays.First(item => item.Display == ColumnDisplayEnum.KeysAndFavorites)
+            : _columnDisplay;
         set
         {
-            if (!HasSelection || value == _columnDisplay)
+            if (!HasSelection || !value.IsAvailable)
                 return;
 
-            SelectColumnDisplay(value);
+            var previous = ColumnDisplay;
+            _columnDisplay = value;
             NotifyChange();
-            ShowSelection();
+            if (value != previous)
+                ShowSelection();
         }
     }
 
     /// <summary>The present choice, and what the button does.</summary>
-    public string ColumnDisplayText => $"{_columnDisplay.Name}. Choose the fields to show.";
+    public string ColumnDisplayText => $"{ColumnDisplay.Name}. Choose the fields to show.";
 
-    private void SelectColumnDisplay(ColumnDisplayAdapter display)
+    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks)
     {
-        _columnDisplay = display;
-        foreach (var item in AvailableColumnDisplays)
-            item.IsSelected = item == display;
-    }
-
-    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, bool showFavorites)
-    {
-        if (!HasSelection || (layout == Layout && showTypes == ShowTypes && showFavorites == ShowFavorites))
+        if (!HasSelection || (layout == Layout && showTypes == ShowTypes && marks.SequenceEqual(Marks)))
             return;
 
-        _options = _diagrams.CreateOptions(layout, showTypes, showFavorites);
+        _options = _diagrams.CreateOptions(layout, showTypes, marks);
         ShowSelection();
     }
 
     #endregion
 
-    #region Favorites
+    #region Marks
 
-    // The star changes at once. It comes back when the change cannot be saved.
-    private async void ToggleFavorite(string columnId)
+    private bool HasPerspective => Perspectives.IsEditing || _selectedItem is PerspectiveItemAdapter;
+
+    // The marks need rows that depend on the choices of the user, and a viewer that can show them.
+    private bool CanMark => HasSelection && Viewer is null or IMarkableViewer
+        && ColumnDisplay.Display is not (ColumnDisplayEnum.Keys or ColumnDisplayEnum.None);
+
+    // The perspective being edited, otherwise the chosen one.
+    private (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? GetPerspective(ListItemAdapter? item) =>
+        Perspectives.IsEditing ? (Perspectives.GetTableNames(), Perspectives.FavoriteColumns)
+        : item is PerspectiveItemAdapter { Perspective: var perspective } ? (perspective.Tables, perspective.FavoriteColumns)
+        : null;
+
+    // The columns that have a mark, in the diagram shown at this moment.
+    private ISet<(string SchemaName, string TableName, string ColumnName)>? GetMarkedColumns(ColumnMarkEnum mark) =>
+        mark == ColumnMarkEnum.Favorite ? _favorites : GetPerspective(_shownItem)?.FavoriteColumns;
+
+    // The mark changes at once. It comes back when the change cannot be saved.
+    private async void ToggleMark(ColumnMarkEnum mark, string columnId)
     {
-        var content = _shownContent!;
-        if (FindColumn(content, columnId) is not { } column || !_savingFavorites.Add(column))
+        if (!GetColumnNames(_shownContent!).TryGetValue(columnId, out var column) || GetMarkedColumns(mark) is not { } markedColumns)
             return;
 
-        var isFavorite = !_favorites!.Contains(column);
-        MarkFavorite(column, isFavorite);
-        var error = await _diagrams.SaveFavoriteAsync(_database, column, isFavorite);
-        _savingFavorites.Remove(column);
-        if (error is not null)
+        // The perspective may have changed since the diagram on the screen was requested.
+        var isOfPerspective = mark == ColumnMarkEnum.PerspectiveFavorite;
+        if (isOfPerspective && !GetPerspective(_shownItem)!.Value.Tables.Contains((column.SchemaName, column.TableName)))
+            return;
+
+        // The favorites of the perspective being edited are saved with it.
+        var isMarked = !markedColumns.Contains(column);
+        if (isOfPerspective && Perspectives.IsEditing)
         {
-            MarkFavorite(column, !isFavorite);
-            DiagramFailed?.Invoke($"The favorites could not be saved: {error}");
+            Perspectives.MarkFavorite(column, isMarked);
+            RefreshMarks();
+        }
+        else if (!await SaveMarkAsync(isOfPerspective ? ((PerspectiveItemAdapter)_shownItem!).Perspective : null, column, isMarked, markedColumns))
+            return;
+
+        // The shown columns may depend on this mark. Otherwise, the diagram stays.
+        if (!_isClosed && HasSelection && ColumnDisplay.Display != ColumnDisplayEnum.All)
+            ShowSelection(_tables.FirstOrDefault(item => (item.Table.SchemaName, item.Table.Name) == (column.SchemaName, column.TableName))?.Id ?? "", true);
+    }
+
+    /// <returns>False when the same mark is already being saved.</returns>
+    private async Task<bool> SaveMarkAsync(IPerspective? perspective, (string SchemaName, string TableName, string ColumnName) column, bool isMarked,
+        ISet<(string SchemaName, string TableName, string ColumnName)> markedColumns)
+    {
+        if (!_savingMarks.Add((perspective, column)))
+            return false;
+
+        void Mark(bool value)
+        {
+            if (value)
+                markedColumns.Add(column);
+            else
+                markedColumns.Remove(column);
+            RefreshMarks();
         }
 
-        // The shown columns depend on the favorites. After a failure, the diagram changes only if it was renewed in the meantime.
-        if (!_isClosed && HasSelection && _columnDisplay.Display == ColumnDisplayEnum.KeysAndFavorites && (error is null || content != _shownContent))
-            ShowSelection(_tables.FirstOrDefault(item => (item.Table.SchemaName, item.Table.Name) == (column.SchemaName, column.TableName))?.Id ?? "");
+        Mark(isMarked);
+        var error = perspective is null
+            ? await _diagrams.SaveFavoriteAsync(_database, column, isMarked)
+            : await Perspectives.SaveFavoriteAsync(perspective, column, isMarked);
+        _savingMarks.Remove((perspective, column));
+        if (error is not null)
+        {
+            Mark(!isMarked);
+            DiagramFailed?.Invoke($"The favorites{(perspective is null ? "" : $" of the perspective \"{perspective.Name}\"")} could not be saved: {error}");
+        }
+
+        return true;
     }
 
-    private static (string SchemaName, string TableName, string ColumnName)? FindColumn(IDiagramContent content, string columnId)
-    {
-        var column = content.ColumnIds.FirstOrDefault(item => item.Value == columnId).Key;
-        var table = content.TableIds.Keys.FirstOrDefault(table => table.Columns.Contains(column));
-        return table is null ? null : (table.SchemaName, table.Name, column.Name);
-    }
+    private static Dictionary<string, (string SchemaName, string TableName, string ColumnName)> GetColumnNames(IDiagramContent content) =>
+        content.TableIds.Keys.SelectMany(table => table.Columns, (table, column) => (Id: content.ColumnIds[column], Name: (table.SchemaName, table.Name, column.Name)))
+            .ToDictionary(item => item.Id, item => item.Name);
 
-    private void MarkFavorite((string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    // A favorite may have changed since the content was prepared.
+    private void RefreshMarks()
     {
-        if (isFavorite)
-            _favorites!.Add(column);
-        else
-            _favorites!.Remove(column);
-
-        // The diagram may have changed during the saving.
-        var table = _shownContent!.TableIds.Keys.FirstOrDefault(table => (table.SchemaName, table.Name) == (column.SchemaName, column.TableName));
-        var shown = table?.Columns.FirstOrDefault(item => item.Name == column.ColumnName);
-        if (shown is null || !_shownContent.FavoriteColumns.ContainsKey(_shownContent.ColumnIds[shown]))
+        if (_shownContent is null || Diagram is null)
             return;
 
-        _shownContent.FavoriteColumns[_shownContent.ColumnIds[shown]] = isFavorite;
-        ShowFavoriteColumns(Viewer);
+        var names = GetColumnNames(_shownContent);
+        foreach (var (mark, columns) in _shownContent.ColumnMarks)
+        {
+            if (GetMarkedColumns(mark) is not { } markedColumns)
+                continue;
+
+            foreach (var id in columns.Keys.ToList())
+                columns[id] = markedColumns.Contains(names[id]);
+        }
+
+        if (Viewer is IMarkableViewer viewer)
+            viewer.ColumnMarks = GetShownMarks(_shownContent, _shownOptions!).ToDictionary(mark => mark, mark => _shownContent.ColumnMarks[mark]);
     }
 
-    private void ShowFavoriteColumns(object? viewer)
+    private static IList<ColumnMarkEnum> GetShownMarks(IDiagramContent content, IDiagramOptions options) =>
+        options.Marks.Where(content.ColumnMarks.ContainsKey).ToList();
+
+    // Whether two contents give the same drawing, except the marks inside the space reserved for them.
+    private static bool HasSameDrawing(IDiagramContent content, IDiagramContent other, IDiagramOptions options) =>
+        content.TableIds.Values.ToHashSet().SetEquals(other.TableIds.Values)
+        && GetShownMarks(content, options).SequenceEqual(GetShownMarks(other, options))
+        && GetColumnNames(content).Keys.ToHashSet().SetEquals(GetColumnNames(other).Keys);
+
+    // The tables that have the marks of the perspective change with the edition, even when the diagram contains the same tables.
+    private void FollowMarkedTables()
     {
-        if (viewer is IFavoriteViewer favoriteViewer)
-            favoriteViewer.FavoriteColumns = _shownOptions!.ShowFavorites && _favorites is not null ? _shownContent!.FavoriteColumns : null;
+        if (!HasSelection || _requestedContent is null || _requestedStructure != _structure)
+            return;
+
+        var content = CreateContent();
+        if (HasSameDrawing(content, _requestedContent, _options!)
+            && content.ColumnMarks.All(mark => _requestedContent.ColumnMarks.TryGetValue(mark.Key, out var columns) && mark.Value.Keys.ToHashSet().SetEquals(columns.Keys))
+            && content.ColumnMarks.Count == _requestedContent.ColumnMarks.Count)
+            RefreshMarks();
+        else
+            // The rows may become wider, so the last table of the list stays in place.
+            ShowSelection(Perspectives.Tables.LastOrDefault()?.Table?.Id ?? "", true);
     }
 
     // They are kept by name, so a new analysis does not change them. After a failure, there is no star until the next reading.
@@ -373,6 +458,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         // The entire database already contains them.
         if (_structure is not null && !_isEntireDatabase)
             KeepEditedTables(_structure);
+        FollowMarkedTables();
         Views.FollowTables();
         StoredProcedures.FollowTables();
         Functions.FollowTables();
@@ -661,7 +747,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         if (_structure is null)
         {
             _options = options;
-            SelectColumnDisplay(AvailableColumnDisplays.First(item => item.Display == columns));
+            _columnDisplay = AvailableColumnDisplays.First(item => item.Display == columns);
         }
 
         var lostSelection = GetLostSelectionText();
@@ -690,6 +776,9 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _ => $"Table \"{_selectedItem.Name}\" no longer exists."
     };
 
+    private IDiagramContent CreateContent() =>
+        _diagrams.Exploration.GetContent(_structure!, _exploration, ColumnDisplay.Display, _favorites, GetPerspective(_selectedItem));
+
     // The previous diagram stays until the new one is ready.
     private async Task<string?> LoadDiagramAsync(string? changedTableId = null, bool canKeepDiagram = false)
     {
@@ -700,15 +789,17 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         var item = _selectedItem;
         var options = _options!;
         var columnDisplay = _columnDisplay;
-        var content = _diagrams.Exploration.GetContent(structure, exploration, columnDisplay.Display,
-            _favorites ?? new HashSet<(string SchemaName, string TableName, string ColumnName)>());
-        var tableIds = content.TableIds.Values;
-        if (canKeepDiagram && Diagram is not null && structure == _shownStructure && options == _shownOptions && columnDisplay == _shownColumnDisplay
-            && tableIds.ToHashSet().SetEquals(_shownTableIds))
+        var content = CreateContent();
+        (_requestedContent, _requestedStructure) = (content, structure);
+        if (canKeepDiagram && Diagram is not null && structure == _shownStructure && options == _shownOptions
+            && HasSameDrawing(content, _shownContent!, options))
         {
             // The same tables are already on the screen, so nothing moves.
             _shownExploration = exploration;
             _shownItem = item;
+            _shownColumnDisplay = columnDisplay;
+            _shownContent = content;
+            RefreshMarks();
             NotifyChange();
             return null;
         }
@@ -729,14 +820,14 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         if (diagram is null || error is not null)
         {
             _options = _shownOptions ?? options;
-            SelectColumnDisplay(_shownOptions is null ? columnDisplay : _shownColumnDisplay);
+            _columnDisplay = _shownOptions is null ? columnDisplay : _shownColumnDisplay;
+            (_requestedContent, _requestedStructure) = (_shownContent, _shownStructure);
             _exploration = _shownExploration is null ? null : _diagrams.Exploration.Renew(_structure!, _shownExploration);
             SelectExploration(_shownItem, Diagram is not null && _shownExploration is null);
             return error;
         }
 
         _shownStructure = structure;
-        _shownTableIds = tableIds.ToList();
         _shownExploration = exploration;
         _shownItem = item;
         _shownOptions = options;
@@ -751,7 +842,6 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         if (continuedViewer is not null)
         {
             continuedViewer.ClickableTables = explorableTables;
-            ShowFavoriteColumns(continuedViewer);
             continuedViewer.Show(diagram.Text, changedTableId!);
             diagram.Viewer = continuedViewer;
         }
@@ -762,13 +852,11 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
             viewer.TableDragged += DragTable;
         }
 
-        if (continuedViewer is null && diagram.Viewer is IFavoriteViewer favoriteViewer)
-        {
-            favoriteViewer.FavoriteClicked += ToggleFavorite;
-            ShowFavoriteColumns(favoriteViewer);
-        }
+        if (continuedViewer is null && diagram.Viewer is IMarkableViewer markableViewer)
+            markableViewer.MarkClicked += ToggleMark;
 
         ReplaceDiagram(diagram);
+        RefreshMarks();
         ShowSelectedTables();
     }
 
@@ -778,6 +866,7 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _lastRequest++;
         _shownExploration = null;
         _shownItem = item;
+        _requestedContent = null;
         ReplaceDiagram(null);
     }
 
@@ -796,6 +885,12 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
     private void NotifyChange()
     {
         Panels.SetContent(HasStructure, SqlSource is not null);
+        foreach (var item in AvailableColumnDisplays)
+        {
+            item.IsSelected = item == ColumnDisplay;
+            item.IsAvailable = item.Display != ColumnDisplayEnum.KeysAndAllFavorites || HasPerspective;
+        }
+
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
     }
 }

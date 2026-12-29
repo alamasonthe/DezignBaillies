@@ -49,8 +49,8 @@ html, body, #diagram {
   stroke: var(--accent);
 }
 
-/* An empty star and a full star differ by their shape too, not only by their color. */
-.star {
+/* A mark is empty or full, and each kind has its own shape, so the color is never the only difference. */
+.mark {
   fill: transparent;
   stroke: var(--text);
   stroke-width: 1.2px;
@@ -58,22 +58,22 @@ html, body, #diagram {
   stroke-linejoin: round;
 }
 
-.star:hover {
+.mark:hover {
   stroke-opacity: 1;
   stroke-width: 2px;
 }
 
-.star.favorite {
+.mark.marked {
   fill: var(--accent);
   stroke: var(--accent);
   stroke-opacity: 1;
 }
 
-.distant .star {
+.distant .mark {
   display: none;
 }
 
-#diagram.on-star:not(:active) {
+#diagram.on-mark:not(:active) {
   cursor: pointer;
 }
 

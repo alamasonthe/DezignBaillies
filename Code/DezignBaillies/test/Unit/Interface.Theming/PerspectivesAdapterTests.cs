@@ -164,6 +164,30 @@ public class PerspectivesAdapterTests
         Assert.Equal([true, false], renewed.Select(table => table.CanAdd));
     }
 
+    [Fact]
+    public async Task FavoritesBelongToTheEdition()
+    {
+        Repository.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders"), ("dbo", "Lines")],
+            new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date") }));
+        var perspectives = await CreateAsync(CreateTables("Orders", "Lines"));
+        perspectives.Edit(perspectives.Items[0]);
+        Assert.False(perspectives.HasChanges);
+        perspectives.MarkFavorite(("dbo", "Lines", "Price"), true);
+        Assert.True(perspectives.HasChanges);
+        perspectives.Cancel();
+        Assert.Empty(perspectives.FavoriteColumns);
+        Assert.Equal(("dbo", "Orders", "Date"), Assert.Single(perspectives.Items[0].Perspective.FavoriteColumns));
+
+        // The favorites of a removed table are kept.
+        perspectives.Edit(perspectives.Items[0]);
+        perspectives.MarkFavorite(("dbo", "Lines", "Price"), true);
+        perspectives.Remove(perspectives.Tables[0]);
+        await perspectives.SaveAsync();
+        Assert.Equal([("dbo", "Lines", "Price"), ("dbo", "Orders", "Date")], Repository.Saved[0].FavoriteColumns.Order());
+        Assert.Empty(perspectives.FavoriteColumns);
+        Assert.Empty(Repository.FavoriteChanges);
+    }
+
     private async Task<PerspectivesAdapter> CreateAsync(IList<TableItemAdapter> tables)
     {
         var database = Factory.CreateDatabase(1, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
@@ -188,13 +212,17 @@ public class PerspectivesAdapterTests
         public string? GetError(string name, int tableCount, IList<IPerspective> perspectives) => Rules.GetError(name, tableCount, perspectives);
 
         public async Task<(IPerspective? Perspective, string? ErrorMessage)> SaveAsync(IDatabase database, IPerspective? previous, string name,
-            IList<(string SchemaName, string TableName)> tables)
+            IList<(string SchemaName, string TableName)> tables, ISet<(string SchemaName, string TableName, string ColumnName)> favoriteColumns)
         {
-            var perspective = new EntityFactory().CreatePerspective(previous?.Id, name.Trim(), tables);
+            var perspective = new EntityFactory().CreatePerspective(previous?.Id, name.Trim(), tables, favoriteColumns);
             await repository.GetAllAsync(database);
             await (previous is null ? repository.AddAsync(database, perspective) : repository.UpdateAsync(database, perspective));
             return (perspective, null);
         }
+
+        public Task SaveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite) => isFavorite
+            ? repository.AddFavoriteAsync(database, perspective, column)
+            : repository.RemoveFavoriteAsync(database, perspective, column);
 
         public Task DeleteAsync(IDatabase database, IPerspective perspective) => repository.DeleteAsync(database, perspective);
 
@@ -219,6 +247,19 @@ public class PerspectivesAdapterTests
         {
             Saved[Saved.Index().Single(item => item.Item.Id == perspective.Id).Index] = perspective;
             return Task.FromResult(true);
+        }
+
+        public Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, true);
+
+        public Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, false);
+
+        // The perspectives of the application are not copies, so only the requests are kept.
+        public IList<(string Name, string ColumnName, bool IsFavorite)> FavoriteChanges { get; set; } = [];
+
+        private Task ChangeAsync(IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+        {
+            FavoriteChanges.Add((perspective.Name, column.ColumnName, isFavorite));
+            return Error is null ? Task.CompletedTask : throw new InvalidOperationException(Error);
         }
 
         public Task DeleteAsync(IDatabase database, IPerspective perspective)

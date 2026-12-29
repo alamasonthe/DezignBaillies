@@ -55,6 +55,12 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
     /// <summary>Tables of the edited perspective, in the order chosen by the user.</summary>
     public IList<PerspectiveTableAdapter> Tables { get; set; } = new ObservableCollection<PerspectiveTableAdapter>();
 
+    /// <summary>
+    /// Favorite columns of the edited perspective. They are saved or forgotten with its other changes.
+    /// The ones of a removed table stay, because this table may return.
+    /// </summary>
+    public ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
+
     /// <summary>What prevents the perspective from being saved, or what just happened to it.</summary>
     public string Message => _notice ?? GetError() ?? "";
 
@@ -62,7 +68,8 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
 
     /// <summary>Whether something is lost when the edition is canceled.</summary>
     public bool HasChanges => IsEditing
-        && (Name.Trim() != (_edited?.Name ?? "") || !GetTableNames().SequenceEqual(_edited?.Perspective.Tables ?? []));
+        && (Name.Trim() != (_edited?.Name ?? "") || !GetTableNames().SequenceEqual(_edited?.Perspective.Tables ?? [])
+            || !FavoriteColumns.SetEquals(_edited?.Perspective.FavoriteColumns ?? FavoriteColumns));
 
     public string DiscardQuestion => _edited is null
         ? "The new perspective is not saved. Do you want to discard it?"
@@ -101,6 +108,7 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         _edited = item;
         _name = item.Name;
         IsEditing = true;
+        FavoriteColumns.UnionWith(item.Perspective.FavoriteColumns);
         foreach (var (schemaName, tableName) in item.Perspective.Tables)
             Tables.Add(CreateTable(schemaName, tableName));
 
@@ -120,6 +128,7 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         _name = "";
         _notice = null;
         Tables.Clear();
+        FavoriteColumns.Clear();
         if (next is not null)
             Open(next);
         NotifySelection();
@@ -162,6 +171,32 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
             Add(tables);
     }
 
+    /// <summary>Changes a favorite column of the edited perspective.</summary>
+    public void MarkFavorite((string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    {
+        if (isFavorite)
+            FavoriteColumns.Add(column);
+        else
+            FavoriteColumns.Remove(column);
+        _notice = null;
+        NotifyChange();
+    }
+
+    /// <summary>Saves at once a favorite column of a perspective that is not edited.</summary>
+    /// <returns>The reason of the failure, or null when the choice is saved.</returns>
+    public async Task<string?> SaveFavoriteAsync(IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    {
+        try
+        {
+            await perspectives.SaveFavoriteAsync(database, perspective, column, isFavorite);
+            return null;
+        }
+        catch (Exception error)
+        {
+            return error.Message;
+        }
+    }
+
     public async Task SaveAsync()
     {
         if (!CanSave)
@@ -172,7 +207,7 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         IPerspective? perspective = null;
         try
         {
-            (perspective, _notice) = await perspectives.SaveAsync(database, _edited?.Perspective, Name, GetTableNames());
+            (perspective, _notice) = await perspectives.SaveAsync(database, _edited?.Perspective, Name, GetTableNames(), FavoriteColumns.ToHashSet());
         }
         catch (Exception error)
         {
@@ -221,7 +256,8 @@ public sealed class PerspectivesAdapter(IDatabase database, IPerspectiveService 
         NotifySelection();
     }
 
-    private IList<(string SchemaName, string TableName)> GetTableNames() =>
+    /// <summary>Tables of the edited perspective, by schema and name.</summary>
+    public IList<(string SchemaName, string TableName)> GetTableNames() =>
         Tables.Select(table => (table.SchemaName, table.TableName)).ToList();
 
     private PerspectiveTableAdapter CreateTable(string schemaName, string tableName)

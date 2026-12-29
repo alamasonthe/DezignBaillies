@@ -132,16 +132,18 @@ public class DiagramAdapterTests
         public IExploration? Renew(IDatabaseStructure structure, IExploration exploration) => Rules.Renew(structure, exploration);
 
         public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
-            ISet<(string SchemaName, string TableName, string ColumnName)> favorites)
+            ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
+            (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
         {
             RequestedColumns.Add(columns);
             if (exploration is null)
-                return Rules.GetContent(structure, exploration, columns, favorites);
+                return Rules.GetContent(structure, exploration, columns, favorites, perspective);
 
             Explored.Add(string.Join(' ', exploration.StartTables.Select(table => table.Name)));
-            var content = Rules.GetContent(structure, exploration, columns, favorites);
+            var content = Rules.GetContent(structure, exploration, columns, favorites, perspective);
             Visible = content.TableIds.Keys.Select(table => table.Name).Order().ToList();
-            return new DiagramContent { Structure = Neighborhood, TableIds = content.TableIds, ExplorableTables = content.ExplorableTables };
+            content.Structure = Neighborhood;
+            return content;
         }
     }
 
@@ -176,8 +178,8 @@ public class DiagramAdapterTests
 
         public Task<IDiagramOptions> GetDefaultOptionsAsync() => Task.FromResult(DefaultOptions);
 
-        public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, bool showFavorites) =>
-            new DiagramOptions { Layout = layout, ShowTypes = showTypes, ShowFavorites = showFavorites };
+        public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks) =>
+            new DiagramOptions { Layout = layout, ShowTypes = showTypes, Marks = marks };
 
         Task<IDatabaseDiagram> IDatabaseDiagramService.GenerateAsync(IDiagramContent content, IDiagramOptions options)
         {

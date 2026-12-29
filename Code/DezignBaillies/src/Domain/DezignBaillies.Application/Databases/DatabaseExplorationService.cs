@@ -1,5 +1,6 @@
 using System.Globalization;
 using DezignBaillies.Contracts;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
@@ -129,7 +130,8 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     }
 
     public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
-        ISet<(string SchemaName, string TableName, string ColumnName)> favorites)
+        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null)
     {
         var ids = GetTableIds(structure);
         var neighbors = GetNeighbors(structure);
@@ -137,7 +139,7 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         var isComplete = exploration is null && columns == ColumnDisplayEnum.All;
         var copies = isComplete
             ? visible.ToDictionary(table => table)
-            : CopyTables(visible, columns, favorites);
+            : CopyTables(visible, columns, favorites, perspective);
         var columnIds = visible.SelectMany(table => table.Columns.Index(), (table, item) => (item.Item, Id: $"{ids[table]}.{item.Index + 1}"))
             .ToDictionary(item => item.Item, item => item.Id);
         return new DiagramContent
@@ -145,15 +147,34 @@ public class DatabaseExplorationService : IDatabaseExplorationService
             Structure = isComplete ? structure : CreateSubset(structure, copies),
             TableIds = copies.ToDictionary(item => item.Value, item => ids[item.Key]),
             ColumnIds = columnIds,
-            FavoriteColumns = columns is ColumnDisplayEnum.All or ColumnDisplayEnum.KeysAndFavorites
-                ? copies.SelectMany(item => item.Value.Columns.Where(column => !IsKey(item.Key, column)),
-                        (item, column) => (Id: columnIds[column], IsFavorite: favorites.Contains(GetName(item.Key, column))))
-                    .ToDictionary(item => item.Id, item => item.IsFavorite)
-                : new Dictionary<string, bool>(),
+            ColumnMarks = columns is ColumnDisplayEnum.Keys or ColumnDisplayEnum.None
+                ? new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>()
+                : GetMarks(copies, columnIds, favorites, perspective),
             ExplorableTables = exploration is null
                 ? []
                 : visible.Where(table => IsExplorable(table, neighbors, visible, exploration)).Select(table => ids[table]).ToList()
         };
+    }
+
+    private static Dictionary<ColumnMarkEnum, IDictionary<string, bool>> GetMarks(Dictionary<ITable, ITable> copies, Dictionary<IColumn, string> columnIds,
+        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
+    {
+        var marks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
+        void Add(ColumnMarkEnum mark, IEnumerable<KeyValuePair<ITable, ITable>> tables, ISet<(string SchemaName, string TableName, string ColumnName)> marked)
+        {
+            var columns = tables.SelectMany(item => item.Value.Columns.Where(column => !IsKey(item.Key, column)),
+                    (item, column) => (Id: columnIds[column], IsMarked: marked.Contains(GetName(item.Key, column))))
+                .ToDictionary(item => item.Id, item => item.IsMarked);
+            if (columns.Count > 0)
+                marks.Add(mark, columns);
+        }
+
+        if (favorites is not null)
+            Add(ColumnMarkEnum.Favorite, copies, favorites);
+        if (perspective is { } present)
+            Add(ColumnMarkEnum.PerspectiveFavorite, copies.Where(item => present.Tables.Contains((item.Key.SchemaName, item.Key.Name))), present.FavoriteColumns);
+        return marks;
     }
 
     private static (string SchemaName, string TableName, string ColumnName) GetName(ITable table, IColumn column) => (table.SchemaName, table.Name, column.Name);
@@ -210,16 +231,21 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     // The tables are copied, because their foreign keys reference the other copies and the columns not shown are removed.
     private Dictionary<ITable, ITable> CopyTables(HashSet<ITable> tables, ColumnDisplayEnum columns,
-        ISet<(string SchemaName, string TableName, string ColumnName)> favorites)
+        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
     {
         // A foreign key can reference a unique column that belongs to no key.
         var linkedColumns = tables.SelectMany(table => table.ForeignKeys)
             .SelectMany(key => key.ColumnPairs, (_, pair) => pair.ReferencedColumn).ToHashSet();
+        bool IsPerspectiveFavorite(ITable table, IColumn column) => perspective is { } present
+            && present.FavoriteColumns.Contains(GetName(table, column)) && present.Tables.Contains((table.SchemaName, table.Name));
         bool IsShown(ITable table, IColumn column) => columns switch
         {
             ColumnDisplayEnum.None => false,
             ColumnDisplayEnum.Keys => linkedColumns.Contains(column) || IsKey(table, column),
-            ColumnDisplayEnum.KeysAndFavorites => linkedColumns.Contains(column) || IsKey(table, column) || favorites.Contains(GetName(table, column)),
+            ColumnDisplayEnum.KeysAndFavorites => linkedColumns.Contains(column) || IsKey(table, column) || favorites?.Contains(GetName(table, column)) == true,
+            ColumnDisplayEnum.KeysAndAllFavorites => linkedColumns.Contains(column) || IsKey(table, column)
+                || favorites?.Contains(GetName(table, column)) == true || IsPerspectiveFavorite(table, column),
             _ => true
         };
         var copies = tables.ToDictionary(table => table, table => _factory.CreateTable(table.SchemaName, table.Name,

@@ -1,5 +1,6 @@
 using DezignBaillies.Application;
 using DezignBaillies.Application.Databases;
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
 using Xunit;
@@ -384,7 +385,7 @@ public class DatabaseExplorationServiceTests
         var exploration = start is null ? null : CreateService().Start(tables.Single(table => table.Name == start));
         var shown = CreateService().GetContent(structure, exploration, ColumnDisplayEnum.Keys, Favorites);
         Assert.Equal(expected, GetColumns(shown));
-        Assert.Empty(shown.FavoriteColumns);
+        Assert.Empty(shown.ColumnMarks);
     }
 
     [Theory]
@@ -403,7 +404,26 @@ public class DatabaseExplorationServiceTests
         Assert.Equal(expected, GetColumns(content));
 
         var names = content.ColumnIds.ToDictionary(item => item.Value, item => item.Key.Name);
-        Assert.Equal(marks, string.Join(' ', content.FavoriteColumns.Select(item => names[item.Key] + (item.Value ? "*" : ""))));
+        Assert.Equal(marks, string.Join(' ', content.ColumnMarks.SelectMany(kind => kind.Value).Select(item => names[item.Key] + (item.Value ? "*" : ""))));
+    }
+
+    [Theory]
+    [InlineData(ColumnDisplayEnum.All, "Order: Id, Date, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Name, Code | Customer: Id, Name | Note: Text", "2.3* 3.2 3.3")]
+    [InlineData(ColumnDisplayEnum.KeysAndFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id, Name | Note:", "3.3")]
+    [InlineData(ColumnDisplayEnum.KeysAndAllFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Code | Customer: Id, Name | Note:", "2.3* 3.3")]
+    [InlineData(ColumnDisplayEnum.Keys, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:", "")]
+    public void FavoritesOfThePerspectiveConcernOnlyItsTables(ColumnDisplayEnum columns, string expected, string marks)
+    {
+        // Note is favorite, but it left the perspective.
+        Favorites = new HashSet<(string, string, string)> { ("dbo", "Customer", "Name") };
+        var favorites = new HashSet<(string, string, string)> { ("dbo", "Line", "Price"), ("dbo", "Note", "Text") };
+        var content = CreateService().GetContent(CreateKeys(), null, columns, Favorites, ([("dbo", "Line"), ("dbo", "Product"), ("dbo", "Gone")], favorites));
+        Assert.Equal(expected, GetColumns(content));
+        Assert.Equal(marks, content.ColumnMarks.TryGetValue(ColumnMarkEnum.PerspectiveFavorite, out var ids)
+            ? string.Join(' ', ids.Select(item => item.Key[5..] + (item.Value ? "*" : ""))) : "");
+
+        // Unreadable favorites have no mark.
+        Assert.DoesNotContain(ColumnMarkEnum.Favorite, CreateService().GetContent(CreateKeys(), null, columns, null).ColumnMarks.Keys);
     }
 
     [Fact]

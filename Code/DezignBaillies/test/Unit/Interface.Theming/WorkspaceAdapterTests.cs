@@ -311,8 +311,8 @@ public sealed class WorkspaceAdapterTests : IDisposable
         Assert.Equal([("table1.2", false), ("table1.3", false), ("table1.4", true)], GetStars((ExplorableViewerStub)workspace.Viewer!));
 
         workspace.ShowFavorites = false;
-        Assert.Null(((ExplorableViewerStub)workspace.Viewer!).FavoriteColumns);
-        Assert.False(Diagrams.RequestedOptions[^1].ShowFavorites);
+        Assert.Empty(((ExplorableViewerStub)workspace.Viewer!).ColumnMarks);
+        Assert.DoesNotContain(ColumnMarkEnum.Favorite, Diagrams.RequestedOptions[^1].Marks);
 
         // The choice of the option stays while the stars have no place.
         workspace.ShowFavorites = true;
@@ -331,7 +331,7 @@ public sealed class WorkspaceAdapterTests : IDisposable
         using var workspace = await OpenFavoritesAsync();
         Assert.Equal(["The favorites could not be read: The table is missing."], Errors);
         Assert.False(workspace.CanShowFavorites);
-        Assert.Null(((ExplorableViewerStub)workspace.Viewer!).FavoriteColumns);
+        Assert.Empty(((ExplorableViewerStub)workspace.Viewer!).ColumnMarks);
 
         Favorites.Error = null;
         Structure.SetResult(CreateFavorites("Date", "Comment"));
@@ -355,7 +355,148 @@ public sealed class WorkspaceAdapterTests : IDisposable
     }
 
     private static IEnumerable<(string, bool)> GetStars(ExplorableViewerStub viewer) =>
-        viewer.FavoriteColumns!.Select(item => (item.Key, item.Value));
+        GetMarks(viewer, ColumnMarkEnum.Favorite);
+
+    private static IEnumerable<(string, bool)> GetMarks(ExplorableViewerStub viewer, ColumnMarkEnum mark) =>
+        viewer.ColumnMarks.TryGetValue(mark, out var columns) ? columns.Select(item => (item.Key, item.Value)) : [];
+
+    private static string GetBookmarks(ExplorableViewerStub viewer) =>
+        string.Join(' ', GetMarks(viewer, ColumnMarkEnum.PerspectiveFavorite).Select(item => item.Item1[5..] + (item.Item2 ? "*" : "")));
+
+    // Lines references Orders. The perspective contains only Orders.
+    private async Task<ExplorableViewerStub> OpenBillingAsync()
+    {
+        var order = Factory.CreateColumn("OrderId", "int", false);
+        var structure = CreateFavorites("Date", "Comment");
+        var orders = structure.Schemas[0].Tables[0];
+        structure.Schemas[0].Tables.Add(Factory.CreateTable("dbo", "Lines", [order, Factory.CreateColumn("Price", "int", true)], null,
+            [Factory.CreateForeignKey("key", orders, [(order, orders.Columns[0])])]));
+        Exploration.Structure = structure;
+        Perspectives.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));
+        var viewer = new ExplorableViewerStub();
+        Diagrams.Viewer = viewer;
+        viewer.Workspace = await OpenAsync(1, true);
+        return viewer;
+    }
+
+    [Fact]
+    public async Task BookmarkIsSavedAtOnceForTheTablesOfThePerspectiveOnly()
+    {
+        var viewer = await OpenBillingAsync();
+        using var workspace = viewer.Workspace;
+        Assert.Equal((true, false, true, ""), (workspace.CanShowFavorites, workspace.CanShowPerspectiveFavorites, workspace.ShowPerspectiveFavorites, GetBookmarks(viewer)));
+        viewer.ClickBookmark("table1.2");
+
+        workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
+        Assert.Equal((true, "1.2 1.3"), (workspace.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
+
+        // A neighbor has a star, but no bookmark.
+        viewer.Click("table1");
+        Assert.Equal(["Lines", "Orders"], GetVisible(workspace));
+        Assert.Equal(("1.2 1.3", 3), (GetBookmarks(viewer), GetStars(viewer).Count()));
+        var count = Diagrams.Requested.Count;
+        viewer.ClickBookmark("table1.3");
+        viewer.ClickBookmark("table2.2");
+        viewer.ClickStar("table1.2");
+        Assert.Equal(("1.2 1.3*", count), (GetBookmarks(viewer), Diagrams.Requested.Count));
+        Assert.Equal([("Billing", "Comment", true)], Perspectives.FavoriteChanges);
+        Assert.Equal(("dbo", "Orders", "Date"), Assert.Single(Favorites.Saved));
+
+        Perspectives.Error = "The disk is full.";
+        viewer.ClickBookmark("table1.3");
+        Assert.Equal("1.2 1.3*", GetBookmarks(viewer));
+        Assert.Equal(["The favorites of the perspective \"Billing\" could not be saved: The disk is full."], Errors);
+
+        // Both options are independent, and their choice stays in the other diagrams.
+        workspace.ShowFavorites = false;
+        Assert.Equal(("1.2 1.3*", 0), (GetBookmarks(viewer), GetStars(viewer).Count()));
+        workspace.ShowFavorites = true;
+        workspace.ShowPerspectiveFavorites = false;
+        Assert.Equal(("", 3), (GetBookmarks(viewer), GetStars(viewer).Count()));
+        workspace.Show(null);
+        Assert.Equal((false, false), (workspace.CanShowPerspectiveFavorites, workspace.ShowPerspectiveFavorites));
+    }
+
+    [Fact]
+    public async Task BookmarksFollowTheEditedTables()
+    {
+        var viewer = await OpenBillingAsync();
+        using var workspace = viewer.Workspace;
+        var perspectives = workspace.Perspectives;
+
+        // The entire database is shown during the creation.
+        perspectives.Start();
+        Assert.Equal((true, ""), (workspace.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
+        perspectives.Add(workspace.MatchingTables[0]);
+        Assert.Equal("2.2", GetBookmarks(viewer));
+        perspectives.Add(workspace.MatchingTables[1]);
+        Assert.Equal("1.2 1.3 2.2", GetBookmarks(viewer));
+        var count = Diagrams.Requested.Count;
+        viewer.ClickBookmark("table2.2");
+        viewer.ClickBookmark("table1.2");
+        Assert.Equal("1.2* 1.3 2.2*", GetBookmarks(viewer));
+
+        // The favorite of a removed table waits for its return.
+        perspectives.Remove(perspectives.Tables[0]);
+        Assert.Equal("1.2* 1.3", GetBookmarks(viewer));
+        viewer.ClickBookmark("table2.2");
+        perspectives.Add(workspace.MatchingTables[0]);
+        Assert.Equal(("1.2* 1.3 2.2*", count), (GetBookmarks(viewer), Diagrams.Requested.Count));
+        Assert.Empty(Perspectives.FavoriteChanges);
+        perspectives.Name = "Stock";
+        await perspectives.SaveAsync();
+        Assert.Equal([("dbo", "Lines", "Price"), ("dbo", "Orders", "Date")], Perspectives.Saved[1].FavoriteColumns.Order());
+        Assert.Equal("1.2* 1.3 2.2*", GetBookmarks(viewer));
+
+        // A canceled edition forgets its favorites.
+        perspectives.Open(perspectives.Items[0]);
+        perspectives.Edit(perspectives.Items[0]);
+        viewer.ClickBookmark("table1.3");
+        Assert.Equal((true, "1.2 1.3*"), (perspectives.HasChanges, GetBookmarks(viewer)));
+        perspectives.Cancel();
+        Assert.Equal("1.2 1.3", GetBookmarks(viewer));
+
+        // A new perspective has its own bookmarks, even above the diagram of another one.
+        viewer.ClickBookmark("table1.2");
+        perspectives.Start();
+        Assert.Equal("", GetBookmarks(viewer));
+        perspectives.Cancel();
+        Assert.Equal("1.2* 1.3", GetBookmarks(viewer));
+        Assert.Empty(Errors);
+    }
+
+    [Fact]
+    public async Task FavoritesOfThePerspectiveAreShownWithItOnly()
+    {
+        var viewer = await OpenBillingAsync();
+        using var workspace = viewer.Workspace;
+        var (favorites, all) = (workspace.AvailableColumnDisplays[2], workspace.AvailableColumnDisplays[3]);
+        workspace.ColumnDisplay = all;
+        Assert.Equal((false, ColumnDisplayEnum.All), (all.IsAvailable, workspace.ColumnDisplay.Display));
+
+        var billing = workspace.Perspectives.Items[0];
+        workspace.Perspectives.Open(billing);
+        viewer.ClickBookmark("table1.3");
+        workspace.ColumnDisplay = all;
+        Assert.Equal((true, true, "1.3*"), (all.IsAvailable, all.IsSelected, GetBookmarks(viewer)));
+
+        // Without perspective, only its favorites disappear. The choice comes back with it.
+        workspace.Show(null);
+        Assert.Equal((favorites, true, false, false), (workspace.ColumnDisplay, favorites.IsSelected, all.IsSelected, all.IsAvailable));
+        Assert.Equal(ColumnDisplayEnum.KeysAndFavorites, Exploration.RequestedColumns[^1]);
+        workspace.Perspectives.Open(billing);
+        Assert.Equal((all, "1.3*"), (workspace.ColumnDisplay, GetBookmarks(viewer)));
+
+        // The field disappears and its table stays in place, also during an edition.
+        workspace.Perspectives.Edit(billing);
+        viewer.ClickBookmark("table1.3");
+        Assert.Equal(("table1", ""), (viewer.Shown[^1].TableId, GetBookmarks(viewer)));
+        workspace.Perspectives.Cancel();
+        Assert.Equal("1.3*", GetBookmarks(viewer));
+        viewer.ClickBookmark("table1.3");
+        Assert.Equal(("table1", ""), (viewer.Shown[^1].TableId, GetBookmarks(viewer)));
+        Assert.Empty(Errors);
+    }
 
     [Fact]
     public async Task OnlyTheLastSelectedTableIsShown()
@@ -1114,11 +1255,27 @@ public sealed class WorkspaceAdapterTests : IDisposable
         return structure;
     }
 
-    private sealed class ExplorableViewerStub : IExplorableViewer, IFavoriteViewer, IDisposable
+    private sealed class ExplorableViewerStub : IExplorableViewer, IMarkableViewer, IDisposable
     {
-        public IDictionary<string, bool>? FavoriteColumns { get; set; }
-        public event Action<string>? FavoriteClicked;
-        public void ClickStar(string columnId) => FavoriteClicked?.Invoke(columnId);
+        public IDictionary<ColumnMarkEnum, IDictionary<string, bool>> ColumnMarks { get; set; } = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
+        private Action<ColumnMarkEnum, string>? _markClicked;
+        private Action<string>? _tableClicked;
+
+        // A test can use this viewer for several diagrams. The real ones are new, so only the last subscription counts.
+        public event Action<ColumnMarkEnum, string>? MarkClicked
+        {
+            add => _markClicked = value;
+            remove => _markClicked = null;
+        }
+
+        public event Action<string>? TableClicked
+        {
+            add => _tableClicked = value;
+            remove => _tableClicked = null;
+        }
+
+        public void ClickStar(string columnId) => _markClicked?.Invoke(ColumnMarkEnum.Favorite, columnId);
+        public void ClickBookmark(string columnId) => _markClicked?.Invoke(ColumnMarkEnum.PerspectiveFavorite, columnId);
 
         public WorkspaceAdapter Workspace { get; set; } = null!;
         public IList<string> ClickableTables { get; set; } = [];
@@ -1127,12 +1284,11 @@ public sealed class WorkspaceAdapterTests : IDisposable
 
         public IList<string>? SelectedTables { get; set; }
 
-        public event Action<string>? TableClicked;
         public event Action<string>? TableDragged;
 
         public void Drag(string tableId) => TableDragged?.Invoke(tableId);
 
-        public void Click(string tableId) => TableClicked?.Invoke(tableId);
+        public void Click(string tableId) => _tableClicked?.Invoke(tableId);
         public void Show(string diagram, string tableId) => Shown.Add((diagram, tableId));
         public void Dispose() => DisposeCount++;
     }

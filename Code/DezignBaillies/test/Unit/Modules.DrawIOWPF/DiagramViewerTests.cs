@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using DezignBaillies.Contracts.Contributions;
 using DrawIOWPF;
 using Microsoft.Web.WebView2.Wpf;
 using Xunit;
@@ -254,11 +255,12 @@ public class DiagramViewerTests
         var viewer = (DiagramViewer)window.Content;
         var (tables, stars) = (new List<string>(), new List<string>());
         viewer.TableClicked += tables.Add;
-        viewer.FavoriteClicked += stars.Add;
+        viewer.MarkClicked += (mark, id) => stars.Add(mark == ColumnMarkEnum.Favorite ? id : $"{mark} {id}");
         Assert.Equal("", await GetStarsAsync());
 
-        viewer.FavoriteColumns = new Dictionary<string, bool> { ["a.1"] = false, ["a.2"] = true, ["missing"] = true };
-        await WaitForStarsAsync("star,Add to the favorites star favorite,Remove from the favorites");
+        var favorites = new Dictionary<string, bool> { ["a.1"] = false, ["a.2"] = true, ["missing"] = true };
+        viewer.ColumnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>> { [ColumnMarkEnum.Favorite] = favorites };
+        await WaitForStarsAsync("mark,Add to the favorites mark marked,Remove from the favorites");
 
         // The first star is at the end of the first row. The rest of the row still belongs to the table.
         await MoveAsync(browser, await GetXAsync(108), await GetYAsync(13), false);
@@ -275,14 +277,14 @@ public class DiagramViewerTests
         await ReleaseAsync(browser, x + 60, await GetYAsync(13));
         Assert.Equal(Math.Round(x + 60, 3), Math.Round(await GetXAsync(108), 3));
 
-        await EvaluateAsync(browser, "host.postMessage('favorite missing'); host.postMessage('favorite other'); host.postMessage('favorite');");
+        await EvaluateAsync(browser, "host.postMessage('marked Favorite missing'); host.postMessage('marked Favorite other'); host.postMessage('marked PerspectiveFavorite a.1'); host.postMessage('marked Other a.1'); host.postMessage('marked');");
         await Task.Delay(300, TestContext.Current.CancellationToken);
         Assert.Equal(["a.1", "a.2", "missing"], stars);
         Assert.Equal(["a"], tables);
 
         // Too small, a star is hidden and its place belongs to the table.
         await EvaluateAsync(browser, "zoom(0.2)");
-        Assert.Equal("none", await EvaluateAsync(browser, "getComputedStyle(document.querySelector('.star')).display"));
+        Assert.Equal("none", await EvaluateAsync(browser, "getComputedStyle(document.querySelector('.mark')).display"));
         await ClickAsync(108, 13);
         await Task.Delay(300, TestContext.Current.CancellationToken);
         Assert.Equal(["a", "a"], tables);
@@ -292,12 +294,33 @@ public class DiagramViewerTests
         viewer.Show(CreateRows(200), "a");
         while (await EvaluateAsync(browser, "String(tables.get('a').y)") != "200")
             await Task.Delay(50, TestContext.Current.CancellationToken);
-        Assert.Equal("true", await EvaluateAsync(browser, "String(document.querySelector('.star').getBBox().y > 200)"));
-        viewer.FavoriteColumns = null;
+        Assert.Equal("true", await EvaluateAsync(browser, "String(document.querySelector('.mark').getBBox().y > 200)"));
+
+        // The other kind is on the left of the first one, or takes its place when it is alone.
+        viewer.ColumnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>
+        {
+            [ColumnMarkEnum.Favorite] = favorites,
+            [ColumnMarkEnum.PerspectiveFavorite] = new Dictionary<string, bool> { ["a.2"] = true }
+        };
+        await WaitForStarsAsync("mark,Add to the favorites mark marked,Remove from the favorites mark marked,Remove from the favorites of the perspective");
+        stars.Clear();
+        await ClickAsync(84, 239);
+        await ClickAsync(108, 239);
+        await ClickAsync(84, 213);
+        viewer.ColumnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>
+        {
+            [ColumnMarkEnum.PerspectiveFavorite] = new Dictionary<string, bool> { ["a.2"] = false }
+        };
+        await WaitForStarsAsync("mark,Add to the favorites of the perspective");
+        await ClickAsync(108, 239);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.Equal(["PerspectiveFavorite a.2", "a.2", "PerspectiveFavorite a.2"], stars);
+        Assert.Equal(["a", "a", "a"], tables);
+        viewer.ColumnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
         await WaitForStarsAsync("");
 
         Task<string?> GetStarsAsync() => EvaluateAsync(browser,
-            "[...document.querySelectorAll('.star')].map(star => star.getAttribute('class') + ',' + star.textContent).join(' ')");
+            "[...document.querySelectorAll('.mark')].map(star => star.getAttribute('class') + ',' + star.textContent).join(' ')");
         async Task WaitForStarsAsync(string expected)
         {
             while (await GetStarsAsync() != expected)

@@ -53,6 +53,12 @@ public interface IDatabaseExplorationService
     IExploration? Renew(IDatabaseStructure structure, IExploration exploration);
 
     /// <summary>Returns the explored tables and the foreign keys between them, or the entire database without exploration.</summary>
+    /// <param name="structure">Structure of the database.</param>
+    /// <param name="exploration">The explored tables, or null.</param>
+    /// <param name="columns">The columns to show.</param>
+    /// <param name="favorites">Favorite columns of the database, or null when they are not known: they have then no mark.</param>
+    /// <param name="perspective">Tables of the present perspective and its favorite columns, or null. Only these tables can have its marks.</param>
     IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
-        ISet<(string SchemaName, string TableName, string ColumnName)> favorites);
+        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null);
 }

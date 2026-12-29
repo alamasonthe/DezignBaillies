@@ -49,6 +49,7 @@
     <Style x:Key="App.ChoiceMenuItem" TargetType="MenuItem" BasedOn="{StaticResource App.FlatMenuItem}">
         <Setter Property="Padding" Value="8,7,16,7" />
         <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />
+        <Setter Property="IsEnabled" Value="{Binding IsAvailable, Mode=OneWay}" />
         <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
         <Setter Property="Template">
             <Setter.Value>

@@ -30,8 +30,8 @@ public class DiagramAdapter(IDatabaseExplorationService exploration, IDatabaseDi
     /// <summary>Rules to move from table to table.</summary>
     public IDatabaseExplorationService Exploration => exploration;
 
-    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, bool showFavorites) =>
-        diagrams.CreateOptions(layout, showTypes, showFavorites);
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks) =>
+        diagrams.CreateOptions(layout, showTypes, marks);
 
     /// <returns>The favorite columns of a database, or the reason of the failure.</returns>
     public async Task<(ISet<(string SchemaName, string TableName, string ColumnName)>? Favorites, string? Error)> LoadFavoritesAsync(IDatabase database)

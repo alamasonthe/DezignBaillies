@@ -23,6 +23,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<FunctionDependencyDto> FunctionDependencies { get; set; }
     public DbSet<PerspectiveDto> Perspectives { get; set; }
     public DbSet<PerspectiveTableDto> PerspectiveTables { get; set; }
+    public DbSet<PerspectiveFavoriteColumnDto> PerspectiveFavoriteColumns { get; set; }
     public DbSet<FavoriteColumnDto> FavoriteColumns { get; set; }
 
     public ApplicationDbContext(DbContextOptions options) : base(options)
@@ -54,6 +55,8 @@ public class ApplicationDbContext : DbContext
         perspective.HasOne<DatabaseDto>().WithMany().HasForeignKey(item => item.DatabaseId);
         perspective.HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.PerspectiveId);
         modelBuilder.Entity<PerspectiveTableDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName }).IsUnique();
+        perspective.HasMany(item => item.FavoriteColumns).WithOne().HasForeignKey(item => item.PerspectiveId);
+        modelBuilder.Entity<PerspectiveFavoriteColumnDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
 
         var favorite = modelBuilder.Entity<FavoriteColumnDto>();
         favorite.HasOne<DatabaseDto>().WithMany().HasForeignKey(item => item.DatabaseId);

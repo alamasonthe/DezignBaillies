@@ -107,8 +107,9 @@ Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré
 |---|---|---|
 | `Perspectives` | Les perspectives d’une base. | Nom dans la base, sans tenir compte des majuscules |
 | `PerspectiveTables` | Les tables d’une perspective, dans l’ordre choisi. | Schéma et nom dans la perspective |
+| `PerspectiveFavoriteColumns` | Les champs favoris d’une perspective, même ceux d’une table qui l’a quittée. | Schéma, table et colonne dans la perspective |
 
-Une table est enregistrée par son schéma et son nom, sans lien vers `Tables`, car chaque analyse remplace la structure. Une table disparue reste donc dans la perspective et revient si elle existe de nouveau. Supprimer une base supprime ses perspectives.
+Une table est enregistrée par son schéma et son nom, sans lien vers `Tables`, car chaque analyse remplace la structure. Une table disparue reste donc dans la perspective et revient si elle existe de nouveau. Supprimer une base supprime ses perspectives, et supprimer une perspective supprime ses favoris.
 
 ## Favoris
 

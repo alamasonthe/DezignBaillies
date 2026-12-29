@@ -65,6 +65,9 @@
                                 <ToggleButton x:Name="FavoritesButton" Style="{StaticResource App.OptionButton}" Content="ic_fluent_star_20_regular"
                                               IsChecked="{Binding ShowFavorites}" IsEnabled="{Binding CanShowFavorites, Mode=OneWay}"
                                               ToolTip="Show the stars that choose the favorite fields" AutomationProperties.Name="Favorite stars" />
+                                <ToggleButton x:Name="PerspectiveFavoritesButton" Style="{StaticResource App.OptionButton}" Content="ic_fluent_bookmark_20_regular"
+                                              IsChecked="{Binding ShowPerspectiveFavorites}" IsEnabled="{Binding CanShowPerspectiveFavorites, Mode=OneWay}"
+                                              ToolTip="Show the bookmarks that choose the favorite fields of the perspective" AutomationProperties.Name="Perspective bookmarks" />
                             </StackPanel>
                         </Border>
                     </WrapPanel>

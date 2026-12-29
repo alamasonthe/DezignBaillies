@@ -11,6 +11,9 @@ public enum ColumnDisplayEnum
     /// <summary>The same columns, and the favorites.</summary>
     KeysAndFavorites,
 
+    /// <summary>The same columns, and the favorites of the perspective in its own tables.</summary>
+    KeysAndAllFavorites,
+
     /// <summary>Only the name of the tables.</summary>
     None
 }

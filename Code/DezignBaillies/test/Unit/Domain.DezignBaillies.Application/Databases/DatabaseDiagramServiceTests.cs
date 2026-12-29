@@ -13,7 +13,7 @@ namespace Unit;
 public class DatabaseDiagramServiceTests
 {
     private FeatureCatalog Catalog { get; set; } = new();
-    private IDiagramOptions Options { get; set; } = new DiagramOptions { ShowFavorites = false };
+    private IDiagramOptions Options { get; set; } = new DiagramOptions { Marks = [] };
     private IDatabaseStructure Structure { get; set; } = new DatabaseStructure();
 
     [Fact]
@@ -69,32 +69,35 @@ public class DatabaseDiagramServiceTests
     }
 
     [Theory]
-    [InlineData(null, true)]
-    [InlineData("false", false)]
-    [InlineData("maybe", true)]
-    public async Task DefaultMarksOfTheFavoritesComeFromTheSettings(string? value, bool expected)
+    [InlineData(null, null, "Favorite PerspectiveFavorite")]
+    [InlineData("false", "maybe", "PerspectiveFavorite")]
+    [InlineData("true", "false", "Favorite")]
+    [InlineData("false", "false", "")]
+    public async Task DefaultMarksComeFromTheSettings(string? favorites, string? perspectiveFavorites, string expected)
     {
         var settings = new TestSettingsService();
-        if (value is not null)
-            settings.Values["ShowFavorites"] = value;
-        Assert.Equal(expected, (await CreateService(settings).GetDefaultOptionsAsync()).ShowFavorites);
+        if (favorites is not null)
+            settings.Values["ShowFavorites"] = favorites;
+        if (perspectiveFavorites is not null)
+            settings.Values["ShowPerspectiveFavorites"] = perspectiveFavorites;
+        Assert.Equal(expected, string.Join(' ', (await CreateService(settings).GetDefaultOptionsAsync()).Marks));
     }
 
     [Theory]
-    [InlineData(true, true, true)]
-    [InlineData(true, false, false)]
-    [InlineData(false, true, false)]
-    public async Task SpaceForTheFavoritesIsAskedOnlyWhenAColumnCanBeMarked(bool showFavorites, bool hasColumn, bool expected)
+    [InlineData(2, 2)]
+    [InlineData(1, 1)]
+    [InlineData(0, 0)]
+    public async Task SpaceForTheMarksIsAskedOnlyWhenAColumnCanBeMarked(int markCount, int expected)
     {
         var generator = Add(Catalog.DiagramGenerators, new TestDiagramGeneration(), "Generator", "drawio");
         Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "Viewer", "drawio");
         var service = CreateService(new TestSettingsService());
         var content = new DiagramContent { Structure = Structure };
-        if (hasColumn)
-            content.FavoriteColumns.Add("column", false);
-        await service.GenerateAsync(content, service.CreateOptions(DiagramLayoutEnum.Vertical, false, showFavorites));
+        foreach (var mark in Enum.GetValues<ColumnMarkEnum>().Take(markCount))
+            content.ColumnMarks.Add(mark, new Dictionary<string, bool> { ["column"] = false });
+        await service.GenerateAsync(content, service.CreateOptions(DiagramLayoutEnum.Vertical, false, Enum.GetValues<ColumnMarkEnum>()));
         var options = generator.ReceivedOptions!;
-        Assert.Equal((DiagramLayoutEnum.Vertical, false, expected), (options.Layout, options.ShowTypes, options.ShowFavorites));
+        Assert.Equal((DiagramLayoutEnum.Vertical, false, expected), (options.Layout, options.ShowTypes, options.Marks.Count));
     }
 
     private async Task CheckErrorAsync(string message)

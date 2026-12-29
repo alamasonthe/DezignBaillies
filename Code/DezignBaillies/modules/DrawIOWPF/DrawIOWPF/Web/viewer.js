@@ -22,12 +22,29 @@ let hovered;
 // Tables outlined while the user composes a list. Without list, it is undefined and no table can be dragged.
 let selected;
 
-// Columns that have a star at the end of their row, by id, and whether each one is a favorite.
-let favorites = new Map();
+// Kinds of marks, from the end of the rows. For each one, whether each column is marked, by id.
+let marks = new Map();
 
-// Width of the space where a star reacts, in the units of the diagram. Below this scale, the stars are too small to be used.
-const starWidth = 24;
-const minimalStarScale = 0.3;
+// Outline of each kind of mark, around its center, and what a click does.
+const markKinds = {
+  Favorite: {
+    points: Array.from({ length: 10 }, (_, index) => {
+      const [radius, angle] = [index % 2 ? 3 : 7, index * Math.PI / 5];
+      return [radius * Math.sin(angle), -radius * Math.cos(angle)];
+    }),
+    add: 'Add to the favorites',
+    remove: 'Remove from the favorites'
+  },
+  PerspectiveFavorite: {
+    points: [[-4.5, -7], [4.5, -7], [4.5, 7], [0, 3], [-4.5, 7]],
+    add: 'Add to the favorites of the perspective',
+    remove: 'Remove from the favorites of the perspective'
+  }
+};
+
+// Width of the space where a mark reacts, in the units of the diagram. Below this scale, the marks are too small to be used.
+const markWidth = 24;
+const minimalMarkScale = 0.3;
 
 // Below this distance, in pixels, the mouse has not moved: it is a click.
 const clickTolerance = 4;
@@ -50,7 +67,7 @@ function draw(diagram) {
   bounds = graph.getGraphBounds();
   tables = new Map(graph.getChildVertices(graph.getDefaultParent()).map(cell => [cell.id, graph.view.getState(cell)]));
   outline();
-  drawStars();
+  drawMarks();
 }
 
 // The changed table stays at the same place of the window, with the same zoom. When it is new or removed, another table stays.
@@ -116,39 +133,51 @@ function outline() {
   }
 }
 
-// Returns the place of a star, at the end of the row of its column, or nothing when the diagram does not contain the column.
-function getStar(id) {
+// Returns the place of a mark, at the end of the row of its column, or nothing when the diagram does not contain the column.
+function getMark(kind, id) {
   const row = graph.view.getState(graph.getModel().getCell(id));
-  return row && { x: row.x + row.width - starWidth, y: row.y, width: starWidth, height: row.height };
+  const end = row && row.x + row.width - [...marks.keys()].indexOf(kind) * markWidth;
+  return row && { x: end - markWidth, y: row.y, width: markWidth, height: row.height };
 }
 
-// As the outline, the stars belong to the page, never to the diagram.
-function drawStars() {
-  drawing?.querySelectorAll('.star').forEach(star => star.remove());
+// As the outline, the marks belong to the page, never to the diagram.
+function drawMarks() {
+  drawing?.querySelectorAll('.mark').forEach(mark => mark.remove());
   if (!drawing)
     return;
 
-  for (const [id, isFavorite] of favorites) {
-    const place = getStar(id);
-    if (!place)
-      continue;
+  for (const [kind, columns] of marks) {
+    const { points, add, remove } = markKinds[kind];
+    for (const [id, isMarked] of columns) {
+      const place = getMark(kind, id);
+      if (!place)
+        continue;
 
-    const points = Array.from({ length: 10 }, (_, index) => {
-      const [radius, angle] = [index % 2 ? 3 : 7, index * Math.PI / 5];
-      return `${place.x + place.width / 2 + radius * Math.sin(angle)},${place.y + place.height / 2 - radius * Math.cos(angle)}`;
-    });
-    const star = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-    star.setAttribute('points', points.join(' '));
-    star.setAttribute('class', isFavorite ? 'star favorite' : 'star');
-    const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
-    title.textContent = isFavorite ? 'Remove from the favorites' : 'Add to the favorites';
-    star.append(title);
-    drawing.append(star);
+      const [x, y] = [place.x + place.width / 2, place.y + place.height / 2];
+      const mark = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      mark.setAttribute('points', points.map(([left, top]) => `${x + left},${y + top}`).join(' '));
+      mark.setAttribute('class', isMarked ? 'mark marked' : 'mark');
+      mark.dataset.kind = kind;
+      const title = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      title.textContent = isMarked ? remove : add;
+      mark.append(title);
+      drawing.append(mark);
+    }
   }
 }
 
-function findStar(event) {
-  return view.scale < minimalStarScale ? undefined : [...favorites.keys()].find(id => contains(getStar(id), event));
+// Returns the kind of the mark under the mouse and the id of its column, as the application receives them.
+function findMark(event) {
+  if (view.scale < minimalMarkScale)
+    return undefined;
+
+  for (const [kind, columns] of marks) {
+    const id = [...columns.keys()].find(id => contains(getMark(kind, id), event));
+    if (id !== undefined)
+      return `${kind} ${id}`;
+  }
+
+  return undefined;
 }
 
 function contains(area, event) {
@@ -202,7 +231,7 @@ function resize() {
 function update() {
   size.width = container.clientWidth;
   size.height = container.clientHeight;
-  drawing.classList.toggle('distant', view.scale < minimalStarScale);
+  drawing.classList.toggle('distant', view.scale < minimalMarkScale);
   drawing.setAttribute('viewBox',
     [view.left, view.top, container.clientWidth / view.scale, container.clientHeight / view.scale].join(' '));
 }
@@ -222,12 +251,12 @@ function start() {
   let pressed;
   container.addEventListener('pointerdown', event => {
     container.setPointerCapture(event.pointerId);
-    pressed = event.button === 0 ? { x: event.clientX, y: event.clientY, id: findTable(event), star: findStar(event) } : undefined;
+    pressed = event.button === 0 ? { x: event.clientX, y: event.clientY, id: findTable(event), mark: findMark(event) } : undefined;
   });
   container.addEventListener('pointerup', event => {
-    if (pressed?.star !== undefined) {
-      if (pressed.star === findStar(event))
-        host.postMessage(`favorite ${pressed.star}`);
+    if (pressed?.mark !== undefined) {
+      if (pressed.mark === findMark(event))
+        host.postMessage(`marked ${pressed.mark}`);
     } else if (clickable.has(pressed?.id) && pressed.id === findTable(event))
       host.postMessage(`clicked ${pressed.id}`);
     pressed = undefined;
@@ -235,10 +264,10 @@ function start() {
   container.addEventListener('pointerleave', () => hover(undefined));
   container.addEventListener('pointermove', event => {
     if (!container.hasPointerCapture(event.pointerId)) {
-      // The star reacts instead of its table.
-      const isOnStar = findStar(event) !== undefined;
-      container.classList.toggle('on-star', isOnStar);
-      hover(isOnStar ? undefined : findTable(event));
+      // The mark reacts instead of its table.
+      const isOnMark = findMark(event) !== undefined;
+      container.classList.toggle('on-mark', isOnMark);
+      hover(isOnMark ? undefined : findTable(event));
       return;
     }
 
@@ -297,9 +326,15 @@ host.addEventListener('message', event => {
     return;
   }
 
-  if (kind === 'favorites') {
-    favorites = new Map(lines.map(line => line.split('\t')).map(([id, value]) => [id, value === '1']));
-    drawStars();
+  if (kind === 'marks') {
+    marks = new Map();
+    for (const [mark, id, value] of lines.map(line => line.split('\t'))) {
+      if (!marks.has(mark))
+        marks.set(mark, new Map());
+      marks.get(mark).set(id, value === '1');
+    }
+
+    drawMarks();
     return;
   }
 

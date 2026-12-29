@@ -8,13 +8,13 @@ using Microsoft.Web.WebView2.Wpf;
 namespace DrawIOWPF;
 
 /// <summary>Shows a diagram, or the reason why it cannot be shown.</summary>
-internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IFavoriteViewer, IDisposable
+internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkableViewer, IDisposable
 {
     private CoreWebView2Environment _environment;
     private string _diagram;
     private bool _isReady;
     private IList<string>? _selectedTables;
-    private IDictionary<string, bool>? _favoriteColumns;
+    private IDictionary<ColumnMarkEnum, IDictionary<string, bool>> _columnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
 
     // This control draws like the rest of WPF, so the application can dim it and draw above it.
     // Its transparent background avoids a white flash before the page is ready. Nothing can be dropped into the page.
@@ -55,17 +55,17 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IFavori
 
     public event Action<string>? TableDragged;
 
-    public IDictionary<string, bool>? FavoriteColumns
+    public IDictionary<ColumnMarkEnum, IDictionary<string, bool>> ColumnMarks
     {
-        get => _favoriteColumns;
+        get => _columnMarks;
         set
         {
-            _favoriteColumns = value;
-            SendFavorites();
+            _columnMarks = value;
+            SendMarks();
         }
     }
 
-    public event Action<string>? FavoriteClicked;
+    public event Action<ColumnMarkEnum, string>? MarkClicked;
 
     private static DependencyProperty AccentProperty { get; set; } =
         DependencyProperty.Register("Accent", typeof(Brush), typeof(DiagramViewer));
@@ -108,9 +108,9 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IFavori
     private void SendSelection() =>
         Send(SelectedTables is null ? "selection" : $"selection\n{string.Join('\t', SelectedTables)}");
 
-    // After the first line, one line for each column that has a star: its id, then 1 for a favorite.
-    private void SendFavorites() =>
-        Send(string.Join('\n', (FavoriteColumns ?? new Dictionary<string, bool>()).Select(item => $"{item.Key}\t{(item.Value ? 1 : 0)}").Prepend("favorites")));
+    // After the first line, one line for each mark: its kind, the id of its column, then 1 when the column is marked.
+    private void SendMarks() =>
+        Send(string.Join('\n', ColumnMarks.SelectMany(kind => kind.Value, (kind, column) => $"{kind.Key}\t{column.Key}\t{(column.Value ? 1 : 0)}").Prepend("marks")));
 
     // Before the page is ready, the last values wait. After an error, the message stays.
     private void Send(string message)
@@ -139,7 +139,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IFavori
     }
 
     // The page sends "ready" when it can receive the theme and the diagram, "clicked" or "dragged"
-    // with the id of a table, "favorite" with the id of a column, or "failed" with a reason. Any other message is ignored.
+    // with the id of a table, "marked" with the kind of a mark and the id of its column, or "failed" with a reason. Any other message is ignored.
     private void ReceiveMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         var message = e.TryGetWebMessageAsString().Split(' ', 2);
@@ -149,7 +149,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IFavori
                 _isReady = true;
                 SendTheme();
                 SendSelection();
-                SendFavorites();
+                SendMarks();
                 SendDiagram(null);
                 break;
 
@@ -158,8 +158,9 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IFavori
                 TableClicked?.Invoke(id);
                 break;
 
-            case ["favorite", var id] when FavoriteColumns?.ContainsKey(id) == true:
-                FavoriteClicked?.Invoke(id);
+            case ["marked", var mark] when mark.Split(' ', 2) is [var kind, var id] && Enum.TryParse<ColumnMarkEnum>(kind, out var value)
+                && ColumnMarks.TryGetValue(value, out var columns) && columns.ContainsKey(id):
+                MarkClicked?.Invoke(value, id);
                 break;
 
             // The browser does not support a drag and drop inside its events, so it starts just after.

@@ -63,6 +63,39 @@ public sealed class PerspectiveTests : IDisposable
     }
 
     [Fact]
+    public async Task FavoritesOfAPerspectiveSurviveItsChangesAndANewAnalysis()
+    {
+        var database = await AddDatabaseAsync("Sales");
+        var billing = Factory.CreatePerspective(null, "Billing", [("dbo", "Orders")], new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date") });
+        var stock = Factory.CreatePerspective(null, "Stock", [("dbo", "Orders")]);
+        await Perspectives.AddAsync(database, billing);
+        await Perspectives.AddAsync(database, stock);
+
+        // A favorite is saved once, for one perspective.
+        await Perspectives.AddFavoriteAsync(database, billing, ("dbo", "Orders", "O'Reilly; DROP TABLE x"));
+        await Perspectives.AddFavoriteAsync(database, billing, ("dbo", "Orders", "Date"));
+        await Perspectives.RemoveFavoriteAsync(database, stock, ("dbo", "Orders", "Date"));
+        await Databases.SaveStructureAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        var saved = await Perspectives.GetAllAsync(database);
+        Assert.Equal([("dbo", "Orders", "Date"), ("dbo", "Orders", "O'Reilly; DROP TABLE x")], saved.Single(item => item.Name == "Billing").FavoriteColumns.Order());
+        Assert.Empty(saved.Single(item => item.Name == "Stock").FavoriteColumns);
+
+        // The table leaves the perspective, not its favorite.
+        await Perspectives.RemoveFavoriteAsync(database, billing, ("dbo", "Orders", "O'Reilly; DROP TABLE x"));
+        await Perspectives.UpdateAsync(database, Factory.CreatePerspective(billing.Id, "Invoices", [("dbo", "Lines")],
+            new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date"), ("dbo", "Lines", "Price") }));
+        Assert.Equal([("dbo", "Lines", "Price"), ("dbo", "Orders", "Date")],
+            (await Perspectives.GetAllAsync(database)).Single(item => item.Name == "Invoices").FavoriteColumns.Order());
+
+        await Perspectives.DeleteAsync(database, billing);
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Perspectives.AddFavoriteAsync(database, billing, ("dbo", "Orders", "Date")));
+        Assert.Equal("The perspective is no longer in the application database.", error.Message);
+        await using var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options);
+        Assert.False(await context.PerspectiveFavoriteColumns.AnyAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task PerspectiveIsReplacedThenDeleted()
     {
         var database = await AddDatabaseAsync("Sales");

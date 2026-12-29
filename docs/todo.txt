@@ -77,7 +77,7 @@ C. Champs favoris, en plus de B (fait)
    définis par l'utilisateur.
    Utilisables quel que soit le diagramme.
 
-D. Champs favoris de la perspective uniquement
+D. Champs favoris de la perspective uniquement (fait)
    Définis aussi par l'utilisateur.
 
 E. Champs utilisés

@@ -51,7 +51,9 @@ public interface IEntityFactory
 
     public IFunction CreateFunction(string schemaName, string name, string? definition);
 
-    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables);
+    /// <summary>Without favorite columns, the last value is null.</summary>
+    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables,
+        ISet<(string SchemaName, string TableName, string ColumnName)>? favoriteColumns = null);
 
     public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction);
 }

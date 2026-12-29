@@ -205,7 +205,7 @@ Une valeur absente garde sa valeur par défaut. Une valeur invalide fait échoue
 |---|---|
 | `Layout` | `Vertical` : une colonne de tables par rang. `Horizontal` : une colonne trop haute est répartie sur plusieurs, pour remplir un écran 16:9. |
 | `ShowTypes` | Affiche ou masque le type des colonnes. |
-| `ShowFavorites` | Garde une place au bout de chaque ligne pour l’étoile des favoris. Le générateur ne dessine pas l’étoile. |
+| `Marks` | Sortes de marques à montrer. Garde une place au bout de chaque ligne pour chacune. Le générateur ne dessine pas les marques. |
 
 Les champs à montrer ne sont pas une option du générateur. `GetContent` les choisit avec `ColumnDisplayEnum`, et le générateur reçoit des tables qui ne contiennent que ces champs. Ce choix vaut donc pour tous les formats. Une clé étrangère garde ses colonnes même si elles ne sont pas montrées : le générateur dessine toujours son lien, alors accroché à la table. `DrawIOMsagl` sépare ces liens sur le côté de la table, qui grandit s’il y en a beaucoup.
 
@@ -225,16 +225,16 @@ Un visualiseur peut aussi implémenter `IExplorableViewer`. Cette partie est fac
 | `TableDragged` | Donne l’identifiant de la table que l’utilisateur commence à glisser. L’application continue le glisser-déposer. |
 | `Show` | Remplace le diagramme sans changer le zoom. La table donnée reste en place. Si elle est nouvelle ou retirée, une table au centre reste en place, et la vue ne bouge que pour montrer la nouvelle. |
 
-## Étoile des favoris
+## Marques des champs
 
-Le générateur écrit aussi l’identifiant de chaque champ, reçu dans `columnIds`. Un visualiseur peut alors implémenter `IFavoriteViewer`. Cette partie est facultative et indépendante de `IExplorableViewer` : sans elle, le bouton des étoiles est désactivé.
+Le générateur écrit aussi l’identifiant de chaque champ, reçu dans `columnIds`. Un visualiseur peut alors implémenter `IMarkableViewer`. Cette partie est facultative et indépendante de `IExplorableViewer` : sans elle, les boutons des marques sont désactivés.
 
 | Membre | Rôle |
 |---|---|
-| `FavoriteColumns` | Identifiants des champs qui ont une étoile, et si chacun est favori. Vide (`null`) quand les étoiles sont masquées. |
-| `FavoriteClicked` | Donne l’identifiant du champ dont l’étoile est cliquée. L’application enregistre le choix, puis redonne `FavoriteColumns`. |
+| `ColumnMarks` | Pour chaque sorte de marque à montrer, les champs qui en ont une, et si chacun est marqué. Vide quand les marques sont masquées. |
+| `MarkClicked` | Donne la sorte et le champ de la marque cliquée. L’application enregistre le choix, puis redonne `ColumnMarks`. |
 
-L’étoile appartient au visualiseur : elle n’est jamais dans le fichier écrit par **Save**.
+`ColumnMarkEnum` contient `Favorite`, une étoile, et `PerspectiveFavorite`, un marque-page. Les marques se placent en partant du bout de la ligne, dans l’ordre reçu. Elles appartiennent au visualiseur : elles ne sont jamais dans le fichier écrit par **Save**.
 
 ## Module DrawIOMsagl
 

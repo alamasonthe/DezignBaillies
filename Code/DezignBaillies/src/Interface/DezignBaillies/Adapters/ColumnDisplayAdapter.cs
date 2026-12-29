@@ -7,4 +7,15 @@ public class ColumnDisplayAdapter : ListItemAdapter
 {
     public required ColumnDisplayEnum Display { get; set; }
     public required string IconName { get; set; }
+
+    /// <summary>Whether this choice has a meaning for the present diagram.</summary>
+    public bool IsAvailable
+    {
+        get;
+        set
+        {
+            field = value;
+            NotifyChange(nameof(IsAvailable));
+        }
+    } = true;
 }

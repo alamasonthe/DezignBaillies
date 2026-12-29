@@ -29,18 +29,23 @@ public class PerspectiveService : IPerspectiveService
     }
 
     public async Task<(IPerspective? Perspective, string? ErrorMessage)> SaveAsync(IDatabase database, IPerspective? previous, string name,
-        IList<(string SchemaName, string TableName)> tables)
+        IList<(string SchemaName, string TableName)> tables, ISet<(string SchemaName, string TableName, string ColumnName)> favoriteColumns)
     {
         var others = (await GetAllAsync(database)).Where(item => previous is null || item.Id != previous.Id).ToList();
         var error = GetError(name, tables.Count, others);
         if (error is not null)
             return (null, error);
 
-        var perspective = _factory.CreatePerspective(previous?.Id, name.Trim(), tables);
+        var perspective = _factory.CreatePerspective(previous?.Id, name.Trim(), tables, favoriteColumns);
         return await Task.Run(() => previous is null ? _repository.AddAsync(database, perspective) : _repository.UpdateAsync(database, perspective))
             ? (perspective, null)
             : (null, $"The name '{perspective.Name}' has just been used by another instance of the application.");
     }
+
+    public Task SaveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite) =>
+        Task.Run(() => isFavorite
+            ? _repository.AddFavoriteAsync(database, perspective, column)
+            : _repository.RemoveFavoriteAsync(database, perspective, column));
 
     public Task DeleteAsync(IDatabase database, IPerspective perspective) =>
         Task.Run(() => _repository.DeleteAsync(database, perspective));

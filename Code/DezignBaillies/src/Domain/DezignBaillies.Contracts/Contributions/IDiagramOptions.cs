@@ -7,8 +7,8 @@ public interface IDiagramOptions
     bool ShowTypes { get; set; }
 
     /// <summary>
-    /// Whether each row keeps a free space at its end, where a viewer can draw the mark of the favorites.
-    /// The generator does not write this mark.
+    /// Kinds of marks to show. Each row keeps a free space at its end for each of them, where a viewer can draw it.
+    /// The generator does not write the marks.
     /// </summary>
-    bool ShowFavorites { get; set; }
+    IList<ColumnMarkEnum> Marks { get; set; }
 }

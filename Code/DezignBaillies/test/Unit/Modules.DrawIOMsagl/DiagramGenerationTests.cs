@@ -217,17 +217,18 @@ public class DiagramGenerationTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RowsKeepASpaceForTheFavoritesWithoutWritingThem(bool showTypes)
+    [InlineData(true, 1)]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task RowsKeepASpaceForTheMarksWithoutWritingThem(bool showTypes, int markCount)
     {
-        async Task<IList<XElement>> GetAsync(bool showFavorites) => GetCells(await GenerateAsync(Shop,
-            options: new DiagramOptions { ShowTypes = showTypes, ShowFavorites = showFavorites }));
-        var (with, without) = (await GetAsync(true), await GetAsync(false));
+        async Task<IList<XElement>> GetAsync(int count) => GetCells(await GenerateAsync(Shop,
+            options: new DiagramOptions { ShowTypes = showTypes, Marks = Enum.GetValues<ColumnMarkEnum>().Take(count).ToList() }));
+        var (with, without) = (await GetAsync(markCount), await GetAsync(0));
         Assert.Equal(without.Select(cell => (Get(cell, "id"), Get(cell, "value"))), with.Select(cell => (Get(cell, "id"), Get(cell, "value"))));
         static double GetWidth(XElement cell) => GetBox(cell).Right - GetBox(cell).Left;
-        Assert.All(GetTables(with).Zip(GetTables(without)), pair => Assert.InRange(GetWidth(pair.First) - GetWidth(pair.Second), 0, 24));
-        Assert.Contains(GetTables(with).Zip(GetTables(without)), pair => GetWidth(pair.First) - GetWidth(pair.Second) == 24);
+        Assert.All(GetTables(with).Zip(GetTables(without)), pair => Assert.InRange(GetWidth(pair.First) - GetWidth(pair.Second), 0, 24 * markCount));
+        Assert.Contains(GetTables(with).Zip(GetTables(without)), pair => GetWidth(pair.First) - GetWidth(pair.Second) == 24 * markCount);
     }
 
     [Fact]

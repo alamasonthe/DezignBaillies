@@ -148,13 +148,15 @@ public class EntityFactory : IEntityFactory
         return new Function { SchemaName = schemaName, Name = name, Definition = definition };
     }
 
-    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables)
+    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables,
+        ISet<(string SchemaName, string TableName, string ColumnName)>? favoriteColumns = null)
     {
         return new Perspective
         {
             Id = id,
             Name = name,
-            Tables = new List<(string SchemaName, string TableName)>(tables)
+            Tables = new List<(string SchemaName, string TableName)>(tables),
+            FavoriteColumns = new HashSet<(string SchemaName, string TableName, string ColumnName)>(favoriteColumns ?? new HashSet<(string SchemaName, string TableName, string ColumnName)>())
         };
     }
 

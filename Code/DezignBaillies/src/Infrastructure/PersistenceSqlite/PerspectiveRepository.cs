@@ -24,11 +24,14 @@ public class PerspectiveRepository : IPerspectiveRepository
         var dtos = await context.Perspectives
             .AsNoTracking()
             .Include(dto => dto.Tables)
+            .Include(dto => dto.FavoriteColumns)
+            .AsSplitQuery()
             .Where(dto => dto.DatabaseId == database.Id)
             .ToListAsync();
         return dtos
             .Select(dto => _factory.CreatePerspective(dto.Id, dto.Name,
-                dto.Tables.OrderBy(table => table.Position).Select(table => (table.SchemaName, table.TableName)).ToList()))
+                dto.Tables.OrderBy(table => table.Position).Select(table => (table.SchemaName, table.TableName)).ToList(),
+                dto.FavoriteColumns.Select(column => (column.SchemaName, column.TableName, column.ColumnName)).ToHashSet()))
             .ToList();
     }
 
@@ -40,7 +43,8 @@ public class PerspectiveRepository : IPerspectiveRepository
         {
             DatabaseId = database.Id!.Value,
             Name = perspective.Name,
-            Tables = CreateTables(perspective)
+            Tables = CreateTables(perspective),
+            FavoriteColumns = CreateFavorites(perspective)
         };
         context.Perspectives.Add(dto);
         if (!await SaveAsync(context))
@@ -56,12 +60,52 @@ public class PerspectiveRepository : IPerspectiveRepository
         await context.CheckDatabaseAsync(database);
         var dto = await context.Perspectives
             .Include(item => item.Tables)
+            .Include(item => item.FavoriteColumns)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(item => item.Id == perspective.Id && item.DatabaseId == database.Id)
             ?? throw new InvalidOperationException("The perspective is no longer in the application database.");
 
         dto.Name = perspective.Name;
         dto.Tables = CreateTables(perspective);
+        dto.FavoriteColumns = CreateFavorites(perspective);
         return await SaveAsync(context);
+    }
+
+    public async Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column)
+    {
+        await using var context = await OpenContextAsync(database, perspective);
+        var dto = CreateFavorite(column);
+        dto.PerspectiveId = perspective.Id!.Value;
+        context.PerspectiveFavoriteColumns.Add(dto);
+
+        // Another instance of the application may have just saved the same favorite.
+        await SaveAsync(context);
+    }
+
+    public async Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column)
+    {
+        await using var context = await OpenContextAsync(database, perspective);
+        await context.PerspectiveFavoriteColumns
+            .Where(dto => dto.PerspectiveId == perspective.Id && dto.SchemaName == column.SchemaName
+                && dto.TableName == column.TableName && dto.ColumnName == column.ColumnName)
+            .ExecuteDeleteAsync();
+    }
+
+    private async Task<ApplicationDbContext> OpenContextAsync(IDatabase database, IPerspective perspective)
+    {
+        var context = _storage.OpenContext();
+        try
+        {
+            await context.CheckDatabaseAsync(database);
+            if (!await context.Perspectives.AnyAsync(item => item.Id == perspective.Id && item.DatabaseId == database.Id))
+                throw new InvalidOperationException("The perspective is no longer in the application database.");
+            return context;
+        }
+        catch
+        {
+            await context.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task DeleteAsync(IDatabase database, IPerspective perspective)
@@ -81,6 +125,12 @@ public class PerspectiveRepository : IPerspectiveRepository
             TableName = table.Item.TableName
         })
         .ToList();
+
+    private static IList<PerspectiveFavoriteColumnDto> CreateFavorites(IPerspective perspective) =>
+        perspective.FavoriteColumns.Select(CreateFavorite).ToList();
+
+    private static PerspectiveFavoriteColumnDto CreateFavorite((string SchemaName, string TableName, string ColumnName) column) =>
+        new() { SchemaName = column.SchemaName, TableName = column.TableName, ColumnName = column.ColumnName };
 
     // Every change is saved in one transaction.
     private static async Task<bool> SaveAsync(ApplicationDbContext context)

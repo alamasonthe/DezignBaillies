@@ -266,6 +266,35 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("Perspectives");
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveFavoriteColumnDto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ColumnName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PerspectiveId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SchemaName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TableName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PerspectiveId", "SchemaName", "TableName", "ColumnName")
+                        .IsUnique();
+
+                    b.ToTable("PerspectiveFavoriteColumns");
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveTableDto", b =>
                 {
                     b.Property<int>("Id")
@@ -657,6 +686,15 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveFavoriteColumnDto", b =>
+                {
+                    b.HasOne("PersistenceSqlite.Dtos.PerspectiveDto", null)
+                        .WithMany("FavoriteColumns")
+                        .HasForeignKey("PerspectiveId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveTableDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.PerspectiveDto", null)
@@ -804,6 +842,8 @@ namespace PersistenceSqlite.EF.Migrations
 
             modelBuilder.Entity("PersistenceSqlite.Dtos.PerspectiveDto", b =>
                 {
+                    b.Navigation("FavoriteColumns");
+
                     b.Navigation("Tables");
                 });
 

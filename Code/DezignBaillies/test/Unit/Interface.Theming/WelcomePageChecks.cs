@@ -192,7 +192,7 @@ internal static class WelcomePageChecks
     private static void CheckActionBar(WorkspacePage page, IList<object> otherIcons)
     {
         var icons = new IconService();
-        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "FieldsButton", "TypesButton", "FavoritesButton" }
+        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "FieldsButton", "TypesButton", "FavoritesButton", "PerspectiveFavoritesButton" }
             .Select(name => Assert.IsAssignableFrom<ButtonBase>(page.FindName(name))).ToList();
         Assert.All(buttons, button => Assert.NotEmpty(Assert.IsType<string>(button.ToolTip)));
         Assert.All(buttons, button => Assert.NotEmpty(AutomationProperties.GetName(button)));
