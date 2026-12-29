@@ -6,9 +6,14 @@ public class DatabaseNaming : IDatabaseNaming
 {
     private IList<string> _usedNames;
 
-    public DatabaseNaming(IList<string> usedNames)
+    public string? CurrentName { get; set; }
+
+    /// <param name="usedNames">Names of the other databases.</param>
+    /// <param name="currentName">Present name of the edited database, or null.</param>
+    public DatabaseNaming(IList<string> usedNames, string? currentName = null)
     {
         _usedNames = usedNames;
+        CurrentName = currentName;
     }
 
     public string Propose(string baseName)

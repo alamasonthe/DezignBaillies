@@ -12,8 +12,11 @@ Liste du 29 décembre 2026.
    Pour une table, lister les vues, les procédures
    et les fonctions qui l'utilisent.
 
-3. Bases enregistrées
-   Modifier une connexion, par exemple après
+3. Bases enregistrées (FAIT)
+   Accéder depuis le menu à toutes les connexions,
+   même quand une base est ouverte.
+   Les choisir pour les ouvrir.
+   Modifier leurs paramètres, par exemple après
    un changement de mot de passe.
    Renommer et retirer une base.
 
@@ -21,6 +24,22 @@ Liste du 29 décembre 2026.
    Mettre à jour le guide utilisateur :
    exploration, perspectives, vues, procédures.
    Ajouter un README.
+
+21. Comparaison
+    Vrai besoin métier : montrer les différences
+    entre deux bases, par exemple la dev et la prod,
+    ou entre une base et une analyse enregistrée.
+    À préciser ensemble avant tout code.
+
+23. Copie des éléments définis par l'utilisateur
+    Copier les perspectives avec leurs favoris
+    et les champs favoris d'une base enregistrée
+    vers une autre, par exemple de la dev à la prod,
+    sans avoir à les refaire.
+    Les retrouver par les noms de schéma, de table
+    et de champ. Signaler ceux qui manquent.
+    Écrire seulement dans la base de l'application,
+    jamais dans les bases analysées.
 
 4 bis. Panneau SQL (FAIT)
    Lire et copier le SQL à côté du diagramme.
@@ -126,10 +145,6 @@ Aucune modification d'une vraie base sans accord explicite.
 20. Création
     Créer une base, ou son script,
     à partir d'une structure.
-
-21. Comparaison
-    Montrer les différences entre deux bases,
-    ou entre une base et une analyse enregistrée.
 
 22. Migration
     Produire le script qui fait passer

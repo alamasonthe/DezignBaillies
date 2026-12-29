@@ -18,5 +18,8 @@ public class DatabaseDto
 
     // Unknown for the databases analyzed by the versions that did not save it.
     public DateTimeOffset? LastAnalyzedAt { get; set; }
+
+    // Unknown until the database is opened by a version that saves it.
+    public DateTimeOffset? LastOpenedAt { get; set; }
     public IList<SchemaDto> Schemas { get; set; } = [];
 }

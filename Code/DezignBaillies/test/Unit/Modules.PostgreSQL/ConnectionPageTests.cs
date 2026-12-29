@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
@@ -225,6 +226,47 @@ public class ConnectionPageTests
         });
     }
 
+    [Fact]
+    public async Task SavedConnectionIsShownAndCanBeKeptWithoutATest()
+    {
+        await RunOnUiThreadAsync(async () =>
+        {
+            async Task<Connection> CreateAsync(string path)
+            {
+                var created = new Connection(new ConnectionSettings { Server = path, Database = "shop", UserName = "user", Password = "secret" }, new NamingStub { CurrentName = "My name" }, _ => Task.FromResult((true, (string?)null)), _ => GetNames());
+                await WaitForUiAsync();
+                return created;
+            }
+
+            var page = await CreateAsync("saved");
+            var saved = page.GetConnectionSettingsJson();
+            Assert.Equal("My name", page.GetDatabaseName());
+            Assert.Equal("Save", AutomationProperties.GetName(GetConnectButton(page)));
+            Assert.True(GetConnectButton(page).IsEnabled);
+
+            // A new name does not need a test, but other settings do.
+            ((TextBox)page.FindName("DatabaseName")).Text = "used";
+            Assert.False(GetConnectButton(page).IsEnabled);
+            ((TextBox)page.FindName("DatabaseName")).Text = "Other name";
+            Assert.True(GetConnectButton(page).IsEnabled);
+            ((TextBox)page.FindName("Server")).Text = "changed";
+            await WaitForUiAsync();
+            Assert.False(GetConnectButton(page).IsEnabled);
+            Assert.Equal("Other name", page.GetDatabaseName());
+            ((TextBox)page.FindName("Server")).Text = "saved";
+            await WaitForUiAsync();
+            Assert.True(GetConnectButton(page).IsEnabled);
+            Assert.Equal(saved, page.GetConnectionSettingsJson());
+
+            Assert.Contains("secret", saved);
+            ((PasswordBox)page.FindName("Password")).Password = "another";
+            Assert.False(GetConnectButton(page).IsEnabled);
+
+            // These settings could not be read, so they are entered again.
+            Assert.False(GetConnectButton(await CreateAsync("")).IsEnabled);
+        });
+    }
+
     private async Task<Connection> CreatePageAsync(ConnectionSettings settings)
     {
         settings.Server = "server";
@@ -249,6 +291,8 @@ public class ConnectionPageTests
 
     private class NamingStub : IDatabaseNaming
     {
+        public string? CurrentName { get; set; }
+
         public string Propose(string baseName) => baseName == "used" ? "used-2" : baseName;
 
         public string? GetError(string name) => name switch

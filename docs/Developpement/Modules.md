@@ -297,10 +297,22 @@ La page reçoit aussi `IDatabaseNaming`, qui contient les règles communes à to
 
 - `Propose` renvoie le premier nom libre : `MaDb`, puis `MaDb-2`, `MaDb-3` et ainsi de suite.
 - `GetError` indique pourquoi un nom est refusé, ou renvoie `null` s’il est utilisable.
+- `CurrentName` contient le nom actuel lorsque l’utilisateur modifie une base enregistrée, et `null` pour une nouvelle base. Ce nom est accepté par `GetError`.
 
 Le module choisit seulement le nom de départ, car lui seul comprend ses paramètres. Pour SQLite, c’est le nom du fichier sans son extension. Pour SQL Server et PostgreSQL, c’est le nom de la base. La proposition suit le fichier choisi tant que l’utilisateur n’a pas saisi son propre nom.
 
 Après **Connect**, l’application vérifie encore le nom, puis enregistre la base et sa connexion dans la [base de données de l’application](Persistance.md).
+
+### Modification d’une connexion enregistrée
+
+Le crayon d’une base rouvre la même page avec ses paramètres. Quand `CurrentName` est renseigné, la page doit :
+
+- afficher ce nom et les paramètres reçus, et nommer son bouton **Save** au lieu de **Connect** ;
+- accepter **Save** sans test tant que les paramètres sont ceux qui étaient enregistrés, pour permettre de renommer une base dont le serveur est arrêté ;
+- demander un test dès qu’un paramètre change ;
+- montrer un mot de passe enregistré seulement sous forme de points. S’il n’est pas modifié, il est conservé.
+
+Si les paramètres enregistrés sont illisibles, la page reçoit des paramètres vides et l’utilisateur les saisit de nouveau. Le type de base ne peut pas changer. L’analyse, les perspectives et les favoris sont conservés, et aucune analyse n’est lancée. La modification et le retrait sont refusés pendant l’analyse de cette base.
 
 ## Extraction de la structure
 

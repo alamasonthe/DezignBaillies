@@ -92,6 +92,24 @@ public class ConnectionsAdapterTests
         Assert.Equal("{}", settings.ConnectionSettingsJson);
     }
 
+    [Fact]
+    public void EditionWorksOnACopyOfTheSettings()
+    {
+        AddAnalysis("selected", "Selected");
+        var factory = new EntityFactory();
+        var database = factory.CreateDatabase(1, "Sales", null, CreateKnownSettings(), null, factory.CreateDatabaseStructure([]));
+
+        var settings = CreateAdapter().GetConnectionSettings(database);
+        Assert.Equal(("selected", "known"), (settings.ContributionId, settings.ConnectionSettingsJson));
+        settings.ConnectionSettingsJson = "changed";
+        Assert.Equal("known", database.ConnectionSettings!.ConnectionSettingsJson);
+
+        // Another Windows account saved them.
+        database.ConnectionSettings.ConnectionSettingsJson = null;
+        Assert.Equal("{}", CreateAdapter().GetConnectionSettings(database).ConnectionSettingsJson);
+        Assert.Equal(("Selected", "missing"), (CreateAdapter().GetLabel("selected"), CreateAdapter().GetLabel("missing")));
+    }
+
     private static IConnectionSettings CreateKnownSettings() =>
         new EntityFactory().CreateConnectionSettings("selected", "known");
 

@@ -30,18 +30,24 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
         if (analysis is null)
             return (false, $"Database analysis '{settings.ContributionId}' is unavailable.");
 
-        return await analysis.TryConnectionAsync(settings.ConnectionSettingsJson);
+        return await analysis.TryConnectionAsync(GetJson(settings));
     }
 
     public IConnectionPage? GetConnectionPage(IConnectionSettings settings, IDatabaseNaming naming)
     {
         return FindAnalysis(settings.ContributionId)
-            ?.GetConnectionPage(settings.ConnectionSettingsJson, naming);
+            ?.GetConnectionPage(GetJson(settings), naming);
     }
 
     public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)
     {
-        return GetAnalysis(settings.ContributionId).ExtractStructureAsync(settings.ConnectionSettingsJson);
+        return GetAnalysis(settings.ContributionId).ExtractStructureAsync(GetJson(settings));
+    }
+
+    private static string GetJson(IConnectionSettings settings)
+    {
+        return settings.ConnectionSettingsJson
+            ?? throw new InvalidOperationException("The connection settings cannot be read with this Windows account.");
     }
 
     private IDatabaseAnalysis GetAnalysis(string contributionId)

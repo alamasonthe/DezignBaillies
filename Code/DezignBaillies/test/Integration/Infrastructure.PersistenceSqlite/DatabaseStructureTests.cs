@@ -347,6 +347,47 @@ public sealed class DatabaseStructureTests : IDisposable
             + string.Concat(table.ForeignKeys.Select(key => $" {key.Name}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
                 + $"({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.SourceColumn.Name}={pair.ReferencedColumn.Name}"))})")));
 
+    [Fact]
+    public async Task EditedDatabaseKeepsItsAnalysisAndRemovedOneLeavesNothing()
+    {
+        var database = await AddDatabaseAsync("Sales");
+        var other = await AddDatabaseAsync("Stock");
+        await SaveAsync(database, CreateStructure());
+        await SaveAsync(other, CreateStructure());
+        var perspectives = Services.GetRequiredService<IPerspectiveRepository>();
+        var favorites = Services.GetRequiredService<IFavoriteRepository>();
+        foreach (var item in new[] { database, other })
+        {
+            var perspective = Factory.CreatePerspective(null, "Billing", [("dbo", "Orders")]);
+            perspective.FavoriteColumns.Add(("dbo", "Orders", "Date"));
+            await perspectives.AddAsync(item, perspective);
+            await favorites.AddAsync(item, ("dbo", "Orders", "Date"));
+        }
+
+        var settings = Factory.CreateConnectionSettings("sqlite", "{\"Password\":\"NewSecret\"}");
+        Assert.False(await Repository.UpdateAsync(database, "STOCK", settings));
+        Assert.True(await Repository.UpdateAsync(database, "Sales 2", settings));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.UpdateAsync(database, "Sales 3", settings));
+
+        var edited = (await Repository.GetAllAsync()).Single(item => item.Id == database.Id);
+        Assert.Equal(("Sales 2", settings.ConnectionSettingsJson, AnalyzedAt), (edited.Name, edited.ConnectionSettings?.ConnectionSettingsJson, edited.LastAnalyzedAt));
+        Assert.DoesNotContain("NewSecret", (string)Read("SELECT ProtectedConnectionSettings FROM Databases WHERE Name = 'Sales 2'")!);
+        Assert.Equal(Describe(CreateStructure()), Describe((await Repository.GetStructureAsync(edited.Id!.Value))!));
+        Assert.Single(await perspectives.GetAllAsync(edited));
+        Assert.Single(await favorites.GetAllAsync(edited));
+
+        await Repository.SaveOpeningAsync(edited, AnalyzedAt.AddHours(1));
+        Assert.Equal(AnalyzedAt.AddHours(1), (await Repository.GetAllAsync()).Single(item => item.Id == edited.Id).LastOpenedAt);
+
+        await Repository.DeleteAsync(edited);
+        Assert.Equal("Stock", Assert.Single(await Repository.GetAllAsync()).Name);
+        Assert.Equal(Describe(CreateStructure()), Describe((await Repository.GetStructureAsync(other.Id!.Value))!));
+        foreach (var table in new[] { "Perspectives", "PerspectiveTables", "PerspectiveFavoriteColumns", "FavoriteColumns" })
+            Assert.Equal(1L, Read($"SELECT COUNT(*) FROM {table}"));
+        Assert.Null(Read("SELECT * FROM pragma_foreign_key_check"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.DeleteAsync(edited));
+    }
+
     private async Task<IDatabase> AddDatabaseAsync(string name)
     {
         await PrepareAsync();

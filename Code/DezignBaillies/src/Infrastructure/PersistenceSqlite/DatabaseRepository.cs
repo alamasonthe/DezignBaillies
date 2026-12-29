@@ -49,6 +49,40 @@ public class DatabaseRepository : IDatabaseRepository
         return true;
     }
 
+    public async Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings)
+    {
+        await using var context = _storage.OpenContext();
+        var dto = await FindAsync(context.Databases, database, CancellationToken.None);
+        dto.Name = name;
+        dto.SetConnectionSettings(connectionSettings, _protection);
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException error) when (error.IsDuplicate())
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public async Task DeleteAsync(IDatabase database)
+    {
+        await using var context = _storage.OpenContext();
+
+        // The structure, the perspectives and the favorites are deleted with their database.
+        context.Databases.Remove(await FindAsync(context.Databases, database, CancellationToken.None));
+        await context.SaveChangesAsync();
+    }
+
+    public async Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt)
+    {
+        await using var context = _storage.OpenContext();
+        (await FindAsync(context.Databases, database, CancellationToken.None)).LastOpenedAt = openedAt;
+        await context.SaveChangesAsync();
+    }
+
     public async Task<IDictionary<int, int>> GetTableCountsAsync()
     {
         await using var context = _storage.OpenContext();
@@ -62,12 +96,7 @@ public class DatabaseRepository : IDatabaseRepository
         CancellationToken cancellationToken)
     {
         await using var context = _storage.OpenContext();
-
-        // The location of the application database may have changed during the analysis.
-        var dto = await context.Databases
-            .Include(item => item.Schemas)
-            .SingleOrDefaultAsync(item => item.Id == database.Id && item.Name == database.Name, cancellationToken)
-            ?? throw new InvalidOperationException("The database is no longer in the application database.");
+        var dto = await FindAsync(context.Databases.Include(item => item.Schemas), database, cancellationToken);
 
         // The previous schemas are deleted with their content, because they no longer belong to the database.
         dto.IsAnalyzed = true;
@@ -94,6 +123,11 @@ public class DatabaseRepository : IDatabaseRepository
 
         return dto is null ? null : new StructureAdapter(_factory).ToStructure(dto.Schemas);
     }
+
+    // The location of the application database may have changed since the database was read.
+    private static async Task<DatabaseDto> FindAsync(IQueryable<DatabaseDto> databases, IDatabase database, CancellationToken cancellationToken) =>
+        await databases.SingleOrDefaultAsync(item => item.Id == database.Id && item.Name == database.Name, cancellationToken)
+            ?? throw new InvalidOperationException("The database is no longer in the application database.");
 
     // One unreadable connection must not hide the other databases.
     private string? ReadConnectionSettings(DatabaseDto dto)

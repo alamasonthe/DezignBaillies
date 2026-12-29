@@ -84,7 +84,9 @@ public sealed class ApplicationStorageTests : IDisposable
 
         var databases = await GetRepository(services).GetAllAsync();
 
-        Assert.Null(databases.Single(database => database.Name == "First").ConnectionSettings);
+        // The type of the database is still known, so the user can enter the settings again.
+        var unreadable = databases.Single(database => database.Name == "First").ConnectionSettings!;
+        Assert.Equal(("module", null), (unreadable.ContributionId, unreadable.ConnectionSettingsJson));
         Assert.Equal("{}", databases.Single(database => database.Name == "Second").ConnectionSettings?.ConnectionSettingsJson);
         var logger = (TestLogger)services.GetRequiredService<ILogger>();
         Assert.Contains("settings of 'First' cannot be read", Assert.Single(logger.Messages));

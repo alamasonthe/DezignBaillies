@@ -10,5 +10,8 @@ public interface IDatabase
     /// <summary>End of the last successful analysis, or null when it is unknown.</summary>
     DateTimeOffset? LastAnalyzedAt { get; set; }
 
+    /// <summary>Last time the user created or opened the database, or null when it is unknown.</summary>
+    DateTimeOffset? LastOpenedAt { get; set; }
+
     IDatabaseStructure Structure { get; set; }
 }

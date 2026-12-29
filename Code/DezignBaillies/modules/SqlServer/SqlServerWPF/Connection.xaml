@@ -17,7 +17,7 @@
         <Button x:Key="ConnectButton" Style="{DynamicResource App.FluentButton}" Width="88" IsDefault="True"
                 IsEnabled="False" AutomationProperties.Name="Connect" Click="Connect">
             <Border Background="{DynamicResource App.Selection}" Width="88" Height="30" CornerRadius="5">
-                <TextBlock Text="Connect" Style="{DynamicResource App.StandardSubtitleTextBlock}"
+                <TextBlock Text="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource AncestorType=Button}}" Style="{DynamicResource App.StandardSubtitleTextBlock}"
                            HorizontalAlignment="Center"
                            FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
             </Border>

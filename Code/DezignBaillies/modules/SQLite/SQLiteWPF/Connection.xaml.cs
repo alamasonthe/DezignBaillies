@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
@@ -15,6 +16,9 @@ public partial class Connection : UserControl, IConnectionPage
     private string _proposedName = "";
     private bool _isTested;
 
+    // The file already saved can be kept without a test, for example to change only the name. Null for a new connection.
+    private string? _savedSettings;
+
     private Button ConnectButton { get; set; }
 
     public Connection(ConnectionSettings settings, IDatabaseNaming naming,
@@ -25,7 +29,20 @@ public partial class Connection : UserControl, IConnectionPage
         _testConnection = testConnection;
         InitializeComponent();
         ConnectButton = (Button)Resources["ConnectButton"];
+        ShowSavedConnection();
         DataContext = settings;
+    }
+
+    private void ShowSavedConnection()
+    {
+        if (_naming.CurrentName is null)
+            return;
+
+        // Settings that this Windows account could not read are empty here, so they must be entered and tested.
+        if (_settings.DatabaseFilePath.Length > 0)
+            _savedSettings = GetConnectionSettingsJson();
+        AutomationProperties.SetName(ConnectButton, "Save");
+        DatabaseName.Text = _naming.CurrentName;
     }
 
     public string GetDatabaseName() => DatabaseName.Text.Trim();
@@ -70,7 +87,7 @@ public partial class Connection : UserControl, IConnectionPage
     private void UpdateConnectButton()
     {
         var nameError = _naming.GetError(DatabaseName.Text);
-        ConnectButton.IsEnabled = _isTested && nameError is null;
+        ConnectButton.IsEnabled = (_isTested || GetConnectionSettingsJson() == _savedSettings) && nameError is null;
 
         // An empty page is not an error yet.
         var isEmpty = FilePath.Text.Length == 0 && DatabaseName.Text.Length == 0;

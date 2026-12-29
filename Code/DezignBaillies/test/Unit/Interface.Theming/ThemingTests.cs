@@ -164,19 +164,24 @@ public class ThemingTests
     {
         var name = main.Title;
         var factory = new EntityFactory();
-        main.ShowWorkspace(new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
+        var text = (System.Windows.Controls.TextBlock)main.FindName("DatabaseText");
+        Assert.Equal("Open a database", text.Text);
+        var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
             new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), new DiagramAdapterTests.DiagramsStub(), new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub()),
-            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub())));
-        Assert.Equal($"Sales - {name}", main.Title);
+            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()));
+        main.ShowWorkspace(workspace);
+        Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));
+        workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null, factory.CreateDatabaseStructure([])));
+        Assert.Equal(($"Sales 2 - {name}", "Sales 2"), (main.Title, text.Text));
         var page = (WorkspacePage)((System.Windows.Controls.ContentControl)main.FindName("PageHost")).Content;
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
         ((System.Windows.Controls.Button)page.FindName("BackButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.Equal(name, main.Title);
+        Assert.Equal((name, "Open a database"), (main.Title, text.Text));
     }
 
     private static void CheckEmptyConnectionMenu(ConnectionsAdapter connections)
     {
-        var menu = new WelcomePage { Connections = connections }.CreateConnectionMenu();
+        var menu = new DatabaseActions { Connections = connections }.CreateConnectionMenu(() => throw new NotSupportedException());
         var item = Assert.IsType<System.Windows.Controls.MenuItem>(Assert.Single(menu.Items));
         Assert.Equal("No database modules available", item.Header);
         Assert.False(item.IsEnabled);

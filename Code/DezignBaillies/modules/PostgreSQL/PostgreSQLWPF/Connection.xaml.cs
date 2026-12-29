@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using DezignBaillies.Contracts.Contributions;
@@ -16,6 +17,9 @@ public partial class Connection : UserControl, IConnectionPage
     private Func<string, Task<IList<string>>> _getDatabaseNames;
     private string _proposedName = "";
     private int _invalidFieldCount;
+
+    // The settings already saved can be kept without a test, for example to change only the name. Null for a new connection.
+    private string? _savedSettings;
 
     // A test result is only valid for the settings that were tested.
     private bool _isTested;
@@ -36,7 +40,20 @@ public partial class Connection : UserControl, IConnectionPage
         Password.Password = settings.Password;
         ClientKeyPassword.Password = settings.ClientKeyPassword;
         ShowSignInFields();
+        ShowSavedConnection();
         ProposeName();
+    }
+
+    private void ShowSavedConnection()
+    {
+        if (_naming.CurrentName is null)
+            return;
+
+        // Settings that this Windows account could not read are empty here, so they must be entered and tested.
+        if (_settings.Server.Length > 0)
+            _savedSettings = GetConnectionSettingsJson();
+        AutomationProperties.SetName(ConnectButton, "Save");
+        DatabaseName.Text = _naming.CurrentName;
     }
 
     public string GetDatabaseName() => DatabaseName.Text.Trim();
@@ -109,10 +126,12 @@ public partial class Connection : UserControl, IConnectionPage
         UpdateConnectButton();
     }
 
+    private bool IsSaved => _invalidFieldCount == 0 && GetConnectionSettingsJson() == _savedSettings;
+
     private void UpdateConnectButton()
     {
         var nameError = _naming.GetError(DatabaseName.Text);
-        ConnectButton.IsEnabled = _isTested && nameError is null;
+        ConnectButton.IsEnabled = (_isTested || IsSaved) && nameError is null;
 
         // An empty page is not an error yet.
         var isEmpty = Database.Text.Length == 0 && DatabaseName.Text.Length == 0;

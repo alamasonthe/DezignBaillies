@@ -18,13 +18,27 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
     {
         var tableCounts = await databases.GetTableCountsAsync();
 
-        // The last analysis first. The analyzed databases without a known date come next, then the others.
+        // The last opened first. The versions that did not save the opening saved the analysis.
+        // The analyzed databases without a known date come next, then the others.
         return (await databases.GetAllAsync())
-            .OrderByDescending(database => database.LastAnalyzedAt)
+            .OrderByDescending(database => database.LastOpenedAt ?? database.LastAnalyzedAt)
             .ThenByDescending(database => IsAnalyzed(database, tableCounts))
             .ThenByDescending(database => database.Id)
             .Select(database => CreateItem(database, tableCounts))
             .ToList();
+    }
+
+    /// <returns>The databases, or no database and the reason of the failure.</returns>
+    public async Task<(IList<DatabaseItemAdapter> Databases, string? Error)> TryGetDatabasesAsync()
+    {
+        try
+        {
+            return (await GetDatabasesAsync(), null);
+        }
+        catch (Exception error)
+        {
+            return ([], $"The databases could not be loaded: {error.Message}");
+        }
     }
 
     private static bool IsAnalyzed(IDatabase database, IDictionary<int, int> tableCounts) =>
@@ -51,12 +65,32 @@ public class DatabasesAdapter(IApplicationStorage storage, IDatabaseService data
     private string GetLocalText(DateTimeOffset date) =>
         TimeZoneInfo.ConvertTime(date, time.LocalTimeZone).ToString("g", CultureInfo.CurrentCulture);
 
-    public Task<IDatabaseNaming> GetNamingAsync() => databases.GetNamingAsync();
+    public Task<IDatabaseNaming> GetNamingAsync(IDatabase? edited = null) => databases.GetNamingAsync(edited);
 
     public Task<(IDatabase? Database, string? ErrorMessage)> AddAsync(string name, IConnectionSettings settings)
     {
         // SQLite waits synchronously while the structure of another database is being saved.
         return Task.Run(() => databases.AddAsync(name, settings));
+    }
+
+    /// <returns>The reason why the name is refused, or null when the database is saved.</returns>
+    public Task<string?> UpdateAsync(IDatabase database, string name, IConnectionSettings settings) =>
+        Task.Run(() => databases.UpdateAsync(database, name, settings));
+
+    public Task RemoveAsync(IDatabase database) => Task.Run(() => databases.RemoveAsync(database));
+
+    /// <returns>False when the date could not be saved. It only orders the list, so it is not worth a message.</returns>
+    public async Task<bool> SaveOpeningAsync(IDatabase database)
+    {
+        try
+        {
+            await Task.Run(() => databases.SaveOpeningAsync(database));
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     private string GetSource(IConnectionSettings? settings)

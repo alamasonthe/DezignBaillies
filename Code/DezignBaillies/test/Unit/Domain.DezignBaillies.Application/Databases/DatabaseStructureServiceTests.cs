@@ -166,6 +166,9 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         public Task<IList<IDatabase>> GetAllAsync() => throw new NotSupportedException();
         public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
         public Task<bool> AddAsync(IDatabase database) => throw new NotSupportedException();
+        public Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
+        public Task DeleteAsync(IDatabase database) => throw new NotSupportedException();
+        public Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt) => throw new NotSupportedException();
         public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => throw new NotSupportedException();
     }
 }

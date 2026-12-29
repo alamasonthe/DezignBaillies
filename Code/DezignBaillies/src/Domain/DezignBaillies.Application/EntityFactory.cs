@@ -20,7 +20,7 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IConnectionSettings CreateConnectionSettings(string contributionId, string connectionSettingsJson)
+    public IConnectionSettings CreateConnectionSettings(string contributionId, string? connectionSettingsJson)
     {
         return new ConnectionSettings
         {

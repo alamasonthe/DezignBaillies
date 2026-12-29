@@ -27,7 +27,11 @@ internal static class WelcomePageChecks
     internal static async Task CheckAsync()
     {
         var databases = new DatabasesAdapterTests.DatabasesStub();
-        var page = new WelcomePage { Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog(), TimeProvider.System) };
+        var page = new WelcomePage
+        {
+            Actions = new DatabaseActions { Databases = new DatabasesAdapter(databases, databases, new FeatureCatalog(), TimeProvider.System) }
+        };
+        page.Actions.ListChanged += page.RefreshAsync;
         var preparation = new TaskCompletionSource<string?>();
         var loading = page.LoadAsync(preparation.Task);
         CheckPanels(page, null);
@@ -38,22 +42,27 @@ internal static class WelcomePageChecks
 
         databases.Add("Sales", "sqlite");
         databases.Add("Archives", "sqlite");
-        await page.LoadAsync(page.Databases.PrepareStorageAsync());
+        await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
         CheckPanels(page, "ListPanel");
         CheckList(page, "Archives", "Sales");
         await CheckDiagramAsync(page, databases);
 
-        var search = Find<SearchField>(page, "SearchBox");
-        search.Text = " sal ";
-        CheckList(page, "Sales");
-        Assert.Equal(Visibility.Collapsed, Find<TextBlock>(page, "NoMatch").Visibility);
-        search.Text = "unknown";
-        CheckList(page);
-        Assert.Equal(Visibility.Visible, Find<TextBlock>(page, "NoMatch").Visibility);
-        CheckPanels(page, "ListPanel");
+        // Only the last databases are here. The button leads to the others.
+        var all = Find<Button>(page, "AllButton");
+        Assert.Equal(Visibility.Collapsed, all.Visibility);
+        foreach (var name in new[] { "A", "B", "C", "D" })
+            databases.Add(name, "sqlite");
+        await page.RefreshAsync();
+        CheckList(page, "Archives", "Sales", "D", "C", "B");
+        Assert.Equal((Visibility.Visible, "All databases (6)"), (all.Visibility, all.Content));
+        var requests = 0;
+        page.AllRequested += () => requests++;
+        all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(1, requests);
+        CheckDatabasesPanel(await page.Actions.Databases.GetDatabasesAsync());
 
         databases.StorageError = "The database is locked.";
-        await page.LoadAsync(page.Databases.PrepareStorageAsync());
+        await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
         CheckPanels(page, "ErrorPanel");
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
     }
@@ -62,36 +71,51 @@ internal static class WelcomePageChecks
     {
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramAdapterTests.DiagramsStub();
-        page.Diagrams = new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), diagrams, new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub());
+        page.Actions.Diagrams = new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), diagrams, new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub());
         using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
-        page.Analysis = analysis;
-        page.Perspectives = new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub());
-        page.Syntaxes = new SyntaxServiceStub();
+        page.Actions.Analysis = analysis;
+        page.Actions.Perspectives = new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub());
+        page.Actions.Syntaxes = new SyntaxServiceStub();
         WorkspaceAdapter? opened = null;
-        page.DatabaseOpened += workspace => opened = workspace;
-        await page.LoadAsync(page.Databases.PrepareStorageAsync());
+        page.Actions.Opened += workspace => opened = workspace;
+        await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
         page.UpdateLayout();
 
-        var list = Find<ItemsControl>(page, "DatabaseList");
-        var rows = list.Items.Cast<object>()
-            .Select(item => (ContentPresenter)list.ItemContainerGenerator.ContainerFromItem(item))
-            .Select(container => Assert.IsType<Button>(VisualTreeHelper.GetChild(container, 0)))
-            .ToList();
+        var list = Find<ItemsControl>(Find<DatabaseList>(page, "RecentList"), "Rows");
+        // Each opening renews the list.
+        IList<Button> GetRows()
+        {
+            page.UpdateLayout();
+            return list.Items.Cast<object>()
+                .Select(item => (ContentPresenter)list.ItemContainerGenerator.ContainerFromItem(item))
+                .Select(container => Assert.IsType<Border>(VisualTreeHelper.GetChild(container, 0)))
+                .Select(border => Assert.IsType<Button>(((Grid)border.Child).Children[0]))
+                .ToList();
+        }
+
         // The analyzed database is now the first one.
         CheckList(page, "Sales", "Archives");
-        Assert.Equal("sqlite  ·  3 tables", AutomationProperties.GetHelpText(rows[0]));
+        Assert.Equal("sqlite  ·  3 tables", AutomationProperties.GetHelpText(GetRows()[0]));
 
-        rows[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        GetRows()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Single(diagrams.Requested);
         Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Viewer));
         Assert.IsType<SqlHighlightingTests.SyntaxStub>(opened.SqlSyntax);
 
-        rows[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        // Only one database opens at a time. The opening is saved in the background.
+        GetRows()[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Sales", opened.Name);
+        while (databases.Databases[0].LastOpenedAt is null)
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        GetRows()[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(("Archives", null), (opened.Name, opened.Viewer));
         Assert.Single(diagrams.Requested);
-        Assert.True(list.IsEnabled);
+        while (databases.Databases[1].LastOpenedAt is null)
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         databases.TableCounts = new Dictionary<int, int>();
     }
 
@@ -452,8 +476,34 @@ internal static class WelcomePageChecks
 
     private static void CheckList(WelcomePage page, params string[] names)
     {
-        var items = Find<ItemsControl>(page, "DatabaseList").Items.Cast<DatabaseItemAdapter>();
-        Assert.Equal(names, items.Select(item => item.Name));
+        Assert.Equal(names, Find<DatabaseList>(page, "RecentList").Items.Select(item => item.Name));
+    }
+
+    private static void CheckDatabasesPanel(IList<DatabaseItemAdapter> items)
+    {
+        var panel = new DatabasesPanel();
+        var list = Find<DatabaseList>(panel, "List");
+        var search = Find<SearchField>(panel, "SearchBox");
+        var message = Find<TextBlock>(panel, "Message");
+        IEnumerable<string> GetNames() => list.Items.Select(item => item.Name);
+
+        panel.Clear();
+        Assert.Equal("Loading databases...", message.Text);
+        panel.Show(items, 1, null);
+        Assert.Equal(["A", "Archives", "B", "C", "D", "Sales"], GetNames());
+        Assert.Equal("Sales", Assert.Single(list.Items, item => item.IsOpen).Name);
+        Assert.Equal("", message.Text);
+
+        search.Text = " ar ";
+        Assert.Equal(["Archives"], GetNames());
+        search.Text = "unknown";
+        Assert.Equal((0, "No databases match your search."), (list.Items.Count, message.Text));
+        panel.Clear();
+        Assert.Equal("", search.Text);
+        panel.Show([], null, null);
+        Assert.Equal("No databases yet.", message.Text);
+        panel.Show([], null, "Locked.");
+        Assert.Equal("Locked.", message.Text);
     }
 
     private static T Find<T>(FrameworkElement page, string name) => Assert.IsType<T>(page.FindName(name));

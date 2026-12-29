@@ -9,5 +9,6 @@ public class Database : IDatabase
     public string? Description { get; set; }
     public IConnectionSettings? ConnectionSettings { get; set; }
     public DateTimeOffset? LastAnalyzedAt { get; set; }
+    public DateTimeOffset? LastOpenedAt { get; set; }
     public IDatabaseStructure Structure { get; set; } = new DatabaseStructure();
 }

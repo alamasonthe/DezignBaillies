@@ -44,6 +44,12 @@ public class DatabasesAdapterTests
                 "Empty: No connection  ·  Not analyzed"
             ],
             items.Select(item => $"{item.Name}: {item.Details}"));
+
+        // The last opening counts more than the last analysis.
+        databases.Databases[1].LastOpenedAt = new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero);
+        databases.Databases[3].LastOpenedAt = new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
+        items = await new DatabasesAdapter(databases, databases, catalog, new ParisTime()).GetDatabasesAsync();
+        Assert.Equal(["Sales", "New", "Old", "warehouse", "Failed", "Empty"], items.Select(item => item.Name));
     }
 
     private class ParisTime : TimeProvider
@@ -66,7 +72,14 @@ public class DatabasesAdapterTests
 
         public Task<string?> PrepareAsync() => Task.FromResult(StorageError);
         public Task<IList<IDatabase>> GetAllAsync() => Task.FromResult(Databases);
-        public Task<IDatabaseNaming> GetNamingAsync() => throw new NotSupportedException();
+        public Task<IDatabaseNaming> GetNamingAsync(IDatabase? edited = null) => throw new NotSupportedException();
+        public Task<string?> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
+        public Task RemoveAsync(IDatabase database) => throw new NotSupportedException();
+        public Task SaveOpeningAsync(IDatabase database)
+        {
+            database.LastOpenedAt = DateTimeOffset.UtcNow;
+            return Task.CompletedTask;
+        }
         public Task<IDictionary<int, int>> GetTableCountsAsync() => Task.FromResult(TableCounts);
         public Task<(IDatabase? Database, string? ErrorMessage)> AddAsync(string name, IConnectionSettings connectionSettings) =>
             throw new NotSupportedException();

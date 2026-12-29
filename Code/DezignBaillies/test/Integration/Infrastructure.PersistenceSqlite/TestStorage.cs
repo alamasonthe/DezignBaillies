@@ -98,7 +98,11 @@ internal class TwelfthVersionMigration : AddPerspectiveFavorites;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261229125231_AddUsedColumns")]
-internal class CurrentVersionMigration : AddUsedColumns;
+internal class ThirteenthVersionMigration : AddUsedColumns;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261229142553_AddLastOpeningDate")]
+internal class CurrentVersionMigration : AddLastOpeningDate;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

@@ -14,6 +14,15 @@ public interface IDatabaseRepository
     /// <returns>False when the name is already used.</returns>
     Task<bool> AddAsync(IDatabase database);
 
+    /// <summary>Changes the name and the connection settings of a saved database, and nothing else.</summary>
+    /// <returns>False when the name is already used.</returns>
+    Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings);
+
+    /// <summary>Deletes a database with everything that was saved for it.</summary>
+    Task DeleteAsync(IDatabase database);
+
+    Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt);
+
     /// <summary>Replaces the structure of a database and the date of its analysis, completely or not at all.</summary>
     Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken);
 

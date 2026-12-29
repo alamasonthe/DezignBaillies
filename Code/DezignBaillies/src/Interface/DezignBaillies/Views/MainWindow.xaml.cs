@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
@@ -22,6 +24,13 @@ namespace DezignBaillies.Views
 
         private PanelsAdapter _panels = new();
 
+        private DatabaseActions _actions;
+
+        // The open database, or null.
+        private WorkspaceAdapter? _workspace;
+
+        private string _noDatabaseText;
+
         // The settings are written one after the other.
         private Task _panelsSaving = Task.CompletedTask;
 
@@ -33,18 +42,28 @@ namespace DezignBaillies.Views
             _settings = settings;
             InitializeComponent();
             _applicationName = Title;
-            Welcome.Connections = connections;
-            Welcome.Databases = databases;
-            Welcome.Analysis = analysis;
-            Welcome.Diagrams = diagrams;
-            Welcome.Perspectives = perspectives;
-            Welcome.Syntaxes = syntaxes;
-            Welcome.Panels = _panels;
+            _noDatabaseText = DatabaseText.Text;
+            _actions = new DatabaseActions
+            {
+                Connections = connections,
+                Databases = databases,
+                Analysis = analysis,
+                Diagrams = diagrams,
+                Perspectives = perspectives,
+                Syntaxes = syntaxes,
+                Panels = _panels
+            };
+            _actions.Opened += ShowWorkspace;
+            _actions.Edited += FollowEditedDatabase;
+            _actions.Removed += LeaveRemovedDatabase;
+            _actions.ListChanged += Welcome.RefreshAsync;
+            Welcome.Actions = _actions;
+            Welcome.AllRequested += ShowDatabases;
+            InitializeDatabasesPanel();
             _panels.Chosen += () => _panelsSaving = SavePanelsAsync(_panelsSaving);
             analysis.StatusChanged += status => StatusText.Text = status;
             diagrams.StatusChanged += status => StatusText.Text = status;
             analysis.Completed += ShowAnalysisResult;
-            Welcome.DatabaseOpened += ShowWorkspace;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closing += (_, e) => e.Cancel = PageHost.Content is WorkspacePage page && !page.ConfirmClose();
             Closed += (_, _) =>
@@ -108,20 +127,102 @@ namespace DezignBaillies.Views
                 DialogService.ShowError(this, "Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
         }
 
+        #region Open database
+
         public void ShowWorkspace(WorkspaceAdapter workspace)
         {
+            // Another database may be open.
+            (PageHost.Content as WorkspacePage)?.Dispose();
+            _workspace = workspace;
             var page = new WorkspacePage(workspace);
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
             SetBinding(TitleProperty, new Binding(nameof(WorkspaceAdapter.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
+            DatabaseText.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceAdapter.Title)) { Source = workspace, Mode = BindingMode.OneWay });
         }
 
         private void CloseWorkspace()
         {
             (PageHost.Content as WorkspacePage)?.Dispose();
+            _workspace = null;
             PageHost.Content = Welcome;
             Title = _applicationName;
+            DatabaseText.Text = _noDatabaseText;
         }
+
+        private void FollowEditedDatabase(IDatabase database)
+        {
+            if (_workspace?.DatabaseId == database.Id)
+                _workspace!.TakeConnection(database);
+        }
+
+        private void LeaveRemovedDatabase(IDatabase database)
+        {
+            if (_workspace?.DatabaseId == database.Id)
+                CloseWorkspace();
+        }
+
+        #endregion
+
+        #region Panel of the databases
+
+        private void InitializeDatabasesPanel()
+        {
+            DatabasesContent.Opened += async item =>
+            {
+                CloseDatabases();
+                if (_workspace?.DatabaseId == item.Database.Id)
+                    return;
+
+                // A perspective may be unfinished.
+                if (PageHost.Content is not WorkspacePage page || page.ConfirmClose())
+                    await _actions.OpenAsync(item, this);
+            };
+            DatabasesContent.EditRequested += async item =>
+            {
+                CloseDatabases();
+                await _actions.EditAsync(item.Database, this);
+            };
+            DatabasesContent.RemoveRequested += async item =>
+            {
+                CloseDatabases();
+                await _actions.RemoveAsync(item.Database, this);
+            };
+            DatabasesContent.NewRequested += () =>
+            {
+                CloseDatabases();
+                var menu = _actions.CreateConnectionMenu(() => this);
+                menu.PlacementTarget = DatabasesButton;
+                menu.Placement = PlacementMode.Bottom;
+                menu.IsOpen = true;
+            };
+            DatabasesContent.Left += CloseDatabases;
+
+            // The viewer of a diagram is another window, so a click there only moves the keyboard.
+            DatabasesContent.IsKeyboardFocusWithinChanged += (_, e) =>
+            {
+                if (!(bool)e.NewValue)
+                    DatabasesPopup.IsOpen = false;
+            };
+        }
+
+        private void CloseDatabases()
+        {
+            DatabasesPopup.IsOpen = false;
+            DatabasesButton.Focus();
+        }
+
+        private void DatabasesButton_Click(object sender, RoutedEventArgs e) => ShowDatabases();
+
+        private async void ShowDatabases()
+        {
+            DatabasesPopup.IsOpen = true;
+            DatabasesContent.Clear();
+            var (databases, error) = await _actions.Databases.TryGetDatabasesAsync();
+            DatabasesContent.Show(databases, _workspace?.DatabaseId, error);
+        }
+
+        #endregion
 
         private void UpdateThemeButton(string theme)
         {
@@ -181,7 +282,7 @@ namespace DezignBaillies.Views
             dialog.ShowDialog();
 
             // The database location may have changed.
-            await LoadDatabasesAsync(Welcome.Databases.PrepareStorageAsync());
+            await LoadDatabasesAsync(_actions.Databases.PrepareStorageAsync());
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)

@@ -72,6 +72,9 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<DateTimeOffset?>("LastAnalyzedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTimeOffset?>("LastOpenedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("TEXT")

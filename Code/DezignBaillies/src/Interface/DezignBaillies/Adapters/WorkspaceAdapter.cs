@@ -65,7 +65,17 @@ public sealed class WorkspaceAdapter : INotifyPropertyChanged, IDisposable
         _shownColumnDisplay = _columnDisplay = AvailableColumnDisplays[0];
     }
 
+    public int? DatabaseId => _database.Id;
+
     public string Name => _database.Name;
+
+    /// <summary>Takes the name and the connection that the user has just changed. The next analysis uses them.</summary>
+    public void TakeConnection(IDatabase edited)
+    {
+        _database.Name = edited.Name;
+        _database.ConnectionSettings = edited.ConnectionSettings;
+        NotifyChange();
+    }
 
     /// <summary>Name of the database and, when its structure is known, its total number of tables.</summary>
     public string Title => HasStructure ? $"{Name} ({_tables.Count})" : Name;
