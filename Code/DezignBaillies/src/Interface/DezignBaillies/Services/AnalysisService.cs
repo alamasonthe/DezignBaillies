@@ -1,3 +1,4 @@
+using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Services;
@@ -59,7 +60,7 @@ public sealed class AnalysisService(IDatabaseStructureService structures) : IDis
         {
             var structure = await structures.AnalyzeAsync(database,
                 () => StatusChanged?.Invoke($"Analyzing database \"{database.Name}\"..."), _closing.Token);
-            StatusChanged?.Invoke($"Database \"{database.Name}\" analyzed: {GetSummary(structure)}.");
+            StatusChanged?.Invoke($"Database \"{database.Name}\" analyzed: {StructureAdapter.GetSummary(structure)}.");
             return null;
         }
         catch (Exception error) when (error is not OperationCanceledException || !_closing.IsCancellationRequested)
@@ -69,36 +70,6 @@ public sealed class AnalysisService(IDatabaseStructureService structures) : IDis
             return error.Message;
         }
     }
-
-    internal static string GetTableText(int count) => GetCountText(count, "table");
-
-    // Only the tables are mentioned when there are none.
-    private static string GetSummary(IDatabaseStructure structure)
-    {
-        var views = structure.Schemas.Sum(schema => schema.Views.Count);
-        var storedProcedures = structure.Schemas.Sum(schema => schema.StoredProcedures.Count);
-        var functions = structure.Schemas.Sum(schema => schema.Functions.Count);
-
-        var summary = GetTableText(structure.Schemas.Sum(schema => schema.Tables.Count));
-        if (views > 0)
-            summary += $", {GetCountText(views, "view")}";
-        if (storedProcedures > 0)
-            summary += $", {GetCountText(storedProcedures, "stored procedure")}";
-        if (functions > 0)
-            summary += $", {GetCountText(functions, "function")}";
-
-        var allTables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
-        var allViews = structure.Schemas.SelectMany(schema => schema.Views).ToList();
-        var indexes = allTables.Sum(table => table.Indexes.Count) + allViews.Sum(view => view.Indexes.Count);
-        var triggers = allTables.Sum(table => table.Triggers.Count) + allViews.Sum(view => view.Triggers.Count);
-        if (indexes > 0)
-            summary += indexes == 1 ? ", 1 index" : $", {indexes} indexes";
-        if (triggers > 0)
-            summary += $", {GetCountText(triggers, "trigger")}";
-        return summary;
-    }
-
-    private static string GetCountText(int count, string name) => count == 1 ? $"1 {name}" : $"{count} {name}s";
 
     // Called when the application closes. A structure that is not completely saved is not kept.
     public void Dispose()

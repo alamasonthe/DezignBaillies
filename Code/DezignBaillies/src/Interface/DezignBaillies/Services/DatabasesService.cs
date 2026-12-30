@@ -1,4 +1,4 @@
-using System.Globalization;
+using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
@@ -24,9 +24,9 @@ public class DatabasesService(IApplicationStorage storage, IDatabaseService data
         // The analyzed databases without a known date come next, then the others.
         return (await databases.GetAllAsync())
             .OrderByDescending(database => database.LastOpenedAt ?? database.LastAnalyzedAt)
-            .ThenByDescending(database => IsAnalyzed(database, tableCounts))
+            .ThenByDescending(database => DatabaseAdapter.IsAnalyzed(database, tableCounts))
             .ThenByDescending(database => database.Id)
-            .Select(database => CreateItem(database, tableCounts, borrowedModels))
+            .Select(database => DatabaseAdapter.CreateItem(database, tableCounts, borrowedModels, catalog, time.LocalTimeZone))
             .ToList();
     }
 
@@ -42,32 +42,6 @@ public class DatabasesService(IApplicationStorage storage, IDatabaseService data
             return ([], $"The databases could not be loaded: {error.Message}");
         }
     }
-
-    private static bool IsAnalyzed(IDatabase database, IDictionary<int, int> tableCounts) =>
-        database.Id is { } id && tableCounts.ContainsKey(id);
-
-    private DatabaseItemViewModel CreateItem(IDatabase database, IDictionary<int, int> tableCounts, IDictionary<int, IDisplayModel> borrowedModels)
-    {
-        var isAnalyzed = IsAnalyzed(database, tableCounts);
-        var details = new List<string> { GetSource(database.ConnectionSettings) };
-        details.Add(isAnalyzed ? AnalysisService.GetTableText(tableCounts[database.Id!.Value]) : "Not analyzed");
-        if (database.LastAnalyzedAt is { } date)
-            details.Add($"Analyzed {GetLocalText(date)}");
-        if (database.Id is { } id && borrowedModels.TryGetValue(id, out var model))
-            details.Add($"Display of {DisplaySettingsViewModel.GetSourceName(model)}");
-
-        return new DatabaseItemViewModel
-        {
-            Database = database,
-            Name = database.Name,
-            Details = string.Join("  ·  ", details),
-            IsAnalyzed = isAnalyzed
-        };
-    }
-
-    // Short date and time, in the regional format of Windows.
-    private string GetLocalText(DateTimeOffset date) =>
-        TimeZoneInfo.ConvertTime(date, time.LocalTimeZone).ToString("g", CultureInfo.CurrentCulture);
 
     public Task<IDatabaseNaming> GetNamingAsync(IDatabase? edited = null) => databases.GetNamingAsync(edited);
 
@@ -95,15 +69,5 @@ public class DatabasesService(IApplicationStorage storage, IDatabaseService data
         {
             return false;
         }
-    }
-
-    private string GetSource(IConnectionSettings? settings)
-    {
-        if (settings is null)
-            return "No connection";
-
-        return catalog.DatabaseAnalyses.TryGetValue(settings.ContributionId, out var entry)
-            ? entry.ContributionInfo.Label
-            : settings.ContributionId;
     }
 }

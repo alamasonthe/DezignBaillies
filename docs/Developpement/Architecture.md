@@ -152,7 +152,7 @@ Après l’enregistrement d’une nouvelle base, l’interface appelle `IDatabas
 - À la fin d’une analyse, la fenêtre principale actualise la liste. En cas d’échec, un message donne la raison. La structure, la date et le diagramme précédents restent.
 - La fermeture de l’application arrête l’analyse. Aucune structure partielle n’est enregistrée.
 
-La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabasesService` contient ce tri et affiche la date en heure locale, au format régional de Windows.
+La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabasesService` contient ce tri. `DatabaseAdapter` écrit la date en heure locale, au format régional de Windows.
 
 ## Affichage d’un diagramme
 

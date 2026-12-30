@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Services;
@@ -132,7 +133,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             var missing = _shownItem is PerspectiveItemViewModel item
                 ? item.Perspective.Tables.Count - Perspectives.FindTables(_shownStructure!, item).Count
                 : 0;
-            return missing > 0 ? $"{GetCountText(count)}, {missing} missing" : GetCountText(count);
+            return missing > 0 ? $"{StructureAdapter.GetTableText(count)}, {missing} missing" : StructureAdapter.GetTableText(count);
         }
     }
 
@@ -672,17 +673,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         _isLarge = isLarge;
         var ids = _diagrams.Exploration.GetTableIds(structure);
         _users = _diagrams.Exploration.FindUsers(structure);
-        var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
-        _tables = structure.Schemas.SelectMany(schema => schema.Tables)
-            .Select(table => new TableItemViewModel
-            {
-                Table = table,
-                Id = ids[table],
-                UserCount = _users.TryGetValue(table, out var users) ? users.Count : 0,
-                Name = hasSeveralSchemas ? $"{table.SchemaName}.{table.Name}" : table.Name
-            })
-            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        _tables = TableAdapter.CreateItems(structure, ids, _users);
 
         Views.Renew(structure, _tables);
         StoredProcedures.Renew(structure, _tables);
@@ -804,7 +795,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             if (SqlSource is { HasTables: false } source)
                 return source.Notice!;
             if (_structure is not null)
-                return $"{GetCountText(_tables.Count)}. Choose a table to explore its neighbors, or open the entire database.";
+                return $"{StructureAdapter.GetTableText(_tables.Count)}. Choose a table to explore its neighbors, or open the entire database.";
 
             return _isAnalyzed
                 ? "The diagram could not be shown."
@@ -1005,8 +996,6 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         if (previous != Viewer)
             (previous as IDisposable)?.Dispose();
     }
-
-    private static string GetCountText(int count) => count == 1 ? "1 table" : $"{count} tables";
 
     // An empty name refreshes every property.
     private void NotifyChange()

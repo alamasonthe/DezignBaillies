@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.ViewModels.Workspace;
@@ -57,17 +58,7 @@ public sealed class DependentListViewModel(
     /// <summary>Each analysis creates new objects and new tables.</summary>
     public void Renew(IDatabaseStructure structure, IList<TableItemViewModel> tables)
     {
-        var items = tables.ToDictionary(item => item.Table);
-        var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0 || getObjects(schema).Any()) > 1;
-        Items = structure.Schemas.SelectMany(getObjects)
-            .Select(source => new DependentItemViewModel
-            {
-                Source = source,
-                Name = hasSeveralSchemas ? $"{source.SchemaName}.{source.Name}" : source.Name,
-                Tables = exploration.FindTables(source)?.Select(table => items[table]).ToList()
-            })
-            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        Items = DependentObjectAdapter.CreateItems(structure, getObjects, exploration.FindTables, tables);
         ShowMatchingItems();
     }
 

@@ -10,6 +10,7 @@
 | `SqlTextNormalizer` | Ignore les espaces d’un texte SQL, avec la syntaxe donnée par le module |
 | `LineComparer` | Aligne deux textes ligne par ligne |
 | `ComparisonViewModel`, `ComparisonPage` | Choix des bases, filtres, recherche et affichage |
+| `DifferenceAdapter`, `PropertyDifferenceAdapter` | Convertissent les différences et leurs propriétés en lignes, avec leurs textes |
 
 Le calcul est dans le domaine. Il ne contient ni SQL ni nom de moteur. Un nouveau type d’objet demande seulement une conversion.
 

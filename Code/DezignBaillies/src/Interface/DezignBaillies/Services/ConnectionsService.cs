@@ -1,3 +1,4 @@
+using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
@@ -8,18 +9,7 @@ namespace DezignBaillies.Services;
 
 public class ConnectionsService(IFeatureCatalog catalog, IDatabaseAnalysisService databaseAnalysis)
 {
-    public IList<DatabaseAnalysisDto> GetDatabaseAnalyses()
-    {
-        return catalog.DatabaseAnalyses.Values
-            .Select(entry => new DatabaseAnalysisDto
-            {
-                ContributionId = entry.ContributionInfo.Id,
-                Label = entry.ContributionInfo.Label,
-                ModuleName = entry.ModuleInfo.Name
-            })
-            .OrderBy(item => item.Label, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
+    public IList<DatabaseAnalysisDto> GetDatabaseAnalyses() => DatabaseAnalysisAdapter.GetDatabaseAnalyses(catalog);
 
     public IConnectionSettings CreateConnectionSettings(string contributionId)
     {
@@ -36,8 +26,7 @@ public class ConnectionsService(IFeatureCatalog catalog, IDatabaseAnalysisServic
     }
 
     /// <summary>Returns the name of a type of database.</summary>
-    public string GetLabel(string contributionId) =>
-        catalog.DatabaseAnalyses.TryGetValue(contributionId, out var entry) ? entry.ContributionInfo.Label : contributionId;
+    public string GetLabel(string contributionId) => DatabaseAnalysisAdapter.GetLabel(catalog, contributionId);
 
     /// <summary>Lets the user name the database and complete the settings in the page of the module.</summary>
     /// <param name="showPage">Shows the page and returns true when the user connects, false when the user cancels.</param>

@@ -127,8 +127,8 @@ Unit
 ├── Infrastructure.TextProtectionWindows
 │   └── TextProtectionTests
 ├── Interface.Theming
-│   ├── ApplicationSettingsServiceTests
 │   ├── AnalysisServiceTests
+│   ├── ApplicationSettingsServiceTests
 │   ├── ComparisonViewModelTests
 │   ├── ConnectionsServiceTests
 │   ├── DatabasesServiceTests

@@ -1,0 +1,100 @@
+using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.ViewModels.Comparison;
+
+namespace DezignBaillies.Adapters;
+
+/// <summary>Converts the differences of two databases into rows, with their texts.</summary>
+public static class DifferenceAdapter
+{
+    #region Rows
+
+    public static ComparisonRowViewModel CreateSection(string name, bool isExpanded, int count, string countText)
+    {
+        return new ComparisonRowViewModel
+        {
+            Key = name,
+            Name = name,
+            Count = count,
+            HasParts = true,
+            IsExpanded = isExpanded,
+            Description = $"{name}, {countText}, {GetExpandedText(isExpanded)}"
+        };
+    }
+
+    /// <param name="any">The object itself, or one of its parts.</param>
+    /// <param name="own">The difference of the object itself, or null when only its parts are different.</param>
+    public static ComparisonRowViewModel CreateObject(IDifference any, IDifference? own, int partCount, bool isExpanded, string? reference, string? compared)
+    {
+        var key = GetObjectKey(any);
+        var more = own is null || partCount == 0 ? "" : $", {partCount} more inside";
+        var description = $"{key}, {(own is null ? GetCountText(partCount) : GetResultText(own, GetStateText(own.State, reference, compared)))}{more}";
+        return new ComparisonRowViewModel
+        {
+            Difference = own,
+            Key = key,
+            Name = GetOwnerName(any),
+            Level = 1,
+            Result = own is null ? "" : GetResultText(own, GetShortStateText(own.State, reference, compared)),
+            Count = partCount == 0 ? null : partCount + (own is null ? 0 : 1),
+            State = own?.State,
+            HasParts = partCount > 0,
+            IsExpanded = isExpanded,
+            Description = partCount == 0 ? description : $"{description}, {GetExpandedText(isExpanded)}"
+        };
+    }
+
+    public static ComparisonRowViewModel CreatePart(IDifference difference, string? reference, string? compared) => new()
+    {
+        Difference = difference,
+        Differences = [difference],
+        Key = GetTitle(difference),
+        Kind = difference.Kind,
+        Name = difference.Name,
+        Level = 2,
+        Result = GetResultText(difference, GetShortStateText(difference.State, reference, compared)),
+        State = difference.State,
+        Description = $"{GetTitle(difference)}, {GetResultText(difference, GetStateText(difference.State, reference, compared))}"
+    };
+
+    #endregion
+
+    #region Texts
+
+    /// <summary>Finds the row of an object again, from the object itself or from one of its parts.</summary>
+    public static string GetObjectKey(IDifference any) => $"{any.OwnerKind ?? any.Kind} {GetOwnerName(any)}";
+
+    private static string GetResultText(IDifference difference, string stateText) =>
+        stateText + (difference.IsMinor ? " (minor)" : "");
+
+    /// <summary>Full name of the table, or of the object itself when nothing contains it.</summary>
+    public static string GetOwnerName(IDifference difference)
+    {
+        var name = difference.OwnerName ?? difference.Name;
+        return difference.SchemaName.Length == 0 ? name : $"{difference.SchemaName}.{name}";
+    }
+
+    public static string GetTitle(IDifference difference) => difference.OwnerName is null
+        ? $"{difference.Kind} {GetOwnerName(difference)}"
+        : $"{difference.Kind} {difference.Name} of {GetOwnerName(difference)}";
+
+    public static string GetStateText(DifferenceEnum state, string? reference, string? compared) => state switch
+    {
+        DifferenceEnum.OnlyInReference => $"Only in {reference}",
+        DifferenceEnum.OnlyInCompared => $"Only in {compared}",
+        DifferenceEnum.Different => "Different",
+        _ => "Cannot be compared"
+    };
+
+    public static string GetShortStateText(DifferenceEnum state, string? reference, string? compared) =>
+        GetStateText(state, Shorten(reference), Shorten(compared));
+
+    /// <summary>Similar databases often differ only by the end of their names, so the middle is removed.</summary>
+    public static string? Shorten(string? name) => name is { Length: > 24 } ? $"{name[..10]}…{name[^13..]}" : name;
+
+    /// <summary>All the numbers of the page count differences, so they can be added and compared.</summary>
+    public static string GetCountText(int count) => count == 1 ? "1 difference" : $"{count} differences";
+
+    private static string GetExpandedText(bool isExpanded) => isExpanded ? "expanded" : "collapsed";
+
+    #endregion
+}

@@ -1,3 +1,4 @@
+using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.ViewModels.Databases;
@@ -21,7 +22,7 @@ public class DisplaySettingsViewModel(IDisplayModelService models)
     /// <param name="database">The database, or null for a new one.</param>
     public async Task LoadAsync(string contributionId, IDatabase? database)
     {
-        Items = (await models.GetAvailableAsync(contributionId, database)).Select(model => CreateItem(model, database)).ToList();
+        Items = (await models.GetAvailableAsync(contributionId, database)).Select(model => DisplayModelAdapter.CreateItem(model, database)).ToList();
         if (database is null)
             Items.Insert(0, new DisplaySettingsItemViewModel { Name = "Its own" });
         Selected = _current = Items.FirstOrDefault(item => database is null || item.Model!.Databases.Any(user => user.Id == database.Id));
@@ -46,16 +47,4 @@ public class DisplaySettingsViewModel(IDisplayModelService models)
             return error.Message;
         }
     }
-
-    /// <summary>Name of the database that gives its settings, even after its removal.</summary>
-    public static string GetSourceName(IDisplayModel model) => model.Owner is null ? $"{model.Name} (removed)" : model.Name;
-
-    // The source may itself use the settings of another database. Its own ones are then different from what it shows.
-    private static DisplaySettingsItemViewModel CreateItem(IDisplayModel model, IDatabase? database) => new()
-    {
-        Model = model,
-        Name = database is not null && model.Owner?.Id == database.Id ? "Its own"
-            : model.Owner is null || model.Databases.Any(user => user.Id == model.Owner.Id) ? $"Same as {GetSourceName(model)}"
-            : $"Own settings of {model.Name}"
-    };
 }

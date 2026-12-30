@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
@@ -244,7 +245,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
                 return "";
 
             var total = _result!.Differences.Count;
-            return _shownCount == total ? GetCountText(total) : $"{_shownCount} of {GetCountText(total)}";
+            return _shownCount == total ? DifferenceAdapter.GetCountText(total) : $"{_shownCount} of {DifferenceAdapter.GetCountText(total)}";
         }
     }
 
@@ -298,21 +299,6 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
             StatusChanged?.Invoke($"\"{reference.Name}\" compared with \"{compared.Name}\". {CountText}");
         await FollowScriptAsync();
     }
-
-    private string GetStateText(DifferenceEnum state) => GetStateText(state, _reference?.Name, _compared?.Name);
-
-    private string GetShortStateText(DifferenceEnum state) => GetStateText(state, Shorten(_reference?.Name), Shorten(_compared?.Name));
-
-    private static string GetStateText(DifferenceEnum state, string? reference, string? compared) => state switch
-    {
-        DifferenceEnum.OnlyInReference => $"Only in {reference}",
-        DifferenceEnum.OnlyInCompared => $"Only in {compared}",
-        DifferenceEnum.Different => "Different",
-        _ => "Cannot be compared"
-    };
-
-    // Similar databases often differ only by the end of their names, so the middle is removed.
-    private static string? Shorten(string? name) => name is { Length: > 24 } ? $"{name[..10]}…{name[^13..]}" : name;
 
     #endregion
 
@@ -407,12 +393,13 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         var rows = new List<ComparisonRowViewModel>();
         var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool IsFound(IDifference difference) =>
-            words.All(word => $"{GetOwnerName(difference)} {difference.Name} {difference.Kind}".Contains(word, StringComparison.OrdinalIgnoreCase));
+            words.All(word => $"{DifferenceAdapter.GetOwnerName(difference)} {difference.Name} {difference.Kind}".Contains(word, StringComparison.OrdinalIgnoreCase));
 
         var differences = _result?.Differences ?? [];
         var found = differences.Where(IsFound).ToList();
         foreach (var filter in Filters)
-            filter.Take(GetStateText(filter.State), GetShortStateText(filter.State), found.Count(difference => difference.State == filter.State),
+            filter.Take(DifferenceAdapter.GetStateText(filter.State, _reference?.Name, _compared?.Name),
+                DifferenceAdapter.GetShortStateText(filter.State, _reference?.Name, _compared?.Name), found.Count(difference => difference.State == filter.State),
                 differences.Any(difference => difference.State == filter.State));
 
         // What was not read is not a difference: it is always shown, and never counted with them.
@@ -423,18 +410,20 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         {
             var isUnread = _result!.UnreadParts.Contains(section.First());
             var count = section.Count();
-            var heading = CreateSectionRow(section.Key, count, !isUnread ? GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
+            var heading = DifferenceAdapter.CreateSection(section.Key, IsExpanded(section.Key, 0), count, !isUnread ? DifferenceAdapter.GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
             heading.Differences = isUnread ? [] : section.ToList();
             rows.Add(heading);
             if (!heading.IsExpanded)
                 continue;
 
-            foreach (var item in section.GroupBy(GetOwnerName))
+            foreach (var item in section.GroupBy(DifferenceAdapter.GetOwnerName))
             {
                 var parts = item.Where(difference => difference.OwnerName is not null).ToList();
-                var row = CreateObjectRow(item.Key, item.First(), item.FirstOrDefault(difference => difference.OwnerName is null), parts.Count);
+                var isExpanded = parts.Count > 0 && IsExpanded(DifferenceAdapter.GetObjectKey(item.First()), 1);
+                var row = DifferenceAdapter.CreateObject(item.First(), item.FirstOrDefault(difference => difference.OwnerName is null), parts.Count, isExpanded,
+                    _reference?.Name, _compared?.Name);
                 row.Differences = isUnread ? [] : item.ToList();
-                row.Parts = parts.Select(CreatePartRow).ToList();
+                row.Parts = parts.Select(part => DifferenceAdapter.CreatePart(part, _reference?.Name, _compared?.Name)).ToList();
                 rows.Add(row);
                 if (row.IsExpanded)
                     rows.AddRange(row.Parts);
@@ -448,77 +437,8 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         return rows;
     }
 
-    // All the numbers of the page count differences, so they can be added and compared.
-    private static string GetCountText(int count) => count == 1 ? "1 difference" : $"{count} differences";
-
-    private static string GetExpandedText(bool isExpanded) => isExpanded ? "expanded" : "collapsed";
-
-    private ComparisonRowViewModel CreateSectionRow(string name, int count, string countText)
-    {
-        var isExpanded = IsExpanded(name, 0);
-        return new ComparisonRowViewModel
-        {
-            Key = name,
-            Name = name,
-            Count = count,
-            HasParts = true,
-            IsExpanded = isExpanded,
-            Description = $"{name}, {countText}, {GetExpandedText(isExpanded)}"
-        };
-    }
-
     private string GetSectionName(IDifference difference) =>
         _result!.UnreadParts.Contains(difference) ? "Not completely read" : difference.GroupName;
-
-    /// <param name="own">The difference of the object itself, or null when only its parts are different.</param>
-    private ComparisonRowViewModel CreateObjectRow(string name, IDifference any, IDifference? own, int partCount)
-    {
-        var kind = any.OwnerKind ?? any.Kind;
-        var key = $"{kind} {name}";
-        var isExpanded = partCount > 0 && IsExpanded(key, 1);
-        var more = own is null || partCount == 0 ? "" : $", {partCount} more inside";
-        var description = $"{key}, {(own is null ? GetCountText(partCount) : GetResultText(own, GetStateText))}{more}";
-        return new ComparisonRowViewModel
-        {
-            Difference = own,
-            Key = key,
-            Name = name,
-            Level = 1,
-            Result = own is null ? "" : GetResultText(own, GetShortStateText),
-            Count = partCount == 0 ? null : partCount + (own is null ? 0 : 1),
-            State = own?.State,
-            HasParts = partCount > 0,
-            IsExpanded = isExpanded,
-            Description = partCount == 0 ? description : $"{description}, {GetExpandedText(isExpanded)}"
-        };
-    }
-
-    private ComparisonRowViewModel CreatePartRow(IDifference difference) => new()
-    {
-        Difference = difference,
-        Differences = [difference],
-        Key = GetTitle(difference),
-        Kind = difference.Kind,
-        Name = difference.Name,
-        Level = 2,
-        Result = GetResultText(difference, GetShortStateText),
-        State = difference.State,
-        Description = $"{GetTitle(difference)}, {GetResultText(difference, GetStateText)}"
-    };
-
-    private static string GetResultText(IDifference difference, Func<DifferenceEnum, string> getText) =>
-        getText(difference.State) + (difference.IsMinor ? " (minor)" : "");
-
-    // Full name of the table, or of the object itself when nothing contains it.
-    private static string GetOwnerName(IDifference difference)
-    {
-        var name = difference.OwnerName ?? difference.Name;
-        return difference.SchemaName.Length == 0 ? name : $"{difference.SchemaName}.{name}";
-    }
-
-    private static string GetTitle(IDifference difference) => difference.OwnerName is null
-        ? $"{difference.Kind} {GetOwnerName(difference)}"
-        : $"{difference.Kind} {difference.Name} of {GetOwnerName(difference)}";
 
     #endregion
 
@@ -532,7 +452,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     public bool CanCreateScript => !Script.IsOpen && _result?.Differences.Count > 0;
 
-    public string CreateScriptText => $"Create script for {Shorten(_compared?.Name)}";
+    public string CreateScriptText => $"Create script for {DifferenceAdapter.Shorten(_compared?.Name)}";
 
     public string CreateScriptDescription => $"Write the SQL script that changes \"{_compared?.Name}\" to match \"{_reference?.Name}\". Nothing is run.";
 
@@ -540,9 +460,9 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     public bool CanChoose => Script is { IsOpen: true, IsAvailable: true } && _result?.Differences.Count > 0;
 
     /// <summary>All the choices, even the ones that the search or the filters hide.</summary>
-    public string ChoiceText => CanChoose ? $"{Chosen.Count} of {GetCountText(_result!.Differences.Count)} in the script" : "";
+    public string ChoiceText => CanChoose ? $"{Chosen.Count} of {DifferenceAdapter.GetCountText(_result!.Differences.Count)} in the script" : "";
 
-    private IList<IDifference> Chosen => _result?.Differences.Where(difference => !_notChosen.Contains(GetTitle(difference))).ToList() ?? [];
+    private IList<IDifference> Chosen => _result?.Differences.Where(difference => !_notChosen.Contains(DifferenceAdapter.GetTitle(difference))).ToList() ?? [];
 
     public Task OpenScriptAsync()
     {
@@ -580,13 +500,13 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     private bool? GetChoice(ComparisonRowViewModel row)
     {
-        var count = row.Differences.Count(difference => !_notChosen.Contains(GetTitle(difference)));
+        var count = row.Differences.Count(difference => !_notChosen.Contains(DifferenceAdapter.GetTitle(difference)));
         return count == row.Differences.Count ? true : count == 0 ? false : null;
     }
 
     private async void Choose(ComparisonRowViewModel changed, bool isChosen)
     {
-        foreach (var title in changed.Differences.Select(GetTitle))
+        foreach (var title in changed.Differences.Select(DifferenceAdapter.GetTitle))
         {
             if (isChosen)
                 _notChosen.Remove(title);
@@ -620,7 +540,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>The different parts of the selected object, when it is the same itself.</summary>
     public IList<ComparisonRowViewModel> Parts => HasDetails ? [] : _selectedRow?.Parts ?? [];
 
-    public string Title => Selected is { } difference ? GetTitle(difference) : _selectedRow?.Key ?? "";
+    public string Title => Selected is { } difference ? DifferenceAdapter.GetTitle(difference) : _selectedRow?.Key ?? "";
 
     /// <summary>What the difference means, in one sentence with the names of the databases.</summary>
     public string Explanation => Selected switch
@@ -636,35 +556,12 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     };
 
     /// <summary>The different ones are first.</summary>
-    public IList<ComparisonPropertyDto> Properties => Selected?.Properties.Where(property => !property.IsText || !HasText(property))
-        .Select(CreateProperty).OrderByDescending(property => property.IsDifferent).ToList() ?? [];
-
-    private ComparisonPropertyDto CreateProperty(IPropertyDifference property)
-    {
-        var reference = GetValueText(property.ReferenceValue, property.IsReferenceRead, DifferenceEnum.OnlyInCompared);
-        var compared = GetValueText(property.ComparedValue, property.IsComparedRead, DifferenceEnum.OnlyInReference);
-
-        // Everything is different in an object of only one database, so nothing stands out.
-        var isDifferent = property.State == PropertyStateEnum.Different && Selected!.State is not (DifferenceEnum.OnlyInReference or DifferenceEnum.OnlyInCompared);
-        return new ComparisonPropertyDto
-        {
-            Name = property.Name,
-            ReferenceText = reference,
-            ComparedText = compared,
-            IsDifferent = isDifferent,
-            Description = $"{property.Name}{(isDifferent ? ", different" : "")}. {_reference!.Name}: {reference}. {_compared!.Name}: {compared}."
-        };
-    }
-
-    private string GetValueText(string? value, bool isRead, DifferenceEnum missing) =>
-        Selected!.State == missing ? "" : isRead ? value ?? "None" : "Not read";
-
-    // Without any text, "Not read" is enough.
-    private static bool HasText(IPropertyDifference property) => property.ReferenceValue is not null || property.ComparedValue is not null;
+    public IList<ComparisonPropertyDto> Properties => Selected?.Properties.Where(property => !property.IsText || !PropertyDifferenceAdapter.HasText(property))
+        .Select(property => PropertyDifferenceAdapter.Create(property, Selected, _reference!.Name, _compared!.Name)).OrderByDescending(property => property.IsDifferent).ToList() ?? [];
 
     /// <summary>The SQL texts of the selected object, line by line, or null.</summary>
     public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)>? Lines =>
-        Selected?.Properties.FirstOrDefault(property => property.IsText && HasText(property)) is { } text ? _comparisons.CompareLines(text) : null;
+        Selected?.Properties.FirstOrDefault(property => property.IsText && PropertyDifferenceAdapter.HasText(property)) is { } text ? _comparisons.CompareLines(text) : null;
 
     /// <summary>The SQL dialect of both databases, or null.</summary>
     public ISqlSyntax? SqlSyntax { get; set; }
