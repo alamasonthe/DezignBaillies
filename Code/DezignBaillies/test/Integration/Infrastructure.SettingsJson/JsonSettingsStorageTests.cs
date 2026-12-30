@@ -14,35 +14,35 @@ public class SettingsFilesCollection { }
 
 [Collection("Settings files")]
 [Trait("Nature", "Integration")]
-public sealed class SettingsServiceTests : IDisposable
+public sealed class JsonSettingsStorageTests : IDisposable
 {
     private string DefaultPath { get; set; } = Path.Combine(AppContext.BaseDirectory, "settings.json");
     private string CustomPath { get; set; } = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.json");
     private string? CustomDirectory { get; set; }
     private bool CreatedDefaults { get; set; }
 
-    public SettingsServiceTests()
+    public JsonSettingsStorageTests()
     {
         Assert.False(File.Exists(DefaultPath), "The test output directory already contains settings.json.");
     }
 
     [Fact]
-    public async Task SettingsService_SavesAndReadsApplicationModuleAndSection()
+    public async Task JsonSettingsStorage_SavesAndReadsApplicationModuleAndSection()
     {
         var services = new ServiceCollection();
         services.Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsService>(new SettingsService(CustomPath));
+        services.AddSingleton<ISettingsStorage>(new JsonSettingsStorage(CustomPath));
         using var provider = services.BuildServiceProvider();
-        var service = provider.GetRequiredService<ISettingsService>();
+        var storage = provider.GetRequiredService<ISettingsStorage>();
 
-        Assert.True(await service.SaveSetting("theme", "dark"));
-        Assert.True(await service.SaveSetting("Editor", "theme", "light"));
-        Assert.True(await service.SaveJsonSectionSettings("Layout", """{"size":12}"""));
+        Assert.True(await storage.SaveSetting("theme", "dark"));
+        Assert.True(await storage.SaveSetting("Editor", "theme", "light"));
+        Assert.True(await storage.SaveJsonSectionSettings("Layout", """{"size":12}"""));
 
-        Assert.Equal("dark", await service.GetSetting("theme"));
-        Assert.Equal("light", await service.GetSetting("Editor", "theme"));
-        Assert.Null(await service.GetSetting("Editor", "missing"));
-        var section = await service.GetJsonSectionSettings("Layout");
+        Assert.Equal("dark", await storage.GetSetting("theme"));
+        Assert.Equal("light", await storage.GetSetting("Editor", "theme"));
+        Assert.Null(await storage.GetSetting("Editor", "missing"));
+        var section = await storage.GetJsonSectionSettings("Layout");
         Assert.NotNull(section);
         Assert.Equal(12, JsonNode.Parse(section)?["size"]?.GetValue<int>());
     }
@@ -51,16 +51,16 @@ public sealed class SettingsServiceTests : IDisposable
     public async Task DatabasePath_ExpandsEnvironmentVariablesAfterUserOverride()
     {
         WriteDefaults("""{"Example":{"DatabasePath":"%TEMP%/default.db"}}""");
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
         var temp = Environment.GetEnvironmentVariable("TEMP") ?? "%TEMP%";
 
-        Assert.Equal($"{temp}/default.db", await service.GetSetting("Example", "DatabasePath"));
-        Assert.True(await service.SaveSetting("Example", "DatabasePath", "%TEMP%/custom.db"));
-        Assert.Equal($"{temp}/custom.db", await service.GetSetting("Example", "DatabasePath"));
-        Assert.True(await service.SaveSetting("DatabasePath", "%TEMP%/app.db"));
-        Assert.Equal($"{temp}/app.db", await service.GetSetting("DatabasePath"));
-        Assert.True(await service.SaveSetting("Label", "%TEMP%"));
-        Assert.Equal("%TEMP%", await service.GetSetting("Label"));
+        Assert.Equal($"{temp}/default.db", await storage.GetSetting("Example", "DatabasePath"));
+        Assert.True(await storage.SaveSetting("Example", "DatabasePath", "%TEMP%/custom.db"));
+        Assert.Equal($"{temp}/custom.db", await storage.GetSetting("Example", "DatabasePath"));
+        Assert.True(await storage.SaveSetting("DatabasePath", "%TEMP%/app.db"));
+        Assert.Equal($"{temp}/app.db", await storage.GetSetting("DatabasePath"));
+        Assert.True(await storage.SaveSetting("Label", "%TEMP%"));
+        Assert.Equal("%TEMP%", await storage.GetSetting("Label"));
         Assert.Contains("%TEMP%/app.db", await File.ReadAllTextAsync(CustomPath, TestContext.Current.CancellationToken));
     }
 
@@ -70,17 +70,17 @@ public sealed class SettingsServiceTests : IDisposable
     public async Task GetJsonSectionSettings_InvalidDefaultJson_PropagatesJsonException()
     {
         WriteDefaults("{");
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
 
-        await Assert.ThrowsAnyAsync<JsonException>(() => service.GetJsonSectionSettings("Editor"));
+        await Assert.ThrowsAnyAsync<JsonException>(() => storage.GetJsonSectionSettings("Editor"));
     }
 
     [Fact]
     public async Task GetJsonSectionSettings_NoFiles_ReturnsNull()
     {
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
 
-        Assert.Null(await service.GetJsonSectionSettings("Editor"));
+        Assert.Null(await storage.GetJsonSectionSettings("Editor"));
     }
 
     [Fact]
@@ -113,24 +113,24 @@ public sealed class SettingsServiceTests : IDisposable
     {
         WriteDefaults(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Shipped", "settings.json"), TestContext.Current.CancellationToken));
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
         var defaults = """{"TableSpacing":80,"LinkStyle":"Orthogonal","RoundedCorners":true,"LineJumps":"Arc"}""";
-        Assert.Equal(defaults, await service.GetJsonSectionSettings("drawio"));
+        Assert.Equal(defaults, await storage.GetJsonSectionSettings("drawio"));
 
         await File.WriteAllTextAsync(CustomPath, """{"drawio":{"TableSpacing":120}}""", TestContext.Current.CancellationToken);
 
-        Assert.Equal(defaults.Replace("80", "120"), await service.GetJsonSectionSettings("drawio"));
+        Assert.Equal(defaults.Replace("80", "120"), await storage.GetJsonSectionSettings("drawio"));
     }
 
     [Fact]
     public async Task GetJsonSectionSettings_FileChanges_ReloadsOnNextRead()
     {
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
         WriteDefaults("""{"Editor":{"size":12}}""");
-        var before = await service.GetJsonSectionSettings("Editor");
+        var before = await storage.GetJsonSectionSettings("Editor");
 
         await File.WriteAllTextAsync(CustomPath, """{"Editor":{"size":16}}""", TestContext.Current.CancellationToken);
-        var after = await service.GetJsonSectionSettings("Editor");
+        var after = await storage.GetJsonSectionSettings("Editor");
 
         Assert.Equal(12, JsonNode.Parse(before!)!["size"]!.GetValue<int>());
         Assert.Equal(16, JsonNode.Parse(after!)!["size"]!.GetValue<int>());
@@ -183,13 +183,13 @@ public sealed class SettingsServiceTests : IDisposable
 
     private async Task<bool> SaveEditorAsync(string payload = """{"theme":"dark"}""")
     {
-        var hostPath = new SettingsService().SettingsFilePath;
+        var hostPath = new JsonSettingsStorage().SettingsFilePath;
         Assert.False(File.Exists(hostPath), "Refusing to overwrite existing test host settings.");
         try
         {
-            var service = new SettingsService(CustomPath);
-            var saved = await service.SaveJsonSectionSettings("Editor", payload);
-            Assert.False(File.Exists(hostPath), "The service wrote to the test host profile.");
+            var storage = new JsonSettingsStorage(CustomPath);
+            var saved = await storage.SaveJsonSectionSettings("Editor", payload);
+            Assert.False(File.Exists(hostPath), "The storage wrote to the test host profile.");
             return saved;
         }
         finally
@@ -217,9 +217,9 @@ public sealed class SettingsServiceTests : IDisposable
     {
         WriteDefaults("""{"Editor":{"theme":"light"}}""");
         await File.WriteAllTextAsync(CustomPath, """{"Editor":{"theme":"dark"}}""", TestContext.Current.CancellationToken);
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
 
-        Assert.Equal("dark", await service.GetSetting("Editor", "theme"));
+        Assert.Equal("dark", await storage.GetSetting("Editor", "theme"));
     }
 
     [Fact]
@@ -227,9 +227,9 @@ public sealed class SettingsServiceTests : IDisposable
     {
         WriteDefaults("""{"Editor":{"theme":"light","font":"Arial"}}""");
         await File.WriteAllTextAsync(CustomPath, """{"Editor":{"theme":"dark"}}""", TestContext.Current.CancellationToken);
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
 
-        Assert.Equal("Arial", await service.GetSetting("Editor", "font"));
+        Assert.Equal("Arial", await storage.GetSetting("Editor", "font"));
     }
 
     [Fact]
@@ -242,9 +242,9 @@ public sealed class SettingsServiceTests : IDisposable
             [appName] = new JsonObject { ["theme"] = "dark" }
         };
         WriteDefaults(settings.ToJsonString());
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
 
-        Assert.Equal("dark", await service.GetSetting("theme"));
+        Assert.Equal("dark", await storage.GetSetting("theme"));
     }
 
     [Fact]
@@ -252,9 +252,9 @@ public sealed class SettingsServiceTests : IDisposable
     {
         WriteDefaults("""{"Editor":{"theme":"light"}}""");
         await File.WriteAllTextAsync(CustomPath, "{", TestContext.Current.CancellationToken);
-        var service = new SettingsService(CustomPath);
+        var storage = new JsonSettingsStorage(CustomPath);
 
-        await Assert.ThrowsAnyAsync<JsonException>(() => service.GetSetting("Editor", "theme"));
+        await Assert.ThrowsAnyAsync<JsonException>(() => storage.GetSetting("Editor", "theme"));
     }
 
     #endregion
@@ -311,14 +311,14 @@ public sealed class SettingsServiceTests : IDisposable
 
     private async Task<bool> SaveThemeAsync(bool useApplicationSection = false)
     {
-        var service = new SettingsService(CustomPath);
-        var hostPath = new SettingsService().SettingsFilePath;
+        var storage = new JsonSettingsStorage(CustomPath);
+        var hostPath = new JsonSettingsStorage().SettingsFilePath;
         Assert.False(File.Exists(hostPath), "Refusing to overwrite existing test host settings.");
         try
         {
             var saved = useApplicationSection
-                ? await service.SaveSetting("theme", "dark")
-                : await service.SaveSetting("Editor", "theme", "dark");
+                ? await storage.SaveSetting("theme", "dark")
+                : await storage.SaveSetting("Editor", "theme", "dark");
             Assert.False(File.Exists(hostPath), "SaveSetting wrote to the test host profile instead of the custom path.");
             return saved;
         }
@@ -343,7 +343,7 @@ public sealed class SettingsServiceTests : IDisposable
 
     private async Task AssertEditorAsync(string expected)
     {
-        var actual = await new SettingsService(CustomPath).GetJsonSectionSettings("Editor");
+        var actual = await new JsonSettingsStorage(CustomPath).GetJsonSectionSettings("Editor");
 
         Assert.NotNull(actual);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(actual)),

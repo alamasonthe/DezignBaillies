@@ -63,7 +63,7 @@ public class ThemingTests
                 try
                 {
                     app.InitializeComponent();
-                    var settings = new ApplicationSettingsService(new ApplicationSettingsServiceTests.SettingsStub());
+                    var settings = new UserPreferencesService(new UserPreferencesServiceTests.SettingsStub());
                     using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
                     var modules = new ModulesAdapter(provider.GetRequiredService<IModuleLoadReport>());
                     var connections = new ConnectionsService(provider.GetRequiredService<IFeatureCatalog>(),

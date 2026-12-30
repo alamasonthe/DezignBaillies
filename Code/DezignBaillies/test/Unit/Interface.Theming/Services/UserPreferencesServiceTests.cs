@@ -5,13 +5,13 @@ using Xunit;
 
 namespace Unit;
 
-public class ApplicationSettingsServiceTests
+public class UserPreferencesServiceTests
 {
     [Fact]
     public async Task SaveChangesSkipsUnchangedValuesAndKeepsSuccessfulWrites()
     {
         var storage = new SettingsStub();
-        var service = new ApplicationSettingsService(storage);
+        var service = new UserPreferencesService(storage);
         var path = await service.LoadDatabasePathAsync();
         var theme = await service.LoadThemeAsync();
         Assert.Equal("Light", theme.Value);
@@ -31,7 +31,7 @@ public class ApplicationSettingsServiceTests
     public async Task PanelsAreSavedAndAnInvalidValueKeepsTheDefault()
     {
         var storage = new SettingsStub();
-        var service = new ApplicationSettingsService(storage);
+        var service = new UserPreferencesService(storage);
         var panels = new PanelsViewModel();
         await service.LoadPanelsAsync(panels);
         Assert.Equal((260, true, 300, true), (panels.Tables.Width, panels.Tables.IsOpen, panels.Sql.Width, panels.Sql.IsOpen));
@@ -48,7 +48,7 @@ public class ApplicationSettingsServiceTests
         Assert.Equal((312, true, 200, false), (panels.Tables.Width, panels.Tables.IsOpen, panels.Sql.Width, panels.Sql.IsOpen));
     }
 
-    internal class SettingsStub : ISettingsService
+    internal class SettingsStub : ISettingsStorage
     {
         public IList<string> Writes { get; set; } = [];
         public IDictionary<string, string> Values { get; set; } = new Dictionary<string, string>();

@@ -46,7 +46,7 @@ public class InterfaceLayerTests
     public void INT_005_Services_DoNotKnowTheScreens()
     {
         AssertUsers("Services", target => IsIn(target, "Views"));
-        AssertUsers("Services", target => IsIn(target, "ViewModels"), "ApplicationSettingsService", "DatabasesService");
+        AssertUsers("Services", target => IsIn(target, "ViewModels"), "DatabasesService", "UserPreferencesService");
     }
 
     [Fact]

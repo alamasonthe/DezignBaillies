@@ -8,15 +8,15 @@ namespace DezignBaillies.Views.DialogHost.Pages.Settings;
 
 public partial class SettingsPage : UserControl
 {
-    private ApplicationSettingsService _settings;
-    private SettingDto _databasePath = null!;
-    private SettingDto _theme = null!;
+    private UserPreferencesService _preferences;
+    private EditedPreferenceDto _databasePath = null!;
+    private EditedPreferenceDto _theme = null!;
 
     private FrameworkElement Actions { get; set; }
 
-    public SettingsPage(ApplicationSettingsService settings)
+    public SettingsPage(UserPreferencesService preferences)
     {
-        _settings = settings;
+        _preferences = preferences;
         InitializeComponent();
         ThemeSelector.ItemsSource = ThemeCatalog.Themes;
         Actions = (FrameworkElement)Resources["DialogActions"];
@@ -33,7 +33,7 @@ public partial class SettingsPage : UserControl
             await LoadSettingsAsync();
             IsEnabled = Actions.IsEnabled = true;
         }
-        catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
+        catch (Exception error) when (UserPreferencesService.IsStorageError(error))
         {
             if (dialog.IsVisible)
             {
@@ -48,8 +48,8 @@ public partial class SettingsPage : UserControl
 
     private async Task LoadSettingsAsync()
     {
-        _databasePath = await _settings.LoadDatabasePathAsync();
-        _theme = await _settings.LoadThemeAsync();
+        _databasePath = await _preferences.LoadDatabasePathAsync();
+        _theme = await _preferences.LoadThemeAsync();
         DatabaseLocation.Text = _databasePath.Value;
         ThemeSelector.SelectedValue = _theme.Value;
     }
@@ -63,12 +63,12 @@ public partial class SettingsPage : UserControl
             return;
 
         IsEnabled = Actions.IsEnabled = false;
-        SettingDto? failed;
+        EditedPreferenceDto? failed;
         try
         {
-            failed = await _settings.SaveChangesAsync([_databasePath, _theme]);
+            failed = await _preferences.SaveChangesAsync([_databasePath, _theme]);
         }
-        catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
+        catch (Exception error) when (UserPreferencesService.IsStorageError(error))
         {
             if (dialog.IsVisible)
                 DialogService.ShowMessage(dialog, "Settings", "Could not finish saving or applying the settings. Earlier changes were kept.",

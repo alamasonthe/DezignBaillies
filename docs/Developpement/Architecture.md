@@ -99,7 +99,7 @@ Les exceptions connues sont écrites dans les tests, qui échouent aussi quand l
 
 | Règle | Exception | Raison |
 | --- | --- | --- |
-| INT-005 | `DatabasesService`, `ApplicationSettingsService` | Le premier donne des lignes de liste, le second remplit l’état des panneaux. À corriger |
+| INT-005 | `DatabasesService`, `UserPreferencesService` | Le premier donne des lignes de liste, le second remplit l’état des panneaux. À corriger |
 | INT-007 | `DatabaseActions`, `MainWindow` | Ils créent les view models et leur donnent les services du domaine. À corriger |
 | INT-009 | `DialogService` | Il ouvre des fenêtres depuis `Views/DialogHost`. À corriger |
 | INT-009 | `ThemeService` | Il appartient au thème. Exception durable |
@@ -135,8 +135,8 @@ Le projet qui contient l’implémentation détermine qui doit l’associer à s
 | CMP-002 | Domain                          | Bootstrap                                               |
 | CMP-003 | Infrastructure                  | Bootstrap                                               |
 
-Pour lire et enregistrer les paramètres, les classes consommatrices demandent `DezignBaillies.Contracts.CrossCutting.ISettingsService`
-dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.SettingsService`.
+Pour lire et enregistrer les paramètres, les classes consommatrices demandent `DezignBaillies.Contracts.CrossCutting.ISettingsStorage`
+dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.JsonSettingsStorage`.
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
 

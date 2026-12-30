@@ -15,9 +15,9 @@ public class DatabaseExplorationService : IDatabaseExplorationService
 
     private IDatabaseRepository _repository;
     private IEntityFactory _factory;
-    private ISettingsService _settings;
+    private ISettingsStorage _settings;
 
-    public DatabaseExplorationService(IDatabaseRepository repository, IEntityFactory factory, ISettingsService settings)
+    public DatabaseExplorationService(IDatabaseRepository repository, IEntityFactory factory, ISettingsStorage settings)
     {
         _repository = repository;
         _factory = factory;

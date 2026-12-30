@@ -10,14 +10,14 @@ namespace MiniFileLogger
 
         private string _logFilePath;
 
-        public Logger(ISettingsService settingsService)
+        public Logger(ISettingsStorage settingsStorage)
         {
-            GetLogFilePath(settingsService);
+            GetLogFilePath(settingsStorage);
         }
 
-        private void GetLogFilePath(ISettingsService settingsService)
+        private void GetLogFilePath(ISettingsStorage settingsStorage)
         {
-            var settingsLogFilePath = Task.Run(() => settingsService.GetSetting("LogFilePath")).GetAwaiter().GetResult();
+            var settingsLogFilePath = Task.Run(() => settingsStorage.GetSetting("LogFilePath")).GetAwaiter().GetResult();
 
             if (!string.IsNullOrWhiteSpace(settingsLogFilePath))
             {

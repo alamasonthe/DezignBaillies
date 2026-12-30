@@ -202,7 +202,7 @@ public sealed class ApplicationStorageTests : IDisposable
     private ServiceProvider CreateServices()
     {
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsService>(Settings);
+        services.AddSingleton<ISettingsStorage>(Settings);
         services.AddSingleton<ILogger, TestLogger>();
         return services.BuildServiceProvider();
     }

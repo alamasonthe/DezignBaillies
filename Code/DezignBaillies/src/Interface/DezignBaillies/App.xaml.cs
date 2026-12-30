@@ -18,7 +18,7 @@ namespace DezignBaillies
 
             var services = new ServiceCollection();
             services.Initialize(InterfaceTypeEnum.Wpf);
-            services.AddSingleton<ApplicationSettingsService>();
+            services.AddSingleton<UserPreferencesService>();
             services.AddSingleton<ModulesAdapter>();
             services.AddSingleton<ConnectionsService>();
             services.AddSingleton<DatabasesService>();

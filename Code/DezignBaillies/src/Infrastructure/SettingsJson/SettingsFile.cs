@@ -1,10 +1,10 @@
 namespace SettingsJson;
 
-internal class SettingsFileStorage
+internal class SettingsFile
 {
     internal string SettingsFilePath { get; set; }
 
-    internal SettingsFileStorage(string applicationName, string? customPath)
+    internal SettingsFile(string applicationName, string? customPath)
     {
         SettingsFilePath = string.IsNullOrWhiteSpace(customPath)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

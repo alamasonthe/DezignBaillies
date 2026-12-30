@@ -58,7 +58,7 @@ public class DatabaseDiagramServiceTests
     [InlineData("7", "maybe", DiagramLayoutEnum.Horizontal, true)]
     public async Task DefaultOptionsComeFromTheSettings(string? layout, string? showTypes, DiagramLayoutEnum expectedLayout, bool expectedTypes)
     {
-        var settings = new TestSettingsService();
+        var settings = new TestSettingsStorage();
         if (layout is not null)
             settings.Values["DiagramLayout"] = layout;
         if (showTypes is not null)
@@ -75,7 +75,7 @@ public class DatabaseDiagramServiceTests
     [InlineData("false", "false", "")]
     public async Task DefaultMarksComeFromTheSettings(string? favorites, string? perspectiveFavorites, string expected)
     {
-        var settings = new TestSettingsService();
+        var settings = new TestSettingsStorage();
         if (favorites is not null)
             settings.Values["ShowFavorites"] = favorites;
         if (perspectiveFavorites is not null)
@@ -91,7 +91,7 @@ public class DatabaseDiagramServiceTests
     {
         var generator = Add(Catalog.DiagramGenerators, new TestDiagramGeneration(), "Generator", "drawio");
         Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "Viewer", "drawio");
-        var service = CreateService(new TestSettingsService());
+        var service = CreateService(new TestSettingsStorage());
         var content = new DiagramContent { Structure = Structure };
         foreach (var mark in Enum.GetValues<ColumnMarkEnum>().Take(markCount))
             content.ColumnMarks.Add(mark, new Dictionary<string, bool> { ["column"] = false });
@@ -119,13 +119,13 @@ public class DatabaseDiagramServiceTests
 
     private async Task<IDatabaseDiagram> OpenAsync()
     {
-        var service = CreateService(new TestSettingsService());
+        var service = CreateService(new TestSettingsStorage());
         var diagram = await service.GenerateAsync(new DiagramContent { Structure = Structure }, Options);
         Assert.Null(diagram.Viewer);
         diagram.Viewer = await service.CreateViewerAsync(diagram);
         return diagram;
     }
 
-    private DatabaseDiagramService CreateService(TestSettingsService settings) =>
+    private DatabaseDiagramService CreateService(TestSettingsStorage settings) =>
         new(Catalog, new DiagramGenerationService(Catalog, settings), new DiagramVisualizationService(Catalog), settings);
 }

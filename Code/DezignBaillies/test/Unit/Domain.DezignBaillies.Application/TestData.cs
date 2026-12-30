@@ -65,7 +65,7 @@ internal class TestLogger : ILogger
     }
 }
 
-internal class TestSettingsService : ISettingsService
+internal class TestSettingsStorage : ISettingsStorage
 {
     public IDictionary<string, string> Sections { get; set; } = new Dictionary<string, string>();
     public IDictionary<string, string> Values { get; set; } = new Dictionary<string, string>();

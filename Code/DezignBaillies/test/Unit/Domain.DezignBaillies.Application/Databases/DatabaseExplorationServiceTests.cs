@@ -13,7 +13,7 @@ public class DatabaseExplorationServiceTests
     private EntityFactory Factory { get; set; } = new();
     private RepositoryStub Repository { get; set; } = new();
     private ISet<(string SchemaName, string TableName, string ColumnName)> Favorites { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
-    private TestSettingsService Settings { get; set; } = new();
+    private TestSettingsStorage Settings { get; set; } = new();
     private IDictionary<string, ITable> Tables { get; set; } = new Dictionary<string, ITable>();
 
     // Invoice references Customer. InvoiceLine references Invoice and Product. Customer references Country.

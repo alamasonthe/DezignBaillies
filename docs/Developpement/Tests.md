@@ -105,7 +105,7 @@ Integration
 │   ├── ApplicationStorageTests
 │   └── DatabaseStructureTests
 ├── Infrastructure.SettingsJson
-│   └── SettingsServiceTests
+│   └── JsonSettingsStorageTests
 ├── Modules.PostgreSQL
 │   └── DatabaseAnalysisTests
 ├── Modules.SqlServer
@@ -128,7 +128,6 @@ Unit
 │   └── TextProtectionTests
 ├── Interface.Theming
 │   ├── AnalysisServiceTests
-│   ├── ApplicationSettingsServiceTests
 │   ├── ComparisonViewModelTests
 │   ├── ConnectionsServiceTests
 │   ├── DatabasesServiceTests
@@ -140,6 +139,7 @@ Unit
 │   ├── PerspectivesViewModelTests
 │   ├── SqlHighlightingTests
 │   ├── ThemingTests
+│   ├── UserPreferencesServiceTests
 │   └── WorkspaceViewModelTests
 ├── Modules.DrawIOMsagl
 │   ├── DiagramGenerationTests
@@ -168,5 +168,5 @@ Unit
 
 1. Dans l’Explorateur de solutions, développer `test` et comparer les projets au premier schéma et aux chemins sur disque. Vérifier que les anciens dossiers ont disparu.
 2. Restaurer les dépendances et vérifier que l’onglet **Installed** du gestionnaire NuGet charge les paquets de chaque projet concerné.
-3. Dans l’Explorateur de tests, attendre la fin de la découverte, effacer les filtres et comparer chaque branche au second schéma jusqu’aux méthodes. Vérifier notamment que `SettingsJsonProcessorTests` apparaît sous `Unit` et `SettingsServiceTests` sous `Integration`, chacun sous son nœud `Infrastructure.SettingsJson`.
+3. Dans l’Explorateur de tests, attendre la fin de la découverte, effacer les filtres et comparer chaque branche au second schéma jusqu’aux méthodes. Vérifier notamment que `SettingsJsonProcessorTests` apparaît sous `Unit` et `JsonSettingsStorageTests` sous `Integration`, chacun sous son nœud `Infrastructure.SettingsJson`.
 4. Exécuter la solution et vérifier les résultats de chaque suite par chemin. Consigner séparément les contrôles des deux vues, de NuGet et de l’exécution. Signaler toute vérification restée en attente.

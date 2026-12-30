@@ -10,7 +10,7 @@ internal static class InfrastructureBootstrap
 {
     internal static void InitializeInfrastructure(this IServiceCollection services)
     {
-        services.AddSingleton<ISettingsService, SettingsJson.SettingsService>();
+        services.AddSingleton<ISettingsStorage, SettingsJson.JsonSettingsStorage>();
         services.AddSingleton<ILogger, MiniFileLogger.Logger>();
         services.AddSingleton<ITextProtection, TextProtectionWindows.TextProtection>();
 

@@ -4,41 +4,41 @@ using System.Reflection;
 
 namespace SettingsJson;
 
-public class SettingsService : ISettingsService
+public class JsonSettingsStorage : ISettingsStorage
 {
     private string ApplicationName { get; set; } =
         Assembly.GetEntryAssembly()?.GetName().Name ?? Process.GetCurrentProcess().ProcessName;
 
-    private SettingsFileStorage Storage { get; set; }
+    private SettingsFile SettingsFile { get; set; }
 
-    public string SettingsFilePath => Storage.SettingsFilePath;
+    public string SettingsFilePath => SettingsFile.SettingsFilePath;
 
-    public SettingsService() : this(string.Empty)
+    public JsonSettingsStorage() : this(string.Empty)
     {
     }
 
-    public SettingsService(string settingsFilePath)
+    public JsonSettingsStorage(string settingsFilePath)
     {
-        Storage = new SettingsFileStorage(ApplicationName, settingsFilePath);
+        SettingsFile = new SettingsFile(ApplicationName, settingsFilePath);
     }
 
     public async Task<string?> GetJsonSectionSettings(string sectionName)
     {
-        var defaults = await SettingsFileStorage.ReadDefaultsAsync();
-        var custom = await Storage.ReadCustomAsync();
+        var defaults = await SettingsFile.ReadDefaultsAsync();
+        var custom = await SettingsFile.ReadCustomAsync();
         return SettingsJsonProcessor.GetSection(defaults, custom, sectionName);
     }
 
     public async Task<bool> SaveJsonSectionSettings(string sectionName, string jsonPayload)
     {
-        var custom = await Storage.ReadCustomAsync();
+        var custom = await SettingsFile.ReadCustomAsync();
         return await SaveAsync(SettingsJsonProcessor.SetSection(custom, sectionName, jsonPayload));
     }
 
     public async Task<string?> GetSetting(string moduleName, string key)
     {
-        var defaults = await SettingsFileStorage.ReadDefaultsAsync();
-        var custom = await Storage.ReadCustomAsync();
+        var defaults = await SettingsFile.ReadDefaultsAsync();
+        var custom = await SettingsFile.ReadCustomAsync();
         var value = SettingsJsonProcessor.GetSetting(defaults, custom, moduleName, key);
         return key == "DatabasePath" && value is not null
             ? Environment.ExpandEnvironmentVariables(value)
@@ -52,7 +52,7 @@ public class SettingsService : ISettingsService
 
     public async Task<bool> SaveSetting(string moduleName, string key, string value)
     {
-        var custom = await Storage.ReadCustomAsync();
+        var custom = await SettingsFile.ReadCustomAsync();
         return await SaveAsync(SettingsJsonProcessor.SetSetting(custom, moduleName, key, value));
     }
 
@@ -68,7 +68,7 @@ public class SettingsService : ISettingsService
             return false;
         }
 
-        await Storage.WriteCustomAsync(updated);
+        await SettingsFile.WriteCustomAsync(updated);
         return true;
     }
 }

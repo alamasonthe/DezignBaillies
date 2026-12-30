@@ -25,7 +25,7 @@ public sealed class PerspectiveTests : IDisposable
     {
         Directory.CreateDirectory(Folder);
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsService>(new TestSettings { DatabasePath = DatabasePath });
+        services.AddSingleton<ISettingsStorage>(new TestSettings { DatabasePath = DatabasePath });
         services.AddSingleton<ILogger, TestLogger>();
         Services = services.BuildServiceProvider();
     }

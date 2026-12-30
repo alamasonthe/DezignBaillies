@@ -182,7 +182,7 @@ L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDat
 
 Les réglages appartiennent au format du diagramme, pas au module. Plusieurs moteurs peuvent ainsi produire le même format en partageant les mêmes réglages. Le nom d’un module indique donc aussi son moteur, par exemple `DrawIOMsagl`.
 
-La section du fichier `settings.json` porte le nom du format. `DiagramGenerationService` la lit avec `ISettingsService`, puis la transmet telle quelle à `GenerateDiagramAsync`. Sans section, il transmet `{}`. Seul le générateur en comprend le contenu.
+La section du fichier `settings.json` porte le nom du format. `DiagramGenerationService` la lit avec `ISettingsStorage`, puis la transmet telle quelle à `GenerateDiagramAsync`. Sans section, il transmet `{}`. Seul le générateur en comprend le contenu.
 
 Section `drawio` :
 

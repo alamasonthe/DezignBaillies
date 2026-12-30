@@ -69,7 +69,7 @@ Le visualiseur prévient l’application d’un clic ou d’un glissement avec `
 
 ## Réglages
 
-Section `DezignBaillies` de `settings.json`, lue avec `ISettingsService`. Une valeur absente ou invalide reprend la valeur par défaut.
+Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une valeur absente ou invalide reprend la valeur par défaut.
 
 | Clé | Défaut | Rôle | Incrément |
 |---|---|---|---|

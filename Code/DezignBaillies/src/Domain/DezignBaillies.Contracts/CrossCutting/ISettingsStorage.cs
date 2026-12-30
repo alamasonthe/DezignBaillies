@@ -1,6 +1,6 @@
 ﻿namespace DezignBaillies.Contracts.CrossCutting;
 
-public interface ISettingsService
+public interface ISettingsStorage
 {
     Task<string?> GetSetting(string key);
     Task<string?> GetSetting(string moduleName, string key);

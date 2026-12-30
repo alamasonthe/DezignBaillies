@@ -20,7 +20,7 @@ namespace DezignBaillies.Views
 {
     public partial class MainWindow : Window
     {
-        private ApplicationSettingsService _settings;
+        private UserPreferencesService _preferences;
 
         private ModulesAdapter _modules;
 
@@ -44,7 +44,7 @@ namespace DezignBaillies.Views
         // The settings are written one after the other.
         private Task _panelsSaving = Task.CompletedTask;
 
-        public MainWindow(ApplicationSettingsService settings, ConnectionsService connections, DatabasesService databases,
+        public MainWindow(UserPreferencesService preferences, ConnectionsService connections, DatabasesService databases,
             AnalysisService analysis, DiagramService diagrams, IPerspectiveService perspectives, IDisplayModelService displayModels, ISqlSyntaxService syntaxes,
             ModulesAdapter modules, IDatabaseComparisonService comparisons, IMigrationService migrations, IScriptStorage scripts)
         {
@@ -52,7 +52,7 @@ namespace DezignBaillies.Views
             _migrations = migrations;
             _scripts = scripts;
             _modules = modules;
-            _settings = settings;
+            _preferences = preferences;
             InitializeComponent();
             _applicationName = Title;
             _noDatabaseText = DatabaseText.Text;
@@ -108,9 +108,9 @@ namespace DezignBaillies.Views
             var theme = ThemeCatalog.DefaultName;
             try
             {
-                theme = (await _settings.LoadThemeAsync()).Value;
+                theme = (await _preferences.LoadThemeAsync()).Value;
             }
-            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
+            catch (Exception error) when (UserPreferencesService.IsStorageError(error))
             {
                 // Keep the default theme if the settings file is inaccessible.
             }
@@ -121,9 +121,9 @@ namespace DezignBaillies.Views
         {
             try
             {
-                await _settings.LoadPanelsAsync(_panels);
+                await _preferences.LoadPanelsAsync(_panels);
             }
-            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
+            catch (Exception error) when (UserPreferencesService.IsStorageError(error))
             {
                 // Keep the default panels if the settings file is inaccessible.
             }
@@ -134,9 +134,9 @@ namespace DezignBaillies.Views
             await previous;
             try
             {
-                await _settings.SavePanelsAsync(_panels);
+                await _preferences.SavePanelsAsync(_panels);
             }
-            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
+            catch (Exception error) when (UserPreferencesService.IsStorageError(error))
             {
                 // The choice remains until the application closes. It is not worth a message.
             }
@@ -331,9 +331,9 @@ namespace DezignBaillies.Views
             bool saved;
             try
             {
-                saved = await _settings.SaveThemeAsync(nextTheme);
+                saved = await _preferences.SaveThemeAsync(nextTheme);
             }
-            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
+            catch (Exception error) when (UserPreferencesService.IsStorageError(error))
             {
                 saved = false;
             }
@@ -365,7 +365,7 @@ namespace DezignBaillies.Views
 
         private async void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            var page = new SettingsPage(_settings);
+            var page = new SettingsPage(_preferences);
             var dialog = new ModalDialog("Settings", page, "ic_fluent_settings_24_regular")
             {
                 Owner = this,
