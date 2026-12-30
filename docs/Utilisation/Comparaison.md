@@ -1,6 +1,6 @@
 # Comparer deux bases
 
-L’écran répond à une question : qu’est-ce qui n’est pas pareil entre deux bases, par exemple celle de développement et celle de production ? Il ne modifie jamais les bases.
+L’écran répond à une question : qu’est-ce qui n’est pas pareil entre deux bases, par exemple celle de développement et celle de production ? Pour SQL Server, il écrit aussi le script qui corrige ces différences. L’application ne modifie jamais les bases : elle n’exécute pas ce script.
 
 ## Ouvrir l’écran
 
@@ -78,6 +78,49 @@ La séquence d’un champ auto-incrémenté est décrite avec ce champ.
 | Table | **WITHOUT ROWID**, **STRICT**, **Virtual table** avec son module, **ON CONFLICT** de ses contraintes |
 | Champ | **Collation** si ce n’est pas `BINARY`, **Calculation is stored**, **ON CONFLICT** |
 | Clé étrangère | **Can be checked later** |
+
+## Préparer le script de migration (SQL Server)
+
+Le bouton **Create script for** suivi du nom de la base comparée est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
+
+Pour SQLite et PostgreSQL, le panneau dit que le script n’est pas encore disponible.
+
+### Choisir les différences
+
+Pendant que le script est ouvert, la liste a des cases à cocher. Tout est coché au départ. Une case agit aussi sur les lignes qu’elle contient. Une case remplie d’un carré veut dire « une partie seulement ». Au clavier, la touche Espace change la case de la ligne choisie.
+
+Le bas de la liste dit combien de différences sont dans le script. Ce nombre compte aussi celles que la recherche ou le filtre masque.
+
+Si un choix ne peut pas marcher seul, le script le dit au lieu d’échouer. Par exemple, une clé étrangère vers une table qui n’a pas été cochée n’est pas créée, et la raison est écrite en haut du script.
+
+### Lire, modifier et enregistrer
+
+- Le script se modifie directement. Tant que vous n’y touchez pas, il suit vos choix.
+- Un script modifié à la main n’est jamais remplacé sans votre accord. Un message dit s’il ne suit plus les derniers choix, et **Write again** en écrit un nouveau.
+- Les erreurs de syntaxe sont soulignées. La souris montre le message, et **Show** va à la première erreur.
+- **« No syntax error found »** parle seulement de l’écriture du SQL. Seul un essai prouve que le script marche.
+- Les icônes du titre enregistrent le script dans un fichier (aussi avec Ctrl+S), le copient ou ferment le panneau.
+
+### Exécuter le script
+
+1. Sauvegardez la base.
+2. Essayez d’abord le script sur une copie de la base.
+3. Lisez le début du script : les risques de perte de données, puis les avertissements, puis ce qui n’est pas fait.
+4. Exécutez-le avec SQL Server Management Studio ou `sqlcmd`, qui connaissent `GO`.
+5. Vérifiez que le message **The whole script was run.** est à la fin.
+
+Tout est dans une transaction. À la première erreur, tout est annulé. D’autres messages d’erreur peuvent suivre : seul le premier compte.
+
+**Aucune suppression n’est faite par défaut.** Les suppressions de tables, de champs, de vues, etc., sont écrites en commentaire. Pour en faire une, retirez les `--` de ses lignes.
+
+### Ce que le script ne sait pas
+
+- Le script connaît seulement les deux analyses. Si une base a changé depuis, relisez-la avant.
+- Un objet renommé est vu comme un nouvel objet et un ancien. Ses données ne sont pas déplacées.
+- Un nouveau champ est ajouté à la fin de la table.
+- Un objet recréé perd les droits donnés dessus. Un avertissement le dit.
+- L’auto-incrément d’un champ existant, les types de tables, les partitions et le début ou l’arrêt d’un historique ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
+- L’analyse ne lit pas la compression, les champs `SPARSE` ou masqués, l’ordre décroissant dans une clé primaire, les statistiques et les options `SET` d’une procédure. Le script ne peut donc pas en parler.
 
 ## Limites
 

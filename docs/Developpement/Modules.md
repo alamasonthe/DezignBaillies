@@ -11,7 +11,7 @@ L’énumération `ContributionTypeEnum` définit les types reconnus. Chaque typ
 | `DatabaseAnalysis` | `IDatabaseAnalysis` | Se connecter à une base et la transformer en modèle du domaine. La page et le test de connexion en font partie. | SQLite, SQL Server, Oracle |
 | `DiagramGeneration` | `IDiagramGeneration` | Transformer le modèle du domaine en diagramme, sous forme de texte. | Draw.io, Mermaid |
 | `DiagramVisualization` | `IDiagramVisualization` | Afficher un diagramme déjà généré. | Draw.io, Mermaid |
-| `SqlSyntax` | `ISqlSyntax` | Décrire un dialecte SQL, pour colorer ses textes. | SQLite, Transact-SQL |
+| `SqlSyntax` | `ISqlSyntax` | Décrire un dialecte SQL, vérifier un script et écrire un script de migration. | SQLite, Transact-SQL |
 
 Le modèle du domaine est le pivot : l’analyse le produit et la génération le lit. Chaque contribution peut donc être remplacée sans toucher aux autres.
 
@@ -106,7 +106,7 @@ Le point d’entrée se trouve hors du projet d’analyse pour deux raisons :
 
 ## Dialecte SQL
 
-Une contribution `SqlSyntax` décrit un dialecte SQL pour colorer ses textes. Elle contient seulement des données : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
+Une contribution `SqlSyntax` décrit un dialecte SQL. Ses données servent à colorer les textes : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle a aussi deux méthodes, `Check` et `WriteMigration`, décrites dans [Comparaison de deux bases](Comparaison.md#script-de-migration). Un module qui ne sait pas faire l’une d’elles renvoie `null`. Aujourd’hui, seul SQL Server répond. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
 
 Le champ `dialect` relie l’analyse d’une base à cette syntaxe, comme `format` relie un générateur à un visualiseur. La syntaxe peut donc venir d’un autre module que l’analyse, et servir à plusieurs types de bases.
 
@@ -456,7 +456,8 @@ Le module `PostgreSQL` suit la même organisation que `SqlServer`. Il utilise le
 | `ConnectionStringFactory` | Contrôle les paramètres et crée la chaîne de connexion. |
 | `ServerConnection` | Ouvre la connexion, explique les échecs et liste les bases du serveur. |
 | `StructureReader` | Lit la structure dans le catalogue de la base. |
-| `SqlSyntax`, `SqlSpan` | Décrivent les mots et les délimiteurs du dialecte. |
+| `SqlSyntax`, `SqlSpan` | Décrivent les mots et les délimiteurs du dialecte. `SqlSyntax` vérifie aussi un script. |
+| `Migrations` | Écrit le script de migration. |
 
 ### Connexion à PostgreSQL
 

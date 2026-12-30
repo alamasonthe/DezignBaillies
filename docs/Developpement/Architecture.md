@@ -109,7 +109,7 @@ dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.SettingsSe
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
 
-Bootstrap associe `IApplicationStorage` et `IDatabaseRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `IDiagramStorage` au projet `DiagramFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
+Bootstrap associe `IApplicationStorage` et `IDatabaseRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `IDiagramStorage` et `IScriptStorage` au projet `DiagramFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
 ## Analyse d’une base
 
@@ -131,7 +131,7 @@ Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la bas
 - Le service reçoit une structure et appelle le générateur en arrière-plan.
 - Le panneau de gauche liste les tables. Pour une table, `GetContent` crée une structure réduite : cette table, ses voisines et les clés étrangères entre elles. Le générateur la dessine comme une base entière.
 - `IExploration` décrit le chemin suivi : tables de départ, puis tables dépliées une à une par un clic dans le diagramme. `Toggle` déplie ou replie une table. Une table choisie dans le panneau est une table de départ déjà dépliée. Après une analyse, `Renew` retrouve les mêmes tables par schéma et nom. Une perspective est une exploration qui part de plusieurs tables, sans les déplier. Pendant son édition, ses tables sont dans `KeptTables` : elles restent visibles quel que soit le départ.
-- `PanelsAdapter` partage la largeur de la page entre les tables, le diagramme et le SQL. Les deux panneaux utilisent la même classe `PanelAdapter` et les mêmes styles (`Theming/Styles/SidePanel.xaml`). `TextViewer` affiche un texte en lecture seule avec AvalonEdit (licence MIT, sans dépendance). Rien d’autre que les contrôles de `Views/Controls` ne connaît cet éditeur.
+- `PanelsAdapter` partage la largeur de la page entre les tables, le diagramme et le SQL. Les deux panneaux utilisent la même classe `PanelAdapter` et les mêmes styles (`Theming/Styles/SidePanel.xaml`). `TextViewer` affiche un texte en lecture seule avec AvalonEdit (licence MIT, sans dépendance). `ScriptEditor` en hérite pour modifier un script. Rien d’autre que les contrôles de `Views/Controls` ne connaît cet éditeur.
 - `SqlHighlighting` traduit pour AvalonEdit la syntaxe donnée par une contribution (`ISqlSyntax`). Ses couleurs sont dans `DesignSystem`, sous les noms `CodeKeyword`, `CodeType`, `CodeText`, `CodeComment`, `CodeNumber` et `CodeVariable`.
 - `IView`, `IStoredProcedure` et `IFunction` héritent de `IDependentObject`. `Dependencies` contient les tables, les vues, les procédures et les fonctions utilisées directement, ou `null` si elles sont inconnues. `DependenciesError` dit alors pourquoi, sauf si l’analyse est plus ancienne que cette information. `FindTables` parcourt ces objets jusqu’aux tables, même si elles forment un cycle. Seul le module qui analyse la base remplit ces listes : `FindTables` ne lit aucun SQL et ne connaît aucun moteur. `FindUsers` suit les mêmes liens pour donner ce qui utilise chaque table : le résultat est calculé une fois par structure chargée, jamais enregistré. Les onglets **Views**, **Procedures** et **Functions** partagent `DependentListAdapter` pour leur état et `DependentPanel` pour leur affichage.
 - `IDisplayModelService` donne les modèles d’affichage qu’une base peut utiliser. Un modèle contient les perspectives, les favoris et l’aspect des diagrammes, et plusieurs bases du même type peuvent le partager. `DisplaySettingsAdapter` contient le choix fait dans la fenêtre de connexion.
@@ -143,7 +143,7 @@ Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la bas
 - Le bouton **Analyze** de la barre d’action relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceAdapter` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
 - Le service renvoie un `IDatabaseDiagram` : le texte du diagramme, son format, son extension de fichier et l’objet qui l’affiche.
 - Le bouton **Save** enregistre le texte du diagramme affiché, sans le générer de nouveau. Le nom proposé réunit le nom de la base, celui de la table choisie et l’extension déclarée par le module du générateur. L’application ne connaît donc aucun format.
-- `IDiagramStorage`, dans le projet `DiagramFiles`, écrit le fichier. Si l’écriture échoue, un fichier existant reste intact.
+- `IDiagramStorage`, dans le projet `DiagramFiles`, écrit le fichier. Si l’écriture échoue, un fichier existant reste intact. `IScriptStorage` fait la même chose pour un script SQL.
 - `DiagramAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

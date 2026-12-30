@@ -96,7 +96,8 @@ Architecture
     └── SolutionTests
 Integration
 ├── Infrastructure.DiagramFiles
-│   └── DiagramStorageTests
+│   ├── DiagramStorageTests
+│   └── ScriptStorageTests
 ├── Infrastructure.ModuleProvider
 │   └── FileModuleProviderTests
 ├── Infrastructure.PersistenceSqlite
@@ -107,7 +108,8 @@ Integration
 ├── Modules.PostgreSQL
 │   └── DatabaseAnalysisTests
 ├── Modules.SqlServer
-│   └── DatabaseAnalysisTests
+│   ├── DatabaseAnalysisTests
+│   └── MigrationTests
 └── Interface.Theming
     └── ModuleLoadingTests
 Unit
@@ -153,7 +155,8 @@ Unit
     ├── ColumnTypeTextTests
     ├── ConnectionPageTests
     ├── ConnectionSettingsTests
-    └── ConnectionStringFactoryTests
+    ├── ConnectionStringFactoryTests
+    └── MigrationTextTests
 ```
 
 ## Vérification après une création ou un renommage

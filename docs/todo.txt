@@ -150,16 +150,17 @@ OUTILS DE BASE DE DONNÉES
 
 À préciser ensemble avant tout code.
 Le SQL propre à chaque base viendra des modules,
-avec leur propre type de contribution.
+par des méthodes de leur contribution SqlSyntax.
 Aucune modification d'une vraie base sans accord explicite.
 
 20. Création
     Créer une base, ou son script,
     à partir d'une structure.
 
-22. Migration
+22. Migration (SQL SERVER : PRÊT À ESSAYER)
     Produire le script qui fait passer
     d'une structure à l'autre.
+    Reste : PostgreSQL et SQLite.
 
 
 À SURVEILLER

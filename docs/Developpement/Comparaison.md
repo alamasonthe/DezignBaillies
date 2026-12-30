@@ -41,6 +41,34 @@ Chaque analyse enregistre ce qu’elle a pu lire (`IDatabaseStructure.Readings`)
 
 Le domaine n’accepte aucun package. `LineComparer` cherche donc lui-même la plus longue suite de lignes communes, une méthode classique. Les lignes identiques du début et de la fin sont retirées avant le calcul. Au-delà de 25 millions de cases, soit deux blocs de 5 000 lignes, la partie qui change est marquée d’un seul bloc.
 
+## Script de migration
+
+| Élément | Rôle |
+|---|---|
+| `IMigrationService` | Transmet au module les différences choisies, les deux structures et les dates d’analyse. Ne connaît aucun moteur |
+| `ISqlSyntax.WriteMigration` | Écrit le script, ou renvoie `null` si le module ne sait pas le faire |
+| `ISqlSyntax.Check` | Donne les erreurs de syntaxe, ou `null` si le module ne sait pas les chercher. Une liste vide ne veut donc jamais dire « non vérifié » |
+| `MigrationScriptAdapter` | Texte du panneau, modifications, contrôle de la syntaxe et enregistrement |
+| `ScriptEditor`, `ErrorMarker` | Édition avec AvalonEdit et soulignement des erreurs |
+| `IScriptStorage` | Écrit le fichier en UTF-8 avec BOM. Sans lui, les outils de SQL Server lisent mal les accents |
+
+Chaque différence garde les objets dont elle vient (`IDifference.ReferenceObject`, `ComparedObject` et leurs propriétaires). Le module travaille avec ces objets, jamais avec les textes affichés.
+
+L’application n’exécute jamais le script. Aucun contrat ne le permet.
+
+### Écriture pour SQL Server
+
+Les classes sont dans `SqlServer/Migrations`. `MigrationPlan` décide, les classes `…Writer` écrivent, et `MigrationScript` range les blocs et les avertissements.
+
+- **Ordre.** Ce qui bloque est retiré d’abord (clés étrangères, contraintes, index, triggers, modules liés par `SCHEMABINDING`), puis viennent les types, les tables, les champs, les clés et les contraintes, les modules dans l’ordre de leurs dépendances, et enfin les clés étrangères.
+- **Transaction.** `SET XACT_ABORT ON`, une seule transaction, et un lot par commande. Après chaque lot, `IF @@ERROR <> 0 OR @@TRANCOUNT = 0 SET NOEXEC ON;` arrête la suite. Une simple transaction ne suffirait pas : après une annulation, les lots suivants s’exécuteraient hors d’elle.
+- **Suppressions.** Elles sont toujours en commentaire, dans leur propre partie.
+- **Texte d’un module.** SQL Server garde les commentaires placés dans le même lot. La description est donc dans un lot séparé. `CREATE` devient `ALTER` grâce à l’analyseur officiel, jamais par remplacement de texte.
+- **Choix partiel.** `MigrationPlan` retire ce qui ne peut pas marcher sans une autre différence, et le script en donne la raison.
+- **Package.** `Microsoft.SqlServer.TransactSql.ScriptDom` (licence MIT) est l’analyseur de Microsoft. Seul le module SQL Server le connaît.
+
+`MigrationTests` exécute les scripts sur deux bases LocalDB temporaires : le script entier dans les deux sens, une erreur au milieu, puis chaque différence choisie seule.
+
 ## Navigation
 
-La fenêtre a deux emplacements superposés : `PageHost` pour la page et `ToolHost` pour un outil. La page reste vivante derrière l’outil. Le diagramme et une perspective en cours de modification sont donc conservés, sans question. Ouvrir une autre base ferme l’outil, avec la question habituelle si une perspective est en cours.
+La fenêtre a deux emplacements superposés : `PageHost` pour la page et `ToolHost` pour un outil. La page reste vivante derrière l’outil. Le diagramme et une perspective en cours de modification sont donc conservés, sans question. Ouvrir une autre base ferme l’outil, avec la question habituelle si une perspective est en cours. Fermer l’outil ou l’application demande aussi confirmation si le script contient des modifications non enregistrées.
