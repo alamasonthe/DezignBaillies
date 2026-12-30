@@ -32,6 +32,7 @@ public class ApplicationTests
     [Fact]
     public void MainWindowPagesAndDialogsShowTheirContent() => WpfApplication.Run(app =>
     {
+        using var bindingErrors = new BindingErrorListener();
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
         DezignBaillies.App.AddInterface(services);
         services.AddSingleton<ISettingsStorage>(new SettingsStorageStub());
@@ -63,6 +64,9 @@ public class ApplicationTests
             CheckStatus(status, LoadStatusEnum.NotLoaded, "Not loaded", "App.StatusError");
             CheckStatus(status, LoadStatusEnum.NotCompatible, "Not compatible", "App.TextMuted");
         }
+
+        // WPF only writes a wrong binding in its trace. The theme looks for an IsPreferred property that no object of the application has.
+        Assert.DoesNotContain(bindingErrors.Messages, message => message.Contains("path error") && !message.Contains("'IsPreferred'"));
     });
 
     // The title names the opened database, then becomes the one of the application again.
@@ -72,11 +76,7 @@ public class ApplicationTests
         var factory = new EntityFactory();
         var text = (System.Windows.Controls.TextBlock)main.FindName("DatabaseText");
         Assert.Equal("Open a database", text.Text);
-        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null), false, analysis,
-            new DiagramService(new DatabaseStructureServiceStub(),
-                new DefaultDisplayServiceStub(), new DatabaseDiagramServiceStub(), new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
-            new DatabaseExplorationService(), new DiagramContentServiceStub(), new ObjectDependencyService(),
-            new PerspectiveServiceStub(new PerspectiveRepositoryStub()), new DisplayModelRepositoryStub().CreateService(), new StatusService());
+        var workspace = new WorkspaceSetup().Create(factory.CreateDatabase(1, "Sales", null, null, null), false, analysis);
         main.ShowWorkspace(workspace);
         Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));
         workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null));

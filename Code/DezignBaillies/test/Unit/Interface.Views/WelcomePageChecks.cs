@@ -78,21 +78,9 @@ internal static class WelcomePageChecks
         AnalysisService analysis, DatabaseDiagramServiceStub diagrams)
     {
         var displayModels = new DisplayModelRepositoryStub().CreateService();
-        var status = new StatusService();
-        var services = new ServiceCollection()
-            .AddSingleton(analysis)
-            .AddSingleton(status)
-            .AddSingleton(new DiagramService(structures,
-                new DefaultDisplayServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), status))
-            .AddSingleton<IDatabaseExplorationService>(new DatabaseExplorationService())
-            .AddSingleton<IDiagramContentService>(new DiagramContentServiceStub())
-            .AddSingleton<IObjectDependencyService>(new ObjectDependencyService())
-            .AddSingleton<IPerspectiveService>(new PerspectiveServiceStub(new PerspectiveRepositoryStub()))
-            .AddSingleton<IDisplayModelService>(displayModels)
-            .BuildServiceProvider();
         return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, structures, displayModels, new FeatureCatalog(), TimeProvider.System, analysis), new ConnectionsService(new FeatureCatalog(), null!),
             new DatabasesService(databases, databases), analysis, new MessageDialog(), new ConnectionDialog(),
-            new ViewModelFactory(services, new PanelsViewModel(), new SyntaxServiceStub()));
+            new WorkspaceSetup { Structures = structures, Diagrams = diagrams }.CreateFactory(analysis));
     }
 
     private static async Task CheckDiagramAsync(WelcomePage page, DatabaseServiceStub databases)
@@ -239,10 +227,5 @@ internal static class WelcomePageChecks
         Assert.Same(item, list.Items[0]);
         Assert.Same(container, rows.ContainerFromIndex(0));
         Assert.Equal((false, details, "The last analysis failed: No password."), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
-    }
-
-    private class SyntaxServiceStub : ISqlSyntaxService
-    {
-        public ISqlSyntax? GetSyntax(IDatabase database) => new SqlSyntaxStub();
     }
 }

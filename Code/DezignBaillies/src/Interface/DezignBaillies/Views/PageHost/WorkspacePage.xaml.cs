@@ -27,9 +27,9 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
         _workspace.TableDragged += DragFromDiagram;
-        _workspace.Views.PropertyChanged += LeaveEmptyTab;
-        _workspace.StoredProcedures.PropertyChanged += LeaveEmptyTab;
-        _workspace.Functions.PropertyChanged += LeaveEmptyTab;
+        _workspace.Selection.Views.PropertyChanged += LeaveEmptyTab;
+        _workspace.Selection.StoredProcedures.PropertyChanged += LeaveEmptyTab;
+        _workspace.Selection.Functions.PropertyChanged += LeaveEmptyTab;
         DataContext = workspace;
         Loaded += (_, _) => FocusSearch();
     }
@@ -37,7 +37,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     // Without diagram, the user first chooses a table.
     private void FocusSearch()
     {
-        if (_workspace.HasStructure && !_workspace.HasSelection)
+        if (_workspace.Selection.HasStructure && !_workspace.Selection.HasSelection)
             SearchBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
     }
 
@@ -63,9 +63,9 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     {
         _workspace.DiagramFailed -= ShowDiagramError;
         _workspace.TableDragged -= DragFromDiagram;
-        _workspace.Views.PropertyChanged -= LeaveEmptyTab;
-        _workspace.StoredProcedures.PropertyChanged -= LeaveEmptyTab;
-        _workspace.Functions.PropertyChanged -= LeaveEmptyTab;
+        _workspace.Selection.Views.PropertyChanged -= LeaveEmptyTab;
+        _workspace.Selection.StoredProcedures.PropertyChanged -= LeaveEmptyTab;
+        _workspace.Selection.Functions.PropertyChanged -= LeaveEmptyTab;
         _workspace.Dispose();
     }
 
@@ -85,27 +85,27 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     private void FieldsChoice_Click(object sender, RoutedEventArgs e) =>
         _workspace.ColumnDisplay = (ColumnDisplayViewModel)((FrameworkElement)e.OriginalSource).DataContext;
 
-    private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
+    private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Show(null);
 
-    private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Show(GetTable(sender));
+    private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Show(GetTable(sender));
 
     // The keyboard goes to the list, then comes back to the same row.
     private void Users_Click(object sender, RoutedEventArgs e)
     {
-        _workspace.Tables.ShowUsers(GetTable(sender));
+        _workspace.Selection.Tables.ShowUsers(GetTable(sender));
         _usersButton = (UIElement)sender;
         UsersContent.FocusBack();
     }
 
     private void Users_Closed()
     {
-        _workspace.Tables.HideUsers();
+        _workspace.Selection.Tables.HideUsers();
         _usersButton?.Focus();
     }
 
-    private void Dependent_Opened(DependentItemViewModel item) => _workspace.ShowTables(item);
+    private void Dependent_Opened(DependentItemViewModel item) => _workspace.Selection.ShowTables(item);
 
-    private void Dependent_Toggled(DependentItemViewModel item) => _workspace.Perspectives.Toggle(item);
+    private void Dependent_Toggled(DependentItemViewModel item) => _workspace.Selection.Perspectives.Toggle(item);
 
     // The last view, procedure or function may disappear after an analysis, and its tab with it.
     private void LeaveEmptyTab(object? sender, PropertyChangedEventArgs e)
@@ -134,7 +134,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     #region Add tables to a perspective
 
-    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Toggle(GetTable(sender));
+    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Perspectives.Toggle(GetTable(sender));
 
     private static TableItemViewModel GetTable(object sender) => (TableItemViewModel)((FrameworkElement)sender).DataContext;
 
@@ -203,7 +203,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     private void Perspective_Drop(object sender, DragEventArgs e)
     {
         if (HasTable(e))
-            _workspace.Perspectives.Add((TableItemViewModel)e.Data.GetData(typeof(TableItemViewModel)));
+            _workspace.Selection.Perspectives.Add((TableItemViewModel)e.Data.GetData(typeof(TableItemViewModel)));
         e.Handled = true;
     }
 

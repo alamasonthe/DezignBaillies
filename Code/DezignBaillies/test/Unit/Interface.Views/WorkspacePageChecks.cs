@@ -38,13 +38,8 @@ internal static class WorkspacePageChecks
         var viewer = new ViewerStub();
         var diagrams = new DatabaseDiagramServiceStub { Viewer = viewer };
         await CheckDisplaySettingsAsync();
-        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null),
-            false, analysis, new DiagramService(structures, new DefaultDisplayServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
-            new DatabaseExplorationService(), contents, new ObjectDependencyService(),
-            new PerspectiveServiceStub(new PerspectiveRepositoryStub()), new DisplayModelRepositoryStub().CreateService(), new StatusService())
-        {
-            SqlSyntax = new SqlSyntaxStub()
-        };
+        var workspace = new WorkspaceSetup { Structures = structures, Diagrams = diagrams, Contents = contents }
+            .Create(factory.CreateDatabase(1, "Sales", null, null, null), false, analysis);
         var page = new WorkspacePage(workspace, new MessageDialog(), new FileDialog());
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
@@ -87,9 +82,9 @@ internal static class WorkspacePageChecks
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
         CheckFields(page, workspace, contents);
         Assert.Equal("0 tables", Find<TextBlock>(page, "TableCount").Text);
-        Assert.False(workspace.IsEntireDatabase);
+        Assert.False(workspace.Selection.IsEntireDatabase);
         Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.True(workspace.IsEntireDatabase);
+        Assert.True(workspace.Selection.IsEntireDatabase);
         Assert.Equal("2 tables", Find<TextBlock>(page, "TableCount").Text);
         Assert.Equal("Sales (2)", workspace.Title);
 
@@ -146,21 +141,21 @@ internal static class WorkspacePageChecks
         var procedures = Find<TabItem>(page, "ProceduresTab");
         var functions = Find<TabItem>(page, "FunctionsTab");
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
-        workspace.Show(null);
+        workspace.Selection.Show(null);
         structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Visible, item.Visibility));
 
         // The icons stay on one line, even with the number of tables of the edited perspective.
-        workspace.Perspectives.Start();
+        workspace.Selection.Perspectives.Start();
         page.UpdateLayout();
         var items = tabs.Items.Cast<TabItem>().ToList();
         Assert.Single(items.Select(item => item.TranslatePoint(new Point(), tabs).Y).Distinct());
         Assert.Equal(5, items.Select(PanelTab.GetIconName).Distinct().Count());
         Assert.All(items, item => Assert.NotNull(new IconService().FindIcon(PanelTab.GetIconName(item))));
         Assert.Equal((null, "0"), (PanelTab.GetBadge(tab), PanelTab.GetBadge(items[^1])));
-        workspace.Perspectives.Cancel();
+        workspace.Selection.Perspectives.Cancel();
         Assert.Null(PanelTab.GetBadge(items[^1]));
 
         // The name of a tab is its tooltip, its accessible name and the title of its content.
@@ -186,12 +181,12 @@ internal static class WorkspacePageChecks
         row.Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Table1 Table4", contents.Explored[^1]);
         Assert.Equal(Visibility.Collapsed, row.Children[0].Visibility);
-        workspace.Perspectives.Start();
+        workspace.Selection.Perspectives.Start();
         Assert.Equal("Add Totals to the perspective", AutomationProperties.GetName(row.Children[0]));
         row.Children[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Remove Totals from the perspective", AutomationProperties.GetName(row.Children[0]));
-        Assert.Equal(2, workspace.Perspectives.Tables.Count);
-        workspace.Perspectives.Cancel();
+        Assert.Equal(2, workspace.Selection.Perspectives.Tables.Count);
+        workspace.Selection.Perspectives.Cancel();
         Find<SearchField>(panel, "SearchBox").Text = "nothing";
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(panel, "NoMatch").Visibility));
 
@@ -213,7 +208,7 @@ internal static class WorkspacePageChecks
 
         // The tabs leave with the last object of their kind.
         structures.Saved = SampleStructures.CreateStructure("Orders");
-        workspace.Show(null);
+        workspace.Selection.Show(null);
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
@@ -222,14 +217,14 @@ internal static class WorkspacePageChecks
 
     private static void CheckPanels(WorkspacePage page, WorkspaceViewModel workspace)
     {
-        var item = workspace.Views.Items.First(view => view.Name == "Totals");
+        var item = workspace.Selection.Views.Items.First(view => view.Name == "Totals");
         item.Source.Definition = "CREATE VIEW Totals AS\r\n\tSELECT 1";
-        workspace.Show(null);
+        workspace.Selection.Show(null);
         page.UpdateLayout();
         var button = Find<Button>(page, "SqlPanelButton");
         var panel = Find<Border>(page, "SqlPanel");
         Assert.Equal((false, Visibility.Collapsed), (button.IsEnabled, panel.Visibility));
-        workspace.ShowTables(item);
+        workspace.Selection.ShowTables(item);
         page.UpdateLayout();
         Assert.Equal((true, Visibility.Visible, "Hide the SQL panel"), (button.IsEnabled, panel.Visibility, AutomationProperties.GetName(button)));
         Assert.Equal((260, 300), (Find<Border>(page, "TablePanel").ActualWidth, panel.ActualWidth));
@@ -277,7 +272,7 @@ internal static class WorkspacePageChecks
         Assert.Equal((Visibility.Visible, Visibility.Visible), (Find<Border>(page, "TablePanel").Visibility, panel.Visibility));
 
         // Without SQL text, only the reason is shown.
-        workspace.ShowTables(workspace.Views.Items.First(view => view.Name == "Names"));
+        workspace.Selection.ShowTables(workspace.Selection.Views.Items.First(view => view.Name == "Names"));
         page.UpdateLayout();
         Assert.Equal(("The SQL text of this view cannot be read.", Visibility.Collapsed), (Find<TextBlock>(content, "Notice").Text, viewer.Visibility));
     }
@@ -292,9 +287,9 @@ internal static class WorkspacePageChecks
         Assert.Equal((Visibility.Visible, 3, "Used by 3 objects"), (button.Visibility, button.Content, AutomationProperties.GetName(button)));
 
         // The button that adds the table takes this place during the edition of a perspective.
-        workspace.Perspectives.Start();
+        workspace.Selection.Perspectives.Start();
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), (button.Visibility, GetFirstRow(tables).Children[0].Visibility));
-        workspace.Perspectives.Cancel();
+        workspace.Selection.Perspectives.Cancel();
 
         var panel = Find<TableUsersPanel>(page, "UsersContent");
         Assert.Equal(Visibility.Collapsed, panel.Visibility);
@@ -345,7 +340,7 @@ internal static class WorkspacePageChecks
         page.UpdateLayout();
         Assert.Equal("No perspectives yet.", ((TextBlock)panel.FindName("ListMessage")).Text);
         ((Button)panel.FindName("NewButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.True(workspace.Perspectives.IsEditing);
+        Assert.True(workspace.Selection.Perspectives.IsEditing);
         page.UpdateLayout();
         var save = (Button)panel.FindName("SavePerspectiveButton");
         var message = (TextBlock)panel.FindName("Message");
@@ -371,7 +366,7 @@ internal static class WorkspacePageChecks
         Assert.Equal((true, ""), (save.IsEnabled, message.Text));
         Assert.Single(((ItemsControl)panel.FindName("ChosenTables")).Items);
         save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        while (workspace.Perspectives.IsEditing)
+        while (workspace.Selection.Perspectives.IsEditing)
             await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Single(((ItemsControl)panel.FindName("PerspectiveList")).Items);
         Assert.True(page.ConfirmClose());
@@ -385,7 +380,7 @@ internal static class WorkspacePageChecks
         row.Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(("Billing", 1), (((TextBox)panel.FindName("NameBox")).Text, ((ItemsControl)panel.FindName("ChosenTables")).Items.Count));
         Assert.True(page.ConfirmClose());
-        workspace.Perspectives.Cancel();
+        workspace.Selection.Perspectives.Cancel();
     }
 
     // A button to add the table to a perspective, then the table.

@@ -15,7 +15,9 @@ public class ViewModelFactory(IServiceProvider services, PanelsViewModel panels,
 {
     public WorkspaceViewModel CreateWorkspace(IDatabase database, bool isAnalyzed)
     {
-        var workspace = ActivatorUtilities.CreateInstance<WorkspaceViewModel>(services, database, isAnalyzed);
+        var perspectives = ActivatorUtilities.CreateInstance<PerspectivesViewModel>(services, database);
+        var selection = ActivatorUtilities.CreateInstance<DiagramSelectionViewModel>(services, perspectives);
+        var workspace = ActivatorUtilities.CreateInstance<WorkspaceViewModel>(services, database, isAnalyzed, selection);
         workspace.Panels = panels;
         workspace.SqlSyntax = syntaxes.GetSyntax(database);
         return workspace;

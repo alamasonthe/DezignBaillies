@@ -109,6 +109,12 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
 
     public void Open(PerspectiveItemViewModel item) => Opened?.Invoke(item);
 
+    /// <summary>The tables and the favorite columns of the perspective being edited, otherwise of the given one. Null when the item is not a perspective.</summary>
+    public (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? GetFavorites(ListItemViewModel? item) =>
+        IsEditing ? (GetTableNames(), FavoriteColumns)
+        : item is PerspectiveItemViewModel { Perspective: var perspective } ? (perspective.Tables, perspective.FavoriteColumns)
+        : null;
+
     /// <summary>Returns the tables of a perspective that exist in a structure.</summary>
     public IList<ITable> FindTables(IDatabaseStructure structure, PerspectiveItemViewModel item) =>
         perspectives.FindTables(structure, item.Perspective);
