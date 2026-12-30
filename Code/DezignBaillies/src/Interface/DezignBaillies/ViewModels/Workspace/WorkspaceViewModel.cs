@@ -26,26 +26,27 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private StatusService _status;
     private bool _isAnalyzed;
     private int _lastLoading;
-    private int _lastRequest;
     private IDatabaseStructure? _structure;
-    private IDatabaseStructure? _shownStructure;
     private ListItemViewModel? _selectedItem;
-    private ListItemViewModel? _shownItem;
     private bool _isEntireDatabase;
     private bool _isLarge;
     private IExploration? _exploration;
-    private IExploration? _shownExploration;
     private IDisplayModelService _displayModels;
     private (IDiagramOptions Options, ColumnDisplayEnum Columns) _defaultDisplay;
     private (IDiagramOptions Options, ColumnDisplayViewModel Columns)? _savedDisplay;
     private Task _displaySaving = Task.CompletedTask;
     private IDiagramOptions? _options;
-    private IDiagramOptions? _shownOptions;
     private ColumnDisplayViewModel _columnDisplay;
-    private ColumnDisplayViewModel _shownColumnDisplay;
-    private IDiagramContent? _shownContent;
-    private IDiagramContent? _requestedContent;
-    private IDatabaseStructure? _requestedStructure;
+
+    // The last request, even when its diagram is not ready yet. Null when no diagram is expected.
+    private DiagramRequestViewModel? _lastRequest;
+
+    // The last request that gave a diagram. It stays when the diagram is cleared, because its options return after a failure.
+    private DiagramRequestViewModel? _shownRequest;
+
+    // The object shown at this moment. Without table, it has its SQL text but no diagram, so no request.
+    private ListItemViewModel? _shownItem;
+
     private ISet<(string SchemaName, string TableName, string ColumnName)>? _favorites;
     private HashSet<(IPerspective? Perspective, (string SchemaName, string TableName, string ColumnName) Column)> _savingMarks = [];
     private bool _isClosed;
@@ -81,7 +82,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Perspectives.SelectionChanged += FollowEditedTables;
         _analysis.Started += ShowStart;
         _analysis.Completed += RenewStructure;
-        _shownColumnDisplay = _columnDisplay = AvailableColumnDisplays[0];
+        _columnDisplay = AvailableColumnDisplays[0];
     }
 
     public int? DatabaseId => _database.Id;
@@ -141,9 +142,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             if (Diagram is null)
                 return "";
 
-            var count = _shownContent!.Structure.Schemas.Sum(schema => schema.Tables.Count);
+            var count = _shownRequest!.Content.Structure.Schemas.Sum(schema => schema.Tables.Count);
             var missing = _shownItem is PerspectiveItemViewModel item
-                ? item.Perspective.Tables.Count - Perspectives.FindTables(_shownStructure!, item).Count
+                ? item.Perspective.Tables.Count - Perspectives.FindTables(_shownRequest.Structure, item).Count
                 : 0;
             return missing > 0 ? $"{StructureAdapter.GetTableText(count)}, {missing} missing" : StructureAdapter.GetTableText(count);
         }
@@ -261,7 +262,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     {
         get
         {
-            if (Diagram is null || _shownColumnDisplay.Display != ColumnDisplayEnum.KeysAndUsedColumns || _shownItem is not DependentItemViewModel item)
+            if (Diagram is null || _shownRequest!.ColumnDisplay.Display != ColumnDisplayEnum.KeysAndUsedColumns || _shownItem is not DependentItemViewModel item)
                 return "";
 
             var columns = _dependencies.FindUsedColumns(item.Source);
@@ -380,7 +381,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     // The mark changes at once. It comes back when the change cannot be saved.
     private async void ToggleMark(ColumnMarkEnum mark, string columnId)
     {
-        if (!GetColumnNames(_shownContent!).TryGetValue(columnId, out var column) || GetMarkedColumns(mark) is not { } markedColumns)
+        if (!GetColumnNames(_shownRequest!.Content).TryGetValue(columnId, out var column) || GetMarkedColumns(mark) is not { } markedColumns)
             return;
 
         // The perspective may have changed since the diagram on the screen was requested.
@@ -440,11 +441,12 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     // A favorite may have changed since the content was prepared.
     private void RefreshMarks()
     {
-        if (_shownContent is null || Diagram is null)
+        if (_shownRequest is null || Diagram is null)
             return;
 
-        var names = GetColumnNames(_shownContent);
-        foreach (var (mark, columns) in _shownContent.ColumnMarks)
+        var content = _shownRequest.Content;
+        var names = GetColumnNames(content);
+        foreach (var (mark, columns) in content.ColumnMarks)
         {
             if (GetMarkedColumns(mark) is not { } markedColumns)
                 continue;
@@ -454,7 +456,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         }
 
         if (Viewer is IMarkableViewer viewer)
-            viewer.ColumnMarks = GetShownMarks(_shownContent, _shownOptions!).ToDictionary(mark => mark, mark => _shownContent.ColumnMarks[mark]);
+            viewer.ColumnMarks = GetShownMarks(content, _shownRequest.Options).ToDictionary(mark => mark, mark => content.ColumnMarks[mark]);
     }
 
     private static IList<ColumnMarkEnum> GetShownMarks(IDiagramContent content, IDiagramOptions options) =>
@@ -469,13 +471,14 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     // The tables that have the marks of the perspective change with the edition, even when the diagram contains the same tables.
     private void FollowMarkedTables()
     {
-        if (!HasSelection || _requestedContent is null || _requestedStructure != _structure)
+        if (!HasSelection || _lastRequest is null || _lastRequest.Structure != _structure)
             return;
 
         var content = CreateContent();
-        if (HasSameDrawing(content, _requestedContent, _options!)
-            && content.ColumnMarks.All(mark => _requestedContent.ColumnMarks.TryGetValue(mark.Key, out var columns) && mark.Value.Keys.ToHashSet().SetEquals(columns.Keys))
-            && content.ColumnMarks.Count == _requestedContent.ColumnMarks.Count)
+        var requested = _lastRequest.Content;
+        if (HasSameDrawing(content, requested, _options!)
+            && content.ColumnMarks.All(mark => requested.ColumnMarks.TryGetValue(mark.Key, out var columns) && mark.Value.Keys.ToHashSet().SetEquals(columns.Keys))
+            && content.ColumnMarks.Count == requested.ColumnMarks.Count)
             RefreshMarks();
         else
             // The rows may become wider, so the last table of the list stays in place.
@@ -627,7 +630,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private void ToggleTable(string tableId)
     {
         // The diagram on the screen no longer matches the choice of the user, for example after an analysis.
-        if (_exploration is null || _shownExploration?.StartTables.SequenceEqual(_exploration.StartTables) != true
+        if (_exploration is null || ShownExploration?.StartTables.SequenceEqual(_exploration.StartTables) != true
             || Tables.Items.FirstOrDefault(item => item.Id == tableId) is not { } clicked
             || _explorations.Toggle(_structure!, _exploration, clicked.Table) is not { } exploration)
             return;
@@ -639,14 +642,14 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private void DragTable(string tableId)
     {
         // The ids of an older structure may belong to other tables.
-        if (_shownStructure == _structure && Perspectives.IsEditing && Tables.Items.FirstOrDefault(item => item.Id == tableId) is { } table)
+        if (_shownRequest?.Structure == _structure && Perspectives.IsEditing && Tables.Items.FirstOrDefault(item => item.Id == tableId) is { } table)
             TableDragged?.Invoke(table);
     }
 
     // The diagram outlines the tables of the perspective being edited.
     private void ShowSelectedTables()
     {
-        if (Viewer is IExplorableViewer viewer && _shownStructure == _structure)
+        if (Viewer is IExplorableViewer viewer && _shownRequest?.Structure == _structure)
             viewer.SelectedTables = Perspectives.IsEditing ? Perspectives.Tables.Select(item => item.Table?.Id).OfType<string>().ToList() : null;
     }
 
@@ -752,7 +755,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Perspectives.Deleted -= Leave;
         Perspectives.SelectionChanged -= FollowEditedTables;
         _lastLoading++;
-        _lastRequest++;
+        _lastRequest = null;
         ReplaceDiagram(null);
     }
 
@@ -827,33 +830,37 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         _contents.GetContent(_structure!, _exploration, ColumnDisplay.Display, _favorites, GetPerspective(_selectedItem),
             (_selectedItem as DependentItemViewModel)?.Source);
 
+    private DiagramRequestViewModel CreateRequest() => new()
+    {
+        Structure = _structure!,
+        Item = _selectedItem,
+        Exploration = _exploration,
+        Options = _options!,
+        ColumnDisplay = _columnDisplay,
+        Content = CreateContent()
+    };
+
+    // The exploration of the diagram on the screen. Null without diagram, and for the entire database.
+    private IExploration? ShownExploration => Diagram is null ? null : _shownRequest!.Exploration;
+
     // The previous diagram stays until the new one is ready.
     private async Task<string?> LoadDiagramAsync(string? changedTableId = null, bool canKeepDiagram = false)
     {
-        var request = ++_lastRequest;
         var name = SelectionName;
-        var structure = _structure!;
-        var exploration = _exploration;
-        var item = _selectedItem;
-        var options = _options!;
-        var columnDisplay = _columnDisplay;
-        var content = CreateContent();
-        (_requestedContent, _requestedStructure) = (content, structure);
-        if (canKeepDiagram && Diagram is not null && structure == _shownStructure && options == _shownOptions
-            && HasSameDrawing(content, _shownContent!, options))
+        var request = CreateRequest();
+        _lastRequest = request;
+        if (canKeepDiagram && Diagram is not null && request.Structure == _shownRequest!.Structure && request.Options == _shownRequest.Options
+            && HasSameDrawing(request.Content, _shownRequest.Content, request.Options))
         {
             // The same tables are already on the screen, so nothing moves.
-            _shownExploration = exploration;
-            _shownItem = item;
-            _shownColumnDisplay = columnDisplay;
-            _shownContent = content;
+            SetShown(request);
             RefreshMarks();
             NotifyChange();
-            SaveDisplay(options, columnDisplay);
+            SaveDisplay(request.Options, request.ColumnDisplay);
             return null;
         }
 
-        var (diagram, error) = await _diagrams.GenerateAsync(name, content, options);
+        var (diagram, error) = await _diagrams.GenerateAsync(name, request.Content, request.Options);
 
         // After a click or a change of the edited perspective, the same viewer continues, so the user keeps their bearings.
         var continuedViewer = changedTableId is null ? null : Viewer as IExplorableViewer;
@@ -868,23 +875,25 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
         if (diagram is null || error is not null)
         {
-            _options = _shownOptions ?? options;
-            _columnDisplay = _shownOptions is null ? columnDisplay : _shownColumnDisplay;
-            (_requestedContent, _requestedStructure) = (_shownContent, _shownStructure);
-            _exploration = _shownExploration is null ? null : _explorations.Renew(_structure!, _shownExploration);
-            SelectExploration(_shownItem, Diagram is not null && _shownExploration is null);
+            var previous = _shownRequest ?? request;
+            _options = previous.Options;
+            _columnDisplay = previous.ColumnDisplay;
+            _lastRequest = _shownRequest;
+            _exploration = ShownExploration is null ? null : _explorations.Renew(_structure!, ShownExploration);
+            SelectExploration(_shownItem, Diagram is not null && ShownExploration is null);
             return error;
         }
 
-        _shownStructure = structure;
-        _shownExploration = exploration;
-        _shownItem = item;
-        _shownOptions = options;
-        _shownColumnDisplay = columnDisplay;
-        _shownContent = content;
-        ShowDiagram(diagram, content.ExplorableTables, continuedViewer, changedTableId);
-        SaveDisplay(options, columnDisplay);
+        SetShown(request);
+        ShowDiagram(diagram, request.Content.ExplorableTables, continuedViewer, changedTableId);
+        SaveDisplay(request.Options, request.ColumnDisplay);
         return null;
+    }
+
+    private void SetShown(DiagramRequestViewModel request)
+    {
+        _shownRequest = request;
+        _shownItem = request.Item;
     }
 
     private void ShowDiagram(IDatabaseDiagram diagram, IList<string> explorableTables, IExplorableViewer? continuedViewer, string? changedTableId)
@@ -913,10 +922,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private void ClearDiagram(ListItemViewModel? item = null)
     {
         // A diagram still being generated is ignored.
-        _lastRequest++;
-        _shownExploration = null;
+        _lastRequest = null;
         _shownItem = item;
-        _requestedContent = null;
         ReplaceDiagram(null);
     }
 
