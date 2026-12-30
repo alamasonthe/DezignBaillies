@@ -1,5 +1,6 @@
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Catalog;
+using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.Structure;
@@ -9,7 +10,7 @@ namespace DezignBaillies.ViewModels.Databases;
 
 /// <summary>Reads the saved databases and makes the rows that every list of databases shows.</summary>
 public class DatabaseListViewModel(IDatabaseService databases, IDatabaseStructureService structures, IDisplayModelService displayModels,
-    IFeatureCatalog catalog, TimeProvider time, AnalysisService analysis)
+    IFeatureCatalog catalog, TimeProvider time, AnalysisService analysis, ILogger logger)
 {
     /// <returns>The databases with the state of their analysis, or no database and the reason of the failure.</returns>
     public async Task<(IList<DatabaseItemViewModel> Databases, string? Error)> LoadAsync()
@@ -23,7 +24,8 @@ public class DatabaseListViewModel(IDatabaseService databases, IDatabaseStructur
         }
         catch (Exception error)
         {
-            return ([], $"The databases could not be loaded: {error.Message}");
+            logger.Log(LogLevelEnum.Error, $"The saved databases could not be read: {error}");
+            return ([], "The saved databases could not be read. The details are in the log file of the application.");
         }
     }
 

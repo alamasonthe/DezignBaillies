@@ -3,6 +3,8 @@
     <!-- WebView2CompositionControl needs this version of Windows. -->
     <TargetFramework>net10.0-windows10.0.17763.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- .NET already copies this library beside the others. The package would add a second copy in "runtimes". -->
+    <WebView2NeverCopyLoaderDllToOutputDirectory>true</WebView2NeverCopyLoaderDllToOutputDirectory>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -13,4 +15,10 @@
     <ProjectReference Include="../../../src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" Private="false" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
   </ItemGroup>
+  <!-- The WebView2 package always adds its WinForms version, which this module does not use. -->
+  <Target Name="RemoveWinFormsBrowser" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.WinForms'" />
+    </ItemGroup>
+  </Target>
 </Project>

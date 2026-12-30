@@ -32,7 +32,7 @@ public class DatabaseListViewModelTests
         var structures = new DatabaseStructureServiceStub { TableCounts = new Dictionary<int, int> { [1] = 1, [2] = 0, [4] = 2, [5] = 3 } };
 
         using var analysis = new AnalysisService(structures, new StatusService());
-        var list = new DatabaseListViewModel(databases, structures, new DisplayModelStorageStub().CreateService(), catalog, new ParisTime(), analysis);
+        var list = new DatabaseListViewModel(databases, structures, new DisplayModelStorageStub().CreateService(), catalog, new ParisTime(), analysis, new LoggerStub());
         var items = (await list.LoadAsync()).Databases;
 
         Assert.Equal(
@@ -51,6 +51,22 @@ public class DatabaseListViewModelTests
         databases.Databases[3].LastOpenedAt = new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
         items = (await list.LoadAsync()).Databases;
         Assert.Equal(["Sales", "New", "Old", "warehouse", "Failed", "Empty"], items.Select(item => item.Name));
+    }
+
+    [Fact]
+    public async Task FailureIsShownWithoutTechnicalTextAndLoggedWithIt()
+    {
+        var structures = new DatabaseStructureServiceStub();
+        var logger = new LoggerStub();
+        using var analysis = new AnalysisService(structures, new StatusService());
+
+        // Without service, the reading fails with a technical error.
+        var list = new DatabaseListViewModel(null!, structures, new DisplayModelStorageStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis, logger);
+        var (databases, error) = await list.LoadAsync();
+
+        Assert.Empty(databases);
+        Assert.Equal("The saved databases could not be read. The details are in the log file of the application.", error);
+        Assert.Contains(nameof(NullReferenceException), Assert.Single(logger.Lines));
     }
 
     private class ParisTime : TimeProvider

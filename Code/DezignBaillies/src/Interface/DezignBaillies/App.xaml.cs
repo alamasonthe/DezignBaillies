@@ -16,6 +16,12 @@ namespace DezignBaillies
     {
         private IDisposable? _serviceProvider;
 
+        // Runs before any other code of the application needs a library.
+        static App()
+        {
+            AssemblyResolverService.Register();
+        }
+
         protected override async void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
