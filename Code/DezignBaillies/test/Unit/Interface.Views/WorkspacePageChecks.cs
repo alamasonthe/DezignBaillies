@@ -59,7 +59,7 @@ internal static class WorkspacePageChecks
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.False(button.IsEnabled);
         structure.SetResult(factory.CreateDatabaseStructure([]));
-        while (!button.IsEnabled || workspace.Viewer is null)
+        while (!button.IsEnabled || workspace.Diagram.Viewer is null)
             await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Same(viewer, Find<ContentPresenter>(page, "Viewer").Content);
         Assert.Equal("", Find<TextBlock>(page, "Message").Text);

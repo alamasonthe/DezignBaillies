@@ -117,12 +117,12 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
         // An analysis may replace the diagram while the dialog is open.
-        var diagram = _workspace.Diagram!;
+        var diagram = _workspace.Diagram.Current!;
         if (_files.ChooseFileToSave("Save diagram", FilePathService.GetDiagramFilter(diagram),
-            FilePathService.GetFileName(_workspace.DiagramName, diagram.FileExtension), diagram.FileExtension) is not { } path)
+            FilePathService.GetFileName(_workspace.Diagram.Name, diagram.FileExtension), diagram.FileExtension) is not { } path)
             return;
 
-        if (await _workspace.SaveAsync(diagram, path) is { } error)
+        if (await _workspace.Diagram.SaveAsync(diagram, path) is { } error)
             _messages.ShowError("Save diagram", $"The diagram could not be saved to \"{path}\": {error}");
     }
 

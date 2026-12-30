@@ -40,19 +40,19 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         using var workspace = await OpenAsync(1, true);
         var first = (ViewerStub)Diagrams.Viewer;
-        Assert.Same(first, workspace.Viewer);
+        Assert.Same(first, workspace.Diagram.Viewer);
 
         var second = new ViewerStub();
         Diagrams.Viewer = second;
         var analysis = workspace.AnalyzeAsync();
         Assert.False(workspace.CanAnalyze);
-        Assert.Same(first, workspace.Viewer);
+        Assert.Same(first, workspace.Diagram.Viewer);
 
         Structure.SetResult(Factory.CreateDatabaseStructure([]));
         await analysis;
 
         Assert.True(workspace.CanAnalyze);
-        Assert.Same(second, workspace.Viewer);
+        Assert.Same(second, workspace.Diagram.Viewer);
         Assert.Equal(1, first.DisposeCount);
         Assert.Equal(0, second.DisposeCount);
         Assert.Empty(Errors);
@@ -62,13 +62,13 @@ public sealed class WorkspaceViewModelTests : IDisposable
     public async Task FailureKeepsThePreviousDiagram()
     {
         using var workspace = await OpenAsync(1, true);
-        var viewer = workspace.Viewer;
+        var viewer = workspace.Diagram.Viewer;
         Structure.SetException(new InvalidOperationException("Unreadable."));
 
         await workspace.AnalyzeAsync();
 
         Assert.True(workspace.CanAnalyze);
-        Assert.Same(viewer, workspace.Viewer);
+        Assert.Same(viewer, workspace.Diagram.Viewer);
         Assert.Single(Diagrams.Requested);
         Assert.Empty(Errors);
     }
@@ -77,13 +77,13 @@ public sealed class WorkspaceViewModelTests : IDisposable
     public async Task FailureOfTheDiagramAfterAnAnalysisIsExplained()
     {
         using var workspace = await OpenAsync(1, true);
-        var viewer = workspace.Viewer;
+        var viewer = workspace.Diagram.Viewer;
         Diagrams.Error = "No viewer.";
         Structure.SetResult(Factory.CreateDatabaseStructure([]));
 
         await workspace.AnalyzeAsync();
 
-        Assert.Same(viewer, workspace.Viewer);
+        Assert.Same(viewer, workspace.Diagram.Viewer);
         Assert.Equal(["Database \"Sales\" was analyzed, but its new diagram could not be shown: No viewer."], Errors);
     }
 
@@ -92,7 +92,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         using var workspace = await OpenAsync(1, false);
         Assert.Empty(Diagrams.Requested);
-        Assert.Null(workspace.Viewer);
+        Assert.Null(workspace.Diagram.Viewer);
         Assert.Contains("Select Analyze", workspace.Message);
 
         var analysis = workspace.AnalyzeAsync();
@@ -100,7 +100,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Structure.SetResult(Factory.CreateDatabaseStructure([]));
         await analysis;
 
-        Assert.Same(Diagrams.Viewer, workspace.Viewer);
+        Assert.Same(Diagrams.Viewer, workspace.Diagram.Viewer);
         Assert.Equal("", workspace.Message);
     }
 
@@ -120,8 +120,8 @@ public sealed class WorkspaceViewModelTests : IDisposable
         await running;
 
         Assert.True(workspace.CanAnalyze);
-        Assert.NotNull(workspace.Viewer);
-        Assert.Null(other.Viewer);
+        Assert.NotNull(workspace.Diagram.Viewer);
+        Assert.Null(other.Diagram.Viewer);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         var late = new ViewerStub();
         diagram.SetResult(new DatabaseDiagram { Viewer = late });
 
-        Assert.Null(workspace.Viewer);
+        Assert.Null(workspace.Diagram.Viewer);
         Assert.Equal(1, first.DisposeCount);
         Assert.Equal(1, late.DisposeCount);
 
@@ -179,17 +179,17 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Structures.Saved = SampleStructures.CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
         Assert.True(workspace.Selection.IsEntireDatabase);
-        Assert.Equal("Sales", workspace.DiagramName);
+        Assert.Equal("Sales", workspace.Diagram.Name);
 
         var orders = workspace.Selection.Tables.MatchingTables[1];
         workspace.Selection.Show(orders);
         Assert.True(orders.IsSelected);
         Assert.False(workspace.Selection.IsEntireDatabase);
-        Assert.Equal("Sales - Orders", workspace.DiagramName);
+        Assert.Equal("Sales - Orders", workspace.Diagram.Name);
 
         workspace.Selection.Show(null);
         Assert.False(orders.IsSelected);
-        Assert.Equal("Sales", workspace.DiagramName);
+        Assert.Equal("Sales", workspace.Diagram.Name);
         Assert.Equal([Structures.Saved, Contents.Neighborhood, Structures.Saved], Diagrams.Requested);
     }
 
@@ -204,7 +204,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         Assert.Equal(["The diagram for \"Orders\" could not be shown: Too large."], Errors);
         Assert.Equal((true, false), (workspace.Selection.Tables.MatchingTables[0].IsSelected, workspace.Selection.Tables.MatchingTables[1].IsSelected));
-        Assert.Equal("Sales - Customers", workspace.DiagramName);
+        Assert.Equal("Sales - Customers", workspace.Diagram.Name);
     }
 
     [Fact]
@@ -263,7 +263,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     public async Task StarChangesTheFavoriteWithoutANewDiagram()
     {
         using var workspace = await OpenFavoritesAsync();
-        var viewer = (ExplorableViewerStub)workspace.Viewer!;
+        var viewer = (ExplorableViewerStub)workspace.Diagram.Viewer!;
         Assert.True(workspace.CanShowFavorites && workspace.ShowFavorites);
         Assert.Equal([("table1.2", false), ("table1.3", false)], GetStars(viewer));
 
@@ -290,7 +290,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Favorites.Saved.Add(("dbo", "Orders", "Date"));
         Defaults.DefaultColumns = ColumnDisplayEnum.KeysAndFavorites;
         using var workspace = await OpenFavoritesAsync();
-        var viewer = (ExplorableViewerStub)workspace.Viewer!;
+        var viewer = (ExplorableViewerStub)workspace.Diagram.Viewer!;
         Assert.Equal([("table1.2", true)], GetStars(viewer));
 
         // A second click during the saving is ignored.
@@ -305,20 +305,20 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Equal("table1", Assert.Single(viewer.Shown).TableId);
         Assert.Empty(GetStars(viewer));
         Assert.Empty(Favorites.Saved);
-        Assert.Same(viewer, workspace.Viewer);
+        Assert.Same(viewer, workspace.Diagram.Viewer);
     }
 
     [Fact]
     public async Task FavoritesStayAfterAnAnalysisAndTheirStarsCanBeHidden()
     {
         using var workspace = await OpenFavoritesAsync();
-        ((ExplorableViewerStub)workspace.Viewer!).ClickStar("table1.3");
+        ((ExplorableViewerStub)workspace.Diagram.Viewer!).ClickStar("table1.3");
         Structure.SetResult(Structures.Saved = CreateFavorites("Added", "Date", "Comment"));
         await workspace.AnalyzeAsync();
-        Assert.Equal([("table1.2", false), ("table1.3", false), ("table1.4", true)], GetStars((ExplorableViewerStub)workspace.Viewer!));
+        Assert.Equal([("table1.2", false), ("table1.3", false), ("table1.4", true)], GetStars((ExplorableViewerStub)workspace.Diagram.Viewer!));
 
         workspace.ShowFavorites = false;
-        Assert.Empty(((ExplorableViewerStub)workspace.Viewer!).ColumnMarks);
+        Assert.Empty(((ExplorableViewerStub)workspace.Diagram.Viewer!).ColumnMarks);
         Assert.DoesNotContain(ColumnMarkEnum.Favorite, Diagrams.RequestedOptions[^1].Marks);
 
         // The choice of the option stays while the stars have no place.
@@ -338,7 +338,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenFavoritesAsync();
         Assert.Equal(["The favorites could not be read: The table is missing."], Errors);
         Assert.False(workspace.CanShowFavorites);
-        Assert.Empty(((ExplorableViewerStub)workspace.Viewer!).ColumnMarks);
+        Assert.Empty(((ExplorableViewerStub)workspace.Diagram.Viewer!).ColumnMarks);
 
         Favorites.Error = null;
         Structure.SetResult(CreateFavorites("Date", "Comment"));
@@ -519,8 +519,8 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         var late = new ViewerStub();
         slow.SetResult(new DatabaseDiagram { Viewer = late });
-        Assert.Same(Diagrams.Viewer, workspace.Viewer);
-        Assert.Equal("Sales - Orders", workspace.DiagramName);
+        Assert.Same(Diagrams.Viewer, workspace.Diagram.Viewer);
+        Assert.Equal("Sales - Orders", workspace.Diagram.Name);
         Assert.Equal(1, late.DisposeCount);
     }
 
@@ -538,7 +538,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         await workspace.AnalyzeAsync();
 
         Assert.Equal(table, GetNames(workspace));
-        Assert.Equal(diagramName, workspace.DiagramName);
+        Assert.Equal(diagramName, workspace.Diagram.Name);
         Assert.Equal(messages, Errors);
         Assert.Equal(diagramName != "Sales", workspace.Selection.Tables.MatchingTables[0].IsSelected);
     }
@@ -558,11 +558,11 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         Assert.Empty(Diagrams.Requested);
         Assert.Equal("2 tables. Choose a table to explore its neighbors, or open the entire database.", workspace.Message);
-        Assert.Equal((false, false, false), (workspace.Selection.HasSelection, workspace.Selection.IsEntireDatabase, workspace.CanSave));
+        Assert.Equal((false, false, false), (workspace.Selection.HasSelection, workspace.Selection.IsEntireDatabase, workspace.Diagram.CanSave));
         Assert.Equal((DiagramLayoutEnum.Horizontal, true), (workspace.Layout, workspace.ShowTypes));
 
         workspace.Selection.Show(null);
-        Assert.Equal((true, true, ""), (workspace.Selection.IsEntireDatabase, workspace.CanSave, workspace.Message));
+        Assert.Equal((true, true, ""), (workspace.Selection.IsEntireDatabase, workspace.Diagram.CanSave, workspace.Message));
         await workspace.AnalyzeAsync();
         Assert.True(workspace.Selection.IsEntireDatabase);
         Assert.Equal([Structures.Saved, Structures.Saved], Diagrams.Requested);
@@ -576,7 +576,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Structures.Saved = SampleStructures.CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
         workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[1]);
-        var viewer = (ViewerStub)workspace.Viewer!;
+        var viewer = (ViewerStub)workspace.Diagram.Viewer!;
 
         Structures.Saved = SampleStructures.CreateStructure("Customers");
         Structure.SetResult(Structures.Saved);
@@ -584,7 +584,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         Assert.Equal(["Table \"Orders\" no longer exists. Choose another table."], Errors);
         Assert.Single(Diagrams.Requested);
-        Assert.Equal((null, 1, false), (workspace.Viewer, viewer.DisposeCount, workspace.CanSave));
+        Assert.Equal((null, 1, false), (workspace.Diagram.Viewer, viewer.DisposeCount, workspace.Diagram.CanSave));
         Assert.StartsWith("1 table. Choose a table", workspace.Message);
     }
 
@@ -616,8 +616,8 @@ public sealed class WorkspaceViewModelTests : IDisposable
         viewer.Click("table99");
         viewer.Click("table2");
         Assert.Equal(("diagram 3", "table2"), Assert.Single(viewer.Shown));
-        Assert.Same(viewer, workspace.Viewer);
-        Assert.Equal("diagram 3", workspace.Diagram!.Text);
+        Assert.Same(viewer, workspace.Diagram.Viewer);
+        Assert.Equal("diagram 3", workspace.Diagram.Current!.Text);
         Assert.Equal(0, viewer.DisposeCount);
         Assert.Equal(["table1", "table2", "table3"], viewer.ClickableTables.Order());
 
@@ -625,7 +625,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         var next = new ExplorableViewerStub();
         Diagrams.Viewer = next;
         workspace.ShowTypes = false;
-        Assert.Same(next, workspace.Viewer);
+        Assert.Same(next, workspace.Diagram.Viewer);
         Assert.Equal(1, viewer.DisposeCount);
         Assert.Equal(["table1", "table2", "table3"], next.ClickableTables.Order());
 
@@ -648,7 +648,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Structure.SetResult(Structures.Saved);
         await workspace.AnalyzeAsync();
 
-        Assert.Same(next, workspace.Viewer);
+        Assert.Same(next, workspace.Diagram.Viewer);
         Assert.Equal(["table1", "table2", "table3"], next.ClickableTables.Order());
         Assert.Empty(Errors);
     }
@@ -729,10 +729,10 @@ public sealed class WorkspaceViewModelTests : IDisposable
         await workspace.Selection.Perspectives.SaveAsync();
 
         Assert.Equal("Table3 Table5", Contents.Explored[^1]);
-        Assert.Same(next, workspace.Viewer);
+        Assert.Same(next, workspace.Diagram.Viewer);
         Assert.Null(next.SelectedTables);
         Assert.Equal(["table3", "table5"], next.ClickableTables.Order());
-        Assert.Equal(("Sales - Billing", false), (workspace.DiagramName, workspace.Selection.IsEntireDatabase));
+        Assert.Equal(("Sales - Billing", false), (workspace.Diagram.Name, workspace.Selection.IsEntireDatabase));
         Assert.True(workspace.Selection.Perspectives.Items[0].IsSelected);
         Assert.DoesNotContain(workspace.Selection.Tables.MatchingTables, table => table.IsSelected);
         next.Click("table3");
@@ -740,9 +740,9 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
         Assert.False(workspace.Selection.Perspectives.Items[0].IsSelected);
-        Assert.Equal("Sales - Table1", workspace.DiagramName);
+        Assert.Equal("Sales - Table1", workspace.Diagram.Name);
         workspace.Selection.Perspectives.Open(workspace.Selection.Perspectives.Items[0]);
-        Assert.Equal("Sales - Billing", workspace.DiagramName);
+        Assert.Equal("Sales - Billing", workspace.Diagram.Name);
         Assert.Empty(Errors);
     }
 
@@ -761,7 +761,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         workspace.Selection.Perspectives.Add(tables[4]);
         Assert.Equal("table5", Assert.Single(viewer.Shown).TableId);
         Assert.Equal(["Table1", "Table2", "Table5"], GetVisible(workspace));
-        Assert.Equal("Sales - Table1", workspace.DiagramName);
+        Assert.Equal("Sales - Table1", workspace.Diagram.Name);
 
         // Another table of the panel and the options keep the list.
         workspace.Selection.Show(tables[3]);
@@ -793,12 +793,12 @@ public sealed class WorkspaceViewModelTests : IDisposable
         var count = Diagrams.Requested.Count;
         workspace.Selection.Perspectives.Edit(billing);
         Assert.Equal(count, Diagrams.Requested.Count);
-        Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.DiagramName, workspace.TableCount));
+        Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.Diagram.Name, workspace.Diagram.TableCount));
 
         workspace.Selection.Perspectives.Add(workspace.Selection.Tables.MatchingTables[4]);
         workspace.Selection.Perspectives.Remove(workspace.Selection.Perspectives.Tables[0]);
         Assert.Equal(["Table3", "Table5"], GetVisible(workspace));
-        Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.DiagramName, workspace.TableCount));
+        Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.Diagram.Name, workspace.Diagram.TableCount));
 
         // The same tables after an analysis, then an empty list, which does not open the entire database.
         Structures.Saved = SampleStructures.CreateChain();
@@ -806,14 +806,14 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Equal(["Table3", "Table5"], GetVisible(workspace));
         while (workspace.Selection.Perspectives.Tables.Count > 0)
             workspace.Selection.Perspectives.Remove(workspace.Selection.Perspectives.Tables[0]);
-        Assert.Equal((false, null), (workspace.Selection.IsEntireDatabase, workspace.Diagram));
+        Assert.Equal((false, null), (workspace.Selection.IsEntireDatabase, workspace.Diagram.Current));
         workspace.Selection.Perspectives.Add(workspace.Selection.Tables.MatchingTables[1]);
         Assert.Equal(["Table2"], GetVisible(workspace));
-        Assert.Equal("Sales", workspace.DiagramName);
+        Assert.Equal("Sales", workspace.Diagram.Name);
 
         workspace.Selection.Perspectives.Cancel();
         Assert.Equal(["Table1", "Table3"], GetVisible(workspace));
-        Assert.Equal(("Sales - Billing", true), (workspace.DiagramName, billing.IsSelected));
+        Assert.Equal(("Sales - Billing", true), (workspace.Diagram.Name, billing.IsSelected));
         Assert.Empty(Errors);
     }
 
@@ -824,12 +824,12 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Structures.Saved = SampleStructures.CreateChain();
         using var workspace = await OpenAsync(1, true);
         workspace.Selection.Perspectives.Start();
-        Assert.Null(workspace.Diagram);
+        Assert.Null(workspace.Diagram.Current);
         workspace.Selection.Perspectives.Add(workspace.Selection.Tables.MatchingTables[2]);
         Assert.Equal(["Table3"], GetVisible(workspace));
-        Assert.NotNull(workspace.Diagram);
+        Assert.NotNull(workspace.Diagram.Current);
         workspace.Selection.Perspectives.Cancel();
-        Assert.Equal((null, false), (workspace.Diagram, workspace.Selection.HasSelection));
+        Assert.Equal((null, false), (workspace.Diagram.Current, workspace.Selection.HasSelection));
         Assert.Empty(Errors);
     }
 
@@ -847,7 +847,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
     private IList<string> GetVisible(WorkspaceViewModel workspace)
     {
-        Assert.NotNull(workspace.Diagram);
+        Assert.NotNull(workspace.Diagram.Current);
         return Contents.Visible;
     }
 
@@ -859,14 +859,14 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenAsync(1, true);
         workspace.Selection.Perspectives.Open(workspace.Selection.Perspectives.Items[0]);
         Assert.Equal("Orders Lines", Contents.Explored[^1]);
-        Assert.DoesNotContain("missing", workspace.TableCount);
+        Assert.DoesNotContain("missing", workspace.Diagram.TableCount);
 
         foreach (var (tables, explored, count) in new[] { ("Orders", "Orders", "0 tables, 1 missing"), ("Lines Orders", "Orders Lines", "0 tables") })
         {
             Structures.Saved = SampleStructures.CreateStructure(tables.Split(' '));
             await AnalyzeAgainAsync(workspace);
             Assert.Equal(explored, Contents.Explored[^1]);
-            Assert.Equal(count, workspace.TableCount);
+            Assert.Equal(count, workspace.Diagram.TableCount);
         }
 
         Assert.Empty(Errors);
@@ -894,10 +894,10 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         // Another perspective leaves the display alone.
         await workspace.Selection.Perspectives.DeleteAsync(workspace.Selection.Perspectives.Items[1]);
-        Assert.Equal("Sales - Billing", workspace.DiagramName);
+        Assert.Equal("Sales - Billing", workspace.Diagram.Name);
 
         await workspace.Selection.Perspectives.DeleteAsync(workspace.Selection.Perspectives.Items[0]);
-        Assert.Equal((!isLarge, !isLarge, "Sales"), (workspace.Selection.IsEntireDatabase, workspace.Diagram is not null, workspace.DiagramName));
+        Assert.Equal((!isLarge, !isLarge, "Sales"), (workspace.Selection.IsEntireDatabase, workspace.Diagram.Current is not null, workspace.Diagram.Name));
         Assert.Equal(isLarge, workspace.Message.StartsWith("2 tables. Choose a table"));
         Assert.Empty(Errors);
     }
@@ -937,11 +937,11 @@ public sealed class WorkspaceViewModelTests : IDisposable
         workspace.Selection.ShowTables(totals);
         workspace.ColumnDisplay = used;
         Assert.Equal((true, used, ColumnDisplayEnum.KeysAndUsedColumns), (used.IsAvailable, workspace.ColumnDisplay, Contents.RequestedColumns[^1]));
-        Assert.Contains("Select Analyze", workspace.FieldsNotice);
+        Assert.Contains("Select Analyze", workspace.Diagram.FieldsNotice);
 
         // Without source, only the keys stay. The choice comes back with the next source.
         workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
-        Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.ColumnDisplay.Display, used.IsAvailable, workspace.FieldsNotice));
+        Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.ColumnDisplay.Display, used.IsAvailable, workspace.Diagram.FieldsNotice));
         workspace.Selection.ShowTables(totals);
         Assert.Equal((used, true), (workspace.ColumnDisplay, used.IsSelected));
 
@@ -952,9 +952,9 @@ public sealed class WorkspaceViewModelTests : IDisposable
         views[1].Dependencies!.UsedColumns.Add(tables[3], null);
         Structure.SetResult(Structures.Saved);
         await workspace.AnalyzeAsync();
-        Assert.Equal("1 table shows all its fields, because the used ones are not all known.", workspace.FieldsNotice);
+        Assert.Equal("1 table shows all its fields, because the used ones are not all known.", workspace.Diagram.FieldsNotice);
         views[1].Dependencies!.UsedColumns[tables[3]] = [];
-        Assert.Equal((used, ""), (workspace.ColumnDisplay, workspace.FieldsNotice));
+        Assert.Equal((used, ""), (workspace.ColumnDisplay, workspace.Diagram.FieldsNotice));
         Assert.Empty(Errors);
     }
 
@@ -1001,19 +1001,19 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         Structures.Saved.Schemas[0].Views[0].Definition = "CREATE VIEW Totals";
         using var workspace = await OpenAsync(1, true);
-        Assert.Equal((null, true, false), (workspace.SqlSource?.Name, workspace.Panels.Tables.IsShown, workspace.Panels.Sql.IsShown));
+        Assert.Equal((null, true, false), (workspace.Diagram.SqlSource?.Name, workspace.Panels.Tables.IsShown, workspace.Panels.Sql.IsShown));
 
         var totals = workspace.Selection.Views.Items[^1];
         workspace.Selection.ShowTables(totals);
-        Assert.Equal(("SQL of the view Totals", "CREATE VIEW Totals", null), (workspace.SqlSource!.SqlTitle, workspace.SqlSource.SqlText, workspace.SqlSource.SqlNotice));
+        Assert.Equal(("SQL of the view Totals", "CREATE VIEW Totals", null), (workspace.Diagram.SqlSource!.SqlTitle, workspace.Diagram.SqlSource.SqlText, workspace.Diagram.SqlSource.SqlNotice));
         Assert.True(workspace.Panels.Sql.IsShown);
         workspace.Selection.ShowTables(workspace.Selection.Views.Items[1]);
-        Assert.Equal(("", "The SQL text of this view cannot be read."), (workspace.SqlSource.SqlText, workspace.SqlSource.SqlNotice));
+        Assert.Equal(("", "The SQL text of this view cannot be read."), (workspace.Diagram.SqlSource.SqlText, workspace.Diagram.SqlSource.SqlNotice));
 
         // The choice of the user is kept for the next object.
         workspace.Panels.Toggle(workspace.Panels.Sql);
         workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
-        Assert.Null(workspace.SqlSource);
+        Assert.Null(workspace.Diagram.SqlSource);
         Assert.False(workspace.Panels.Sql.IsAvailable);
         workspace.Selection.ShowTables(totals);
         Assert.Equal((true, false), (workspace.Panels.Sql.IsAvailable, workspace.Panels.Sql.IsShown));
@@ -1030,29 +1030,29 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenAsync(1, true);
         var constant = workspace.Selection.Views.Items[0];
         workspace.Selection.ShowTables(constant);
-        Assert.Equal((constant, true, "SELECT 1"), (workspace.SqlSource, constant.IsSelected, workspace.SqlSource!.SqlText));
-        Assert.Equal((null, false, false, false), (workspace.Diagram, workspace.CanSave, workspace.Selection.HasSelection, workspace.Selection.IsEntireDatabase));
+        Assert.Equal((constant, true, "SELECT 1"), (workspace.Diagram.SqlSource, constant.IsSelected, workspace.Diagram.SqlSource!.SqlText));
+        Assert.Equal((null, false, false, false), (workspace.Diagram.Current, workspace.Diagram.CanSave, workspace.Selection.HasSelection, workspace.Selection.IsEntireDatabase));
         Assert.Equal("This view uses no table of this database.", workspace.Message);
         workspace.ShowTypes = false;
-        Assert.Null(workspace.Diagram);
+        Assert.Null(workspace.Diagram.Current);
 
         // The next analysis keeps the object, then finds its tables.
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         Structure.SetResult(Structures.Saved);
         await workspace.AnalyzeAsync();
-        Assert.Equal(("Constant", null, false), (workspace.SqlSource?.Name, workspace.Diagram, workspace.Selection.IsEntireDatabase));
+        Assert.Equal(("Constant", null, false), (workspace.Diagram.SqlSource?.Name, workspace.Diagram.Current, workspace.Selection.IsEntireDatabase));
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         Structures.Saved.Schemas[0].Views[2].Dependencies!.Tables.Add(Structures.Saved.Schemas[0].Tables[1]);
         await workspace.AnalyzeAsync();
-        Assert.Equal(("Constant", "Table2"), (workspace.SqlSource?.Name, Contents.Explored[^1]));
+        Assert.Equal(("Constant", "Table2"), (workspace.Diagram.SqlSource?.Name, Contents.Explored[^1]));
         Assert.Empty(Errors);
 
         // The object disappears.
         workspace.Selection.ShowTables(workspace.Selection.Views.Items[2]);
-        Assert.Equal("Old", workspace.SqlSource!.Name);
+        Assert.Equal("Old", workspace.Diagram.SqlSource!.Name);
         Structures.Saved = SampleStructures.CreateChain();
         await workspace.AnalyzeAsync();
-        Assert.Equal((null, !isLarge), (workspace.SqlSource?.Name, workspace.Selection.IsEntireDatabase));
+        Assert.Equal((null, !isLarge), (workspace.Diagram.SqlSource?.Name, workspace.Selection.IsEntireDatabase));
         Assert.StartsWith("The view \"Old\" no longer exists", Assert.Single(Errors));
     }
 
@@ -1063,13 +1063,13 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenAsync(1, true);
         workspace.Selection.Perspectives.Start();
         workspace.Selection.ShowTables(workspace.Selection.Views.Items[0]);
-        Assert.Null(workspace.Diagram);
+        Assert.Null(workspace.Diagram.Current);
         workspace.Selection.Perspectives.Toggle(workspace.Selection.Tables.MatchingTables[0]);
         Assert.Equal(["Table1"], GetVisible(workspace));
-        Assert.Equal("Constant", workspace.SqlSource?.Name);
+        Assert.Equal("Constant", workspace.Diagram.SqlSource?.Name);
         workspace.Selection.ShowTables(workspace.Selection.Views.Items[2]);
         Assert.Equal(["Table1"], GetVisible(workspace));
-        Assert.Equal("Old", workspace.SqlSource?.Name);
+        Assert.Equal("Old", workspace.Diagram.SqlSource?.Name);
     }
 
     [Fact]
@@ -1094,7 +1094,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         workspace.Selection.ShowTables(totals);
         Assert.Equal(["Table1", "Table4"], GetVisible(workspace));
         Assert.Equal(("Table1 Table4", true), (Contents.Explored[^1], totals.IsSelected));
-        Assert.Equal(("Sales - Totals", true, false), (workspace.DiagramName, workspace.Selection.HasSelection, workspace.Selection.IsEntireDatabase));
+        Assert.Equal(("Sales - Totals", true, false), (workspace.Diagram.Name, workspace.Selection.HasSelection, workspace.Selection.IsEntireDatabase));
 
         viewer.Click("table1");
         Assert.Equal(["Table1", "Table2", "Table4"], GetVisible(workspace));
@@ -1105,9 +1105,9 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         // A view without known table replaces the diagram with its SQL text.
         views.Search = "";
-        Assert.Equal("Sales - Table5", workspace.DiagramName);
+        Assert.Equal("Sales - Table5", workspace.Diagram.Name);
         workspace.Selection.ShowTables(views.MatchingItems[2]);
-        Assert.Equal((null, "Old"), (workspace.Diagram, workspace.SqlSource?.Name));
+        Assert.Equal((null, "Old"), (workspace.Diagram.Current, workspace.Diagram.SqlSource?.Name));
         views.Search = "unknown";
         Assert.True(views.HasNoMatch);
         Assert.Empty(Errors);
@@ -1142,7 +1142,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         schema.Views[0].Dependencies!.Tables.Add(schema.Tables[4]);
         await AnalyzeAgainAsync(workspace);
         Assert.Equal(["Table1", "Table4", "Table5"], GetVisible(workspace));
-        Assert.Equal((true, "Sales - Totals"), (workspace.Selection.Views.MatchingItems[3].IsSelected, workspace.DiagramName));
+        Assert.Equal((true, "Sales - Totals"), (workspace.Selection.Views.MatchingItems[3].IsSelected, workspace.Diagram.Name));
         Assert.Empty(Errors);
 
         Structures.Saved = SampleStructures.CreateChain();
@@ -1166,7 +1166,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         workspace.Selection.ShowTables(procedures.MatchingItems[0]);
         Assert.Equal(["Table1", "Table2", "Table4", "Table5"], GetVisible(workspace));
-        Assert.Equal((true, "Sales - Import"), (procedures.MatchingItems[0].IsSelected, workspace.DiagramName));
+        Assert.Equal((true, "Sales - Import"), (procedures.MatchingItems[0].IsSelected, workspace.Diagram.Name));
 
         workspace.Selection.Perspectives.Start();
         workspace.Selection.Perspectives.Toggle(procedures.MatchingItems[0]);
@@ -1201,7 +1201,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         workspace.Selection.ShowTables(functions.MatchingItems[0]);
         Assert.Equal(["Table3"], GetVisible(workspace));
-        Assert.Equal((true, "Sales - GetTotal"), (functions.MatchingItems[0].IsSelected, workspace.DiagramName));
+        Assert.Equal((true, "Sales - GetTotal"), (functions.MatchingItems[0].IsSelected, workspace.Diagram.Name));
 
         workspace.Selection.Perspectives.Start();
         workspace.Selection.Perspectives.Toggle(functions.MatchingItems[0]);
@@ -1256,7 +1256,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Empty(workspace.Selection.Perspectives.Tables);
         workspace.Selection.Perspectives.Cancel();
         Assert.Equal((false, false), (totals.CanAdd, totals.IsAdded));
-        Assert.Equal("Sales - Names", workspace.DiagramName);
+        Assert.Equal("Sales - Names", workspace.Diagram.Name);
         Assert.Empty(Errors);
     }
 

@@ -127,7 +127,7 @@ internal static class WelcomePageChecks
 
         GetRows()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Single(diagrams.Requested);
-        Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Viewer));
+        Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Diagram.Viewer));
         Assert.IsType<SqlSyntaxStub>(opened.SqlSyntax);
 
         // Only one database opens at a time.
@@ -136,7 +136,7 @@ internal static class WelcomePageChecks
         await WaitForEndOfOpeningAsync();
         Assert.NotNull(databases.Databases[0].LastOpenedAt);
         GetRows()[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(("Archives", null), (opened.Name, opened.Viewer));
+        Assert.Equal(("Archives", null), (opened.Name, opened.Diagram.Viewer));
         Assert.Single(diagrams.Requested);
         await WaitForEndOfOpeningAsync();
         Assert.NotNull(databases.Databases[1].LastOpenedAt);

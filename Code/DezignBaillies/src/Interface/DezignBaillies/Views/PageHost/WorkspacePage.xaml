@@ -27,7 +27,7 @@
                     <Button x:Name="SqlPanelButton" DockPanel.Dock="Right" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.PanelToggleButton}" Tag="right"
                             Margin="5,0,0,0" VerticalAlignment="Top" Click="Panel_Click" />
                     <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource App.IconButton}" Content="ic_fluent_save_20_regular"
-                            IsEnabled="{Binding CanSave, Mode=OneWay}" VerticalAlignment="Top" ToolTipService.ShowOnDisabled="True"
+                            IsEnabled="{Binding Diagram.CanSave, Mode=OneWay}" VerticalAlignment="Top" ToolTipService.ShowOnDisabled="True"
                             ToolTip="Save the diagram in a file" AutomationProperties.Name="Save" Click="Save_Click" />
                     <!-- The actions continue on a second row when the window is narrow. -->
                     <WrapPanel Margin="7,0">
@@ -173,18 +173,18 @@
                               DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
                 <TextBlock x:Name="Message" Grid.Column="2" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource App.MutedTextBlock}" Margin="24"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-                <ContentPresenter x:Name="Viewer" Grid.Column="2" Content="{Binding Viewer, Mode=OneWay}" />
+                <ContentPresenter x:Name="Viewer" Grid.Column="2" Content="{Binding Diagram.Viewer, Mode=OneWay}" />
                 <!-- Over the diagram, with its background to stay readable. The mouse goes through it. -->
-                <TextBlock x:Name="TableCount" Grid.Column="2" Text="{Binding TableCount, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
+                <TextBlock x:Name="TableCount" Grid.Column="2" Text="{Binding Diagram.TableCount, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
                            Background="{DynamicResource App.Background}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="4,2"
                            IsHitTestVisible="False" />
-                <TextBlock x:Name="FieldsNotice" Grid.Column="2" Text="{Binding FieldsNotice, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
+                <TextBlock x:Name="FieldsNotice" Grid.Column="2" Text="{Binding Diagram.FieldsNotice, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
                            Background="{DynamicResource App.Background}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="4,2"
                            TextWrapping="Wrap" MaxWidth="420" IsHitTestVisible="False" />
                 <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.PanelSplitter}"
                               DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
                 <Border x:Name="SqlPanel" Grid.Column="4" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.SidePanel}">
-                    <pages:SqlPanel x:Name="SqlContent" DataContext="{Binding DataContext.SqlSource, ElementName=PanelGrid}"
+                    <pages:SqlPanel x:Name="SqlContent" DataContext="{Binding DataContext.Diagram.SqlSource, ElementName=PanelGrid}"
                                     Syntax="{Binding DataContext.SqlSyntax, ElementName=PanelGrid}" />
                 </Border>
             </Grid>
