@@ -53,8 +53,8 @@ internal class MigrationWriter(IMigration migration)
         new SpecificObjectWriter(plan, Script).WriteDeletions();
 
         Script.StartSection("OTHER DIFFERENCES");
-        foreach (var (difference, names) in plan.Incomplete)
-            Script.AddOmission($"{GetName(difference)} needs objects that are missing and were not chosen: {string.Join(", ", names)}.");
+        foreach (var (difference, reason) in plan.Refused)
+            Script.AddOmission($"{GetName(difference)}: {reason}");
         WriteUnreadDifferences();
         return Script.Write(GetIntroduction());
     }
@@ -93,6 +93,7 @@ internal class MigrationWriter(IMigration migration)
         "The script only knows what these analyses read. Back up the database, then try the script on a copy.",
         "",
         "Everything is in one transaction. The first error cancels all the changes and stops the script.",
+        "Other errors can follow, because SQL Server still reads the rest without running it. Only the first one matters.",
         "The message 'The whole script was run.' at the end tells that the changes are saved.",
         "The script needs a tool that knows GO, for example SQL Server Management Studio or sqlcmd.",
         "Nothing is deleted by default: the deletions are written as comments."

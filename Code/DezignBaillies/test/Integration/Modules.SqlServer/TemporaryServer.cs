@@ -33,7 +33,7 @@ public sealed class TemporaryServer : IAsyncLifetime
 
         Folder = Directory.CreateTempSubdirectory("DezignBaillies_").FullName;
         foreach (var database in new[] { "Shop", "Links", "Details" })
-            await ExecuteAsync("master", $"CREATE DATABASE {database} ON (NAME = {database}, FILENAME = '{Path.Combine(Folder, $"{database}.mdf")}')");
+            await CreateDatabaseAsync(database);
         await ExecuteAsync("master", $"CREATE LOGIN {UserName} WITH PASSWORD = '{Password.Replace("'", "''")}'");
         await ExecuteAsync("Shop", $"CREATE USER {UserName}");
         await ExecuteAsync("Details", $"CREATE USER {UserName}");
@@ -43,10 +43,26 @@ public sealed class TemporaryServer : IAsyncLifetime
         await ExecuteScriptAsync("Details");
     }
 
-    // The schemas and the views need their own batch.
-    private async Task ExecuteScriptAsync(string database)
+    private Task CreateDatabaseAsync(string database) =>
+        ExecuteAsync("master", $"CREATE DATABASE {database} ON (NAME = {database}, FILENAME = '{Path.Combine(Folder, $"{database}.mdf")}')");
+
+    /// <summary>Creates a database that one test can change.</summary>
+    /// <returns>The name of the database.</returns>
+    public async Task<string> CreateDatabaseFromAsync(string script)
     {
-        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, $"{database}.sql"));
+        Assert.SkipWhen(MissingReason is not null, MissingReason ?? "");
+        var database = $"{script}_{Guid.NewGuid():N}";
+        await CreateDatabaseAsync(database);
+        await ExecuteScriptAsync(database, script);
+        return database;
+    }
+
+    private Task ExecuteScriptAsync(string database) => ExecuteScriptAsync(database, database);
+
+    // The schemas and the views need their own batch.
+    private async Task ExecuteScriptAsync(string database, string file)
+    {
+        var script = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, $"{file}.sql"));
         foreach (var batch in script.ReplaceLineEndings("\n").Split("\nGO\n"))
             await ExecuteAsync(database, batch);
     }

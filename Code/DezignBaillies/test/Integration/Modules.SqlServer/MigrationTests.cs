@@ -1,0 +1,171 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using DezignBaillies.Application;
+using DezignBaillies.Application.Comparison;
+using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.Persistence;
+using Microsoft.Data.SqlClient;
+using SqlServer;
+using Xunit;
+
+namespace Integration;
+
+/// <summary>The scripts are really run, as a tool of SQL Server does: batch after batch, even after an error.</summary>
+[Trait("Nature", "Integration")]
+public partial class MigrationTests(TemporaryServer server)
+{
+    private static string CommitCommand { get; set; } = "COMMIT TRANSACTION;";
+
+    [Fact]
+    public async Task WholeScriptLeavesOnlyWhatItAnnounces()
+    {
+        var (model, target) = await CreateDatabasesAsync();
+        var script = Write(await CompareAsync(model, target), null);
+        Assert.Empty(new SqlSyntax().Check(script)!);
+
+        Assert.Empty(await RunAsync(target, script));
+
+        var remaining = await CompareAsync(model, target);
+        Assert.Equal("""
+            Field Customers.OldName: OnlyInCompared
+            Index Customers.IX_Gone: OnlyInCompared
+            Unique constraint Customers.UQ_Old_Email: OnlyInCompared
+            Check constraint Customers.CK_Old: OnlyInCompared
+            Field Details.Id: Auto-increment, Auto-increment start, Auto-increment step
+            Table Obsolete: OnlyInCompared
+            Table Orders: Field order
+            View CustomerNames: Fields, Field OldName
+            View Kept: OnlyInCompared
+            View ObsoleteView: OnlyInCompared
+            Stored procedure Renamed: SQL text
+            Function IsValid: SQL text
+            Type Items: OnlyInReference
+            Partition function Years: OnlyInReference
+            """, string.Join(Environment.NewLine, remaining.Differences.Select(Describe)), ignoreLineEndingDifferences: true);
+        Assert.Equal("Ada 10.00 none|Bob 0.00 none|Eve 7.00 none", await ReadAsync(target, "SELECT STRING_AGG(CONCAT(Name, ' ', Balance, ' ', OldName), '|') WITHIN GROUP (ORDER BY Id) FROM dbo.Customers"));
+        Assert.Equal("3 3 1", await ReadAsync(target, "SELECT CONCAT((SELECT COUNT(*) FROM sales.Orders), ' ', (SELECT COUNT(*) FROM sales.Lines), ' ', (SELECT COUNT(*) FROM dbo.Obsolete))"));
+
+        // The opposite direction meets other obstacles.
+        Assert.Empty(await RunAsync(model, Write(await CompareAsync(target, model), null)));
+    }
+
+    [Theory]
+    [InlineData("ALTER TABLE dbo.Customers ADD ( wrong;")]
+    [InlineData("SELECT * FROM dbo.Missing;")]
+    [InlineData("INSERT INTO dbo.Countries (Id, Name) VALUES (1, 'Twice');")]
+    public async Task ErrorInTheMiddleChangesNothing(string wrongCommand)
+    {
+        var (model, target) = await CreateDatabasesAsync();
+        var before = await CompareAsync(model, target);
+        var script = Write(before, null);
+        var position = script.IndexOf("-- Primary key [PK_Orders] of [sales].[Orders]", script.IndexOf("-- KEYS, CONSTRAINTS", StringComparison.Ordinal), StringComparison.Ordinal);
+
+        var errors = await RunAsync(target, script.Insert(position, $"{wrongCommand}\nGO\nIF @@ERROR <> 0 OR @@TRANCOUNT = 0 SET NOEXEC ON;\nGO\n"));
+
+        Assert.NotEmpty(errors);
+        Assert.Equal(before.Differences.Select(Describe), (await CompareAsync(model, target)).Differences.Select(Describe));
+        Assert.Equal("2", await ReadAsync(target, "SELECT CONCAT(COUNT(*), '') FROM dbo.Countries"));
+    }
+
+    // What a choice needs can be absent from it. The script must then tell it instead of failing.
+    [Fact]
+    public async Task EachDifferenceCanBeChosenAlone()
+    {
+        var (model, target) = await CreateDatabasesAsync();
+        var comparison = await CompareAsync(model, target);
+        var errors = new List<string>();
+        foreach (var difference in comparison.Differences)
+        {
+            var script = Write(comparison, [difference]);
+            errors.AddRange((await RunAsync(target, script.Replace(CommitCommand, "ROLLBACK TRANSACTION;"))).Select(error => $"{Describe(difference)}: {error}"));
+        }
+
+        Assert.Empty(errors);
+    }
+
+    private async Task<(string Model, string Target)> CreateDatabasesAsync() =>
+        (await server.CreateDatabaseFromAsync("MigrationModel"), await server.CreateDatabaseFromAsync("MigrationTarget"));
+
+    private async Task<IDatabaseComparison> CompareAsync(string reference, string compared)
+    {
+        var factory = new EntityFactory();
+        var analysis = new DatabaseAnalysis(factory, new TestLogger());
+        var repository = DispatchProxy.Create<IDatabaseRepository, RepositoryStub>();
+        var databases = new List<IDatabase>();
+        foreach (var name in new[] { reference, compared })
+            databases.Add(factory.CreateDatabase(databases.Count, name, null, null, null, await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson())));
+        ((RepositoryStub)(object)repository).Databases = databases;
+        return (await new DatabaseComparisonService(repository, new SyntaxServiceStub()).CompareAsync(databases[0], databases[1]))!;
+    }
+
+    private static string Write(IDatabaseComparison comparison, IList<IDifference>? differences) => new SqlSyntax().WriteMigration(new Migration
+    {
+        ReferenceName = "Model",
+        ComparedName = "Target",
+        Comparison = comparison,
+        Differences = differences ?? comparison.Differences
+    })!;
+
+    private static string Describe(IDifference difference)
+    {
+        var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
+        var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different).Select(property => property.Name);
+        return $"{difference.Kind} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+    }
+
+    private async Task<IList<string>> RunAsync(string database, string script)
+    {
+        await using var connection = await OpenAsync(database);
+        var errors = new List<string>();
+        foreach (var batch in BatchEndRegex().Split(script.ReplaceLineEndings("\n")).Where(batch => batch.Trim().Length > 0))
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = batch;
+            try
+            {
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+            catch (SqlException error)
+            {
+                errors.Add($"{error.Message} In: {batch.Trim()}");
+            }
+        }
+        return errors;
+    }
+
+    [GeneratedRegex("^GO$", RegexOptions.Multiline)]
+    private static partial Regex BatchEndRegex();
+
+    private async Task<string?> ReadAsync(string database, string query)
+    {
+        await using var connection = await OpenAsync(database);
+        await using var command = connection.CreateCommand();
+        command.CommandText = query;
+        return (string?)await command.ExecuteScalarAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task<SqlConnection> OpenAsync(string database)
+    {
+        var connection = new SqlConnection(ConnectionStringFactory.Create(new ConnectionSettings { Server = server.Server, TrustServerCertificate = true }, database));
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        return connection;
+    }
+
+    /// <summary>The comparison only reads the structures.</summary>
+    public class RepositoryStub : DispatchProxy
+    {
+        public IList<IDatabase> Databases { get; set; } = [];
+
+        protected override object? Invoke(MethodInfo? method, object?[]? arguments) => method?.Name == nameof(IDatabaseRepository.GetStructureAsync)
+            ? Task.FromResult<IDatabaseStructure?>(Databases.Single(database => database.Id == (int)arguments![0]!).Structure)
+            : throw new NotSupportedException(method?.Name);
+    }
+
+    private class SyntaxServiceStub : ISqlSyntaxService
+    {
+        public ISqlSyntax? GetSyntax(IDatabase database) => new SqlSyntax();
+    }
+}

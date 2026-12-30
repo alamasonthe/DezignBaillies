@@ -14,10 +14,13 @@ internal class MigrationPlan
     /// <summary>The chosen differences that both analyses could read.</summary>
     internal IList<IDifference> Differences { get; set; }
 
-    /// <summary>The chosen differences that need something that is missing and that the user did not choose.</summary>
-    internal IList<(IDifference Difference, IList<string> MissingNames)> Incomplete { get; set; } = [];
+    /// <summary>The chosen differences that the script cannot handle, and why. Nothing is deleted for them.</summary>
+    internal IList<(IDifference Difference, string Reason)> Refused { get; set; } = [];
 
     internal TableText Text { get; set; }
+
+    /// <summary>Columns that cannot change: a foreign key links them to one that keeps its type, or they are in an index that the script cannot create again.</summary>
+    internal ISet<object> BlockedColumns { get; set; } = CreateSet();
 
     /// <summary>Columns of the compared database that are altered, or deleted and created again.</summary>
     internal ISet<object> TouchedColumns { get; set; } = CreateSet();
@@ -41,11 +44,11 @@ internal class MigrationPlan
         Text = new TableText(new[] { Reference, Compared }.SelectMany(structure => structure.SpecificKinds)
             .Where(kind => kind.Name == KindNames.Type).SelectMany(kind => kind.Objects).ToList());
 
-        Incomplete = Differences.Select(difference => (Difference: difference, MissingNames: GetMissingObjects(difference))).Where(item => item.MissingNames.Count > 0).ToList();
-        Differences = Differences.Except(Incomplete.Select(item => item.Difference)).ToList();
-
+        FindRefused();
         foreach (var difference in Differences.Where(difference => difference.State == DifferenceEnum.Different))
             Replacements.Add(difference.ComparedObject!, difference.ReferenceObject!);
+        FindBlockedColumns();
+        RefuseForeignKeys();
         FindTouchedColumns();
         FindRebuiltParts();
         FindRebuiltModules();
@@ -93,20 +96,73 @@ internal class MigrationPlan
             // The type of a calculation follows the columns that it uses.
             var isSame = reference.ComputedExpression == compared.ComputedExpression
                 && SqlText.GetProperty(reference, PropertyNames.IsStored) == SqlText.GetProperty(compared, PropertyNames.IsStored);
-            return reference.ComputedExpression is null ? ColumnChangeEnum.Impossible : isSame ? ColumnChangeEnum.None : ColumnChangeEnum.Rebuild;
+            return reference.ComputedExpression is null || (!isSame && BlockedColumns.Contains(compared)) ? ColumnChangeEnum.Impossible : isSame ? ColumnChangeEnum.None : ColumnChangeEnum.Rebuild;
         }
 
         if (Text.GetTypeAndRule(reference) == Text.GetTypeAndRule(compared))
             return ColumnChangeEnum.None;
-        return new[] { reference, compared }.Any(column => column.DataType is "timestamp" or "rowversion") || GetOtherTypeKeys(reference, compared).Count > 0
+        return new[] { reference, compared }.Any(column => column.DataType is "timestamp" or "rowversion")
+            || BlockedColumns.Contains(compared)
             ? ColumnChangeEnum.Impossible : ColumnChangeEnum.Alter;
     }
 
-    /// <summary>The present foreign keys that would link the new type to another one. SQL Server refuses them.</summary>
-    internal IList<string> GetOtherTypeKeys(IColumn reference, IColumn compared) => reference.DataType == compared.DataType ? []
-        : ComparedTables.SelectMany(table => table.ForeignKeys).Where(key => key.ColumnPairs.Any(pair =>
-            (pair.SourceColumn == compared && GetFinal(pair.ReferencedColumn).DataType != reference.DataType)
-            || (pair.ReferencedColumn == compared && GetFinal(pair.SourceColumn).DataType != reference.DataType))).Select(key => key.Name).ToList();
+    // Both columns of a foreign key must have the same type. When one of them cannot change, the other one cannot either, and so on.
+    private void FindBlockedColumns()
+    {
+        var pairs = ComparedTables.SelectMany(table => table.ForeignKeys.SelectMany(key => key.ColumnPairs.Select(pair => (Table: table, Key: key, pair.SourceColumn, pair.ReferencedColumn)))).ToList();
+        // Such an index would be deleted, and the script could not create it again.
+        foreach (var table in ComparedTables)
+        {
+            foreach (var index in table.Indexes.Where(index => !TableText.CanWrite(index)))
+                BlockedColumns.UnionWith(table.Columns.Where(column => Uses(index, column, table.Columns)));
+        }
+
+        var isComplete = false;
+        while (!isComplete)
+        {
+            var count = BlockedColumns.Count;
+            foreach (var (table, key, source, referenced) in pairs)
+            {
+                var (sourceType, referencedType) = (GetFinalType(source, table), GetFinalType(referenced, key.ReferencedTable));
+                if (sourceType == referencedType)
+                    continue;
+                if (sourceType != source.DataType)
+                    BlockedColumns.Add(source);
+                if (referencedType != referenced.DataType)
+                    BlockedColumns.Add(referenced);
+            }
+            isComplete = BlockedColumns.Count == count;
+        }
+    }
+
+    // A new foreign key can also link a column to one that keeps another type than in the reference.
+    private void RefuseForeignKeys()
+    {
+        foreach (var difference in Differences.Where(difference => difference is { ReferenceObject: IForeignKey, ReferenceOwner: ITable }).ToList())
+        {
+            if (!HasOtherTypes((ITable)difference.ReferenceOwner!, (IForeignKey)difference.ReferenceObject!))
+                continue;
+            Refused.Add((difference, "The two fields that it links would not have the same type. Their changes must be chosen too, and be possible."));
+            Differences.Remove(difference);
+            if (difference.ComparedObject is { } compared)
+                Replacements.Remove(compared);
+        }
+    }
+
+    internal bool HasOtherTypes(ITable table, IForeignKey key) =>
+        key.ColumnPairs.Any(pair => !SqlText.AreSame(GetFinalTypeByName(table, pair.SourceColumn), GetFinalTypeByName(key.ReferencedTable, pair.ReferencedColumn)));
+
+    private string GetFinalTypeByName(ITable table, IColumn reference)
+    {
+        var found = ComparedTables.FirstOrDefault(item => SqlText.AreSame(item.SchemaName, table.SchemaName) && SqlText.AreSame(item.Name, table.Name));
+        return found?.Columns.FirstOrDefault(column => SqlText.AreSame(column.Name, reference.Name)) is { } column ? GetFinalType(column, found) : reference.DataType;
+    }
+
+    private string GetFinalType(IColumn compared, ITable table) =>
+        IsChosen(compared) && GetChange(GetFinal(compared), compared, table) != ColumnChangeEnum.Impossible ? GetFinal(compared).DataType : compared.DataType;
+
+    internal IList<string> GetForeignKeyNames(IColumn compared) => ComparedTables.SelectMany(table => table.ForeignKeys)
+        .Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == compared || pair.ReferencedColumn == compared)).Select(key => key.Name).ToList();
 
     private void FindTouchedColumns()
     {
@@ -142,13 +198,13 @@ internal class MigrationPlan
         foreach (var table in ComparedTables)
         {
             var touched = table.Columns.Where(TouchedColumns.Contains).ToList();
-            if (table.PrimaryKey is { } key && (key.Columns.Any(TouchedColumns.Contains) || HasOtherContent(key, TableText.GetKey)))
+            if (table.PrimaryKey is { } key && (key.Columns.Any(TouchedColumns.Contains) || HasOtherContent(key, item => TableText.GetKey(item))))
                 Rebuilt.Add(key);
-            foreach (var constraint in table.UniqueConstraints.Where(item => item.Columns.Any(TouchedColumns.Contains) || HasOtherContent(item, TableText.GetKey)))
+            foreach (var constraint in table.UniqueConstraints.Where(item => item.Columns.Any(TouchedColumns.Contains) || HasOtherContent(item, constraint => TableText.GetKey(constraint))))
                 Rebuilt.Add(constraint);
             foreach (var constraint in table.CheckConstraints.Where(item => touched.Any(column => SqlText.Uses(item.Expression, column.Name)) || HasOtherContent(item, GetContent)))
                 Rebuilt.Add(constraint);
-            foreach (var index in table.Indexes.Where(index => IsChosen(index) || touched.Any(column => Uses(index, column, table))))
+            foreach (var index in table.Indexes.Where(index => IsChosen(index) || touched.Any(column => Uses(index, column, table.Columns))))
                 Rebuilt.Add(index);
         }
 
@@ -169,9 +225,9 @@ internal class MigrationPlan
 
     private bool HasOtherContent<T>(T compared, Func<T, string> getContent) where T : class => IsChosen(compared) && getContent(GetFinal(compared)) != getContent(compared);
 
-    private static bool Uses(IIndex index, IColumn column, ITable table) => index.Columns.Any(item => item.Column == column) || SqlText.Uses(index.FilterExpression, column.Name)
+    private static bool Uses(IIndex index, IColumn column, IList<IColumn> columns) => index.Columns.Any(item => item.Column == column) || SqlText.Uses(index.FilterExpression, column.Name)
         || SqlText.GetProperty(index, PropertyNames.IndexKind) == "Clustered columnstore"
-        || TableText.GetIncludedColumns(index, table.Columns) is not { } included || included.Contains(column);
+        || TableText.GetIncludedColumns(index, columns) is not { } included || included.Contains(column);
 
     // A foreign key needs a primary key, a unique constraint or a unique index on the columns that it references.
     private bool UsesRebuiltKey(IForeignKey key)
@@ -209,15 +265,55 @@ internal class MigrationPlan
 
     #region What will exist after the script
 
-    // A type, a function or a sequence that a table or a field uses.
-    private IList<string> GetMissingObjects(IDifference difference)
-    {
-        IList<IColumn> columns = difference.ReferenceObject switch { ITable table when difference.State == DifferenceEnum.OnlyInReference => table.Columns, IColumn column => [column], _ => [] };
-        IList<ICheckConstraint> constraints = difference.ReferenceObject switch { ITable table when difference.State == DifferenceEnum.OnlyInReference => table.CheckConstraints, ICheckConstraint constraint => [constraint], _ => [] };
-        if (columns.Count == 0 && constraints.Count == 0)
-            return [];
+    /// <summary>The columns of the same table in the reference.</summary>
+    internal IList<IColumn> GetReferenceColumns(ITable table) => Reference.Schemas.SelectMany(schema => schema.Tables)
+        .FirstOrDefault(item => item.SchemaName == table.SchemaName && item.Name == table.Name)?.Columns ?? [];
 
-        var expressions = columns.SelectMany(column => new[] { column.DefaultExpression, column.ComputedExpression }).Concat(constraints.Select(constraint => constraint.Expression)).ToList();
+    // Without one difference, another one can become impossible too.
+    private void FindRefused()
+    {
+        var isComplete = false;
+        while (!isComplete)
+        {
+            var found = Differences.Select(difference => (Difference: difference, Reason: GetObstacle(difference))).Where(item => item.Reason is not null).ToList();
+            foreach (var (difference, reason) in found)
+                Refused.Add((difference, reason!));
+            Differences = Differences.Except(found.Select(item => item.Difference)).ToList();
+            isComplete = found.Count == 0;
+        }
+    }
+
+    private string? GetObstacle(IDifference difference)
+    {
+        if (difference.ReferenceObject is null)
+            return null;
+        if (difference.ReferenceObject is IIndex index && new[] { index, difference.ComparedObject }.OfType<IIndex>().Any(item => !TableText.CanWrite(item)))
+            return "The script does not handle this kind of index.";
+        if (difference.ReferenceObject is ICheckConstraint { Expression: null })
+            return "Its condition was not read.";
+
+        var missing = GetMissingObjects(difference);
+        return missing.Count == 0 ? null : $"It needs what is missing and was not chosen: {string.Join(", ", missing)}.";
+    }
+
+    private IList<string> GetMissingObjects(IDifference difference) => (difference.ReferenceObject, difference.ReferenceOwner) switch
+    {
+        (ITable table, _) when difference.State == DifferenceEnum.OnlyInReference => GetMissingObjects(table.Columns, table.CheckConstraints.Select(constraint => constraint.Expression)),
+        (IColumn column, ITable table) => [.. GetMissingObjects([column], []), .. GetMissingColumns(table, GetUsedColumns(column.ComputedExpression, table.Columns))],
+        (ICheckConstraint constraint, ITable table) => [.. GetMissingObjects([], [constraint.Expression]), .. GetMissingColumns(table, GetUsedColumns(constraint.Expression, table.Columns))],
+        (IPrimaryKey key, ITable table) => GetMissingColumns(table, key.Columns),
+        (IUniqueConstraint constraint, ITable table) => GetMissingColumns(table, constraint.Columns),
+        (IForeignKey key, ITable table) => GetMissingColumns(table, key),
+        (IIndex index, ITable table) => GetMissingColumns(table, table.Columns.Where(column => Uses(index, column, table.Columns))),
+        (IIndex index, IView view) => GetMissingColumns((IView)difference.ComparedOwner!, view.Columns.Where(column => Uses(index, column, view.Columns))),
+        (IView or IFunction, _) => GetMissingObjects((IDependentObject)difference.ReferenceObject),
+        _ => []
+    };
+
+    // The types, the functions and the sequences that a table uses.
+    private IList<string> GetMissingObjects(IList<IColumn> columns, IEnumerable<string?> conditions)
+    {
+        var expressions = columns.SelectMany(column => new[] { column.DefaultExpression, column.ComputedExpression }).Concat(conditions).ToList();
         var types = GetNames(Reference, KindNames.Type).Where(name => columns.Any(column => Text.GetDataType(column) == name));
         return types.Concat(GetNames(Reference, KindNames.Sequence).Concat(GetFunctionNames(Reference)).Where(name => expressions.Any(expression => expression?.Contains(name, StringComparison.OrdinalIgnoreCase) == true)))
             .Except(GetNames(Compared, KindNames.Type).Concat(GetNames(Compared, KindNames.Sequence)).Concat(GetFunctionNames(Compared)), StringComparer.OrdinalIgnoreCase)
@@ -230,26 +326,46 @@ internal class MigrationPlan
     private static IEnumerable<string> GetNames(IDatabaseStructure structure, string kind) =>
         structure.SpecificKinds.Where(item => item.Name == kind).SelectMany(item => item.Objects).Select(item => SqlText.GetName(item.SchemaName, item.Name));
 
-    internal ITable? FindComparedTable(string schemaName, string name) =>
-        ComparedTables.FirstOrDefault(table => SqlText.AreSame(table.SchemaName, schemaName) && SqlText.AreSame(table.Name, name));
+    private IList<string> GetMissingObjects(IDependentObject module) => module.Dependencies is not { } used ? []
+        : used.Tables.Where(table => FindTable(table) is null).Select(SqlText.GetName)
+            .Concat(used.Views.Concat<IDependentObject>(used.Functions).Where(item => item != module && !WillExist(item)).Select(item => SqlText.GetName(item.SchemaName, item.Name)))
+            .Concat(used.UsedColumns.Where(item => item.Value is not null && FindTable(item.Key) is not null).SelectMany(item => GetMissingColumns(item.Key, item.Value!)))
+            .Concat(used.Functions.Where(function => function != module && KeepsOtherResult(function)).Select(function => $"the new result of {SqlText.GetName(function.SchemaName, function.Name)}")).ToList();
 
-    /// <summary>The columns of the same table in the reference.</summary>
-    internal IList<IColumn> GetReferenceColumns(ITable table) => Reference.Schemas.SelectMany(schema => schema.Tables)
-        .FirstOrDefault(item => item.SchemaName == table.SchemaName && item.Name == table.Name)?.Columns ?? [];
-
-    /// <summary>The names among these ones that the table will not have, because the user did not choose them.</summary>
-    internal IList<string> GetMissingColumns(ITable table, IEnumerable<string> names)
+    // The present function returns for example a value, and the one of the reference a table.
+    private bool KeepsOtherResult(IFunction reference)
     {
-        var existing = FindComparedTable(table.SchemaName, table.Name);
-        var columns = existing is not null ? existing.Columns.Concat(GetNew<IColumn>(existing))
-            : GetNew<ITable>().FirstOrDefault(item => SqlText.AreSame(item.SchemaName, table.SchemaName) && SqlText.AreSame(item.Name, table.Name))?.Columns ?? [];
-        return names.Where(name => !columns.Any(column => SqlText.AreSame(column.Name, name))).Distinct().ToList();
+        var present = ComparedModules.OfType<IFunction>().FirstOrDefault(item => SqlText.AreSame(item.SchemaName, reference.SchemaName) && SqlText.AreSame(item.Name, reference.Name));
+        return present?.Definition is { } oldText && reference.Definition is { } newText && oldText != newText
+            && !Differences.Any(difference => difference.ComparedObject == present) && new ModuleText(oldText).ReturnKind != new ModuleText(newText).ReturnKind;
     }
 
-    internal bool WillExist(ITable table) => FindComparedTable(table.SchemaName, table.Name) is not null
-        || GetNew<ITable>().Any(item => SqlText.AreSame(item.SchemaName, table.SchemaName) && SqlText.AreSame(item.Name, table.Name));
+    private static IEnumerable<IColumn> GetUsedColumns(string? expression, IList<IColumn> columns) => columns.Where(column => SqlText.Uses(expression, column.Name));
 
-    internal bool WillExist(IDependentObject module) => ComparedModules.Concat(GetNew<IDependentObject>())
+    internal IList<string> GetMissingColumns(ITable table, IForeignKey key) =>
+        [.. GetMissingColumns(table, key.ColumnPairs.Select(pair => pair.SourceColumn)), .. GetMissingColumns(key.ReferencedTable, key.ColumnPairs.Select(pair => pair.ReferencedColumn))];
+
+    private IList<string> GetMissingColumns(ITable table, IEnumerable<IColumn> columns)
+    {
+        if (FindTable(table) is not { } found)
+            return [SqlText.GetName(table)];
+
+        var existing = found.Columns.Concat(GetNew<IColumn>(found)).Select(column => column.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return columns.Where(column => !existing.Contains(column.Name)).Select(column => $"{SqlText.GetName(table)}.{SqlText.Quote(column.Name)}").ToList();
+    }
+
+    private IList<string> GetMissingColumns(IView compared, IEnumerable<IColumn> columns)
+    {
+        var final = Differences.FirstOrDefault(difference => difference.ComparedObject == compared && difference.ReferenceObject is not null)?.ReferenceObject as IView ?? compared;
+        return columns.Where(column => !final.Columns.Any(item => SqlText.AreSame(item.Name, column.Name)))
+            .Select(column => $"{SqlText.GetName(compared.SchemaName, compared.Name)}.{SqlText.Quote(column.Name)}").ToList();
+    }
+
+    /// <summary>The table with this name in the compared database, or among the new ones that the user chose.</summary>
+    private ITable? FindTable(ITable table) => ComparedTables.Concat(GetNew<ITable>())
+        .FirstOrDefault(item => SqlText.AreSame(item.SchemaName, table.SchemaName) && SqlText.AreSame(item.Name, table.Name));
+
+    private bool WillExist(IDependentObject module) => ComparedModules.Concat(GetNew<IDependentObject>())
         .Any(item => SqlText.AreSame(item.SchemaName, module.SchemaName) && SqlText.AreSame(item.Name, module.Name));
 
     #endregion

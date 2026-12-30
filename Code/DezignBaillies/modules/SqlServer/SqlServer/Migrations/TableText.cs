@@ -61,9 +61,9 @@ internal class TableText(IList<ISpecificObject> types)
 
     #region Keys, constraints and indexes
 
-    internal static string GetKey(IPrimaryKey key) => $"PRIMARY KEY {GetKind(key)} ({SqlText.Join(key.Columns)})";
+    internal static string GetKey(IPrimaryKey key, bool canBeClustered = true) => $"PRIMARY KEY {GetKeyKind(key, canBeClustered)} ({SqlText.Join(key.Columns)})";
 
-    internal static string GetKey(IUniqueConstraint constraint) => $"UNIQUE {GetKind(constraint)} ({SqlText.Join(constraint.Columns)})";
+    internal static string GetKey(IUniqueConstraint constraint, bool canBeClustered = true) => $"UNIQUE {GetKeyKind(constraint, canBeClustered)} ({SqlText.Join(constraint.Columns)})";
 
     internal static string GetCheck(ICheckConstraint constraint) => $"CHECK ({constraint.Expression})";
 
@@ -81,6 +81,9 @@ internal class TableText(IList<ISpecificObject> types)
 
     private static string GetKind(ISpecificDetails source) => (SqlText.GetProperty(source, PropertyNames.IndexKind) ?? "").ToUpperInvariant();
 
+    // A table has only one clustered index.
+    private static string GetKeyKind(ISpecificDetails source, bool canBeClustered) => canBeClustered ? GetKind(source) : "NONCLUSTERED";
+
     internal static bool IsClustered(ISpecificDetails source) => GetKind(source).StartsWith("CLUSTERED", StringComparison.Ordinal);
 
     /// <summary>The start of the constraint. SQL Server chooses the name when the reference has none of its own.</summary>
@@ -94,10 +97,14 @@ internal class TableText(IList<ISpecificObject> types)
     internal static IList<IColumn>? GetIncludedColumns(IIndex index, IList<IColumn> columns) =>
         SqlText.FindColumns(SqlText.GetProperty(index, PropertyNames.IncludedFields) ?? "", columns);
 
-    /// <returns>Null for a kind of index that the script cannot create.</returns>
-    internal static string? GetIndex(IIndex index, string ownerName, IList<IColumn> columns)
+    /// <summary>For example, an XML or a spatial index has other properties that the analysis does not read.</summary>
+    internal static bool CanWrite(IIndex index) => GetKind(index) is "CLUSTERED" or "NONCLUSTERED" or "CLUSTERED COLUMNSTORE" or "NONCLUSTERED COLUMNSTORE"
+        && (!index.IsFiltered || index.FilterExpression is not null);
+
+    /// <returns>Null for an index that the script cannot create.</returns>
+    internal static string? GetIndex(IIndex index, string ownerName, IList<IColumn> columns, bool canBeClustered = true)
     {
-        if (GetIncludedColumns(index, columns) is not { } included || (index.IsFiltered && index.FilterExpression is null))
+        if (!CanWrite(index) || GetIncludedColumns(index, columns) is not { } included)
             return null;
 
         var start = $"{SqlText.Quote(index.Name)} ON {ownerName}";
@@ -105,11 +112,10 @@ internal class TableText(IList<ISpecificObject> types)
         var keys = string.Join(", ", index.Columns.Select(item => $"{SqlText.Quote(item.Column?.Name ?? "")}{(item.IsDescending ? " DESC" : "")}"));
         return GetKind(index) switch
         {
-            "CLUSTERED COLUMNSTORE" => $"CREATE CLUSTERED COLUMNSTORE INDEX {start};",
+            "CLUSTERED COLUMNSTORE" => canBeClustered ? $"CREATE CLUSTERED COLUMNSTORE INDEX {start};" : null,
             "NONCLUSTERED COLUMNSTORE" => $"CREATE NONCLUSTERED COLUMNSTORE INDEX {start} ({SqlText.Join(included)}){filter};",
-            "CLUSTERED" or "NONCLUSTERED" => $"CREATE {(index.IsUnique ? "UNIQUE " : "")}{GetKind(index)} INDEX {start} ({keys})"
-                + $"{(included.Count == 0 ? "" : $" INCLUDE ({SqlText.Join(included)})")}{filter};",
-            _ => null
+            _ => $"CREATE {(index.IsUnique ? "UNIQUE " : "")}{GetKeyKind(index, canBeClustered)} INDEX {start} ({keys})"
+                + $"{(included.Count == 0 ? "" : $" INCLUDE ({SqlText.Join(included)})")}{filter};"
         };
     }
 

@@ -96,7 +96,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
         }
 
         if (isNew || plan.RebuiltModules.Contains(module))
-            Create(final, isNew);
+            Create(final);
         else if (plan.IsChosen(module) && final.Definition != module.Definition)
             Alter(final, module);
         else if (Refreshed.Contains(module))
@@ -107,7 +107,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
             WriteViewIndexes(view, (IView)final, isNew || plan.RebuiltModules.Contains(module) || (plan.IsChosen(module) && final.Definition != module.Definition));
     }
 
-    private void Create(IDependentObject module, bool isNew)
+    private void Create(IDependentObject module)
     {
         var name = $"{GetKind(module)} {GetName(module)}";
         if (module.Definition is null)
@@ -117,10 +117,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
         }
 
         var sql = new ModuleText(module.Definition).Write(false, module.SchemaName, module.Name);
-        if (isNew && module is not IStoredProcedure && GetMissing(module) is { Count: > 0 } missing)
-            script.AddOmission($"{name} needs objects that are missing and were not chosen: {string.Join(", ", missing)}.", sql);
-        else
-            script.AddModule(name, sql, GetTextWarning(module.Definition, module.Name));
+        script.AddModule(name, sql, GetTextWarning(module.Definition, module.Name));
     }
 
     private static MigrationWarning? GetTextWarning(string definition, string name)
@@ -130,10 +127,6 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
             : text.GetOldName(name) is { } oldName ? new($"In the model, the SQL text still has the old name {SqlText.Quote(oldName)}. The new one replaces it here, so the comparison will still show a difference.")
             : null;
     }
-
-    private IList<string> GetMissing(IDependentObject module) => module.Dependencies is not { } used ? []
-        : used.Tables.Where(table => !plan.WillExist(table)).Select(SqlText.GetName)
-            .Concat(GetUsed(module).Where(item => !plan.WillExist(item)).Select(GetName)).ToList();
 
     private void Alter(IDependentObject reference, IDependentObject compared)
     {
@@ -150,8 +143,6 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
         else if (compared is IFunction && IsUsedByTables(compared, plan.Compared))
             script.AddOmission($"{name}: a table uses this function in a default, a calculation or a condition, so SQL Server refuses to change it.",
                 text.Write(true, compared.SchemaName, compared.Name));
-        else if (compared is not IStoredProcedure && GetMissing(reference) is { Count: > 0 } missing)
-            script.AddOmission($"{name} needs objects that are missing and were not chosen: {string.Join(", ", missing)}.", text.Write(true, compared.SchemaName, compared.Name));
         else if (compared is IFunction && compared.Definition is { } old && new ModuleText(old).ReturnKind != text.ReturnKind)
         {
             var users = plan.ComparedModules.Where(module => module is not IStoredProcedure && !plan.IsChosen(module) && GetUsed(module).Contains(compared)).Select(GetName).ToList();
