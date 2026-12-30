@@ -107,13 +107,13 @@ namespace SQLite
                     var sql = reader.IsDBNull(4) ? "" : reader.GetString(4);
                     if (reader.GetBoolean(1))
                     {
-                        Add(table, "Virtual table", GetModule(sql), true);
+                        Add(table, PropertyNames.VirtualTable, GetModule(sql), true);
                         continue;
                     }
 
                     texts.Add(table, TableText.Read(sql));
-                    Add(table, "WITHOUT ROWID", GetText(reader.GetBoolean(2)));
-                    Add(table, "STRICT", GetText(reader.GetBoolean(3)));
+                    Add(table, PropertyNames.IsWithoutRowId, GetText(reader.GetBoolean(2)));
+                    Add(table, PropertyNames.IsStrict, GetText(reader.GetBoolean(3)));
                 }
             }
 
@@ -161,7 +161,7 @@ namespace SQLite
             foreach (var column in table.Columns.Where(column => column.IsComputed))
                 column.ComputedExpression = text.Calculations.TryGetValue(column.Name, out var expression) ? expression : null;
             foreach (var conflicts in text.Conflicts.GroupBy(conflict => conflict.ColumnName, conflict => conflict.Action))
-                Add(FindColumn(table, conflicts.Key) ?? (ISpecificDetails)table, "ON CONFLICT", string.Join(", ", conflicts));
+                Add(FindColumn(table, conflicts.Key) ?? (ISpecificDetails)table, PropertyNames.OnConflict, string.Join(", ", conflicts.Order(StringComparer.Ordinal)));
         }
 
         private void Add(ISpecificDetails owner, string name, string value, bool isSql = false)
@@ -337,10 +337,10 @@ namespace SQLite
                 column.IsComputed = reader.GetBoolean(5);
                 table.Columns.Add(column);
                 if (column.IsComputed)
-                    Add(column, "Calculation is stored", GetText(reader.GetBoolean(6)));
+                    Add(column, PropertyNames.IsStored, GetText(reader.GetBoolean(6)));
                 if (raw.sqlite3_table_column_metadata(command.Connection!.Handle, "main", table.Name, column.Name, out _, out var collation, out _, out _, out _) == raw.SQLITE_OK
                     && collation is not null && !string.Equals(collation, "BINARY", StringComparison.OrdinalIgnoreCase))
-                    Add(column, "Collation", collation);
+                    Add(column, PropertyNames.Collation, collation);
                 var position = reader.GetInt32(2);
                 if (position > 0)
                     key.Add(position, column);
@@ -386,7 +386,7 @@ namespace SQLite
 
                     // SQLite gives the last foreign key of the text first.
                     if (text?.DeferredForeignKeys.Count == foreignKeys.Count)
-                        Add(key, "Can be checked later", text.DeferredForeignKeys[^(foreignKey.Key + 1)] ? "Yes, at the end of the transaction by default" : "No");
+                        Add(key, PropertyNames.IsDeferred, text.DeferredForeignKeys[^(foreignKey.Key + 1)] ? "Yes, at the end of the transaction by default" : "No");
                 }
                 else
                 {

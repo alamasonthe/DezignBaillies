@@ -15,7 +15,7 @@ internal class TableText
     /// <summary>For each foreign key, in the order of the text, true when it is checked at the end of the transaction.</summary>
     internal IList<bool> DeferredForeignKeys { get; set; } = [];
 
-    /// <summary>What replaces an error, for a column, or for the table when the name is empty.</summary>
+    /// <summary>What replaces an error, for a column, or for the table when the name is empty. For example "IGNORE for NOT NULL". A key always belongs to the table.</summary>
     internal IList<(string ColumnName, string Action)> Conflicts { get; set; } = [];
 
     private static ISet<string> CreateSet(params IEnumerable<string> words) => words.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -70,19 +70,21 @@ internal class TableText
     // An item is a column with its constraints, or some constraints of the table.
     private void ReadItem(string sql, IList<(string Text, int Start, int End)> words)
     {
-        var columnName = TableConstraints.Contains(words[0].Text) ? "" : GetName(words[0].Text);
+        var columnName = TableConstraints.Contains(words[0].Text) ? "" : SqlWords.GetName(words[0].Text);
         string? constraintName = null;
+        var rule = "";
         for (var index = columnName.Length == 0 ? 0 : 1; index < words.Count; index++)
         {
             (string Text, int Start, int End) next = index + 1 < words.Count ? words[index + 1] : ("", 0, 0);
             var word = words[index].Text.ToUpperInvariant();
             if (word == "CONSTRAINT")
             {
-                constraintName = GetName(next.Text);
+                constraintName = SqlWords.GetName(next.Text);
                 index++;
                 continue;
             }
 
+            rule = GetRule(sql, word, next, columnName) ?? rule;
             if (word == "CHECK" && next.Text == "(")
                 Checks.Add((constraintName, GetExpression(sql, next)));
             else if (word == "AS" && next.Text == "(")
@@ -92,7 +94,7 @@ internal class TableText
             else if (word == "DEFERRABLE" && !Is(words, index - 1, "NOT") && Is(words, index + 1, "INITIALLY") && Is(words, index + 2, "DEFERRED") && DeferredForeignKeys.Count > 0)
                 DeferredForeignKeys[^1] = true;
             else if (word == "CONFLICT" && Is(words, index - 1, "ON"))
-                Conflicts.Add((columnName, next.Text.ToUpperInvariant()));
+                Conflicts.Add((rule == "NOT NULL" ? columnName : "", $"{next.Text.ToUpperInvariant()} for {rule}"));
 
             // The name belongs only to the constraint that follows it.
             if (word == "CHECK" || OtherConstraints.Contains(word))
@@ -100,15 +102,25 @@ internal class TableText
         }
     }
 
+    // The rule that a word starts, or null.
+    private static string? GetRule(string sql, string word, (string Text, int Start, int End) next, string columnName) => word switch
+    {
+        "PRIMARY" => "PRIMARY KEY",
+        "NOT" => "NOT NULL",
+        "UNIQUE" => $"UNIQUE ({(columnName.Length > 0 ? columnName : string.Join(", ", GetNames(GetExpression(sql, next))))})",
+        "CHECK" => word,
+        _ => null
+    };
+
+    // A collation or an order can follow each name.
+    private static IEnumerable<string> GetNames(string list)
+    {
+        var words = SqlWords.Read(list).Select(word => word.Text).ToList();
+        return words.Where((_, index) => index == 0 || words[index - 1] == ",").Select(SqlWords.GetName);
+    }
+
     private static bool Is(IList<(string Text, int Start, int End)> words, int index, string expected) =>
         index >= 0 && index < words.Count && string.Equals(words[index].Text, expected, StringComparison.OrdinalIgnoreCase);
 
     private static string GetExpression(string sql, (string Text, int Start, int End) word) => sql[(word.Start + 1)..(word.End - 1)].Trim();
-
-    private static string GetName(string word) => word.Length < 2 ? word : word[0] switch
-    {
-        '[' => word[1..^1],
-        '"' or '`' or '\'' => word[1..^1].Replace($"{word[0]}{word[0]}", word[0].ToString()),
-        _ => word
-    };
 }

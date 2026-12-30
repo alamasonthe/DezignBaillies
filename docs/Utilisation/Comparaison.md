@@ -75,15 +75,15 @@ La séquence d’un champ auto-incrémenté est décrite avec ce champ.
 
 | Objet | Détails comparés |
 |---|---|
-| Table | **WITHOUT ROWID**, **STRICT**, **Virtual table** avec son module, **ON CONFLICT** de ses contraintes |
+| Table | **WITHOUT ROWID**, **STRICT**, **Virtual table** avec son module, **ON CONFLICT** de ses clés et contraintes, avec la règle concernée |
 | Champ | **Collation** si ce n’est pas `BINARY`, **Calculation is stored**, **ON CONFLICT** |
 | Clé étrangère | **Can be checked later** |
 
-## Préparer le script de migration (SQL Server)
+## Préparer le script de migration (SQL Server et SQLite)
 
 Le bouton **Create migration script from** *référence* **to** *base comparée* est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
 
-Pour SQLite et PostgreSQL, le panneau dit que le script n’est pas encore disponible.
+Pour PostgreSQL, le panneau dit que le script n’est pas encore disponible.
 
 ### Choisir les différences
 
@@ -97,11 +97,11 @@ Si un choix ne peut pas marcher seul, le script le dit au lieu d’échouer. Par
 
 - Le script se modifie directement. Tant que vous n’y touchez pas, il suit vos choix.
 - Un script modifié à la main n’est jamais remplacé sans votre accord. Un message dit s’il ne suit plus les derniers choix, et **Write again** en écrit un nouveau.
-- Les erreurs de syntaxe sont soulignées. La souris montre le message, et **Show** va à la première erreur.
+- Pour SQL Server, les erreurs de syntaxe sont soulignées. La souris montre le message, et **Show** va à la première erreur.
 - **« No syntax error found »** parle seulement de l’écriture du SQL. Seul un essai prouve que le script marche.
 - Les icônes du titre enregistrent le script dans un fichier (aussi avec Ctrl+S), le copient ou ferment le panneau. Le nom proposé contient la référence, la base comparée et le jour, par exemple `Migration Dev Prod 20261230.sql`.
 
-### Exécuter le script
+### Exécuter le script pour SQL Server
 
 1. Sauvegardez la base.
 2. Essayez d’abord le script sur une copie de la base.
@@ -113,14 +113,30 @@ Tout est dans une transaction. À la première erreur, tout est annulé. D’aut
 
 **Aucune suppression n’est faite par défaut.** Les suppressions de tables, de champs, de vues, etc., sont écrites en commentaire. Pour en faire une, retirez les `--` de ses lignes.
 
+### Exécuter le script pour SQLite
+
+1. Fermez les programmes qui utilisent la base, puis copiez son fichier.
+2. Essayez d’abord le script sur cette copie.
+3. Lisez le début du script, comme pour SQL Server.
+4. Exécutez le script entier, en une fois, **en dehors d’une transaction**.
+5. Vérifiez que le dernier résultat est **The whole script was run.**
+
+SQLite sait changer peu de choses dans une table. Pour le reste, le script crée une nouvelle table, copie les lignes et remplace l’ancienne. Il garde tout ce que vous n’avez pas choisi de changer.
+
+À la fin, le script enregistre tout ou annule tout. Si votre outil s’arrête à la première erreur, exécutez `ROLLBACK` ou fermez la connexion sans enregistrer. Si l’outil avait déjà ouvert une transaction, l’annulation concerne aussi ce qu’elle contenait.
+
+Si une table à recréer a changé depuis son analyse, le script annule tout : relisez la base, puis refaites le script.
+
+Le script ne modifie pas une table virtuelle, par exemple un index de recherche `fts5`. Une table recréée perd les commentaires de son texte SQL et les noms de ses clés. Il faut SQLite 3.26 ou plus récent.
+
 ### Ce que le script ne sait pas
 
 - Le script connaît seulement les deux analyses. Si une base a changé depuis, relisez-la avant.
 - Un objet renommé est vu comme un nouvel objet et un ancien. Ses données ne sont pas déplacées. Pour un champ qui a peut-être été renommé, la commande est proposée en commentaire.
-- Un nouveau champ est ajouté à la fin de la table.
-- Un objet recréé perd les droits donnés dessus. Un avertissement le dit.
-- L’auto-incrément d’un champ existant, les types de tables, les partitions et le début ou l’arrêt d’un historique ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
-- L’analyse ne lit pas la compression, les champs `SPARSE` ou masqués, l’ordre décroissant dans une clé primaire, les statistiques et les options `SET` d’une procédure. Le script ne peut donc pas en parler.
+- Un nouveau champ est ajouté à la fin de la table, sauf si SQLite doit recréer la table.
+- Pour SQL Server, un objet recréé perd les droits donnés dessus. Un avertissement le dit.
+- Pour SQL Server, l’auto-incrément d’un champ existant, les types de tables, les partitions et le début ou l’arrêt d’un historique ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
+- L’analyse de SQL Server ne lit pas la compression, les champs `SPARSE` ou masqués, l’ordre décroissant dans une clé primaire, les statistiques et les options `SET` d’une procédure. Le script ne peut donc pas en parler.
 
 ## Limites
 

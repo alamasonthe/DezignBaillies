@@ -106,7 +106,7 @@ Le point d’entrée se trouve hors du projet d’analyse pour deux raisons :
 
 ## Dialecte SQL
 
-Une contribution `SqlSyntax` décrit un dialecte SQL. Ses données servent à colorer les textes : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle a aussi deux méthodes, `Check` et `WriteMigration`, décrites dans [Comparaison de deux bases](Comparaison.md#script-de-migration). Un module qui ne sait pas faire l’une d’elles renvoie `null`. Aujourd’hui, seul SQL Server répond. `ScriptEncoding` donne l’encodage des fichiers de script. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
+Une contribution `SqlSyntax` décrit un dialecte SQL. Ses données servent à colorer les textes : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle a aussi deux méthodes, `Check` et `WriteMigration`, décrites dans [Comparaison de deux bases](Comparaison.md#script-de-migration). Un module qui ne sait pas faire l’une d’elles renvoie `null`. Aujourd’hui, SQL Server répond aux deux, et SQLite seulement à `WriteMigration`. `ScriptEncoding` donne l’encodage des fichiers de script. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
 
 Le champ `dialect` relie l’analyse d’une base à cette syntaxe, comme `format` relie un générateur à un visualiseur. La syntaxe peut donc venir d’un autre module que l’analyse, et servir à plusieurs types de bases.
 

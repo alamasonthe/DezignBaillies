@@ -1,5 +1,5 @@
 DÉSIGN'BAILLIES : À FAIRE
-Liste du 29 décembre 2026.
+Liste du 30 décembre 2026.
 
 
 À FAIRE EN PREMIER
@@ -24,6 +24,8 @@ Liste du 29 décembre 2026.
    Mettre à jour le guide utilisateur :
    exploration, perspectives, vues, procédures.
    Ajouter un README.
+   Un README et un guide court sont proposés
+   dans docs/Github-proposition (à valider).
 
 21. Comparaison (fait)
     Menu Tools > Compare databases.
@@ -80,6 +82,11 @@ DIAGRAMME
 8. Réglages dans la barre d'action
    Ajouter l'espacement et le type de liens.
    Corriger le style Straight, qui traverse les tables.
+
+8 bis. Bouton Vertical / Horizontal
+   Sur un petit diagramme, un clic ne change souvent
+   rien au dessin : cela ressemble à un bug.
+   Laissé ainsi pour l'instant (30 décembre).
 
 9. Couleurs réglables
 
@@ -157,10 +164,10 @@ Aucune modification d'une vraie base sans accord explicite.
     Créer une base, ou son script,
     à partir d'une structure.
 
-22. Migration (SQL SERVER : PRÊT À ESSAYER)
+22. Migration (SQL SERVER ET SQLITE : PRÊTS À ESSAYER)
     Produire le script qui fait passer
     d'une structure à l'autre.
-    Reste : PostgreSQL et SQLite.
+    Reste : PostgreSQL.
 
 
 À SURVEILLER

@@ -74,6 +74,22 @@ Les classes sont dans `SqlServer/Migrations`. `MigrationPlan` décide, les class
 
 `MigrationTests` exécute les scripts sur deux bases LocalDB temporaires : le script entier dans les deux sens, une erreur au milieu, puis chaque différence choisie seule.
 
+### Écriture pour SQLite
+
+Les classes sont dans `SQLite/Migrations`, avec les mêmes rôles : `MigrationPlan` décide, les classes `…Writer` écrivent, et `MigrationScript` range les blocs. `TableDesign` décrit une table à un moment de la migration et écrit son SQL.
+
+- **ALTER ou nouvelle table.** `ALTER TABLE ADD COLUMN` sert pour un nouveau champ facultatif ou avec une valeur par défaut constante, avec sa clé étrangère s’il en a une. Tout autre changement recrée la table une seule fois : nouvelle table, copie des lignes, suppression de l’ancienne, puis changement de nom. C’est la méthode que SQLite recommande.
+- **Ce qui est gardé.** La nouvelle table garde ce qui n’a pas été choisi et ce que la référence n’a pas. Les numéros internes des lignes et le prochain numéro `AUTOINCREMENT` sont gardés aussi.
+- **Vues et triggers.** `PRAGMA legacy_alter_table = ON` empêche SQLite de modifier ou de refuser les textes qui citent la table. Seuls les triggers de la table sont recréés, à partir de leur texte.
+- **Tout ou rien.** SQLite ne sait pas arrêter un script, et certains outils continuent après une erreur. Chaque étape écrit donc une preuve dans une table temporaire. À la fin, `INSERT OR ROLLBACK` annule tout s’il manque une preuve, si les clés étrangères sont restées actives ou s’il y a de nouvelles lignes orphelines.
+- **Points de reprise.** Un disque plein, par exemple, peut annuler la transaction elle-même. Un `SAVEPOINT` avant chaque commande empêche alors la suivante d’être enregistrée seule. `RELEASE migration` enregistre seulement si le premier point de reprise existe encore.
+- **Base changée depuis l’analyse.** Une table recréée doit encore ressembler à son analyse. Sinon, un champ ou un index récent serait perdu, et le script annule tout.
+- **Suppressions.** SQLite ne sait presque rien supprimer seul dans une table. Un seul bloc en commentaire recrée donc la table sans ses champs, clés et contraintes en trop.
+
+L’analyse ne lit pas les commentaires du texte d’une table ni les noms de ses clés. Une table recréée les perd, et le début du script le dit.
+
+Les `MigrationTests` de `Modules.SQLite` exécutent les scripts sur des fichiers temporaires, avec un outil qui s’arrête à la première erreur et un autre qui continue. Ils mettent une erreur à la place de chaque commande, annulent la transaction après chacune et limitent la taille du fichier.
+
 ## Navigation
 
 La fenêtre a deux emplacements superposés : `PageHost` pour la page et `ToolHost` pour un outil. La page reste vivante derrière l’outil. Le diagramme et une perspective en cours de modification sont donc conservés, sans question. Ouvrir une autre base ferme l’outil, avec la question habituelle si une perspective est en cours. Fermer l’outil ou l’application demande aussi confirmation si le script contient des modifications non enregistrées.

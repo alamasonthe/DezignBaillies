@@ -237,9 +237,9 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.All(tables.Skip(1), table => Assert.Empty(table.CheckConstraints));
         Assert.Equal(["Size * 2", "Size / 2"], tables[0].Columns.Where(column => column.IsComputed).Select(column => column.ComputedExpression));
         Assert.Equal("""
-            A: WITHOUT ROWID=Yes | STRICT=No | ON CONFLICT=REPLACE
+            A: WITHOUT ROWID=Yes | STRICT=No | ON CONFLICT=REPLACE for PRIMARY KEY
             A.check: Collation=NOCASE
-            A.Size: ON CONFLICT=IGNORE
+            A.Size: ON CONFLICT=IGNORE for NOT NULL
             A.Twice: Calculation is stored=No
             A.Half: Calculation is stored=Yes
             A OtherId: Can be checked later=No

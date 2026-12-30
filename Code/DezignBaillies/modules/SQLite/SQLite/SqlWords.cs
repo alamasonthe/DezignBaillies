@@ -34,6 +34,14 @@ internal static class SqlWords
         }
     }
 
+    /// <summary>The name that a word gives, without its quotes.</summary>
+    internal static string GetName(string word) => word.Length < 2 ? word : word[0] switch
+    {
+        '[' => word[1..^1],
+        '"' or '`' or '\'' => word[1..^1].Replace($"{word[0]}{word[0]}", word[0].ToString()),
+        _ => word
+    };
+
     // SQLite accepts any character that is not in the ASCII table.
     private static bool IsNameCharacter(char character) => char.IsAsciiLetterOrDigit(character) || character is '_' or '$' || !char.IsAscii(character);
 

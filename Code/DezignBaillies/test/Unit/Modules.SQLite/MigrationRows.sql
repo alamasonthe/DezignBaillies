@@ -1,0 +1,14 @@
+INSERT INTO Countries VALUES (1, 'France'), (2, 'Belgique');
+INSERT INTO Customers (Id, Email, Name, Balance) VALUES (1, 'ada@x', 'Ada', 10), (2, 'bob@x', 'Bob', 20), (5, 'eve@x', 'Eve', 5), (9, NULL, 'Last', 0);
+DELETE FROM Customers WHERE Id = 9;
+INSERT INTO Orders VALUES (1, 1, 100, NULL), (2, 1, 50, NULL), (3, 2, 7, NULL);
+INSERT INTO "Été ""2026""" VALUES (1, NULL, 'l''un'), (2, 1, 'deux');
+INSERT INTO A VALUES (1, NULL, 'a'), (2, NULL, 'b');
+INSERT INTO B VALUES (1, 2, 'b');
+UPDATE A SET BId = 1;
+INSERT INTO Pairs VALUES ('x', 'y', 1), ('x', 'z', 2);
+INSERT INTO Strict VALUES (1, 1.5);
+INSERT INTO Plain (Id, First, Last) VALUES (1, 'f', 'last');
+INSERT INTO Moved (Id, First, Second) VALUES (1, 'first', 'second');
+INSERT INTO Documents (rowid, Title, Body, Pages) VALUES (3, 'three', 'fish', 1), (8, 'eight', 'bird', 2);
+INSERT INTO Search (Search) VALUES ('rebuild');
