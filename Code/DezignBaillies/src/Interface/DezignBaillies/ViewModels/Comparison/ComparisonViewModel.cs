@@ -1,17 +1,15 @@
 using System.ComponentModel;
-using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Comparison;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures;
-using DezignBaillies.Dtos;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Databases;
 
 namespace DezignBaillies.ViewModels.Comparison;
 
 /// <summary>
-/// Two saved databases chosen by the user, and what is not the same in them. Every text goes from the reference to the compared database.
+/// Two saved databases chosen by the user, and what is not the same in them.
+/// It coordinates the list, the details and the choices for the script, which never call it. Every text goes from the reference to the compared database.
 /// </summary>
 public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 {
@@ -19,23 +17,16 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     private DatabaseListViewModel _databases;
     private AnalysisService _analysis;
     private ISqlSyntaxService _syntaxes;
-    private IMigrationService _migrations;
     private StatusService _status;
     private DatabaseItemViewModel? _reference;
     private DatabaseItemViewModel? _compared;
     private IDatabaseComparison? _result;
-    private ComparisonRowViewModel? _selectedRow;
-    private string _search = "";
     private string? _error;
     private ISet<int?> _acceptedAnalyses = new HashSet<int?>();
     private bool _isComparing;
     private bool _isAnalyzing;
     private bool _isClosed;
     private int _lastRequest;
-    private int _shownCount;
-    private int _hiddenCount;
-    private IDictionary<string, bool> _choices = new Dictionary<string, bool>();
-    private IDictionary<string, bool> _searchChoices = new Dictionary<string, bool>();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -46,14 +37,29 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         _databases = databases;
         _analysis = analysis;
         _syntaxes = syntaxes;
-        _migrations = migrations;
         _status = status;
-        Script = script;
-        Script.PropertyChanged += (_, _) => ShowChoices();
+        Choices = new ScriptChoicesViewModel(migrations, script);
+        List = new DifferenceListViewModel(Choices);
+        List.PropertyChanged += FollowList;
+        Details = new DifferenceDetailsViewModel(comparisons);
         _analysis.Started += ShowStart;
         _analysis.Completed += FollowAnalysis;
-        foreach (var filter in Filters)
-            filter.PropertyChanged += (_, change) => ShowRowsAfter(change.PropertyName);
+    }
+
+    public DifferenceListViewModel List { get; set; }
+
+    public DifferenceDetailsViewModel Details { get; set; }
+
+    public ScriptChoicesViewModel Choices { get; set; }
+
+    // The details always show the selected line, and the message tells why the list is empty.
+    private void FollowList(object? sender, PropertyChangedEventArgs change)
+    {
+        if (change.PropertyName != "")
+            return;
+
+        Details.Show(List.SelectedRow);
+        NotifyChange(nameof(Message));
     }
 
     #region Databases
@@ -76,7 +82,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
             if (value is null)
                 return;
 
-            _notChosen.Clear();
+            Choices.Reset();
             ChooseCompared(_compared?.Database.Id);
             _ = CompareAsync();
         }
@@ -91,7 +97,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
                 return;
 
             _compared = value;
-            _notChosen.Clear();
+            Choices.Reset();
             if (value is not null)
                 _ = CompareAsync();
         }
@@ -129,7 +135,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         if (!CanSwap)
             return Task.CompletedTask;
 
-        _notChosen.Clear();
+        Choices.Reset();
         var previous = _reference!.Database.Id;
         _reference = _compared;
         ChooseCompared(previous);
@@ -204,9 +210,6 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     #region Comparison
 
-    /// <summary>There is something to list, even when the search or the choices hide it.</summary>
-    public bool HasResult => _result is not null && _result.Differences.Count + _result.UnreadParts.Count > 0;
-
     /// <summary>What to do, or why there is nothing to show. Empty with a list of differences.</summary>
     public string Message
     {
@@ -230,20 +233,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
                 return "";
             if (_result.Differences.Count == 0 && _result.UnreadParts.Count == 0)
                 return $"No difference. \"{_reference.Name}\" and \"{_compared.Name}\" have the same structure.";
-            return Rows.Count == 0 ? "No differences match your search and your choices." : "";
-        }
-    }
-
-    /// <summary>Heading of the list: the number of its differences, among all of them when some are hidden.</summary>
-    public string Summary
-    {
-        get
-        {
-            if (!HasResult)
-                return "";
-
-            var total = _result!.Differences.Count;
-            return _shownCount == total ? DifferenceAdapter.GetCountText(total) : $"{_shownCount} of {DifferenceAdapter.GetCountText(total)}";
+            return List.Rows.Count == 0 ? "No differences match your search and your choices." : "";
         }
     }
 
@@ -261,13 +251,13 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     {
         var request = ++_lastRequest;
         _result = null;
-        _selectedRow = null;
-        Rows = [];
         _isComparing = _reference is { IsAnalyzed: true } && _compared is { IsAnalyzed: true };
+        Choices.Take(_reference?.Database, _compared?.Database);
+        List.Clear();
         NotifyChange();
         if (!_isComparing)
         {
-            await FollowScriptAsync();
+            await Choices.FollowScriptAsync();
             return;
         }
 
@@ -291,278 +281,15 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         _isComparing = false;
         _error = error;
         _result = result;
-        SqlSyntax = _syntaxes.GetSyntax(reference.Database);
-        ShowRows();
+        var syntax = _syntaxes.GetSyntax(reference.Database);
+        (Details.ReferenceName, Details.ComparedName, Details.SqlSyntax) = (reference.Name, compared.Name, syntax);
+        Choices.Take(result, syntax);
+        List.Show(result, reference.Name, compared.Name);
+        NotifyChange();
         if (result is not null)
             _status.Show($"\"{reference.Name}\" compared with \"{compared.Name}\". {CountText}");
-        await FollowScriptAsync();
+        await Choices.FollowScriptAsync();
     }
-
-    #endregion
-
-    #region List
-
-    /// <summary>The choices never hide something without telling it. What the search does not find is not counted here.</summary>
-    public string FilterText => _hiddenCount == 0 ? "Filter" : $"Filter ({_hiddenCount} hidden)";
-
-    public IList<ComparisonFilterViewModel> Filters { get; set; } =
-    [
-        new() { State = DifferenceEnum.OnlyInReference },
-        new() { State = DifferenceEnum.OnlyInCompared },
-        new() { State = DifferenceEnum.Different },
-        new() { State = DifferenceEnum.NotComparable }
-    ];
-
-    /// <summary>The differences that match the search and the filters, under their headings.</summary>
-    public IList<ComparisonRowViewModel> Rows { get; set; } = [];
-
-    public string Search
-    {
-        get => _search;
-        set
-        {
-            _search = value;
-
-            // Every new search shows all that it finds.
-            _searchChoices.Clear();
-            ShowRows();
-        }
-    }
-
-    public ComparisonRowViewModel? SelectedRow
-    {
-        get => _selectedRow;
-        set
-        {
-            _selectedRow = value;
-            NotifyChange();
-        }
-    }
-
-    private void ShowRowsAfter(string? change)
-    {
-        if (change == nameof(ComparisonFilterViewModel.IsShown))
-            ShowRows();
-    }
-
-    private bool IsSearching => !string.IsNullOrWhiteSpace(_search);
-
-    // A search has its own choices, so the list is the same again after it.
-    private IDictionary<string, bool> Choices => IsSearching ? _searchChoices : _choices;
-
-    // At first, the sections show their objects, and the objects hide their parts. A search shows everything.
-    private bool IsExpanded(string key, int level) => Choices.TryGetValue(key, out var isExpanded) ? isExpanded : level == 0 || IsSearching;
-
-    /// <summary>Shows or hides what is below a section or an object.</summary>
-    public void Expand(ComparisonRowViewModel row, bool isExpanded)
-    {
-        if (!row.HasParts || row.IsExpanded == isExpanded)
-            return;
-
-        Choices[row.Key] = isExpanded;
-        _selectedRow = row;
-        ShowRows();
-    }
-
-    /// <summary>Selects a part of the selected object, and shows it in the list.</summary>
-    public void OpenPart(ComparisonRowViewModel part)
-    {
-        if (_selectedRow is not { HasParts: true } row)
-            return;
-
-        Choices[row.Key] = true;
-        _selectedRow = part;
-        ShowRows();
-    }
-
-    private void ShowRows()
-    {
-        var key = _selectedRow?.Key;
-        Rows = CreateRows();
-        NotifyChange(nameof(Rows));
-
-        _selectedRow = Rows.FirstOrDefault(row => row.Key == key)
-            ?? Rows.FirstOrDefault(row => IsSearching ? row.Difference is not null : row.Level == 1) ?? Rows.FirstOrDefault();
-        NotifyChange();
-    }
-
-    private IList<ComparisonRowViewModel> CreateRows()
-    {
-        var rows = new List<ComparisonRowViewModel>();
-        var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        bool IsFound(IDifference difference) =>
-            words.All(word => $"{DifferenceAdapter.GetOwnerName(difference)} {difference.Name} {difference.Kind}".Contains(word, StringComparison.OrdinalIgnoreCase));
-
-        var differences = _result?.Differences ?? [];
-        var found = differences.Where(IsFound).ToList();
-        foreach (var filter in Filters)
-            filter.Take(DifferenceAdapter.GetStateText(filter.State, _reference?.Name, _compared?.Name),
-                DifferenceAdapter.GetShortStateText(filter.State, _reference?.Name, _compared?.Name), found.Count(difference => difference.State == filter.State),
-                differences.Any(difference => difference.State == filter.State));
-
-        // What was not read is not a difference: it is always shown, and never counted with them.
-        var shown = found.Where(difference => Filters.First(filter => filter.State == difference.State).IsShown).ToList();
-        _shownCount = shown.Count;
-        _hiddenCount = found.Count - shown.Count;
-        foreach (var section in shown.Concat(_result?.UnreadParts.Where(IsFound) ?? []).GroupBy(GetSectionName))
-        {
-            var isUnread = _result!.UnreadParts.Contains(section.First());
-            var count = section.Count();
-            var heading = DifferenceAdapter.CreateSection(section.Key, IsExpanded(section.Key, 0), count, !isUnread ? DifferenceAdapter.GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
-            heading.Differences = isUnread ? [] : section.ToList();
-            rows.Add(heading);
-            if (!heading.IsExpanded)
-                continue;
-
-            foreach (var item in section.GroupBy(DifferenceAdapter.GetOwnerName))
-            {
-                var parts = item.Where(difference => difference.OwnerName is not null).ToList();
-                var isExpanded = parts.Count > 0 && IsExpanded(DifferenceAdapter.GetObjectKey(item.First()), 1);
-                var row = DifferenceAdapter.CreateObject(item.First(), item.FirstOrDefault(difference => difference.OwnerName is null), parts.Count, isExpanded,
-                    _reference?.Name, _compared?.Name);
-                row.Differences = isUnread ? [] : item.ToList();
-                row.Parts = parts.Select(part => DifferenceAdapter.CreatePart(part, _reference?.Name, _compared?.Name)).ToList();
-                rows.Add(row);
-                if (row.IsExpanded)
-                    rows.AddRange(row.Parts);
-            }
-        }
-        foreach (var row in rows.Concat(rows.Where(row => !row.IsExpanded).SelectMany(row => row.Parts)))
-        {
-            row.ShowChoice(GetChoice(row));
-            row.ChoiceRequested += Choose;
-        }
-        return rows;
-    }
-
-    private string GetSectionName(IDifference difference) =>
-        _result!.UnreadParts.Contains(difference) ? "Not completely read" : difference.GroupName;
-
-    #endregion
-
-    #region Script
-
-    // By their names, so a new analysis keeps the choices.
-    private ISet<string> _notChosen = new HashSet<string>();
-
-    /// <summary>The script that gives the chosen differences to the compared database.</summary>
-    public MigrationScriptViewModel Script { get; set; }
-
-    public bool CanCreateScript => !Script.IsOpen && _result?.Differences.Count > 0;
-
-    public string CreateScriptText => $"Create script for {DifferenceAdapter.Shorten(_compared?.Name)}";
-
-    public string CreateScriptDescription => $"Write the SQL script that changes \"{_compared?.Name}\" to match \"{_reference?.Name}\". Nothing is run.";
-
-    /// <summary>The choices are only useful for a script.</summary>
-    public bool CanChoose => Script is { IsOpen: true, IsAvailable: true } && _result?.Differences.Count > 0;
-
-    /// <summary>All the choices, even the ones that the search or the filters hide.</summary>
-    public string ChoiceText => CanChoose ? $"{Chosen.Count} of {DifferenceAdapter.GetCountText(_result!.Differences.Count)} in the script" : "";
-
-    private IList<IDifference> Chosen => _result?.Differences.Where(difference => !_notChosen.Contains(DifferenceAdapter.GetTitle(difference))).ToList() ?? [];
-
-    public Task OpenScriptAsync()
-    {
-        if (!CanCreateScript)
-            return Task.CompletedTask;
-
-        _notChosen.Clear();
-        foreach (var row in Rows.Concat(Rows.SelectMany(row => row.Parts)))
-            row.ShowChoice(GetChoice(row));
-        return Script.OpenAsync(_compared!.Name, SqlSyntax, GetWriter());
-    }
-
-    /// <summary>The user has nothing more to choose when the comparison finds nothing more.</summary>
-    private Task FollowScriptAsync()
-    {
-        if (_isClosed || !Script.IsOpen)
-            return Task.CompletedTask;
-
-        var writer = GetWriter();
-        if (writer is not null || Script.HasUnsavedChanges)
-            return Script.TakeAsync(_compared?.Name ?? "", SqlSyntax, writer);
-
-        Script.Close();
-        return Task.CompletedTask;
-    }
-
-    private Func<string?>? GetWriter()
-    {
-        if (_result is not { Differences.Count: > 0 } result || _reference is null || _compared is null)
-            return null;
-
-        var (reference, compared, chosen) = (_reference.Database, _compared.Database, Chosen);
-        return () => chosen.Count == 0 ? "" : _migrations.WriteScript(reference, compared, result, chosen);
-    }
-
-    private bool? GetChoice(ComparisonRowViewModel row)
-    {
-        var count = row.Differences.Count(difference => !_notChosen.Contains(DifferenceAdapter.GetTitle(difference)));
-        return count == row.Differences.Count ? true : count == 0 ? false : null;
-    }
-
-    private async void Choose(ComparisonRowViewModel changed, bool isChosen)
-    {
-        foreach (var title in changed.Differences.Select(DifferenceAdapter.GetTitle))
-        {
-            if (isChosen)
-                _notChosen.Remove(title);
-            else
-                _notChosen.Add(title);
-        }
-
-        foreach (var row in Rows.Concat(Rows.SelectMany(row => row.Parts)))
-            row.ShowChoice(GetChoice(row));
-        ShowChoices();
-        await FollowScriptAsync();
-    }
-
-    private void ShowChoices()
-    {
-        foreach (var name in new[] { nameof(CanCreateScript), nameof(CanChoose), nameof(ChoiceText) })
-            NotifyChange(name);
-    }
-
-    #endregion
-
-    #region Selected difference
-
-    private IDifference? Selected => _selectedRow?.Difference;
-
-    public bool HasSelection => _selectedRow is not null;
-
-    /// <summary>False for an object that is the same itself. Its parts tell the differences.</summary>
-    public bool HasDetails => Selected is not null;
-
-    /// <summary>The different parts of the selected object, when it is the same itself.</summary>
-    public IList<ComparisonRowViewModel> Parts => HasDetails ? [] : _selectedRow?.Parts ?? [];
-
-    public string Title => Selected is { } difference ? DifferenceAdapter.GetTitle(difference) : _selectedRow?.Key ?? "";
-
-    /// <summary>What the difference means, in one sentence with the names of the databases.</summary>
-    public string Explanation => Selected switch
-    {
-        null when _selectedRow is { Level: 0 } => "Select a line of this section to see what is different.",
-        null when _selectedRow is not null => "It exists in both databases, but these parts are not the same. Select one to see what is different.",
-        null => "",
-        { State: DifferenceEnum.OnlyInReference } => $"It exists in \"{_reference!.Name}\", but not in \"{_compared!.Name}\".",
-        { State: DifferenceEnum.OnlyInCompared } => $"It exists in \"{_compared!.Name}\", but not in \"{_reference!.Name}\".",
-        { State: DifferenceEnum.NotComparable } difference => $"Cannot be compared. {difference.Reason}",
-        { IsMinor: true } => "It exists in both databases. Only a detail without effect on the data is different.",
-        _ => "It exists in both databases, but it is not the same."
-    };
-
-    /// <summary>The different ones are first.</summary>
-    public IList<ComparisonPropertyDto> Properties => Selected?.Properties.Where(property => !property.IsText || !PropertyDifferenceAdapter.HasText(property))
-        .Select(property => PropertyDifferenceAdapter.Create(property, Selected, _reference!.Name, _compared!.Name)).OrderByDescending(property => property.IsDifferent).ToList() ?? [];
-
-    /// <summary>The SQL texts of the selected object, line by line, or null.</summary>
-    public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)>? Lines =>
-        Selected?.Properties.FirstOrDefault(property => property.IsText && PropertyDifferenceAdapter.HasText(property)) is { } text ? _comparisons.CompareLines(text) : null;
-
-    /// <summary>The SQL dialect of both databases, or null.</summary>
-    public ISqlSyntax? SqlSyntax { get; set; }
 
     #endregion
 

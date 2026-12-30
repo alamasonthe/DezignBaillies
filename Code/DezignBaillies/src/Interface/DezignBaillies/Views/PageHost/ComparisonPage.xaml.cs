@@ -24,7 +24,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         _comparison = comparison;
         DataContext = comparison;
         Loaded += (_, _) => ReferenceBox.Focus();
-        comparison.Script.PropertyChanged += (_, _) => ShowScript(comparison.Script.IsOpen);
+        comparison.Choices.Script.PropertyChanged += (_, _) => ShowScript(comparison.Choices.Script.IsOpen);
     }
 
     public Task RefreshAsync(int? openedId = null) => _comparison.RefreshAsync(openedId);
@@ -67,7 +67,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     private GridLength _listWidth;
     private GridLength _detailsWidth;
 
-    private MigrationScriptViewModel Script => _comparison.Script;
+    private MigrationScriptViewModel Script => _comparison.Choices.Script;
 
     /// <summary>Asks before the changes of the user in the script are lost.</summary>
     public bool ConfirmClose() => ConfirmLoss("Discard");
@@ -91,7 +91,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private async void CreateScript_Click(object sender, RoutedEventArgs e)
     {
-        await _comparison.OpenScriptAsync();
+        await _comparison.Choices.OpenScriptAsync();
         if (Script.IsOpen)
             ScriptText.Editor.TextArea.Focus();
     }
@@ -158,15 +158,15 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private void Part_Click(object sender, RoutedEventArgs e)
     {
-        _comparison.OpenPart((ComparisonRowViewModel)((FrameworkElement)sender).DataContext);
-        if (_comparison.SelectedRow is { } selected)
+        _comparison.List.OpenPart((ComparisonRowViewModel)((FrameworkElement)sender).DataContext);
+        if (_comparison.List.SelectedRow is { } selected)
             Select(selected);
     }
 
     // The Space key changes the check box. As in a tree: Right expands, Left collapses, or goes to the parent.
     private void Rows_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Space && _comparison.CanChoose && RowList.SelectedItem is ComparisonRowViewModel { CanChoose: true } chosen)
+        if (e.Key == Key.Space && _comparison.Choices.CanChoose && RowList.SelectedItem is ComparisonRowViewModel { CanChoose: true } chosen)
         {
             e.Handled = true;
             chosen.IsChosen = chosen.IsChosen != true;
@@ -180,20 +180,20 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         if (row.HasParts && row.IsExpanded != (e.Key == Key.Right))
             Expand(row, e.Key == Key.Right);
         else if (row.Level > 0 && e.Key == Key.Left)
-            Select(_comparison.Rows.Take(_comparison.Rows.IndexOf(row)).Last(item => item.Level < row.Level));
+            Select(_comparison.List.Rows.Take(_comparison.List.Rows.IndexOf(row)).Last(item => item.Level < row.Level));
     }
 
     private void Expand(ComparisonRowViewModel row, bool isExpanded)
     {
-        _comparison.Expand(row, isExpanded);
-        if (_comparison.SelectedRow is { } selected)
+        _comparison.List.Expand(row, isExpanded);
+        if (_comparison.List.SelectedRow is { } selected)
             Select(selected);
     }
 
     // The keyboard continues from this row, even when the list is new.
     private void Select(ComparisonRowViewModel row)
     {
-        _comparison.SelectedRow = row;
+        _comparison.List.SelectedRow = row;
         RowList.ScrollIntoView(row);
         RowList.UpdateLayout();
         (RowList.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem)?.Focus();
