@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Integration;
 
+[Collection("PostgreSQL server")]
 [Trait("Nature", "Integration")]
 public class DetailsTests(TemporaryServer server)
 {

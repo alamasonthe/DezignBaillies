@@ -6,6 +6,8 @@ using Xunit;
 
 namespace Integration;
 
+// One test turns the encryption of the shared server off, so no other test may use the server at the same time.
+[Collection("PostgreSQL server")]
 [Trait("Nature", "Integration")]
 public class DatabaseAnalysisTests(TemporaryServer server)
 {

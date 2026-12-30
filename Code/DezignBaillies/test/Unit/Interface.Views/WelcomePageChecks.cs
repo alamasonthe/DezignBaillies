@@ -101,7 +101,12 @@ internal static class WelcomePageChecks
         var diagrams = new DatabaseDiagramServiceStub();
         using var analysis = new AnalysisService(structures, new StatusService());
         page.SavedDatabases = CreateSavedDatabases(databases, structures, analysis, diagrams);
-        page.SavedDatabases.ListChanged += page.RefreshAsync;
+        using var renewals = new SemaphoreSlim(0);
+        page.SavedDatabases.ListChanged += async () =>
+        {
+            await page.RefreshAsync();
+            renewals.Release();
+        };
         WorkspaceViewModel? opened = null;
         page.SavedDatabases.Opened += workspace => opened = workspace;
         await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());
@@ -121,6 +126,13 @@ internal static class WelcomePageChecks
                 .ToList();
         }
 
+        // An opening is saved in the background, renews the list, then ends in the work that waits in this thread.
+        async Task WaitForEndOfOpeningAsync()
+        {
+            await renewals.WaitAsync();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        }
+
         // The analyzed database is now the first one.
         CheckList(page, "Sales", "Archives");
         Assert.Equal("sqlite  ·  3 tables", AutomationProperties.GetHelpText(GetRows()[0]));
@@ -130,18 +142,16 @@ internal static class WelcomePageChecks
         Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Viewer));
         Assert.IsType<SqlSyntaxStub>(opened.SqlSyntax);
 
-        // Only one database opens at a time. The opening is saved in the background.
+        // Only one database opens at a time.
         GetRows()[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Sales", opened.Name);
-        while (databases.Databases[0].LastOpenedAt is null)
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await WaitForEndOfOpeningAsync();
+        Assert.NotNull(databases.Databases[0].LastOpenedAt);
         GetRows()[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(("Archives", null), (opened.Name, opened.Viewer));
         Assert.Single(diagrams.Requested);
-        while (databases.Databases[1].LastOpenedAt is null)
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        await WaitForEndOfOpeningAsync();
+        Assert.NotNull(databases.Databases[1].LastOpenedAt);
         structures.TableCounts = new Dictionary<int, int>();
     }
 
