@@ -1,20 +1,20 @@
 using System.Windows;
 using System.Windows.Controls;
-using DezignBaillies.Adapters;
 using DezignBaillies.Dtos;
+using DezignBaillies.Services;
 using DesignSystem.Themes;
 
 namespace DezignBaillies.Views.DialogHost.Pages.Settings;
 
 public partial class SettingsPage : UserControl
 {
-    private SettingsAdapter _settings;
-    private Setting _databasePath = null!;
-    private Setting _theme = null!;
+    private ApplicationSettingsService _settings;
+    private SettingDto _databasePath = null!;
+    private SettingDto _theme = null!;
 
     private FrameworkElement Actions { get; set; }
 
-    public SettingsPage(SettingsAdapter settings)
+    public SettingsPage(ApplicationSettingsService settings)
     {
         _settings = settings;
         InitializeComponent();
@@ -33,7 +33,7 @@ public partial class SettingsPage : UserControl
             await LoadSettingsAsync();
             IsEnabled = Actions.IsEnabled = true;
         }
-        catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+        catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
         {
             if (dialog.IsVisible)
             {
@@ -63,12 +63,12 @@ public partial class SettingsPage : UserControl
             return;
 
         IsEnabled = Actions.IsEnabled = false;
-        Setting? failed;
+        SettingDto? failed;
         try
         {
             failed = await _settings.SaveChangesAsync([_databasePath, _theme]);
         }
-        catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+        catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
         {
             if (dialog.IsVisible)
                 DialogService.ShowMessage(dialog, "Settings", "Could not finish saving or applying the settings. Earlier changes were kept.",
@@ -96,14 +96,14 @@ public partial class SettingsPage : UserControl
 
     private void BrowseForDatabaseFile_Click(object sender, RoutedEventArgs e)
     {
-        var path = DatabasePathAdapter.Browse(Window.GetWindow(this), DatabaseLocation.Text);
+        var path = FilePathService.BrowseDatabase(Window.GetWindow(this), DatabaseLocation.Text);
         if (path is not null)
             DatabaseLocation.Text = path;
     }
 
     private bool ValidateDatabasePath(string value)
     {
-        if (DatabasePathAdapter.IsValid(value))
+        if (FilePathService.IsValidDatabase(value))
             return true;
 
         DialogService.ShowMessage(Window.GetWindow(this), "Database location", "Enter a full file path in an existing folder.",

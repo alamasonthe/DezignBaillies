@@ -9,7 +9,7 @@
 | `StructureComparer` | Compare deux listes d’éléments communs. Ne connaît aucun type d’objet |
 | `SqlTextNormalizer` | Ignore les espaces d’un texte SQL, avec la syntaxe donnée par le module |
 | `LineComparer` | Aligne deux textes ligne par ligne |
-| `ComparisonAdapter`, `ComparisonPage` | Choix des bases, filtres, recherche et affichage |
+| `ComparisonViewModel`, `ComparisonPage` | Choix des bases, filtres, recherche et affichage |
 
 Le calcul est dans le domaine. Il ne contient ni SQL ni nom de moteur. Un nouveau type d’objet demande seulement une conversion.
 
@@ -48,7 +48,7 @@ Le domaine n’accepte aucun package. `LineComparer` cherche donc lui-même la p
 | `IMigrationService` | Transmet au module les différences choisies, les deux structures et les dates d’analyse. Ne connaît aucun moteur |
 | `ISqlSyntax.WriteMigration` | Écrit le script, ou renvoie `null` si le module ne sait pas le faire |
 | `ISqlSyntax.Check` | Donne les erreurs de syntaxe, ou `null` si le module ne sait pas les chercher. Une liste vide ne veut donc jamais dire « non vérifié » |
-| `MigrationScriptAdapter` | Texte du panneau, modifications, contrôle de la syntaxe et enregistrement |
+| `MigrationScriptViewModel` | Texte du panneau, modifications, contrôle de la syntaxe et enregistrement |
 | `ScriptEditor`, `ErrorMarker` | Édition avec AvalonEdit et soulignement des erreurs |
 | `IScriptStorage` | Écrit le fichier en UTF-8 avec BOM. Sans lui, les outils de SQL Server lisent mal les accents |
 

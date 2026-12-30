@@ -73,6 +73,37 @@ flowchart TB
 - **INT-001** — Un projet d’Interface peut uniquement référencer Bootstrap et Contracts. Seule l’application WPF `DezignBaillies` peut également référencer `DesignSystem` pour charger les thèmes et les icônes.
 - **INT-002** — Un projet d’Interface n’utilise ni Entity Framework ni SQLite.
 
+#### Dossiers de l’application WPF
+
+Le projet `DezignBaillies` est lui-même un adaptateur du domaine. Il ne contient donc ni entité ni règle métier. Chaque dossier a une seule responsabilité. Le suffixe des classes est celui de leur dossier.
+
+| Dossier | Rôle | Suffixe |
+| --- | --- | --- |
+| `Views` | Fenêtres, pages et contrôles | |
+| `ViewModels` | État et actions d’un écran ou d’une ligne de liste, rangés par sujet | `ViewModel` |
+| `Services` | Ce que plusieurs écrans partagent : analyses, réglages, choix de fichiers | `Service` |
+| `Adapters` | Conversion des objets du domaine en DTO ou en lignes de liste | `Adapter` |
+| `Dtos` | Données simples à afficher | `Dto` |
+| `Theming` | Thèmes, styles et icônes | |
+
+- **INT-003** — Un DTO ne dépend d’aucun autre dossier ni d’une interface du domaine. Il peut contenir une énumération du domaine.
+- **INT-004** — Un adaptateur ne dépend ni des services, ni des vues, ni du thème, ni de WPF. Il ne garde que ce que son constructeur reçoit.
+- **INT-005** — Un service ne dépend ni des vues ni des view models.
+- **INT-006** — Un view model ne dépend ni des vues, ni du thème, ni de WPF. Seul le type `GridLength` est autorisé : c’est la largeur d’une colonne, pas un contrôle.
+- **INT-007** — Une vue n’appelle ni un service ni un stockage du domaine.
+- **INT-008** — Le thème ne dépend d’aucun autre dossier.
+- **INT-009** — Le suffixe d’une classe est celui de son dossier, et réciproquement.
+- **INT-010** — Seule la classe `App` est à la racine.
+
+Les exceptions connues sont écrites dans les tests, qui échouent aussi quand l’une d’elles devient inutile :
+
+| Règle | Exception | Raison |
+| --- | --- | --- |
+| INT-005 | `DatabasesService`, `ApplicationSettingsService` | Le premier donne des lignes de liste, le second remplit l’état des panneaux. À corriger |
+| INT-007 | `DatabaseActions`, `MainWindow` | Ils créent les view models et leur donnent les services du domaine. À corriger |
+| INT-009 | `DialogService` | Il ouvre des fenêtres depuis `Views/DialogHost`. À corriger |
+| INT-009 | `ThemeService` | Il appartient au thème. Exception durable |
+
 ### Infrastructure
 
 - **INF-001** — Un projet d’Infrastructure peut uniquement référencer Contracts.
@@ -117,33 +148,33 @@ Après l’enregistrement d’une nouvelle base, l’interface appelle `IDatabas
 
 - La lecture par le module et l’enregistrement se font en arrière-plan. Un module peut donc travailler de façon synchrone sans bloquer l’interface.
 - Les analyses s’exécutent une par une, dans l’ordre des ajouts. L’échec de l’une n’empêche pas la suivante.
-- `AnalysisAdapter` affiche l’avancement dans la barre de statut et n’analyse jamais deux fois la même base en même temps. Son événement `Completed` donne le résultat, quelle que soit la page affichée.
+- `AnalysisService` affiche l’avancement dans la barre de statut et n’analyse jamais deux fois la même base en même temps. Son événement `Completed` donne le résultat, quelle que soit la page affichée.
 - À la fin d’une analyse, la fenêtre principale actualise la liste. En cas d’échec, un message donne la raison. La structure, la date et le diagramme précédents restent.
 - La fermeture de l’application arrête l’analyse. Aucune structure partielle n’est enregistrée.
 
-La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabasesAdapter` contient ce tri et affiche la date en heure locale, au format régional de Windows.
+La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabasesService` contient ce tri et affiche la date en heure locale, au format régional de Windows.
 
 ## Affichage d’un diagramme
 
-Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la base est analysée, `WorkspaceAdapter` charge d’abord sa structure avec `IDatabaseExplorationService`, puis appelle `IDatabaseDiagramService.OpenAsync` :
+Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la base est analysée, `WorkspaceViewModel` charge d’abord sa structure avec `IDatabaseExplorationService`, puis appelle `IDatabaseDiagramService.OpenAsync` :
 
 - Si `IsLargeAsync` répond oui, rien n’est généré avant que l’utilisateur choisisse une table ou la base entière.
 - Le service reçoit une structure et appelle le générateur en arrière-plan.
 - Le panneau de gauche liste les tables. Pour une table, `GetContent` crée une structure réduite : cette table, ses voisines et les clés étrangères entre elles. Le générateur la dessine comme une base entière.
 - `IExploration` décrit le chemin suivi : tables de départ, puis tables dépliées une à une par un clic dans le diagramme. `Toggle` déplie ou replie une table. Une table choisie dans le panneau est une table de départ déjà dépliée. Après une analyse, `Renew` retrouve les mêmes tables par schéma et nom. Une perspective est une exploration qui part de plusieurs tables, sans les déplier. Pendant son édition, ses tables sont dans `KeptTables` : elles restent visibles quel que soit le départ.
-- `PanelsAdapter` partage la largeur de la page entre les tables, le diagramme et le SQL. Les deux panneaux utilisent la même classe `PanelAdapter` et les mêmes styles (`Theming/Styles/SidePanel.xaml`). `TextViewer` affiche un texte en lecture seule avec AvalonEdit (licence MIT, sans dépendance). `ScriptEditor` en hérite pour modifier un script. Rien d’autre que les contrôles de `Views/Controls` ne connaît cet éditeur.
+- `PanelsViewModel` partage la largeur de la page entre les tables, le diagramme et le SQL. Les deux panneaux utilisent la même classe `PanelViewModel` et les mêmes styles (`Theming/Styles/SidePanel.xaml`). `TextViewer` affiche un texte en lecture seule avec AvalonEdit (licence MIT, sans dépendance). `ScriptEditor` en hérite pour modifier un script. Rien d’autre que les contrôles de `Views/Controls` ne connaît cet éditeur.
 - `SqlHighlighting` traduit pour AvalonEdit la syntaxe donnée par une contribution (`ISqlSyntax`). Ses couleurs sont dans `DesignSystem`, sous les noms `CodeKeyword`, `CodeType`, `CodeText`, `CodeComment`, `CodeNumber` et `CodeVariable`.
-- `IView`, `IStoredProcedure` et `IFunction` héritent de `IDependentObject`. `Dependencies` contient les tables, les vues, les procédures et les fonctions utilisées directement, ou `null` si elles sont inconnues. `DependenciesError` dit alors pourquoi, sauf si l’analyse est plus ancienne que cette information. `FindTables` parcourt ces objets jusqu’aux tables, même si elles forment un cycle. Seul le module qui analyse la base remplit ces listes : `FindTables` ne lit aucun SQL et ne connaît aucun moteur. `FindUsers` suit les mêmes liens pour donner ce qui utilise chaque table : le résultat est calculé une fois par structure chargée, jamais enregistré. Les onglets **Views**, **Procedures** et **Functions** partagent `DependentListAdapter` pour leur état et `DependentPanel` pour leur affichage.
-- `IDisplayModelService` donne les modèles d’affichage qu’une base peut utiliser. Un modèle contient les perspectives, les favoris et l’aspect des diagrammes, et plusieurs bases du même type peuvent le partager. `DisplaySettingsAdapter` contient le choix fait dans la fenêtre de connexion.
-- `IPerspectiveService` contient les règles d’une perspective : nom unique dans son modèle, au moins une table. `PerspectivesAdapter` contient l’état de l’onglet. Ajouter un onglet au panneau de gauche demande un `TabItem` dans `WorkspacePage.xaml`, avec son nom dans `Header` et une icône Fluent dans `PanelTab.IconName`.
+- `IView`, `IStoredProcedure` et `IFunction` héritent de `IDependentObject`. `Dependencies` contient les tables, les vues, les procédures et les fonctions utilisées directement, ou `null` si elles sont inconnues. `DependenciesError` dit alors pourquoi, sauf si l’analyse est plus ancienne que cette information. `FindTables` parcourt ces objets jusqu’aux tables, même si elles forment un cycle. Seul le module qui analyse la base remplit ces listes : `FindTables` ne lit aucun SQL et ne connaît aucun moteur. `FindUsers` suit les mêmes liens pour donner ce qui utilise chaque table : le résultat est calculé une fois par structure chargée, jamais enregistré. Les onglets **Views**, **Procedures** et **Functions** partagent `DependentListViewModel` pour leur état et `DependentPanel` pour leur affichage.
+- `IDisplayModelService` donne les modèles d’affichage qu’une base peut utiliser. Un modèle contient les perspectives, les favoris et l’aspect des diagrammes, et plusieurs bases du même type peuvent le partager. `DisplaySettingsViewModel` contient le choix fait dans la fenêtre de connexion.
+- `IPerspectiveService` contient les règles d’une perspective : nom unique dans son modèle, au moins une table. `PerspectivesViewModel` contient l’état de l’onglet. Ajouter un onglet au panneau de gauche demande un `TabItem` dans `WorkspacePage.xaml`, avec son nom dans `Header` et une icône Fluent dans `PanelTab.IconName`.
 - La structure reste en mémoire tant que la page est ouverte. Choisir une table ne relit donc pas la base de l’application.
 - Il transmet ensuite le diagramme à une contribution de visualisation du même format. Elle renvoie un objet, que le service ne connaît pas.
 - S’il existe plusieurs générateurs ou visualiseurs, le premier par ordre de libellé est utilisé.
 - `WorkspacePage` affiche cet objet. En quittant la page, elle le libère s’il implémente `IDisposable`.
-- Le bouton **Analyze** de la barre d’action relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceAdapter` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
+- Le bouton **Analyze** de la barre d’action relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceViewModel` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
 - Le service renvoie un `IDatabaseDiagram` : le texte du diagramme, son format, son extension de fichier et l’objet qui l’affiche.
 - Le bouton **Save** enregistre le texte du diagramme affiché, sans le générer de nouveau. Le nom proposé réunit le nom de la base, celui de la table choisie et l’extension déclarée par le module du générateur. L’application ne connaît donc aucun format.
 - `IDiagramStorage`, dans le projet `DiagramFiles`, écrit le fichier. Si l’écriture échoue, un fichier existant reste intact. `IScriptStorage` fait la même chose pour un script SQL.
-- `DiagramAdapter` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
+- `DiagramService` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

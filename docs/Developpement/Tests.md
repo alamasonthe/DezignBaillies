@@ -91,6 +91,7 @@ Architecture
     ├── BootstrapTests
     ├── DomainTests
     ├── InfrastructureTests
+    ├── InterfaceLayerTests
     ├── InterfaceTests
     ├── ModuleTests
     └── SolutionTests
@@ -126,16 +127,20 @@ Unit
 ├── Infrastructure.TextProtectionWindows
 │   └── TextProtectionTests
 ├── Interface.Theming
-│   ├── AnalysisAdapterTests
-│   ├── ComparisonAdapterTests
-│   ├── ConnectionsAdapterTests
-│   ├── DatabasesAdapterTests
-│   ├── DiagramAdapterTests
-│   ├── DiagramPathAdapterTests
+│   ├── ApplicationSettingsServiceTests
+│   ├── AnalysisServiceTests
+│   ├── ComparisonViewModelTests
+│   ├── ConnectionsServiceTests
+│   ├── DatabasesServiceTests
+│   ├── DiagramServiceTests
+│   ├── DisplaySettingsViewModelTests
+│   ├── FilePathServiceTests
 │   ├── ModulesAdapterTests
-│   ├── SettingsAdapterTests
+│   ├── PanelsViewModelTests
+│   ├── PerspectivesViewModelTests
+│   ├── SqlHighlightingTests
 │   ├── ThemingTests
-│   └── WorkspaceAdapterTests
+│   └── WorkspaceViewModelTests
 ├── Modules.DrawIOMsagl
 │   ├── DiagramGenerationTests
 │   └── DrawIOSettingsTests

@@ -6,7 +6,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using DezignBaillies.Adapters;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Databases;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
@@ -27,13 +29,13 @@ internal static class WelcomePageChecks
 {
     internal static async Task CheckAsync()
     {
-        var databases = new DatabasesAdapterTests.DatabasesStub();
-        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
+        var databases = new DatabasesServiceTests.DatabasesStub();
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         var page = new WelcomePage
         {
             Actions = new DatabaseActions
             {
-                Databases = new DatabasesAdapter(databases, databases, new DisplaySettingsAdapterTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
+                Databases = new DatabasesService(databases, databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
                 Analysis = analysis
             }
         };
@@ -74,16 +76,16 @@ internal static class WelcomePageChecks
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
     }
 
-    private static async Task CheckDiagramAsync(WelcomePage page, DatabasesAdapterTests.DatabasesStub databases)
+    private static async Task CheckDiagramAsync(WelcomePage page, DatabasesServiceTests.DatabasesStub databases)
     {
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
-        var diagrams = new DiagramAdapterTests.DiagramsStub();
-        page.Actions.Diagrams = new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), diagrams, new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub());
-        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
+        var diagrams = new DiagramServiceTests.DiagramsStub();
+        page.Actions.Diagrams = new DiagramService(new DiagramServiceTests.ExplorationStub(), diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub());
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
         page.Actions.Analysis = analysis;
-        page.Actions.Perspectives = new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub());
+        page.Actions.Perspectives = new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub());
         page.Actions.Syntaxes = new SyntaxServiceStub();
-        WorkspaceAdapter? opened = null;
+        WorkspaceViewModel? opened = null;
         page.Actions.Opened += workspace => opened = workspace;
         await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
         page.Measure(new Size(800, 600));
@@ -130,14 +132,14 @@ internal static class WelcomePageChecks
     {
         var factory = new EntityFactory();
         var structure = new TaskCompletionSource<IDatabaseStructure>();
-        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => structure.Task });
-        var viewer = new WorkspaceAdapterTests.ViewerStub();
-        var diagrams = new DiagramAdapterTests.DiagramsStub { Viewer = viewer };
-        var exploration = new DiagramAdapterTests.ExplorationStub { Structure = WorkspaceAdapterTests.CreateStructure("Orders", "Customers") };
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task });
+        var viewer = new WorkspaceViewModelTests.ViewerStub();
+        var diagrams = new DiagramServiceTests.DiagramsStub { Viewer = viewer };
+        var exploration = new DiagramServiceTests.ExplorationStub { Structure = WorkspaceViewModelTests.CreateStructure("Orders", "Customers") };
         await CheckDisplaySettingsAsync();
-        var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramAdapter(exploration, diagrams, new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub()),
-            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()), new DisplaySettingsAdapterTests.RepositoryStub().CreateService())
+        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
+            false, analysis, new DiagramService(exploration, diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub()),
+            new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()), new DisplaySettingsViewModelTests.RepositoryStub().CreateService())
         {
             SqlSyntax = new SqlHighlightingTests.SyntaxStub()
         };
@@ -200,7 +202,7 @@ internal static class WelcomePageChecks
         Assert.Equal(1, viewer.DisposeCount);
     }
 
-    private static void CheckFields(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
+    private static void CheckFields(WorkspacePage page, WorkspaceViewModel workspace, DiagramServiceTests.ExplorationStub exploration)
     {
         var button = Find<Button>(page, "FieldsButton");
         var types = Find<ToggleButton>(page, "TypesButton");
@@ -234,7 +236,7 @@ internal static class WelcomePageChecks
         Assert.False(Find<TextBlock>(page, "TableCount").IsHitTestVisible);
     }
 
-    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
+    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceViewModel workspace, DiagramServiceTests.ExplorationStub exploration)
     {
         var tabs = Find<TabControl>(page, "PanelTabs");
         var tab = Find<TabItem>(page, "ViewsTab");
@@ -242,7 +244,7 @@ internal static class WelcomePageChecks
         var functions = Find<TabItem>(page, "FunctionsTab");
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
         workspace.Show(null);
-        exploration.Structure = WorkspaceAdapterTests.CreateChainWithViewsProceduresAndFunctions();
+        exploration.Structure = WorkspaceViewModelTests.CreateChainWithViewsProceduresAndFunctions();
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Visible, item.Visibility));
@@ -307,7 +309,7 @@ internal static class WelcomePageChecks
         Assert.Equal("Table3", exploration.Explored[^1]);
 
         // The tabs leave with the last object of their kind.
-        exploration.Structure = WorkspaceAdapterTests.CreateStructure("Orders");
+        exploration.Structure = WorkspaceViewModelTests.CreateStructure("Orders");
         workspace.Show(null);
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
@@ -315,7 +317,7 @@ internal static class WelcomePageChecks
         Assert.Equal(0, tabs.SelectedIndex);
     }
 
-    private static void CheckPanels(WorkspacePage page, WorkspaceAdapter workspace)
+    private static void CheckPanels(WorkspacePage page, WorkspaceViewModel workspace)
     {
         var item = workspace.Views.Items.First(view => view.Name == "Totals");
         item.Source.Definition = "CREATE VIEW Totals AS\r\n\tSELECT 1";
@@ -377,7 +379,7 @@ internal static class WelcomePageChecks
         Assert.Equal(("The SQL text of this view cannot be read.", Visibility.Collapsed), (Find<TextBlock>(content, "Notice").Text, viewer.Visibility));
     }
 
-    private static void CheckTableUsers(WorkspacePage page, WorkspaceAdapter workspace, DiagramAdapterTests.ExplorationStub exploration)
+    private static void CheckTableUsers(WorkspacePage page, WorkspaceViewModel workspace, DiagramServiceTests.ExplorationStub exploration)
     {
         Find<TabControl>(page, "PanelTabs").SelectedIndex = 0;
         Find<SearchField>(page, "SearchBox").Text = "Table4";
@@ -412,10 +414,10 @@ internal static class WelcomePageChecks
     // The application adds the choice below the page of the module.
     private static async Task CheckDisplaySettingsAsync()
     {
-        var repository = new DisplaySettingsAdapterTests.RepositoryStub();
+        var repository = new DisplaySettingsViewModelTests.RepositoryStub();
         var sales = repository.Add(1, "Sales");
         repository.Add(2, "Archives");
-        var settings = new DisplaySettingsAdapter(repository.CreateService());
+        var settings = new DisplaySettingsViewModel(repository.CreateService());
         await settings.LoadAsync("test", sales);
         var panel = new DisplaySettingsPanel(settings);
         var dialog = new ModalDialog("Edit connection", new TextBlock()) { Footer = panel };
@@ -431,7 +433,7 @@ internal static class WelcomePageChecks
         Assert.Equal("Same as Archives", settings.Selected?.Name);
     }
 
-    private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceAdapter workspace)
+    private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceViewModel workspace)
     {
         var tabs = Find<TabControl>(page, "PanelTabs");
         var panel = Find<PerspectivePanel>(page, "PerspectiveContent");
@@ -509,7 +511,7 @@ internal static class WelcomePageChecks
         Assert.Equal(names, Find<DatabaseList>(page, "RecentList").Items.Select(item => item.Name));
     }
 
-    private static void CheckDatabasesPanel(IList<DatabaseItemAdapter> items)
+    private static void CheckDatabasesPanel(IList<DatabaseItemViewModel> items)
     {
         var panel = new DatabasesPanel();
         var list = Find<DatabaseList>(panel, "List");
@@ -545,7 +547,7 @@ internal static class WelcomePageChecks
     private static async Task CheckAnalysisInPanelAsync(DatabaseActions actions)
     {
         var structure = new TaskCompletionSource<IDatabaseStructure>();
-        using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => structure.Task });
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task });
         actions.Analysis = analysis;
         var panel = new DatabasesPanel();
         var list = Find<DatabaseList>(panel, "List");

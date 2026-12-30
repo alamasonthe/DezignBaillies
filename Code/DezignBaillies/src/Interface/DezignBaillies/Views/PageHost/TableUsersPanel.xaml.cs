@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using DezignBaillies.Adapters;
+using DezignBaillies.ViewModels.Workspace;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -11,10 +11,10 @@ public partial class TableUsersPanel : UserControl
     public event Action? Closed;
 
     /// <summary>The user wants to see the tables of an object.</summary>
-    public event Action<DependentItemAdapter>? Opened;
+    public event Action<DependentItemViewModel>? Opened;
 
     /// <summary>The user wants to add the tables of an object to the edited perspective, or to remove them.</summary>
-    public event Action<DependentItemAdapter>? Toggled;
+    public event Action<DependentItemViewModel>? Toggled;
 
     public TableUsersPanel() => InitializeComponent();
 
@@ -27,5 +27,5 @@ public partial class TableUsersPanel : UserControl
 
     private void Add_Click(object sender, RoutedEventArgs e) => Toggled?.Invoke(GetItem(sender));
 
-    private static DependentItemAdapter GetItem(object sender) => (DependentItemAdapter)((FrameworkElement)sender).DataContext;
+    private static DependentItemViewModel GetItem(object sender) => (DependentItemViewModel)((FrameworkElement)sender).DataContext;
 }

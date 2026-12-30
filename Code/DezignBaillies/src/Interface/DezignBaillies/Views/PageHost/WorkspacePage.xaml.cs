@@ -3,7 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using DezignBaillies.Adapters;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
@@ -11,13 +12,13 @@ namespace DezignBaillies.Views.PageHost;
 /// <summary>Shows the diagram of a database, with the viewer of a module, and the actions on this database.</summary>
 public sealed partial class WorkspacePage : UserControl, IDisposable
 {
-    private WorkspaceAdapter _workspace;
+    private WorkspaceViewModel _workspace;
     private Point _pressedPoint;
     private UIElement? _usersButton;
 
     public event Action? CloseRequested;
 
-    public WorkspacePage(WorkspaceAdapter workspace)
+    public WorkspacePage(WorkspaceViewModel workspace)
     {
         InitializeComponent();
         _workspace = workspace;
@@ -43,7 +44,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     private void Page_SizeChanged(object sender, SizeChangedEventArgs e) =>
         _workspace.Panels.TotalWidth = e.NewSize.Width - TablesSplitter.Width - SqlSplitter.Width;
 
-    private void Panel_Click(object sender, RoutedEventArgs e) => _workspace.Panels.Toggle((PanelAdapter)((FrameworkElement)sender).DataContext);
+    private void Panel_Click(object sender, RoutedEventArgs e) => _workspace.Panels.Toggle((PanelViewModel)((FrameworkElement)sender).DataContext);
 
     private void Splitter_DragCompleted(object sender, DragCompletedEventArgs e) => _workspace.Panels.CompleteResize();
 
@@ -79,7 +80,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     }
 
     private void FieldsChoice_Click(object sender, RoutedEventArgs e) =>
-        _workspace.ColumnDisplay = (ColumnDisplayAdapter)((FrameworkElement)e.OriginalSource).DataContext;
+        _workspace.ColumnDisplay = (ColumnDisplayViewModel)((FrameworkElement)e.OriginalSource).DataContext;
 
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Show(null);
 
@@ -99,14 +100,14 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _usersButton?.Focus();
     }
 
-    private void Dependent_Opened(DependentItemAdapter item) => _workspace.ShowTables(item);
+    private void Dependent_Opened(DependentItemViewModel item) => _workspace.ShowTables(item);
 
-    private void Dependent_Toggled(DependentItemAdapter item) => _workspace.Perspectives.Toggle(item);
+    private void Dependent_Toggled(DependentItemViewModel item) => _workspace.Perspectives.Toggle(item);
 
     // The last view, procedure or function may disappear after an analysis, and its tab with it.
     private void LeaveEmptyTab(object? sender, PropertyChangedEventArgs e)
     {
-        if (PanelTabs.SelectedItem is TabItem { DataContext: DependentListAdapter { HasItems: false } })
+        if (PanelTabs.SelectedItem is TabItem { DataContext: DependentListViewModel { HasItems: false } })
             PanelTabs.SelectedIndex = 0;
     }
 
@@ -116,7 +117,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
         // An analysis may replace the diagram while the dialog is open.
         var diagram = _workspace.Diagram!;
-        if (DiagramPathAdapter.Browse(window, _workspace.DiagramName, diagram) is not { } path)
+        if (FilePathService.BrowseDiagram(window, _workspace.DiagramName, diagram) is not { } path)
             return;
 
         if (await _workspace.SaveAsync(diagram, path) is { } error)
@@ -133,7 +134,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Perspectives.Toggle(GetTable(sender));
 
-    private static TableItemAdapter GetTable(object sender) => (TableItemAdapter)((FrameworkElement)sender).DataContext;
+    private static TableItemViewModel GetTable(object sender) => (TableItemViewModel)((FrameworkElement)sender).DataContext;
 
     private void Table_MouseDown(object sender, MouseButtonEventArgs e) => _pressedPoint = e.GetPosition(this);
 
@@ -146,7 +147,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
             Drag((FrameworkElement)sender, GetTable(sender));
     }
 
-    private void DragFromDiagram(TableItemAdapter table)
+    private void DragFromDiagram(TableItemViewModel table)
     {
         // The user may have released the button in the meantime.
         if (Mouse.LeftButton == MouseButtonState.Pressed)
@@ -154,12 +155,12 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     }
 
     // The table is an object of this application, so no other application can receive it.
-    private void Drag(FrameworkElement source, TableItemAdapter table)
+    private void Drag(FrameworkElement source, TableItemViewModel table)
     {
         DragText.Text = table.Name;
         try
         {
-            DragDrop.DoDragDrop(source, new DataObject(typeof(TableItemAdapter), table), DragDropEffects.Copy);
+            DragDrop.DoDragDrop(source, new DataObject(typeof(TableItemViewModel), table), DragDropEffects.Copy);
         }
         finally
         {
@@ -200,11 +201,11 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     private void Perspective_Drop(object sender, DragEventArgs e)
     {
         if (HasTable(e))
-            _workspace.Perspectives.Add((TableItemAdapter)e.Data.GetData(typeof(TableItemAdapter)));
+            _workspace.Perspectives.Add((TableItemViewModel)e.Data.GetData(typeof(TableItemViewModel)));
         e.Handled = true;
     }
 
-    private static bool HasTable(DragEventArgs e) => e.Data.GetDataPresent(typeof(TableItemAdapter));
+    private static bool HasTable(DragEventArgs e) => e.Data.GetDataPresent(typeof(TableItemViewModel));
 
     #endregion
 }

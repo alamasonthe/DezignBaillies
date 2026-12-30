@@ -1,12 +1,13 @@
 using System.IO;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
+using DezignBaillies.Dtos;
 
 namespace DezignBaillies.Adapters;
 
 public class ModulesAdapter(IModuleLoadReport report)
 {
-    public IList<ModuleItemAdapter> GetModules()
+    public IList<ModuleDto> GetModules()
     {
         return report.Modules
             .Select(CreateModuleItem)
@@ -14,13 +15,13 @@ public class ModulesAdapter(IModuleLoadReport report)
             .ToList();
     }
 
-    private static ModuleItemAdapter CreateModuleItem(IModuleLoadResult module)
+    private static ModuleDto CreateModuleItem(IModuleLoadResult module)
     {
         var info = module.ModuleInfo;
         var contributions = module.Contributions.Select(CreateContributionItem).ToList();
         var loadedCount = contributions.Count(item => item.Status == LoadStatusEnum.Loaded);
 
-        return new ModuleItemAdapter
+        return new ModuleDto
         {
             Name = GetDisplayName(info),
             FilePath = info.FilePath,
@@ -34,11 +35,11 @@ public class ModulesAdapter(IModuleLoadReport report)
         };
     }
 
-    private static ContributionItemAdapter CreateContributionItem(IContributionLoadResult contribution)
+    private static ContributionDto CreateContributionItem(IContributionLoadResult contribution)
     {
         var info = contribution.ContributionInfo;
 
-        return new ContributionItemAdapter
+        return new ContributionDto
         {
             Label = string.IsNullOrWhiteSpace(info.Label) ? "Unnamed contribution" : info.Label,
             Type = GetTypeName(info.Type),

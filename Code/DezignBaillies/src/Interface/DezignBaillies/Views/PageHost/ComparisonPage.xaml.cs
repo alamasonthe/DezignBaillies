@@ -2,7 +2,9 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using DezignBaillies.Adapters;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Comparison;
+using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Views.DialogHost;
 
@@ -11,11 +13,11 @@ namespace DezignBaillies.Views.PageHost;
 /// <summary>Compares the structures of two saved databases.</summary>
 public sealed partial class ComparisonPage : UserControl, IDisposable
 {
-    private ComparisonAdapter _comparison;
+    private ComparisonViewModel _comparison;
 
     public event Action? CloseRequested;
 
-    public ComparisonPage(ComparisonAdapter comparison)
+    public ComparisonPage(ComparisonViewModel comparison)
     {
         InitializeComponent();
         _comparison = comparison;
@@ -39,7 +41,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private async void Swap_Click(object sender, RoutedEventArgs e) => await _comparison.SwapAsync();
 
-    private async void Analyze_Click(object sender, RoutedEventArgs e) => await _comparison.AnalyzeAsync((DatabaseItemAdapter)((FrameworkElement)sender).DataContext);
+    private async void Analyze_Click(object sender, RoutedEventArgs e) => await _comparison.AnalyzeAsync((DatabaseItemViewModel)((FrameworkElement)sender).DataContext);
 
     private async void AnalyzeBoth_Click(object sender, RoutedEventArgs e) => await _comparison.AnalyzeAsync();
 
@@ -64,7 +66,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     private GridLength _listWidth;
     private GridLength _detailsWidth;
 
-    private MigrationScriptAdapter Script => _comparison.Script;
+    private MigrationScriptViewModel Script => _comparison.Script;
 
     /// <summary>Asks before the changes of the user in the script are lost.</summary>
     public bool ConfirmClose() => ConfirmLoss("Discard");
@@ -134,7 +136,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     private async Task SaveScriptAsync()
     {
         var window = Window.GetWindow(this)!;
-        if (Script.HasText && FilePathAdapter.Browse(window, "Save script", "SQL script", $"Script for {Script.Target}", "sql") is { } path
+        if (Script.HasText && FilePathService.Browse(window, "Save script", "SQL script", $"Script for {Script.Target}", "sql") is { } path
             && await Script.SaveAsync(path) is { } error)
             DialogService.ShowError(window, "Save script", error);
     }
@@ -149,13 +151,13 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private void Expander_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is ComparisonRowAdapter row)
+        if (((FrameworkElement)sender).DataContext is ComparisonRowViewModel row)
             Expand(row, !row.IsExpanded);
     }
 
     private void Part_Click(object sender, RoutedEventArgs e)
     {
-        _comparison.OpenPart((ComparisonRowAdapter)((FrameworkElement)sender).DataContext);
+        _comparison.OpenPart((ComparisonRowViewModel)((FrameworkElement)sender).DataContext);
         if (_comparison.SelectedRow is { } selected)
             Select(selected);
     }
@@ -163,14 +165,14 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     // The Space key changes the check box. As in a tree: Right expands, Left collapses, or goes to the parent.
     private void Rows_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Space && _comparison.CanChoose && RowList.SelectedItem is ComparisonRowAdapter { CanChoose: true } chosen)
+        if (e.Key == Key.Space && _comparison.CanChoose && RowList.SelectedItem is ComparisonRowViewModel { CanChoose: true } chosen)
         {
             e.Handled = true;
             chosen.IsChosen = chosen.IsChosen != true;
             return;
         }
 
-        if (e.Key is not (Key.Left or Key.Right) || RowList.SelectedItem is not ComparisonRowAdapter row)
+        if (e.Key is not (Key.Left or Key.Right) || RowList.SelectedItem is not ComparisonRowViewModel row)
             return;
 
         e.Handled = true;
@@ -180,7 +182,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
             Select(_comparison.Rows.Take(_comparison.Rows.IndexOf(row)).Last(item => item.Level < row.Level));
     }
 
-    private void Expand(ComparisonRowAdapter row, bool isExpanded)
+    private void Expand(ComparisonRowViewModel row, bool isExpanded)
     {
         _comparison.Expand(row, isExpanded);
         if (_comparison.SelectedRow is { } selected)
@@ -188,7 +190,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     }
 
     // The keyboard continues from this row, even when the list is new.
-    private void Select(ComparisonRowAdapter row)
+    private void Select(ComparisonRowViewModel row)
     {
         _comparison.SelectedRow = row;
         RowList.ScrollIntoView(row);

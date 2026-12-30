@@ -1,23 +1,24 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using DezignBaillies.Adapters;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Databases;
 
 namespace DezignBaillies.Views.Controls;
 
 /// <summary>Saved databases, with the actions on each one.</summary>
 public partial class DatabaseList : UserControl
 {
-    public event Action<DatabaseItemAdapter>? Opened;
-    public event Action<DatabaseItemAdapter>? AnalyzeRequested;
-    public event Action<DatabaseItemAdapter>? EditRequested;
-    public event Action<DatabaseItemAdapter>? RemoveRequested;
+    public event Action<DatabaseItemViewModel>? Opened;
+    public event Action<DatabaseItemViewModel>? AnalyzeRequested;
+    public event Action<DatabaseItemViewModel>? EditRequested;
+    public event Action<DatabaseItemViewModel>? RemoveRequested;
 
     public DatabaseList() => InitializeComponent();
 
-    public IList<DatabaseItemAdapter> Items
+    public IList<DatabaseItemViewModel> Items
     {
-        get => (IList<DatabaseItemAdapter>?)Rows.ItemsSource ?? [];
+        get => (IList<DatabaseItemViewModel>?)Rows.ItemsSource ?? [];
         set
         {
             // New lines would lose the keyboard.
@@ -27,7 +28,7 @@ public partial class DatabaseList : UserControl
     }
 
     /// <summary>Shows which databases are being analyzed.</summary>
-    public void ShowAnalyses(AnalysisAdapter analysis)
+    public void ShowAnalyses(AnalysisService analysis)
     {
         foreach (var item in Items)
             item.TakeAnalysis(analysis);
@@ -44,5 +45,5 @@ public partial class DatabaseList : UserControl
 
     private void Remove_Click(object sender, RoutedEventArgs e) => RemoveRequested?.Invoke(GetItem(sender));
 
-    private static DatabaseItemAdapter GetItem(object sender) => (DatabaseItemAdapter)((FrameworkElement)sender).DataContext;
+    private static DatabaseItemViewModel GetItem(object sender) => (DatabaseItemViewModel)((FrameworkElement)sender).DataContext;
 }

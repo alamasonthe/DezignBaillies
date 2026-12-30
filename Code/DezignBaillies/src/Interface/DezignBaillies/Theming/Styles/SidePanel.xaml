@@ -6,7 +6,7 @@
         <ResourceDictionary Source="Button.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
-    <!-- These styles follow a PanelAdapter. A hidden panel also leaves the path of the keyboard. -->
+    <!-- These styles follow a PanelViewModel. A hidden panel also leaves the path of the keyboard. -->
     <Style x:Key="App.SidePanel" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource App.Background}" />
         <Style.Triggers>

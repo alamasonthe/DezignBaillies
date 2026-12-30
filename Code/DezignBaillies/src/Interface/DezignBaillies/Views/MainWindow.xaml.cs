@@ -2,6 +2,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using DezignBaillies.Adapters;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Comparison;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
@@ -17,18 +20,18 @@ namespace DezignBaillies.Views
 {
     public partial class MainWindow : Window
     {
-        private SettingsAdapter _settings;
+        private ApplicationSettingsService _settings;
 
         private ModulesAdapter _modules;
 
         private string _applicationName;
 
-        private PanelsAdapter _panels = new();
+        private PanelsViewModel _panels = new();
 
         private DatabaseActions _actions;
 
         // The open database, or null.
-        private WorkspaceAdapter? _workspace;
+        private WorkspaceViewModel? _workspace;
 
         private string _noDatabaseText;
 
@@ -41,8 +44,8 @@ namespace DezignBaillies.Views
         // The settings are written one after the other.
         private Task _panelsSaving = Task.CompletedTask;
 
-        public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
-            AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, IDisplayModelService displayModels, ISqlSyntaxService syntaxes,
+        public MainWindow(ApplicationSettingsService settings, ConnectionsService connections, DatabasesService databases,
+            AnalysisService analysis, DiagramService diagrams, IPerspectiveService perspectives, IDisplayModelService displayModels, ISqlSyntaxService syntaxes,
             ModulesAdapter modules, IDatabaseComparisonService comparisons, IMigrationService migrations, IScriptStorage scripts)
         {
             _comparisons = comparisons;
@@ -107,7 +110,7 @@ namespace DezignBaillies.Views
             {
                 theme = (await _settings.LoadThemeAsync()).Value;
             }
-            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
             {
                 // Keep the default theme if the settings file is inaccessible.
             }
@@ -120,7 +123,7 @@ namespace DezignBaillies.Views
             {
                 await _settings.LoadPanelsAsync(_panels);
             }
-            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
             {
                 // Keep the default panels if the settings file is inaccessible.
             }
@@ -133,7 +136,7 @@ namespace DezignBaillies.Views
             {
                 await _settings.SavePanelsAsync(_panels);
             }
-            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
             {
                 // The choice remains until the application closes. It is not worth a message.
             }
@@ -163,7 +166,7 @@ namespace DezignBaillies.Views
 
         #region Open database
 
-        public void ShowWorkspace(WorkspaceAdapter workspace)
+        public void ShowWorkspace(WorkspaceViewModel workspace)
         {
             CloseTool();
 
@@ -173,8 +176,8 @@ namespace DezignBaillies.Views
             var page = new WorkspacePage(workspace);
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
-            SetBinding(TitleProperty, new Binding(nameof(WorkspaceAdapter.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
-            DatabaseText.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceAdapter.Title)) { Source = workspace, Mode = BindingMode.OneWay });
+            SetBinding(TitleProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
+            DatabaseText.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, Mode = BindingMode.OneWay });
         }
 
         private void CloseWorkspace()
@@ -217,8 +220,8 @@ namespace DezignBaillies.Views
             if (ToolHost.Content is not null)
                 return;
 
-            var script = new MigrationScriptAdapter(_scripts);
-            var comparison = new ComparisonAdapter(_comparisons, _actions.Databases, _actions.Analysis, _actions.Syntaxes, _migrations, script);
+            var script = new MigrationScriptViewModel(_scripts);
+            var comparison = new ComparisonViewModel(_comparisons, _actions.Databases, _actions.Analysis, _actions.Syntaxes, _migrations, script);
             comparison.StatusChanged += status => StatusText.Text = status;
             script.StatusChanged += status => StatusText.Text = status;
             var page = new ComparisonPage(comparison);
@@ -330,7 +333,7 @@ namespace DezignBaillies.Views
             {
                 saved = await _settings.SaveThemeAsync(nextTheme);
             }
-            catch (Exception error) when (SettingsAdapter.IsStorageError(error))
+            catch (Exception error) when (ApplicationSettingsService.IsStorageError(error))
             {
                 saved = false;
             }

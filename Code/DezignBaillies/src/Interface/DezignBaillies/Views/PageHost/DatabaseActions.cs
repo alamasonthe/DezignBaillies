@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Controls;
-using DezignBaillies.Adapters;
+using DezignBaillies.Dtos;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Databases;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
@@ -13,17 +16,17 @@ public class DatabaseActions
 {
     private bool _isOpening;
 
-    public ConnectionsAdapter Connections { get; set; } = null!;
-    public DatabasesAdapter Databases { get; set; } = null!;
-    public AnalysisAdapter Analysis { get; set; } = null!;
-    public DiagramAdapter Diagrams { get; set; } = null!;
+    public ConnectionsService Connections { get; set; } = null!;
+    public DatabasesService Databases { get; set; } = null!;
+    public AnalysisService Analysis { get; set; } = null!;
+    public DiagramService Diagrams { get; set; } = null!;
     public IPerspectiveService Perspectives { get; set; } = null!;
     public IDisplayModelService DisplayModels { get; set; } = null!;
     public ISqlSyntaxService Syntaxes { get; set; } = null!;
-    public PanelsAdapter Panels { get; set; } = new();
+    public PanelsViewModel Panels { get; set; } = new();
 
     /// <summary>Gives the database to show. The receiver disposes it.</summary>
-    public event Action<WorkspaceAdapter>? Opened;
+    public event Action<WorkspaceViewModel>? Opened;
 
     /// <summary>The name or the connection of a database was changed.</summary>
     public event Action<IDatabase>? Edited;
@@ -40,7 +43,7 @@ public class DatabaseActions
     public event Func<Task>? ListChanged;
 
     /// <returns>The saved databases with the state of their analysis, or no database and the reason of the failure.</returns>
-    public async Task<(IList<DatabaseItemAdapter> Databases, string? Error)> GetDatabasesAsync()
+    public async Task<(IList<DatabaseItemViewModel> Databases, string? Error)> GetDatabasesAsync()
     {
         var (databases, error) = await Databases.TryGetDatabasesAsync();
         foreach (var item in databases)
@@ -50,7 +53,7 @@ public class DatabaseActions
 
     #region Open
 
-    public async Task OpenAsync(DatabaseItemAdapter item, Window window)
+    public async Task OpenAsync(DatabaseItemViewModel item, Window window)
     {
         // Only one database can be opened at a time.
         if (_isOpening)
@@ -59,7 +62,7 @@ public class DatabaseActions
         _isOpening = true;
         try
         {
-            var workspace = new WorkspaceAdapter(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives, DisplayModels)
+            var workspace = new WorkspaceViewModel(item.Database, item.IsAnalyzed, Analysis, Diagrams, Perspectives, DisplayModels)
             {
                 Panels = Panels,
                 SqlSyntax = Syntaxes.GetSyntax(item.Database)
@@ -105,7 +108,7 @@ public class DatabaseActions
     }
 
     /// <summary>Asks for the connection, saves the new database, then reads its structure.</summary>
-    public async Task AddAndAnalyzeAsync(DatabaseAnalysisItemAdapter item, Window window)
+    public async Task AddAndAnalyzeAsync(DatabaseAnalysisDto item, Window window)
     {
         var database = await AddDatabaseAsync(item, window);
         if (database is null)
@@ -116,13 +119,13 @@ public class DatabaseActions
     }
 
     // Returns null when the user cancels or when the database could not be saved.
-    private async Task<IDatabase?> AddDatabaseAsync(DatabaseAnalysisItemAdapter item, Window owner)
+    private async Task<IDatabase?> AddDatabaseAsync(DatabaseAnalysisDto item, Window owner)
     {
         try
         {
             var settings = Connections.CreateConnectionSettings(item.ContributionId);
             var naming = await Databases.GetNamingAsync();
-            var display = new DisplaySettingsAdapter(DisplayModels);
+            var display = new DisplaySettingsViewModel(DisplayModels);
             await display.LoadAsync(item.ContributionId, null);
             var name = Connections.Connect(settings, naming, page => ShowConnectionPage($"New connection - {item.Label}", page, display, owner));
             if (name is null)
@@ -145,7 +148,7 @@ public class DatabaseActions
     }
 
     // Cancel, Close and a click outside the dialog all return false.
-    private static bool ShowConnectionPage(string title, IConnectionPage page, DisplaySettingsAdapter display, Window owner)
+    private static bool ShowConnectionPage(string title, IConnectionPage page, DisplaySettingsViewModel display, Window owner)
     {
         var dialog = new ModalDialog(title, (FrameworkElement)page, "ic_fluent_database_24_regular")
         {
@@ -158,7 +161,7 @@ public class DatabaseActions
         return dialog.ShowDialog() == true;
     }
 
-    private static async Task<bool> SaveDisplayAsync(DisplaySettingsAdapter display, IDatabase database, Window window)
+    private static async Task<bool> SaveDisplayAsync(DisplaySettingsViewModel display, IDatabase database, Window window)
     {
         if (await display.SaveAsync(database) is not { } error)
             return true;
@@ -193,7 +196,7 @@ public class DatabaseActions
         try
         {
             var settings = Connections.GetConnectionSettings(database);
-            var display = new DisplaySettingsAdapter(DisplayModels);
+            var display = new DisplaySettingsViewModel(DisplayModels);
             await display.LoadAsync(settings.ContributionId, database);
             var naming = await Databases.GetNamingAsync(database);
             var name = Connections.Connect(settings, naming,
@@ -223,7 +226,7 @@ public class DatabaseActions
     }
 
     // When the user refuses, only the connection is saved.
-    private bool ConfirmDisplay(DisplaySettingsAdapter display, IDatabase database, Window window) =>
+    private bool ConfirmDisplay(DisplaySettingsViewModel display, IDatabase database, Window window) =>
         (display.GetLossQuestion(database) is not { } question || DialogService.Confirm(window, "Display settings", question, "Continue"))
         && CanChangeDisplay(database);
 

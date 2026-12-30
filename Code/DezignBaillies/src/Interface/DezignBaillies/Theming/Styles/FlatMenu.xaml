@@ -62,7 +62,7 @@
         </Setter>
     </Style>
 
-    <!-- One choice of a menu: a check mark for the present one, an icon and a name. It follows a ListItemAdapter with an IconName. -->
+    <!-- One choice of a menu: a check mark for the present one, an icon and a name. It follows a ListItemViewModel with an IconName. -->
     <Style x:Key="App.ChoiceMenuItem" TargetType="MenuItem" BasedOn="{StaticResource App.FlatMenuItem}">
         <Setter Property="Padding" Value="8,7,16,7" />
         <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />

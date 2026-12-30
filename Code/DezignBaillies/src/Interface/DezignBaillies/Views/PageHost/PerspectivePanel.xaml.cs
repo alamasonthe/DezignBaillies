@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
-using DezignBaillies.Adapters;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
@@ -14,7 +14,7 @@ public partial class PerspectivePanel : UserControl
         NameBox.IsVisibleChanged += (_, _) => FocusName();
     }
 
-    private PerspectivesAdapter Perspectives => (PerspectivesAdapter)DataContext;
+    private PerspectivesViewModel Perspectives => (PerspectivesViewModel)DataContext;
 
     /// <returns>False when the user wants to continue the edition of the perspective.</returns>
     public bool ConfirmDiscard(Window window) => !Perspectives.HasChanges
@@ -45,10 +45,10 @@ public partial class PerspectivePanel : UserControl
             DialogService.ShowError(window, "Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {error}");
     }
 
-    private static PerspectiveItemAdapter GetPerspective(object sender) => (PerspectiveItemAdapter)((Button)sender).DataContext;
+    private static PerspectiveItemViewModel GetPerspective(object sender) => (PerspectiveItemViewModel)((Button)sender).DataContext;
 
     private void Remove_Click(object sender, RoutedEventArgs e) =>
-        Perspectives.Remove((PerspectiveTableAdapter)((Button)sender).DataContext);
+        Perspectives.Remove((PerspectiveTableViewModel)((Button)sender).DataContext);
 
     private async void Save_Click(object sender, RoutedEventArgs e) => await Perspectives.SaveAsync();
 

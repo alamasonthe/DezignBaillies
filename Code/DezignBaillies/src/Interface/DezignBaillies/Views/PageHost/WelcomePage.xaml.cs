@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using DezignBaillies.Adapters;
+using DezignBaillies.ViewModels.Databases;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -45,9 +45,9 @@ public partial class WelcomePage : UserControl
     /// <summary>Shows which databases are being analyzed.</summary>
     public void ShowAnalyses() => RecentList.ShowAnalyses(Actions.Analysis);
 
-    private void Show(IList<DatabaseItemAdapter> databases, string? storageError)
+    private void Show(IList<DatabaseItemViewModel> databases, string? storageError)
     {
-        RecentList.Items = DatabaseItemAdapter.Merge(RecentList.Items, databases.Take(RecentCount).ToList());
+        RecentList.Items = DatabaseItemViewModel.Merge(RecentList.Items, databases.Take(RecentCount).ToList());
         AllButton.Content = $"All databases ({databases.Count})";
         StorageError.Text = storageError ?? "";
         LoadingText.Visibility = Visibility.Collapsed;

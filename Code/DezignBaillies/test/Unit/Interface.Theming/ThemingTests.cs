@@ -5,6 +5,9 @@ using DesignSystem.Icons;
 using DesignSystem.Themes;
 using DezignBaillies.Theming.Services;
 using DezignBaillies.Adapters;
+using DezignBaillies.Dtos;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Application;
 using Bootstrap;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,22 +63,22 @@ public class ThemingTests
                 try
                 {
                     app.InitializeComponent();
-                    var settings = new SettingsAdapter(new SettingsAdapterTests.SettingsStub());
+                    var settings = new ApplicationSettingsService(new ApplicationSettingsServiceTests.SettingsStub());
                     using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
                     var modules = new ModulesAdapter(provider.GetRequiredService<IModuleLoadReport>());
-                    var connections = new ConnectionsAdapter(provider.GetRequiredService<IFeatureCatalog>(),
+                    var connections = new ConnectionsService(provider.GetRequiredService<IFeatureCatalog>(),
                         provider.GetRequiredService<IDatabaseAnalysisService>());
-                    var databases = new DatabasesAdapter(provider.GetRequiredService<IApplicationStorage>(),
+                    var databases = new DatabasesService(provider.GetRequiredService<IApplicationStorage>(),
                         provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IDisplayModelService>(), provider.GetRequiredService<IFeatureCatalog>(), TimeProvider.System);
-                    using var analysis = new AnalysisAdapter(new AnalysisAdapterTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
+                    using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
                     var main = new MainWindow(settings, connections, databases, analysis,
-                        new DiagramAdapter(provider.GetRequiredService<IDatabaseExplorationService>(),
+                        new DiagramService(provider.GetRequiredService<IDatabaseExplorationService>(),
                             provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>(), provider.GetRequiredService<IFavoriteService>()),
                         provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<IDisplayModelService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules,
-                        new ComparisonAdapterTests.ServiceStub(), provider.GetRequiredService<IMigrationService>(), provider.GetRequiredService<IScriptStorage>());
+                        new ComparisonViewModelTests.ServiceStub(), provider.GetRequiredService<IMigrationService>(), provider.GetRequiredService<IScriptStorage>());
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(() => CheckTitleAsync(main, analysis));
-                    WelcomePageChecks.Run(ComparisonAdapterTests.CheckPageAsync);
+                    WelcomePageChecks.Run(ComparisonViewModelTests.CheckPageAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckWorkspaceAsync);
                     var modulesPage = new ModulesPage(modules);
@@ -163,15 +166,15 @@ public class ThemingTests
     }
 
     // The title names the opened database, then becomes the one of the application again.
-    private static async Task CheckTitleAsync(MainWindow main, AnalysisAdapter analysis)
+    private static async Task CheckTitleAsync(MainWindow main, AnalysisService analysis)
     {
         var name = main.Title;
         var factory = new EntityFactory();
         var text = (System.Windows.Controls.TextBlock)main.FindName("DatabaseText");
         Assert.Equal("Open a database", text.Text);
-        var workspace = new WorkspaceAdapter(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
-            new DiagramAdapter(new DiagramAdapterTests.ExplorationStub(), new DiagramAdapterTests.DiagramsStub(), new DiagramAdapterTests.StorageStub(), new DiagramAdapterTests.FavoritesStub()),
-            new PerspectivesAdapterTests.ServiceStub(new PerspectivesAdapterTests.RepositoryStub()), new DisplaySettingsAdapterTests.RepositoryStub().CreateService());
+        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
+            new DiagramService(new DiagramServiceTests.ExplorationStub(), new DiagramServiceTests.DiagramsStub(), new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub()),
+            new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()), new DisplaySettingsViewModelTests.RepositoryStub().CreateService());
         main.ShowWorkspace(workspace);
         Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));
         workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null, factory.CreateDatabaseStructure([])));
@@ -194,7 +197,7 @@ public class ThemingTests
         Assert.Equal((name, "Open a database"), (main.Title, text.Text));
     }
 
-    private static void CheckEmptyConnectionMenu(ConnectionsAdapter connections)
+    private static void CheckEmptyConnectionMenu(ConnectionsService connections)
     {
         var menu = new DatabaseActions { Connections = connections }.CreateConnectionMenu(() => throw new NotSupportedException());
         var item = Assert.IsType<System.Windows.Controls.MenuItem>(Assert.Single(menu.Items));
@@ -208,7 +211,7 @@ public class ThemingTests
         var presenter = new System.Windows.Controls.ContentPresenter
         {
             ContentTemplate = column.CellTemplate,
-            Content = new ModuleItemAdapter { Name = "Example", FilePath = "module.json", Status = loadStatus }
+            Content = new ModuleDto { Name = "Example", FilePath = "module.json", Status = loadStatus }
         };
         presenter.Measure(new System.Windows.Size(128, 36));
         presenter.Arrange(new System.Windows.Rect(0, 0, 128, 36));

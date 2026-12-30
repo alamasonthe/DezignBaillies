@@ -2,24 +2,26 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using DezignBaillies.Adapters;
+using DezignBaillies.Dtos;
+using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Databases;
 
 namespace DezignBaillies.Views.PageHost;
 
 /// <summary>Shows all the saved databases, with a search. It is opened from the title bar.</summary>
 public partial class DatabasesPanel : UserControl
 {
-    private IList<DatabaseItemAdapter> _items = [];
+    private IList<DatabaseItemViewModel> _items = [];
     private string? _error;
     private bool _isLoaded;
     private bool _keepsTypes;
     private DispatcherTimer _typesTimer = new() { Interval = TimeSpan.FromMilliseconds(SystemParameters.MenuShowDelay) };
 
-    public event Action<DatabaseItemAdapter>? Opened;
-    public event Action<DatabaseItemAdapter>? AnalyzeRequested;
-    public event Action<DatabaseItemAdapter>? EditRequested;
-    public event Action<DatabaseItemAdapter>? RemoveRequested;
-    public event Action<DatabaseAnalysisItemAdapter>? NewRequested;
+    public event Action<DatabaseItemViewModel>? Opened;
+    public event Action<DatabaseItemViewModel>? AnalyzeRequested;
+    public event Action<DatabaseItemViewModel>? EditRequested;
+    public event Action<DatabaseItemViewModel>? RemoveRequested;
+    public event Action<DatabaseAnalysisDto>? NewRequested;
 
     /// <summary>The user leaves the panel with the keyboard.</summary>
     public event Action? Left;
@@ -61,20 +63,20 @@ public partial class DatabasesPanel : UserControl
     /// <param name="items">The saved databases.</param>
     /// <param name="openedId">Identifier of the database open at this moment, or null.</param>
     /// <param name="error">Why the databases cannot be shown, or null.</param>
-    public void Show(IList<DatabaseItemAdapter> items, int? openedId, string? error)
+    public void Show(IList<DatabaseItemViewModel> items, int? openedId, string? error)
     {
         foreach (var item in items)
             item.IsOpen = item.Database.Id == openedId;
 
         // An alphabetical list is easier to scan. The most recent databases are on the home page.
-        _items = DatabaseItemAdapter.Merge(_items, items).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _items = DatabaseItemViewModel.Merge(_items, items).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         _error = error;
         _isLoaded = true;
         ShowMatchingItems();
     }
 
     /// <summary>Shows which databases are being analyzed.</summary>
-    public void ShowAnalyses(AnalysisAdapter analysis)
+    public void ShowAnalyses(AnalysisService analysis)
     {
         foreach (var item in _items)
             item.TakeAnalysis(analysis);
@@ -101,9 +103,9 @@ public partial class DatabasesPanel : UserControl
     #region Types of a new connection
 
     /// <summary>The types that the user can choose for a new connection.</summary>
-    public IList<DatabaseAnalysisItemAdapter> Types
+    public IList<DatabaseAnalysisDto> Types
     {
-        get => (IList<DatabaseAnalysisItemAdapter>)TypeList.ItemsSource ?? [];
+        get => (IList<DatabaseAnalysisDto>)TypeList.ItemsSource ?? [];
         set
         {
             TypeList.ItemsSource = value;
@@ -158,7 +160,7 @@ public partial class DatabasesPanel : UserControl
     }
 
     private void Type_Click(object sender, RoutedEventArgs e) =>
-        NewRequested?.Invoke((DatabaseAnalysisItemAdapter)((FrameworkElement)sender).DataContext);
+        NewRequested?.Invoke((DatabaseAnalysisDto)((FrameworkElement)sender).DataContext);
 
     #endregion
 

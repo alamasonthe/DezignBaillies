@@ -1,5 +1,6 @@
 using System.Windows.Controls;
 using DezignBaillies.Adapters;
+using DezignBaillies.Dtos;
 using DezignBaillies.Contracts.Modules;
 
 namespace DezignBaillies.Views.DialogHost.Pages.Modules;
@@ -12,7 +13,7 @@ public partial class ModulesPage : UserControl
         ShowModules(adapter.GetModules());
     }
 
-    private void ShowModules(IList<ModuleItemAdapter> modules)
+    private void ShowModules(IList<ModuleDto> modules)
     {
         ModuleList.ItemsSource = modules;
         if (modules.Count == 0)

@@ -2,6 +2,7 @@ using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using Bootstrap;
 using DezignBaillies.Adapters;
+using DezignBaillies.Services;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Views;
 
@@ -17,19 +18,19 @@ namespace DezignBaillies
 
             var services = new ServiceCollection();
             services.Initialize(InterfaceTypeEnum.Wpf);
-            services.AddSingleton<SettingsAdapter>();
+            services.AddSingleton<ApplicationSettingsService>();
             services.AddSingleton<ModulesAdapter>();
-            services.AddSingleton<ConnectionsAdapter>();
-            services.AddSingleton<DatabasesAdapter>();
-            services.AddSingleton<AnalysisAdapter>();
-            services.AddSingleton<DiagramAdapter>();
+            services.AddSingleton<ConnectionsService>();
+            services.AddSingleton<DatabasesService>();
+            services.AddSingleton<AnalysisService>();
+            services.AddSingleton<DiagramService>();
             services.AddSingleton<MainWindow>();
 
             ServiceProvider serviceProvider = services.BuildServiceProvider();
             _serviceProvider = serviceProvider;
 
             // The first use of Entity Framework is slow, so it does not wait for the modules and the window.
-            var preparation = serviceProvider.GetRequiredService<DatabasesAdapter>().PrepareStorageAsync();
+            var preparation = serviceProvider.GetRequiredService<DatabasesService>().PrepareStorageAsync();
             await serviceProvider.InitializeModulesAsync();
 
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
