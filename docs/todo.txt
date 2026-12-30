@@ -124,7 +124,7 @@ E. Champs utilisés (fait)
 
 TECHNIQUE
 
-13. Textes SQL des vues et des procédures (PRÊT À ESSAYER)
+13. Textes SQL des vues et des procédures (FAIT)
     Les chiffrer dans la base de l'application.
 
 14. Connexions SQL Server
