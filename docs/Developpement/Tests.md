@@ -164,7 +164,11 @@ Unit
 ├── Interface.ViewModels
 │   ├── ComparisonViewModelTests
 │   ├── DatabaseListViewModelTests
+│   ├── DiagramOptionsViewModelTests
+│   ├── DiagramSelectionViewModelTests
+│   ├── DiagramViewModelTests
 │   ├── DisplaySettingsViewModelTests
+│   ├── FavoriteMarksViewModelTests
 │   ├── PanelsViewModelTests
 │   ├── PerspectivesViewModelTests
 │   └── WorkspaceViewModelTests

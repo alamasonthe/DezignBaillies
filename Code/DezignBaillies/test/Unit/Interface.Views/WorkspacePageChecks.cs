@@ -1,5 +1,3 @@
-using DezignBaillies.Application.Diagrams;
-using DezignBaillies.Application.Structure;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;

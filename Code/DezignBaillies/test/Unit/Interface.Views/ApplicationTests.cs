@@ -1,8 +1,6 @@
 using System.Windows.Media;
 using Bootstrap;
 using DezignBaillies.Adapters;
-using DezignBaillies.Application.Diagrams;
-using DezignBaillies.Application.Structure;
 using DezignBaillies.Application;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
@@ -13,7 +11,6 @@ using DezignBaillies.Dtos;
 using DezignBaillies.Services;
 using DezignBaillies.Theming.Services;
 using DezignBaillies.ViewModels.Databases;
-using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Views;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.DialogHost.Pages.Modules;

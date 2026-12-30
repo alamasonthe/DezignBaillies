@@ -119,7 +119,12 @@ Les objets de l’interface sont créés par l’injection de dépendances, déc
 - `SavedDatabasesViewModel` coordonne les actions sur les bases enregistrées : ouvrir, ajouter, modifier, retirer. La fenêtre principale suit ses événements.
 - `DatabaseListViewModel` lit les bases enregistrées et prépare leurs lignes, dans leur ordre d’affichage.
 - Trois contrats affichent un dialogue sans connaître de fenêtre : `IMessageDialog` informe ou demande une confirmation, `IFileDialog` fait choisir un fichier et `IConnectionDialog` montre la page de connexion d’un module. `MessageDialog`, `FileDialog` et `ConnectionDialog` les implémentent dans `Views/DialogHost`. Chaque classe reçoit seulement ceux qu’elle utilise.
-- `WorkspaceViewModel` coordonne la page d’une base : sélection, diagramme, options et favoris. `TableListViewModel` contient la liste des tables, sa recherche et « Used by ».
+- `WorkspaceViewModel` ouvre la page d’une base, suit ses analyses et relie ses quatre parties. Aucune ne connaît la page : elles la préviennent par des événements. La vue se lie à la partie qui possède la valeur, par exemple `Options.Layout`.
+  - `DiagramSelectionViewModel` contient les listes et ce que l’utilisateur y choisit : table, vue, procédure, fonction, perspective ou base entière.
+  - `DiagramOptionsViewModel` contient la présentation, les champs, les types et les marques à montrer. Il lit et enregistre ces réglages.
+  - `DiagramViewModel` reçoit une demande, `DiagramRequestViewModel`, et affiche la dernière dans son visualiseur. Après un échec, la page revient à la dernière demande réussie.
+  - `FavoriteMarksViewModel` contient les colonnes favorites et leurs marques dans le diagramme.
+- `TableListViewModel` contient la liste des tables, sa recherche et « Used by ».
 - `StatusService` reçoit les textes de la barre d’état. La fenêtre principale les affiche.
 
 ### Infrastructure
