@@ -1,46 +1,15 @@
-using DezignBaillies.Adapters;
-using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
-using DezignBaillies.ViewModels.Databases;
 
 namespace DezignBaillies.Services;
 
-public class DatabasesService(IApplicationStorage storage, IDatabaseService databases, IDisplayModelService displayModels, IFeatureCatalog catalog, TimeProvider time)
+public class DatabasesService(IApplicationStorage storage, IDatabaseService databases)
 {
     /// <returns>The reason why databases cannot be saved, or null when everything is ready.</returns>
     public Task<string?> PrepareStorageAsync()
     {
         // SQLite opens files synchronously, so a slow drive would freeze the window.
         return Task.Run(storage.PrepareAsync);
-    }
-
-    public async Task<IList<DatabaseItemViewModel>> GetDatabasesAsync()
-    {
-        var tableCounts = await databases.GetTableCountsAsync();
-        var borrowedModels = await displayModels.GetBorrowedAsync();
-
-        // The last opened first. The versions that did not save the opening saved the analysis.
-        // The analyzed databases without a known date come next, then the others.
-        return (await databases.GetAllAsync())
-            .OrderByDescending(database => database.LastOpenedAt ?? database.LastAnalyzedAt)
-            .ThenByDescending(database => DatabaseAdapter.IsAnalyzed(database, tableCounts))
-            .ThenByDescending(database => database.Id)
-            .Select(database => DatabaseAdapter.CreateItem(database, tableCounts, borrowedModels, catalog, time.LocalTimeZone))
-            .ToList();
-    }
-
-    /// <returns>The databases, or no database and the reason of the failure.</returns>
-    public async Task<(IList<DatabaseItemViewModel> Databases, string? Error)> TryGetDatabasesAsync()
-    {
-        try
-        {
-            return (await GetDatabasesAsync(), null);
-        }
-        catch (Exception error)
-        {
-            return ([], $"The databases could not be loaded: {error.Message}");
-        }
     }
 
     public Task<IDatabaseNaming> GetNamingAsync(IDatabase? edited = null) => databases.GetNamingAsync(edited);

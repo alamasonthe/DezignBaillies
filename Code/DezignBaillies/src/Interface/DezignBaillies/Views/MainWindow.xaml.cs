@@ -105,7 +105,9 @@ namespace DezignBaillies.Views
         {
             try
             {
-                await _preferences.LoadPanelsAsync(_panels);
+                var preferences = _panels.GetPreferences();
+                await _preferences.LoadPanelsAsync(preferences);
+                _panels.Take(preferences);
             }
             catch (Exception error) when (UserPreferencesService.IsStorageError(error))
             {
@@ -118,7 +120,7 @@ namespace DezignBaillies.Views
             await previous;
             try
             {
-                await _preferences.SavePanelsAsync(_panels);
+                await _preferences.SavePanelsAsync(_panels.GetPreferences());
             }
             catch (Exception error) when (UserPreferencesService.IsStorageError(error))
             {

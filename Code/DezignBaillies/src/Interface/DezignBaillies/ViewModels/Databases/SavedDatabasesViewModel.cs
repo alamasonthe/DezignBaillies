@@ -6,7 +6,7 @@ using DezignBaillies.Contracts.Databases;
 namespace DezignBaillies.ViewModels.Databases;
 
 /// <summary>The saved databases and the actions on them. The home page and the title bar share them.</summary>
-public class SavedDatabasesViewModel(ConnectionsService connections, DatabasesService databases, AnalysisService analysis,
+public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsService connections, DatabasesService databases, AnalysisService analysis,
     IDialogService dialogs, IConnectionDialog connectionDialog, ViewModelFactory factory)
 {
     private bool _isOpening;
@@ -33,13 +33,7 @@ public class SavedDatabasesViewModel(ConnectionsService connections, DatabasesSe
     public event Func<Task>? ListChanged;
 
     /// <returns>The saved databases with the state of their analysis, or no database and the reason of the failure.</returns>
-    public async Task<(IList<DatabaseItemViewModel> Databases, string? Error)> GetDatabasesAsync()
-    {
-        var (databases, error) = await Databases.TryGetDatabasesAsync();
-        foreach (var item in databases)
-            item.TakeAnalysis(Analysis);
-        return (databases, error);
-    }
+    public Task<(IList<DatabaseItemViewModel> Databases, string? Error)> GetDatabasesAsync() => list.LoadAsync();
 
     #region Open
 

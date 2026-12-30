@@ -1,5 +1,6 @@
 using System.Globalization;
 using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
@@ -10,7 +11,7 @@ using Xunit;
 namespace Unit;
 
 [Trait("Nature", "Unit")]
-public class DatabasesServiceTests
+public class DatabaseListViewModelTests
 {
     [Fact]
     public async Task LastAnalyzedDatabaseIsFirstWithItsLocalDate()
@@ -32,7 +33,9 @@ public class DatabasesServiceTests
         databases.Add("Failed", "sqlite");
         databases.TableCounts = new Dictionary<int, int> { [1] = 1, [2] = 0, [4] = 2, [5] = 3 };
 
-        var items = await new DatabasesService(databases, databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), catalog, new ParisTime()).GetDatabasesAsync();
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() }, new StatusService());
+        var list = new DatabaseListViewModel(databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), catalog, new ParisTime(), analysis);
+        var items = (await list.LoadAsync()).Databases;
 
         Assert.Equal(
             [
@@ -48,7 +51,7 @@ public class DatabasesServiceTests
         // The last opening counts more than the last analysis.
         databases.Databases[1].LastOpenedAt = new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero);
         databases.Databases[3].LastOpenedAt = new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero);
-        items = await new DatabasesService(databases, databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), catalog, new ParisTime()).GetDatabasesAsync();
+        items = (await list.LoadAsync()).Databases;
         Assert.Equal(["Sales", "New", "Old", "warehouse", "Failed", "Empty"], items.Select(item => item.Name));
     }
 

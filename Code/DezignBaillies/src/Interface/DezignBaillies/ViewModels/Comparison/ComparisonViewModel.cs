@@ -16,7 +16,7 @@ namespace DezignBaillies.ViewModels.Comparison;
 public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 {
     private IDatabaseComparisonService _comparisons;
-    private DatabasesService _databases;
+    private DatabaseListViewModel _databases;
     private AnalysisService _analysis;
     private ISqlSyntaxService _syntaxes;
     private IMigrationService _migrations;
@@ -39,7 +39,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public ComparisonViewModel(IDatabaseComparisonService comparisons, DatabasesService databases, AnalysisService analysis, ISqlSyntaxService syntaxes,
+    public ComparisonViewModel(IDatabaseComparisonService comparisons, DatabaseListViewModel databases, AnalysisService analysis, ISqlSyntaxService syntaxes,
         IMigrationService migrations, MigrationScriptViewModel script, StatusService status)
     {
         _comparisons = comparisons;
@@ -101,12 +101,10 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     /// <param name="openedId">The database to propose as the reference, or null.</param>
     public async Task RefreshAsync(int? openedId = null)
     {
-        var (databases, error) = await _databases.TryGetDatabasesAsync();
+        var (databases, error) = await _databases.LoadAsync();
         if (_isClosed)
             return;
 
-        foreach (var item in databases)
-            item.TakeAnalysis(_analysis);
         _error = error;
         var (referenceId, comparedId) = (_reference?.Database.Id ?? openedId, _compared?.Database.Id);
         References = databases;

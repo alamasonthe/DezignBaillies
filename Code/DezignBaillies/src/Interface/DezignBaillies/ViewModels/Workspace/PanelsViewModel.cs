@@ -1,3 +1,5 @@
+using DezignBaillies.Dtos;
+
 namespace DezignBaillies.ViewModels.Workspace;
 
 /// <summary>
@@ -29,6 +31,19 @@ public class PanelsViewModel
         {
             _totalWidth = value;
             Arrange();
+        }
+    }
+
+    public IList<PanelPreferenceDto> GetPreferences() =>
+        new[] { Tables, Sql }.Select(panel => new PanelPreferenceDto { Name = panel.Name, Width = (int)panel.Width, IsOpen = panel.IsOpen }).ToList();
+
+    public void Take(IList<PanelPreferenceDto> preferences)
+    {
+        foreach (var panel in new[] { Tables, Sql })
+        {
+            var preference = preferences.First(item => item.Name == panel.Name);
+            panel.Width = Math.Max(preference.Width, panel.SmallestWidth);
+            panel.IsOpen = preference.IsOpen;
         }
     }
 

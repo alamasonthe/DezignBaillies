@@ -3,7 +3,6 @@ using DesignSystem.Themes;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Dtos;
 using DezignBaillies.Theming.Services;
-using DezignBaillies.ViewModels.Workspace;
 
 namespace DezignBaillies.Services;
 
@@ -30,30 +29,30 @@ public class UserPreferencesService(ISettingsStorage storage)
 
     public Task<bool> SaveThemeAsync(string name) => storage.SaveSetting(ThemeKey, name);
 
-    /// <summary>A missing or invalid value keeps the default one.</summary>
-    public async Task LoadPanelsAsync(PanelsViewModel panels)
+    /// <summary>Reads the saved values into these panels. A missing or invalid value keeps the present one.</summary>
+    public async Task LoadPanelsAsync(IList<PanelPreferenceDto> panels)
     {
-        foreach (var panel in new[] { panels.Tables, panels.Sql })
+        foreach (var panel in panels)
         {
             if (int.TryParse(await storage.GetSetting(GetWidthKey(panel)), CultureInfo.InvariantCulture, out var width))
-                panel.Width = Math.Max(width, panel.SmallestWidth);
+                panel.Width = width;
             if (bool.TryParse(await storage.GetSetting(GetOpenKey(panel)), out var isOpen))
                 panel.IsOpen = isOpen;
         }
     }
 
-    public async Task SavePanelsAsync(PanelsViewModel panels)
+    public async Task SavePanelsAsync(IList<PanelPreferenceDto> panels)
     {
-        foreach (var panel in new[] { panels.Tables, panels.Sql })
+        foreach (var panel in panels)
         {
-            await storage.SaveSetting(GetWidthKey(panel), ((int)panel.Width).ToString(CultureInfo.InvariantCulture));
+            await storage.SaveSetting(GetWidthKey(panel), panel.Width.ToString(CultureInfo.InvariantCulture));
             await storage.SaveSetting(GetOpenKey(panel), panel.IsOpen ? "true" : "false");
         }
     }
 
-    private static string GetWidthKey(PanelViewModel panel) => $"{panel.Name}Width";
+    private static string GetWidthKey(PanelPreferenceDto panel) => $"{panel.Name}Width";
 
-    private static string GetOpenKey(PanelViewModel panel) => $"{panel.Name}Open";
+    private static string GetOpenKey(PanelPreferenceDto panel) => $"{panel.Name}Open";
 
     public async Task<EditedPreferenceDto?> SaveChangesAsync(IList<EditedPreferenceDto> preferences)
     {

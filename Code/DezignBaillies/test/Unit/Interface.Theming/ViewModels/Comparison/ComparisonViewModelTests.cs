@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Comparison;
+using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Comparison;
@@ -22,7 +23,7 @@ namespace Unit;
 public class ComparisonViewModelTests
 {
     private ServiceStub Service { get; set; } = new();
-    private DatabasesServiceTests.DatabasesStub Databases { get; set; } = new();
+    private DatabaseListViewModelTests.DatabasesStub Databases { get; set; } = new();
     private MigrationStub Migrations { get; set; } = new();
     private StatusService Status { get; set; } = new();
     private ScriptStorageStub Scripts { get; set; } = new();
@@ -411,8 +412,12 @@ public class ComparisonViewModelTests
             Databases.TableCounts[Databases.Databases.Count] = 1;
     }
 
-    private ComparisonViewModel Create() => new(Service, new DatabasesService(Databases, Databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
-        new AnalysisService(Structures, Status), new SyntaxServiceStub(), Migrations, new MigrationScriptViewModel(Scripts, Status), Status);
+    private ComparisonViewModel Create()
+    {
+        var analysis = new AnalysisService(Structures, Status);
+        var databases = new DatabaseListViewModel(Databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis);
+        return new ComparisonViewModel(Service, databases, analysis, new SyntaxServiceStub(), Migrations, new MigrationScriptViewModel(Scripts, Status), Status);
+    }
 
     private async Task<ComparisonViewModel> CreateWithDifferencesAsync()
     {

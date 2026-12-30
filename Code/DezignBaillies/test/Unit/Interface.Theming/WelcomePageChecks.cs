@@ -31,7 +31,7 @@ internal static class WelcomePageChecks
 {
     internal static async Task CheckAsync()
     {
-        var databases = new DatabasesServiceTests.DatabasesStub();
+        var databases = new DatabaseListViewModelTests.DatabasesStub();
         using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() }, new StatusService());
         var page = new WelcomePage
         {
@@ -65,7 +65,7 @@ internal static class WelcomePageChecks
         page.AllRequested += () => requests++;
         all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(1, requests);
-        CheckDatabasesPanel(await page.SavedDatabases.Databases.GetDatabasesAsync());
+        CheckDatabasesPanel((await page.SavedDatabases.GetDatabasesAsync()).Databases);
         await CheckAnalysisInPanelAsync(databases);
 
         databases.StorageError = "The database is locked.";
@@ -74,7 +74,7 @@ internal static class WelcomePageChecks
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
     }
 
-    private static SavedDatabasesViewModel CreateSavedDatabases(DatabasesServiceTests.DatabasesStub databases, AnalysisService analysis, DiagramServiceTests.DiagramsStub diagrams)
+    private static SavedDatabasesViewModel CreateSavedDatabases(DatabaseListViewModelTests.DatabasesStub databases, AnalysisService analysis, DiagramServiceTests.DiagramsStub diagrams)
     {
         var displayModels = new DisplaySettingsViewModelTests.RepositoryStub().CreateService();
         var status = new StatusService();
@@ -86,12 +86,12 @@ internal static class WelcomePageChecks
             .AddSingleton<IDisplayModelService>(displayModels)
             .BuildServiceProvider();
         var dialogs = new WindowDialogs();
-        return new SavedDatabasesViewModel(new ConnectionsService(new FeatureCatalog(), null!),
-            new DatabasesService(databases, databases, displayModels, new FeatureCatalog(), TimeProvider.System), analysis, dialogs, dialogs,
+        return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, displayModels, new FeatureCatalog(), TimeProvider.System, analysis), new ConnectionsService(new FeatureCatalog(), null!),
+            new DatabasesService(databases, databases), analysis, dialogs, dialogs,
             new ViewModelFactory(services, new PanelsViewModel(), new SyntaxServiceStub()));
     }
 
-    private static async Task CheckDiagramAsync(WelcomePage page, DatabasesServiceTests.DatabasesStub databases)
+    private static async Task CheckDiagramAsync(WelcomePage page, DatabaseListViewModelTests.DatabasesStub databases)
     {
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramServiceTests.DiagramsStub();
@@ -557,7 +557,7 @@ internal static class WelcomePageChecks
     }
 
     // The lines stay the same, because a new line would lose the keyboard and close the panel.
-    private static async Task CheckAnalysisInPanelAsync(DatabasesServiceTests.DatabasesStub databases)
+    private static async Task CheckAnalysisInPanelAsync(DatabaseListViewModelTests.DatabasesStub databases)
     {
         var structure = new TaskCompletionSource<IDatabaseStructure>();
         using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task }, new StatusService());

@@ -33,19 +33,26 @@ public class UserPreferencesServiceTests
         var storage = new SettingsStub();
         var service = new UserPreferencesService(storage);
         var panels = new PanelsViewModel();
-        await service.LoadPanelsAsync(panels);
+        await LoadAsync(service, panels);
         Assert.Equal((260, true, 300, true), (panels.Tables.Width, panels.Tables.IsOpen, panels.Sql.Width, panels.Sql.IsOpen));
 
         panels.Tables.Width = 312.6;
         panels.Sql.IsOpen = false;
-        await service.SavePanelsAsync(panels);
+        await service.SavePanelsAsync(panels.GetPreferences());
         Assert.Equal(["TablesPanelWidth=312", "TablesPanelOpen=true", "SqlPanelWidth=300", "SqlPanelOpen=false"],
             storage.Values.Select(item => $"{item.Key}={item.Value}"));
 
         storage.Values["SqlPanelWidth"] = "3";
         panels = new PanelsViewModel();
-        await service.LoadPanelsAsync(panels);
+        await LoadAsync(service, panels);
         Assert.Equal((312, true, 200, false), (panels.Tables.Width, panels.Tables.IsOpen, panels.Sql.Width, panels.Sql.IsOpen));
+    }
+
+    private static async Task LoadAsync(UserPreferencesService service, PanelsViewModel panels)
+    {
+        var preferences = panels.GetPreferences();
+        await service.LoadPanelsAsync(preferences);
+        panels.Take(preferences);
     }
 
     internal class SettingsStub : ISettingsStorage
