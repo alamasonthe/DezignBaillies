@@ -22,12 +22,6 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private DiagramService _diagrams;
     private bool _isAnalyzed;
     private int _lastLoading;
-    private IDisplayModelService _displayModels;
-    private (IDiagramOptions Options, ColumnDisplayEnum Columns) _defaultDisplay;
-    private (IDiagramOptions Options, ColumnDisplayViewModel Columns)? _savedDisplay;
-    private Task _displaySaving = Task.CompletedTask;
-    private IDiagramOptions? _options;
-    private ColumnDisplayViewModel _columnDisplay;
 
     private ISet<(string SchemaName, string TableName, string ColumnName)>? _favorites;
     private HashSet<(IPerspective? Perspective, (string SchemaName, string TableName, string ColumnName) Column)> _savingMarks = [];
@@ -42,18 +36,21 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     public event Action<TableItemViewModel>? TableDragged;
 
     public WorkspaceViewModel(IDatabase database, bool isAnalyzed, AnalysisService analysis, DiagramService diagrams,
-        IDisplayModelService displayModels, DiagramSelectionViewModel selection, DiagramViewModel diagram)
+        DiagramSelectionViewModel selection, DiagramOptionsViewModel options, DiagramViewModel diagram)
     {
         _database = database;
         _isAnalyzed = isAnalyzed;
         _analysis = analysis;
         _diagrams = diagrams;
-        _displayModels = displayModels;
         Selection = selection;
         Selection.Changed += NotifyChange;
         Selection.DiagramRequested += ShowSelection;
         Selection.Failed += Fail;
         Selection.Perspectives.SelectionChanged += FollowEditedTables;
+        Options = options;
+        Options.Changed += NotifyChange;
+        Options.DiagramRequested += () => ShowSelection();
+        Options.Failed += Fail;
         Diagram = diagram;
         Diagram.Changed += NotifyChange;
         Diagram.Shown += FollowShownDiagram;
@@ -63,7 +60,6 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Diagram.MarkClicked += ToggleMark;
         _analysis.Started += ShowStart;
         _analysis.Completed += RenewStructure;
-        _columnDisplay = AvailableColumnDisplays[0];
     }
 
     public int? DatabaseId => _database.Id;
@@ -90,6 +86,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>State of the panels around the diagram.</summary>
     public PanelsViewModel Panels { get; set; } = new();
 
+    /// <summary>How the diagram looks.</summary>
+    public DiagramOptionsViewModel Options { get; set; }
+
     /// <summary>The diagram on the screen.</summary>
     public DiagramViewModel Diagram { get; set; }
 
@@ -99,149 +98,11 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     #region Options
 
-    public IList<DiagramLayoutEnum> AvailableLayouts { get; set; } = Enum.GetValues<DiagramLayoutEnum>();
-
-    public DiagramLayoutEnum Layout
-    {
-        get => _options?.Layout ?? AvailableLayouts[0];
-        set => ChangeOptions(value, ShowTypes, Marks);
-    }
-
-    /// <summary>The present layout, and what a switch does.</summary>
-    public string LayoutText => $"{Layout} layout. Switch to {NextLayout.ToString().ToLowerInvariant()}.";
-
-    private DiagramLayoutEnum NextLayout => AvailableLayouts[(AvailableLayouts.IndexOf(Layout) + 1) % AvailableLayouts.Count];
-
-    public void SwitchLayout() => Layout = NextLayout;
-
-    /// <summary>Whether the tables show the type of their columns.</summary>
-    public bool ShowTypes
-    {
-        get => _options?.ShowTypes ?? true;
-        set => ChangeOptions(Layout, value, Marks);
-    }
-
-    /// <summary>The types have no place without the columns, but the choice stays for their return.</summary>
-    public bool CanShowTypes => Selection.HasSelection && ColumnDisplay.Display != ColumnDisplayEnum.None;
-
-    /// <summary>Whether the user sees and changes their favorite columns in the diagram.</summary>
-    public bool ShowFavorites
-    {
-        get => Marks.Contains(ColumnMarkEnum.Favorite);
-        set => ShowMark(ColumnMarkEnum.Favorite, value);
-    }
-
-    /// <summary>Whether the user sees and changes the favorite columns of the perspective in the diagram.</summary>
-    public bool ShowPerspectiveFavorites
-    {
-        get => Marks.Contains(ColumnMarkEnum.PerspectiveFavorite);
-        set => ShowMark(ColumnMarkEnum.PerspectiveFavorite, value);
-    }
-
-    // The kinds of marks chosen by the user, always in the same order.
-    private IList<ColumnMarkEnum> Marks => _options?.Marks ?? Enum.GetValues<ColumnMarkEnum>();
-
-    private void ShowMark(ColumnMarkEnum mark, bool isShown) =>
-        ChangeOptions(Layout, ShowTypes, Enum.GetValues<ColumnMarkEnum>().Where(item => item == mark ? isShown : Marks.Contains(item)).ToList());
-
     /// <summary>The favorites are chosen where they matter, if the viewer can show them. The choice of the option stays.</summary>
     public bool CanShowFavorites => CanMark && _favorites is not null;
 
     /// <summary>The favorites of a perspective need a perspective, shown or being edited. The choice of the option stays.</summary>
     public bool CanShowPerspectiveFavorites => CanMark && Selection.HasPerspective;
-
-    public IList<ColumnDisplayViewModel> AvailableColumnDisplays { get; set; } =
-    [
-        new() { Display = ColumnDisplayEnum.All, Name = "All fields", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
-        new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
-        new() { Display = ColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
-        new() { Display = ColumnDisplayEnum.KeysAndAllFavorites, Name = "Keys and all favorites", IconName = "ic_fluent_bookmark_multiple_20_regular" },
-        new() { Display = ColumnDisplayEnum.KeysAndUsedColumns, Name = "Keys and used fields", IconName = "ic_fluent_code_20_regular" },
-        new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
-    ];
-
-    /// <summary>
-    /// The columns that the tables show. Without perspective, its favorites are not shown, but this choice returns with the next perspective.
-    /// In the same way, the used columns need a view, a stored procedure or a function.
-    /// </summary>
-    public ColumnDisplayViewModel ColumnDisplay
-    {
-        get => _columnDisplay.Display switch
-        {
-            ColumnDisplayEnum.KeysAndAllFavorites when !Selection.HasPerspective => Find(ColumnDisplayEnum.KeysAndFavorites),
-            ColumnDisplayEnum.KeysAndUsedColumns when !Selection.HasSource => Find(ColumnDisplayEnum.Keys),
-            _ => _columnDisplay
-        };
-        set
-        {
-            if (!Selection.HasSelection || !value.IsAvailable)
-                return;
-
-            var previous = ColumnDisplay;
-            _columnDisplay = value;
-            NotifyChange();
-            if (value != previous)
-                ShowSelection();
-            else
-                SaveDisplay(_options!, value);
-        }
-    }
-
-    private ColumnDisplayViewModel Find(ColumnDisplayEnum display) => AvailableColumnDisplays.First(item => item.Display == display);
-
-    /// <summary>The present choice, and what the button does.</summary>
-    public string ColumnDisplayText => $"{ColumnDisplay.Name}. Choose the fields to show.";
-
-    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks)
-    {
-        if (!Selection.HasSelection || (layout == Layout && showTypes == ShowTypes && marks.SequenceEqual(Marks)))
-            return;
-
-        _options = _diagrams.CreateOptions(layout, showTypes, marks);
-        ShowSelection();
-    }
-
-    // Without saved settings, the database follows the ones of the application until the user changes something.
-    private async Task LoadDisplayAsync()
-    {
-        IDisplaySettings? settings = null;
-        try
-        {
-            settings = await _displayModels.GetSettingsAsync(_database);
-        }
-        catch (Exception error)
-        {
-            DiagramFailed?.Invoke($"The display settings could not be read: {error.Message}");
-        }
-
-        _options = settings is null ? _defaultDisplay.Options : _diagrams.CreateOptions(settings.Layout, settings.ShowTypes, settings.Marks);
-        _columnDisplay = Find(settings?.ColumnDisplay ?? _defaultDisplay.Columns);
-        _savedDisplay = (_options, _columnDisplay);
-    }
-
-    // Called when the diagram is shown, so a choice that cannot be drawn never returns at the next opening.
-    private void SaveDisplay(IDiagramOptions options, ColumnDisplayViewModel columns)
-    {
-        if (_savedDisplay == (options, columns))
-            return;
-
-        _savedDisplay = (options, columns);
-        _displaySaving = SaveDisplayAsync(_displaySaving, options, columns.Display);
-    }
-
-    // The choices are saved one after the other.
-    private async Task SaveDisplayAsync(Task previous, IDiagramOptions options, ColumnDisplayEnum columns)
-    {
-        await previous;
-        try
-        {
-            await _displayModels.SaveSettingsAsync(_database, options, columns);
-        }
-        catch (Exception error)
-        {
-            DiagramFailed?.Invoke($"The display settings could not be saved: {error.Message}");
-        }
-    }
 
     /// <summary>
     /// Takes the perspectives, the favorites and the look that the database now uses. What the user explored stays, but an edited perspective is forgotten.
@@ -258,7 +119,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         if (Selection.Structure is null || _isClosed)
             return;
 
-        await LoadDisplayAsync();
+        await Options.LoadAsync();
         if (_isClosed)
             return;
 
@@ -275,7 +136,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     // The marks need rows that depend on the choices of the user, and a viewer that can show them.
     private bool CanMark => Selection.HasSelection && Diagram.Viewer is null or IMarkableViewer
-        && ColumnDisplay.Display is not (ColumnDisplayEnum.Keys or ColumnDisplayEnum.None);
+        && Options.ColumnDisplay.Display is not (ColumnDisplayEnum.Keys or ColumnDisplayEnum.None);
 
     // The columns that have a mark, in the diagram shown at this moment.
     private ISet<(string SchemaName, string TableName, string ColumnName)>? GetMarkedColumns(ColumnMarkEnum mark) =>
@@ -303,7 +164,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             return;
 
         // The shown columns may depend on this mark. Otherwise, the diagram stays.
-        if (!_isClosed && Selection.HasSelection && ColumnDisplay.Display != ColumnDisplayEnum.All)
+        if (!_isClosed && Selection.HasSelection && Options.ColumnDisplay.Display != ColumnDisplayEnum.All)
             ShowSelection(Selection.Tables.Items.FirstOrDefault(item => (item.Table.SchemaName, item.Table.Name) == (column.SchemaName, column.TableName))?.Id ?? "", true);
     }
 
@@ -510,8 +371,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         // The user may have changed the options since the first loading.
         if (Selection.Structure is null)
         {
-            _defaultDisplay = (options!, columns);
-            await LoadDisplayAsync();
+            Options.TakeDefault(options!, columns);
+            await Options.LoadAsync();
             if (loading != _lastLoading)
                 return null;
         }
@@ -539,22 +400,21 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Structure = Selection.Structure!,
         Item = Selection.Item,
         Exploration = Selection.Exploration,
-        Options = _options!,
-        ColumnDisplay = _columnDisplay,
-        Content = Selection.CreateContent(ColumnDisplay.Display, _favorites)
+        Options = Options.Current!,
+        ColumnDisplay = Options.ChosenColumnDisplay,
+        Content = Selection.CreateContent(Options.ColumnDisplay.Display, _favorites)
     };
 
     private void FollowShownDiagram(DiagramRequestViewModel request)
     {
         RefreshMarks();
         ShowSelectedTables();
-        SaveDisplay(request.Options, request.ColumnDisplay);
+        Options.Save(request.Options, request.ColumnDisplay);
     }
 
     private void ReturnToShownDiagram(DiagramRequestViewModel request)
     {
-        _options = request.Options;
-        _columnDisplay = request.ColumnDisplay;
+        Options.Return(request);
         Selection.Return(Diagram.Item, Diagram.Exploration, Diagram.IsEntireDatabase);
     }
 
@@ -562,19 +422,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private void NotifyChange()
     {
         Selection.Refresh();
+        Options.Refresh();
         Diagram.Refresh();
         Panels.SetContent(Selection.HasStructure, Diagram.SqlSource is not null);
-        foreach (var item in AvailableColumnDisplays)
-        {
-            item.IsSelected = item == ColumnDisplay;
-            item.IsAvailable = item.Display switch
-            {
-                ColumnDisplayEnum.KeysAndAllFavorites => Selection.HasPerspective,
-                ColumnDisplayEnum.KeysAndUsedColumns => Selection.HasSource,
-                _ => true
-            };
-        }
-
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
     }
 }

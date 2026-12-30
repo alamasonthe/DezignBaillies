@@ -1,0 +1,204 @@
+using System.ComponentModel;
+using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Services;
+
+namespace DezignBaillies.ViewModels.Workspace;
+
+/// <summary>How the diagrams of a database look: their layout, the columns, the types and the marks that they show. The choices are saved for the next opening.</summary>
+public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewModel selection, DiagramService diagrams, IDisplayModelService displayModels)
+    : INotifyPropertyChanged
+{
+    private (IDiagramOptions Options, ColumnDisplayEnum Columns) _default;
+    private (IDiagramOptions Options, ColumnDisplayViewModel Columns)? _saved;
+    private Task _saving = Task.CompletedTask;
+    private ColumnDisplayViewModel? _columnDisplay;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>A choice is another one, so the page must be refreshed.</summary>
+    public event Action? Changed;
+
+    /// <summary>The diagram must follow the choice.</summary>
+    public event Action? DiagramRequested;
+
+    /// <summary>Gives the reason why the settings cannot be read or saved.</summary>
+    public event Action<string>? Failed;
+
+    /// <summary>The layout, the types and the marks for the generator. Null until the first structure is read.</summary>
+    public IDiagramOptions? Current { get; set; }
+
+    /// <summary>The columns chosen by the user, even when the present diagram cannot show them.</summary>
+    public ColumnDisplayViewModel ChosenColumnDisplay
+    {
+        get => _columnDisplay ?? AvailableColumnDisplays[0];
+        set => _columnDisplay = value;
+    }
+
+    public IList<DiagramLayoutEnum> AvailableLayouts { get; set; } = Enum.GetValues<DiagramLayoutEnum>();
+
+    public DiagramLayoutEnum Layout
+    {
+        get => Current?.Layout ?? AvailableLayouts[0];
+        set => ChangeOptions(value, ShowTypes, Marks);
+    }
+
+    /// <summary>The present layout, and what a switch does.</summary>
+    public string LayoutText => $"{Layout} layout. Switch to {NextLayout.ToString().ToLowerInvariant()}.";
+
+    private DiagramLayoutEnum NextLayout => AvailableLayouts[(AvailableLayouts.IndexOf(Layout) + 1) % AvailableLayouts.Count];
+
+    public void SwitchLayout() => Layout = NextLayout;
+
+    /// <summary>Whether the tables show the type of their columns.</summary>
+    public bool ShowTypes
+    {
+        get => Current?.ShowTypes ?? true;
+        set => ChangeOptions(Layout, value, Marks);
+    }
+
+    /// <summary>The types have no place without the columns, but the choice stays for their return.</summary>
+    public bool CanShowTypes => selection.HasSelection && ColumnDisplay.Display != ColumnDisplayEnum.None;
+
+    /// <summary>Whether the user sees and changes their favorite columns in the diagram.</summary>
+    public bool ShowFavorites
+    {
+        get => Marks.Contains(ColumnMarkEnum.Favorite);
+        set => ShowMark(ColumnMarkEnum.Favorite, value);
+    }
+
+    /// <summary>Whether the user sees and changes the favorite columns of the perspective in the diagram.</summary>
+    public bool ShowPerspectiveFavorites
+    {
+        get => Marks.Contains(ColumnMarkEnum.PerspectiveFavorite);
+        set => ShowMark(ColumnMarkEnum.PerspectiveFavorite, value);
+    }
+
+    // The kinds of marks chosen by the user, always in the same order.
+    private IList<ColumnMarkEnum> Marks => Current?.Marks ?? Enum.GetValues<ColumnMarkEnum>();
+
+    private void ShowMark(ColumnMarkEnum mark, bool isShown) =>
+        ChangeOptions(Layout, ShowTypes, Enum.GetValues<ColumnMarkEnum>().Where(item => item == mark ? isShown : Marks.Contains(item)).ToList());
+
+    public IList<ColumnDisplayViewModel> AvailableColumnDisplays { get; set; } =
+    [
+        new() { Display = ColumnDisplayEnum.All, Name = "All fields", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
+        new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
+        new() { Display = ColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
+        new() { Display = ColumnDisplayEnum.KeysAndAllFavorites, Name = "Keys and all favorites", IconName = "ic_fluent_bookmark_multiple_20_regular" },
+        new() { Display = ColumnDisplayEnum.KeysAndUsedColumns, Name = "Keys and used fields", IconName = "ic_fluent_code_20_regular" },
+        new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
+    ];
+
+    /// <summary>
+    /// The columns that the tables show. Without perspective, its favorites are not shown, but this choice returns with the next perspective.
+    /// In the same way, the used columns need a view, a stored procedure or a function.
+    /// </summary>
+    public ColumnDisplayViewModel ColumnDisplay
+    {
+        get => ChosenColumnDisplay.Display switch
+        {
+            ColumnDisplayEnum.KeysAndAllFavorites when !selection.HasPerspective => Find(ColumnDisplayEnum.KeysAndFavorites),
+            ColumnDisplayEnum.KeysAndUsedColumns when !selection.HasSource => Find(ColumnDisplayEnum.Keys),
+            _ => ChosenColumnDisplay
+        };
+        set
+        {
+            if (!selection.HasSelection || !value.IsAvailable)
+                return;
+
+            var previous = ColumnDisplay;
+            ChosenColumnDisplay = value;
+            Changed?.Invoke();
+            if (value != previous)
+                DiagramRequested?.Invoke();
+            else
+                Save(Current!, value);
+        }
+    }
+
+    private ColumnDisplayViewModel Find(ColumnDisplayEnum display) => AvailableColumnDisplays.First(item => item.Display == display);
+
+    /// <summary>The present choice, and what the button does.</summary>
+    public string ColumnDisplayText => $"{ColumnDisplay.Name}. Choose the fields to show.";
+
+    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks)
+    {
+        if (!selection.HasSelection || (layout == Layout && showTypes == ShowTypes && marks.SequenceEqual(Marks)))
+            return;
+
+        Current = diagrams.CreateOptions(layout, showTypes, marks);
+        DiagramRequested?.Invoke();
+    }
+
+    /// <summary>Takes the settings of the application.</summary>
+    public void TakeDefault(IDiagramOptions options, ColumnDisplayEnum columns) => _default = (options, columns);
+
+    /// <summary>Reads the settings of the database. Without them, it follows the ones of the application until the user changes something.</summary>
+    public async Task LoadAsync()
+    {
+        IDisplaySettings? settings = null;
+        try
+        {
+            settings = await displayModels.GetSettingsAsync(database);
+        }
+        catch (Exception error)
+        {
+            Failed?.Invoke($"The display settings could not be read: {error.Message}");
+        }
+
+        Current = settings is null ? _default.Options : diagrams.CreateOptions(settings.Layout, settings.ShowTypes, settings.Marks);
+        ChosenColumnDisplay = Find(settings?.ColumnDisplay ?? _default.Columns);
+        _saved = (Current, ChosenColumnDisplay);
+    }
+
+    /// <summary>Called when the diagram is shown, so a choice that cannot be drawn never returns at the next opening.</summary>
+    public void Save(IDiagramOptions options, ColumnDisplayViewModel columns)
+    {
+        if (_saved == (options, columns))
+            return;
+
+        _saved = (options, columns);
+        _saving = SaveAsync(_saving, options, columns.Display);
+    }
+
+    // The choices are saved one after the other.
+    private async Task SaveAsync(Task previous, IDiagramOptions options, ColumnDisplayEnum columns)
+    {
+        await previous;
+        try
+        {
+            await displayModels.SaveSettingsAsync(database, options, columns);
+        }
+        catch (Exception error)
+        {
+            Failed?.Invoke($"The display settings could not be saved: {error.Message}");
+        }
+    }
+
+    /// <summary>Returns to the choices of a previous request.</summary>
+    public void Return(DiagramRequestViewModel request)
+    {
+        Current = request.Options;
+        ChosenColumnDisplay = request.ColumnDisplay;
+    }
+
+    /// <summary>Refreshes every property on the screen.</summary>
+    public void Refresh()
+    {
+        foreach (var item in AvailableColumnDisplays)
+        {
+            item.IsSelected = item == ColumnDisplay;
+            item.IsAvailable = item.Display switch
+            {
+                ColumnDisplayEnum.KeysAndAllFavorites => selection.HasPerspective,
+                ColumnDisplayEnum.KeysAndUsedColumns => selection.HasSource,
+                _ => true
+            };
+        }
+
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
+    }
+}

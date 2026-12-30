@@ -74,7 +74,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
 
-    private void Layout_Click(object sender, RoutedEventArgs e) => _workspace.SwitchLayout();
+    private void Layout_Click(object sender, RoutedEventArgs e) => _workspace.Options.SwitchLayout();
 
     private void Fields_Click(object sender, RoutedEventArgs e)
     {
@@ -83,7 +83,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     }
 
     private void FieldsChoice_Click(object sender, RoutedEventArgs e) =>
-        _workspace.ColumnDisplay = (ColumnDisplayViewModel)((FrameworkElement)e.OriginalSource).DataContext;
+        _workspace.Options.ColumnDisplay = (ColumnDisplayViewModel)((FrameworkElement)e.OriginalSource).DataContext;
 
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Show(null);
 

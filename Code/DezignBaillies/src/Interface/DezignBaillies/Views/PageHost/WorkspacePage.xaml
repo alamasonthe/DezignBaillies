@@ -35,12 +35,12 @@
                                 IsEnabled="{Binding CanAnalyze}" Margin="0,0,5,0" ToolTipService.ShowOnDisabled="True"
                                 ToolTip="Analyze: read the structure again and rebuild the diagram" AutomationProperties.Name="Analyze" Click="Analyze_Click" />
                         <Button x:Name="LayoutButton" IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}" ToolTipService.ShowOnDisabled="True"
-                                ToolTip="{Binding LayoutText, Mode=OneWay}" AutomationProperties.Name="{Binding LayoutText, Mode=OneWay}" Click="Layout_Click">
+                                ToolTip="{Binding Options.LayoutText, Mode=OneWay}" AutomationProperties.Name="{Binding Options.LayoutText, Mode=OneWay}" Click="Layout_Click">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource App.IconButton}">
                                     <Setter Property="Content" Value="ic_fluent_organization_horizontal_20_regular" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Layout}" Value="Vertical">
+                                        <DataTrigger Binding="{Binding Options.Layout}" Value="Vertical">
                                             <Setter Property="Content" Value="ic_fluent_organization_20_regular" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -50,23 +50,23 @@
                         <!-- What the diagram shows. Each option is a button of this group. -->
                         <Border x:Name="DisplayOptions" BorderBrush="{DynamicResource App.Border}" BorderThickness="1" Margin="12,0,0,0">
                             <StackPanel Orientation="Horizontal">
-                                <Button x:Name="FieldsButton" Style="{StaticResource App.MenuIconButton}" Content="{Binding ColumnDisplay.IconName, Mode=OneWay}"
+                                <Button x:Name="FieldsButton" Style="{StaticResource App.MenuIconButton}" Content="{Binding Options.ColumnDisplay.IconName, Mode=OneWay}"
                                         IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}" Click="Fields_Click"
-                                        ToolTip="{Binding ColumnDisplayText, Mode=OneWay}" AutomationProperties.Name="{Binding ColumnDisplayText, Mode=OneWay}">
+                                        ToolTip="{Binding Options.ColumnDisplayText, Mode=OneWay}" AutomationProperties.Name="{Binding Options.ColumnDisplayText, Mode=OneWay}">
                                     <Button.ContextMenu>
                                         <ContextMenu x:Name="FieldsMenu" Placement="Bottom" Style="{StaticResource App.ChoiceMenu}"
                                                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                                                     ItemsSource="{Binding AvailableColumnDisplays, Mode=OneWay}" MenuItem.Click="FieldsChoice_Click" />
+                                                     ItemsSource="{Binding Options.AvailableColumnDisplays, Mode=OneWay}" MenuItem.Click="FieldsChoice_Click" />
                                     </Button.ContextMenu>
                                 </Button>
                                 <ToggleButton x:Name="TypesButton" Style="{StaticResource App.OptionButton}" Content="ic_fluent_text_number_format_20_regular"
-                                              IsChecked="{Binding ShowTypes}" IsEnabled="{Binding CanShowTypes, Mode=OneWay}"
+                                              IsChecked="{Binding Options.ShowTypes}" IsEnabled="{Binding Options.CanShowTypes, Mode=OneWay}"
                                               ToolTip="Show the types of the fields" AutomationProperties.Name="Types" />
                                 <ToggleButton x:Name="FavoritesButton" Style="{StaticResource App.OptionButton}" Content="ic_fluent_star_20_regular"
-                                              IsChecked="{Binding ShowFavorites}" IsEnabled="{Binding CanShowFavorites, Mode=OneWay}"
+                                              IsChecked="{Binding Options.ShowFavorites}" IsEnabled="{Binding CanShowFavorites, Mode=OneWay}"
                                               ToolTip="Show the stars that choose the favorite fields" AutomationProperties.Name="Favorite stars" />
                                 <ToggleButton x:Name="PerspectiveFavoritesButton" Style="{StaticResource App.OptionButton}" Content="ic_fluent_bookmark_20_regular"
-                                              IsChecked="{Binding ShowPerspectiveFavorites}" IsEnabled="{Binding CanShowPerspectiveFavorites, Mode=OneWay}"
+                                              IsChecked="{Binding Options.ShowPerspectiveFavorites}" IsEnabled="{Binding CanShowPerspectiveFavorites, Mode=OneWay}"
                                               ToolTip="Show the bookmarks that choose the favorite fields of the perspective" AutomationProperties.Name="Perspective bookmarks" />
                             </StackPanel>
                         </Border>

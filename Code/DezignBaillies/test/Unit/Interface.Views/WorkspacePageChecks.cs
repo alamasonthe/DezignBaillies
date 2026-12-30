@@ -77,7 +77,7 @@ internal static class WorkspacePageChecks
         layout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal("Vertical layout. Switch to horizontal.", layout.ToolTip);
         Assert.NotEqual(horizontalIcon, layout.Content);
-        CheckActionBar(page, [horizontalIcon, .. workspace.AvailableColumnDisplays.Select(item => item.IconName)]);
+        CheckActionBar(page, [horizontalIcon, .. workspace.Options.AvailableColumnDisplays.Select(item => item.IconName)]);
         types.IsChecked = false;
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
         CheckFields(page, workspace, contents);
@@ -105,17 +105,17 @@ internal static class WorkspacePageChecks
         var types = Find<ToggleButton>(page, "TypesButton");
         Assert.Equal((true, "All fields. Choose the fields to show.", true), (button.IsEnabled, button.ToolTip, types.IsEnabled));
 
-        workspace.ColumnDisplay = workspace.AvailableColumnDisplays[1];
+        workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[1];
         Assert.Equal(("Keys only. Choose the fields to show.", "ic_fluent_key_20_regular", true), (button.ToolTip, button.Content, types.IsEnabled));
         Assert.Equal(ColumnDisplayEnum.Keys, contents.RequestedColumns[^1]);
 
-        workspace.ColumnDisplay = workspace.AvailableColumnDisplays[^1];
-        Assert.Equal(("No fields. Choose the fields to show.", workspace.AvailableColumnDisplays[^1].IconName), (button.ToolTip, button.Content));
+        workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[^1];
+        Assert.Equal(("No fields. Choose the fields to show.", workspace.Options.AvailableColumnDisplays[^1].IconName), (button.ToolTip, button.Content));
         Assert.Equal(ColumnDisplayEnum.None, contents.RequestedColumns[^1]);
 
         // The types have no place, but their choice stays.
         Assert.Equal((false, false), (types.IsEnabled, types.IsChecked));
-        workspace.ColumnDisplay = workspace.AvailableColumnDisplays[0];
+        workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[0];
         Assert.Equal((true, false), (types.IsEnabled, types.IsChecked));
     }
 
