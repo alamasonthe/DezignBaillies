@@ -264,7 +264,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         using var workspace = await OpenFavoritesAsync();
         var viewer = (ExplorableViewerStub)workspace.Diagram.Viewer!;
-        Assert.True(workspace.CanShowFavorites && workspace.Options.ShowFavorites);
+        Assert.True(workspace.Favorites.CanShowFavorites && workspace.Options.ShowFavorites);
         Assert.Equal([("table1.2", false), ("table1.3", false)], GetStars(viewer));
 
         viewer.ClickStar("table1.2");
@@ -324,11 +324,11 @@ public sealed class WorkspaceViewModelTests : IDisposable
         // The choice of the option stays while the stars have no place.
         workspace.Options.ShowFavorites = true;
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[^1];
-        Assert.Equal((false, true), (workspace.CanShowFavorites, workspace.Options.ShowFavorites));
+        Assert.Equal((false, true), (workspace.Favorites.CanShowFavorites, workspace.Options.ShowFavorites));
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[0];
         Diagrams.Viewer = new ViewerStub();
         workspace.Options.ShowTypes = false;
-        Assert.False(workspace.CanShowFavorites);
+        Assert.False(workspace.Favorites.CanShowFavorites);
     }
 
     [Fact]
@@ -337,13 +337,13 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Favorites.Error = "The table is missing.";
         using var workspace = await OpenFavoritesAsync();
         Assert.Equal(["The favorites could not be read: The table is missing."], Errors);
-        Assert.False(workspace.CanShowFavorites);
+        Assert.False(workspace.Favorites.CanShowFavorites);
         Assert.Empty(((ExplorableViewerStub)workspace.Diagram.Viewer!).ColumnMarks);
 
         Favorites.Error = null;
         Structure.SetResult(CreateFavorites("Date", "Comment"));
         await workspace.AnalyzeAsync();
-        Assert.True(workspace.CanShowFavorites);
+        Assert.True(workspace.Favorites.CanShowFavorites);
     }
 
     private async Task<WorkspaceViewModel> OpenFavoritesAsync()
@@ -391,11 +391,11 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         var viewer = await OpenBillingAsync();
         using var workspace = viewer.Workspace;
-        Assert.Equal((true, false, true, ""), (workspace.CanShowFavorites, workspace.CanShowPerspectiveFavorites, workspace.Options.ShowPerspectiveFavorites, GetBookmarks(viewer)));
+        Assert.Equal((true, false, true, ""), (workspace.Favorites.CanShowFavorites, workspace.Favorites.CanShowPerspectiveFavorites, workspace.Options.ShowPerspectiveFavorites, GetBookmarks(viewer)));
         viewer.ClickBookmark("table1.2");
 
         workspace.Selection.Perspectives.Open(workspace.Selection.Perspectives.Items[0]);
-        Assert.Equal((true, "1.2 1.3"), (workspace.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
+        Assert.Equal((true, "1.2 1.3"), (workspace.Favorites.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
 
         // A neighbor has a star, but no bookmark.
         viewer.Click("table1");
@@ -421,7 +421,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         workspace.Options.ShowPerspectiveFavorites = false;
         Assert.Equal(("", 3), (GetBookmarks(viewer), GetStars(viewer).Count()));
         workspace.Selection.Show(null);
-        Assert.Equal((false, false), (workspace.CanShowPerspectiveFavorites, workspace.Options.ShowPerspectiveFavorites));
+        Assert.Equal((false, false), (workspace.Favorites.CanShowPerspectiveFavorites, workspace.Options.ShowPerspectiveFavorites));
     }
 
     [Fact]
@@ -433,7 +433,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         // The entire database is shown during the creation.
         perspectives.Start();
-        Assert.Equal((true, ""), (workspace.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
+        Assert.Equal((true, ""), (workspace.Favorites.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
         perspectives.Add(workspace.Selection.Tables.MatchingTables[0]);
         Assert.Equal("2.2", GetBookmarks(viewer));
         perspectives.Add(workspace.Selection.Tables.MatchingTables[1]);
