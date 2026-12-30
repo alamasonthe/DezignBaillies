@@ -52,7 +52,7 @@ public class ApplicationTests
         Assert.Equal("Modules", modulesDialog.Title);
         modulesDialog.Close();
         Assert.NotNull(main.Icon);
-        var dialog = new ModalDialog("Settings", new SettingsPage(settings, new WindowDialogs()));
+        var dialog = new ModalDialog("Settings", new SettingsPage(settings, new MessageDialog(), new FileDialog()));
         Assert.Equal("Settings", dialog.Title);
         foreach (var theme in new[] { "Light", "HighContrast", "Dark" })
         {
@@ -70,13 +70,13 @@ public class ApplicationTests
         var factory = new EntityFactory();
         var text = (System.Windows.Controls.TextBlock)main.FindName("DatabaseText");
         Assert.Equal("Open a database", text.Text);
-        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
+        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null), false, analysis,
             new DiagramService(new DatabaseStructureServiceStub(),
-                new DatabaseExplorationServiceStub(), new DatabaseDiagramServiceStub(), new DiagramStorageStub(), new FavoriteServiceStub(), new StatusService()),
+                new DatabaseExplorationServiceStub(), new DatabaseDiagramServiceStub(), new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
             new PerspectiveServiceStub(new PerspectiveRepositoryStub()), new DisplayModelRepositoryStub().CreateService(), new StatusService());
         main.ShowWorkspace(workspace);
         Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));
-        workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null, factory.CreateDatabaseStructure([])));
+        workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null));
         Assert.Equal(($"Sales 2 - {name}", "Sales 2"), (main.Title, text.Text));
         var page = (WorkspacePage)((System.Windows.Controls.ContentControl)main.FindName("PageHost")).Content;
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);

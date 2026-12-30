@@ -9,13 +9,12 @@ public class DatabaseServiceStub : IApplicationStorage, IDatabaseService
 {
     public string? StorageError { get; set; }
     public IList<IDatabase> Databases { get; set; } = [];
-    public IDictionary<int, int> TableCounts { get; set; } = new Dictionary<int, int>();
 
     public void Add(string name, string? contributionId, DateTimeOffset? lastAnalyzedAt = null)
     {
         var factory = new EntityFactory();
         var settings = contributionId is null ? null : factory.CreateConnectionSettings(contributionId, "{}");
-        Databases.Add(factory.CreateDatabase(Databases.Count + 1, name, null, settings, lastAnalyzedAt, factory.CreateDatabaseStructure([])));
+        Databases.Add(factory.CreateDatabase(Databases.Count + 1, name, null, settings, lastAnalyzedAt));
     }
 
     public Task<string?> PrepareAsync() => Task.FromResult(StorageError);
@@ -28,7 +27,6 @@ public class DatabaseServiceStub : IApplicationStorage, IDatabaseService
         database.LastOpenedAt = DateTimeOffset.UtcNow;
         return Task.CompletedTask;
     }
-    public Task<IDictionary<int, int>> GetTableCountsAsync() => Task.FromResult(TableCounts);
     public Task<(IDatabase? Database, string? ErrorMessage)> AddAsync(string name, IConnectionSettings connectionSettings) =>
         throw new NotSupportedException();
 }

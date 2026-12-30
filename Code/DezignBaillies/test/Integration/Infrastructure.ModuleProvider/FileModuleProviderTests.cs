@@ -144,7 +144,7 @@ public class FileModuleProviderTests
     {
         var factory = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>();
         return services.GetRequiredService<ISqlSyntaxService>().GetSyntax(factory.CreateDatabase(1, "Sales", null,
-            factory.CreateConnectionSettings(analysisId, "{}"), null, factory.CreateDatabaseStructure([])));
+            factory.CreateConnectionSettings(analysisId, "{}"), null));
     }
 
     [Fact]

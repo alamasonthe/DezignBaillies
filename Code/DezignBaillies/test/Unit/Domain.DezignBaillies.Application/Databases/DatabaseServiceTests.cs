@@ -2,7 +2,6 @@ using DezignBaillies.Application;
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
-using DezignBaillies.Contracts.Structure;
 using Xunit;
 
 namespace Unit;
@@ -140,10 +139,5 @@ public class DatabaseServiceTests
             OpenedAt = openedAt;
             return Task.CompletedTask;
         }
-
-        public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
-        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => throw new NotSupportedException();
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
     }
 }

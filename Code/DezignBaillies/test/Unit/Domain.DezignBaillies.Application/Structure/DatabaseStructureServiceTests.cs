@@ -140,7 +140,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     private static IDatabase CreateDatabase(string name)
     {
         var factory = new EntityFactory();
-        return factory.CreateDatabase(1, name, null, factory.CreateConnectionSettings("test", name), null, factory.CreateDatabaseStructure([]));
+        return factory.CreateDatabase(1, name, null, factory.CreateConnectionSettings("test", name), null);
     }
 
     private Task<IDatabaseStructure> AnalyzeAsync(string name, CancellationToken? cancellationToken = null)
@@ -187,13 +187,13 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         public IConnectionPage? GetConnectionPage(IConnectionSettings settings, IDatabaseNaming naming) => throw new NotSupportedException();
     }
 
-    private class RepositoryStub : IDatabaseRepository
+    private class RepositoryStub : IDatabaseStructureRepository
     {
         public IDictionary<string, IDatabaseStructure> Saved { get; set; } = new Dictionary<string, IDatabaseStructure>();
         public IDatabaseStructure? Structure { get; set; }
         public DateTimeOffset? AnalyzedAt { get; set; }
 
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken)
+        public Task SaveAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             AnalyzedAt = analyzedAt;
@@ -201,12 +201,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<IList<IDatabase>> GetAllAsync() => throw new NotSupportedException();
         public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
-        public Task<bool> AddAsync(IDatabase database) => throw new NotSupportedException();
-        public Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
-        public Task DeleteAsync(IDatabase database) => throw new NotSupportedException();
-        public Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt) => throw new NotSupportedException();
-        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => Task.FromResult(Structure);
+        public Task<IDatabaseStructure?> GetAsync(int databaseId) => Task.FromResult(Structure);
     }
 }

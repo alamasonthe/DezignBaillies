@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Services;
@@ -8,7 +9,7 @@ using DezignBaillies.Services;
 namespace DezignBaillies.ViewModels.Comparison;
 
 /// <summary>The script that gives the chosen differences to a database. The user can change it, and the application never runs it.</summary>
-public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusService status) : INotifyPropertyChanged
+public sealed class MigrationScriptViewModel(ITextFileStorage files, StatusService status) : INotifyPropertyChanged
 {
     private string _text = "";
     private string _writtenText = "";
@@ -17,6 +18,7 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
     private Func<string?>? _write;
     private string _nextSource = "";
     private string _nextTarget = "";
+    private ISqlSyntax? _nextSyntax;
     private int _lastWriting;
     private int _lastCheck;
     private bool _isChecking;
@@ -86,7 +88,7 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
         if (!IsOpen)
             return;
 
-        (_nextSource, _nextTarget, _write) = (source, target, write);
+        (_nextSource, _nextTarget, _nextSyntax, _write) = (source, target, syntax, write);
         if (IsEdited)
         {
             IsOutdated = true;
@@ -105,6 +107,7 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
             return;
 
         _writtenText = _text;
+        Syntax = _nextSyntax;
         await WriteAsync();
     }
 
@@ -166,7 +169,7 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
         try
         {
             var text = _text;
-            await storage.SaveAsync(path, text);
+            await files.SaveAsync(path, text, Syntax?.ScriptEncoding ?? new UTF8Encoding(false));
             _savedText = text;
             status.Show($"Script saved to \"{Path.GetFileName(path)}\".");
             NotifyChange();

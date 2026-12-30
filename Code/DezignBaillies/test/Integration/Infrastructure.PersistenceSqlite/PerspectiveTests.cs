@@ -20,6 +20,7 @@ public sealed class PerspectiveTests : IDisposable
     private ServiceProvider Services { get; set; }
     private IPerspectiveRepository Perspectives => Services.GetRequiredService<IPerspectiveRepository>();
     private IDatabaseRepository Databases => Services.GetRequiredService<IDatabaseRepository>();
+    private IDatabaseStructureRepository Structures => Services.GetRequiredService<IDatabaseStructureRepository>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public PerspectiveTests()
@@ -45,7 +46,7 @@ public sealed class PerspectiveTests : IDisposable
         Assert.True(await Perspectives.AddAsync(database, perspective));
         Assert.NotNull(perspective.Id);
 
-        await Databases.SaveStructureAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
 
         var saved = Assert.Single(await Perspectives.GetAllAsync(database));
         Assert.Equal((perspective.Id, "Billing"), (saved.Id, saved.Name));
@@ -76,7 +77,7 @@ public sealed class PerspectiveTests : IDisposable
         await Perspectives.AddFavoriteAsync(database, billing, ("dbo", "Orders", "O'Reilly; DROP TABLE x"));
         await Perspectives.AddFavoriteAsync(database, billing, ("dbo", "Orders", "Date"));
         await Perspectives.RemoveFavoriteAsync(database, stock, ("dbo", "Orders", "Date"));
-        await Databases.SaveStructureAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
         var saved = await Perspectives.GetAllAsync(database);
         Assert.Equal([("dbo", "Orders", "Date"), ("dbo", "Orders", "O'Reilly; DROP TABLE x")], saved.Single(item => item.Name == "Billing").FavoriteColumns.Order());
         Assert.Empty(saved.Single(item => item.Name == "Stock").FavoriteColumns);
@@ -148,7 +149,7 @@ public sealed class PerspectiveTests : IDisposable
     private async Task<IDatabase> AddDatabaseAsync(string name)
     {
         Assert.Null(await Services.GetRequiredService<IApplicationStorage>().PrepareAsync());
-        var database = Factory.CreateDatabase(null, name, null, null, null, Factory.CreateDatabaseStructure([]));
+        var database = Factory.CreateDatabase(null, name, null, null, null);
         Assert.True(await Databases.AddAsync(database));
         return database;
     }

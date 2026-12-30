@@ -19,7 +19,7 @@ public class DisplayModelRepositoryStub : IDisplayModelRepository
     public IDatabase Add(int id, string name)
     {
         var factory = new EntityFactory();
-        var database = factory.CreateDatabase(id, name, null, factory.CreateConnectionSettings("test", null), null, factory.CreateDatabaseStructure([]));
+        var database = factory.CreateDatabase(id, name, null, factory.CreateConnectionSettings("test", null), null);
         Models.Add(factory.CreateDisplayModel(id, name, database, [database]));
         return database;
     }

@@ -19,6 +19,7 @@ public sealed class FavoriteTests : IDisposable
     private ServiceProvider Services { get; set; }
     private IFavoriteRepository Favorites => Services.GetRequiredService<IFavoriteRepository>();
     private IDatabaseRepository Databases => Services.GetRequiredService<IDatabaseRepository>();
+    private IDatabaseStructureRepository Structures => Services.GetRequiredService<IDatabaseStructureRepository>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public FavoriteTests()
@@ -44,7 +45,7 @@ public sealed class FavoriteTests : IDisposable
         await Favorites.AddAsync(database, ("sales", "O'Reilly; DROP TABLE x", "Name"));
 
         // The table disappears, then returns.
-        await Databases.SaveStructureAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
         Assert.Equal([("dbo", "Orders", "Date"), ("sales", "O'Reilly; DROP TABLE x", "Name")], (await Favorites.GetAllAsync(database)).Order());
     }
 
@@ -91,7 +92,7 @@ public sealed class FavoriteTests : IDisposable
     private async Task<IDatabase> AddDatabaseAsync(string name)
     {
         Assert.Null(await Services.GetRequiredService<IApplicationStorage>().PrepareAsync());
-        var database = Factory.CreateDatabase(null, name, null, null, null, Factory.CreateDatabaseStructure([]));
+        var database = Factory.CreateDatabase(null, name, null, null, null);
         Assert.True(await Databases.AddAsync(database));
         return database;
     }

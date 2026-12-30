@@ -14,4 +14,7 @@ public interface IDatabaseStructureService
 
     /// <summary>Reads the saved structure of an analyzed database, without blocking the caller.</summary>
     Task<IDatabaseStructure> LoadAsync(IDatabase database);
+
+    /// <summary>Returns the number of tables by database identifier. Databases never analyzed are absent.</summary>
+    Task<IDictionary<int, int>> GetTableCountsAsync();
 }

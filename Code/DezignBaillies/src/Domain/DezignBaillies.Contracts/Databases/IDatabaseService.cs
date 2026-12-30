@@ -2,11 +2,7 @@ namespace DezignBaillies.Contracts.Databases;
 
 public interface IDatabaseService
 {
-    /// <summary>Returns the saved databases without their structure.</summary>
     Task<IList<IDatabase>> GetAllAsync();
-
-    /// <summary>Returns the number of tables by database identifier. Databases never analyzed are absent.</summary>
-    Task<IDictionary<int, int>> GetTableCountsAsync();
 
     /// <summary>Returns the naming rules, based on the names saved at this moment.</summary>
     /// <param name="edited">Database that may keep its name, or null for a new database.</param>

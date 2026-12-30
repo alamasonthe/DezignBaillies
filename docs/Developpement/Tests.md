@@ -11,10 +11,10 @@ test
 ├── Architecture
 │   └── DezignBaillies.ArchitectureTests
 ├── Integration
-│   ├── Infrastructure.DiagramFiles
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
 │   ├── Infrastructure.SettingsJson
+│   ├── Infrastructure.TextFiles
 │   ├── Interface.Modules
 │   ├── Modules.PostgreSQL
 │   └── Modules.SqlServer
@@ -117,9 +117,6 @@ Architecture
     ├── ModuleTests
     └── SolutionTests
 Integration
-├── Infrastructure.DiagramFiles
-│   ├── DiagramStorageTests
-│   └── ScriptStorageTests
 ├── Infrastructure.ModuleProvider
 │   └── FileModuleProviderTests
 ├── Infrastructure.PersistenceSqlite
@@ -127,6 +124,8 @@ Integration
 │   └── DatabaseStructureTests
 ├── Infrastructure.SettingsJson
 │   └── JsonSettingsStorageTests
+├── Infrastructure.TextFiles
+│   └── TextFileStorageTests
 ├── Interface.Modules
 │   ├── ModuleLoadingTests
 │   └── SqlDialectColorTests

@@ -70,7 +70,9 @@ public class InterfaceLayerTests
     {
         AssertNames("Dtos", "Dto", []);
         AssertNames("Adapters", "Adapter", []);
-        AssertNames("Services", "Service", [], "ThemeService");
+
+        // Two interfaces describe the dialogs that the views show.
+        AssertNames("Services", "Service", ["IFileDialog", "IMessageDialog"], "ThemeService");
 
         // One class creates the view models, and one interface describes the dialog that shows one of them.
         AssertNames("ViewModels", "ViewModel", ["IConnectionDialog", "ViewModelFactory"]);

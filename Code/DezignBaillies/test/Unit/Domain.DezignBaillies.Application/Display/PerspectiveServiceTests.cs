@@ -14,7 +14,7 @@ public class PerspectiveServiceTests
     private ISet<(string SchemaName, string TableName, string ColumnName)> NoFavorites { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
     private RepositoryStub Repository { get; set; } = new();
     private PerspectiveService Service => new(Repository, Factory);
-    private IDatabase Database => Factory.CreateDatabase(1, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
+    private IDatabase Database => Factory.CreateDatabase(1, "Sales", null, null, null);
 
     [Theory]
     [InlineData(" ", 1, "Enter a name.")]

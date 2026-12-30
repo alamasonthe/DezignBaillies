@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Comparison;
 using DezignBaillies.Contracts.Comparison;
@@ -527,7 +528,7 @@ public class DatabaseComparisonServiceTests
     }
 
     private IDatabase CreateDatabase(int id, string? type) =>
-        Factory.CreateDatabase(id, $"Database {id}", null, type is null ? null : Factory.CreateConnectionSettings(type, "{}"), null, Factory.CreateDatabaseStructure([]));
+        Factory.CreateDatabase(id, $"Database {id}", null, type is null ? null : Factory.CreateConnectionSettings(type, "{}"), null);
 
     private IDatabaseStructure Read(IList<ITable> tables, IList<IView>? views = null, IList<IStoredProcedure>? procedures = null, IList<IFunction>? functions = null)
     {
@@ -598,23 +599,19 @@ public class DatabaseComparisonServiceTests
         ];
         public string VariablePrefixes { get; set; } = "@";
         public string NameCharacters { get; set; } = "_$";
+        public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 
         public IList<ISqlError>? Check(string script) => null;
         public string? WriteMigration(IMigration migration) => null;
     }
 
-    private class RepositoryStub : IDatabaseRepository
+    private class RepositoryStub : IDatabaseStructureRepository
     {
         public IDictionary<int, IDatabaseStructure> Structures { get; set; } = new Dictionary<int, IDatabaseStructure>();
 
-        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => Task.FromResult(Structures.TryGetValue(databaseId, out var structure) ? structure : null);
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<IList<IDatabase>> GetAllAsync() => throw new NotSupportedException();
+        public Task<IDatabaseStructure?> GetAsync(int databaseId) => Task.FromResult(Structures.TryGetValue(databaseId, out var structure) ? structure : null);
+        public Task SaveAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
-        public Task<bool> AddAsync(IDatabase database) => throw new NotSupportedException();
-        public Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
-        public Task DeleteAsync(IDatabase database) => throw new NotSupportedException();
-        public Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt) => throw new NotSupportedException();
     }
 
     #endregion

@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 
@@ -58,6 +59,8 @@ public class SqlSyntax : ISqlSyntax
     public IList<ISqlError>? Check(string script) => null;
 
     public string? WriteMigration(IMigration migration) => null;
+
+    public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 
     private static IList<string> GetWords(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 }

@@ -36,13 +36,13 @@ internal static class WorkspacePageChecks
         var viewer = new ViewerStub();
         var diagrams = new DatabaseDiagramServiceStub { Viewer = viewer };
         await CheckDisplaySettingsAsync();
-        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramService(structures, exploration, diagrams, new DiagramStorageStub(), new FavoriteServiceStub(), new StatusService()),
+        var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null),
+            false, analysis, new DiagramService(structures, exploration, diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
             new PerspectiveServiceStub(new PerspectiveRepositoryStub()), new DisplayModelRepositoryStub().CreateService(), new StatusService())
         {
             SqlSyntax = new SqlSyntaxStub()
         };
-        var page = new WorkspacePage(workspace, new WindowDialogs());
+        var page = new WorkspacePage(workspace, new MessageDialog(), new FileDialog());
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
         await Dispatcher.Yield(DispatcherPriority.Background);

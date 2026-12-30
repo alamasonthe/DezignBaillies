@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.RegularExpressions;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Comparison;
@@ -94,12 +93,11 @@ public partial class MigrationTests(TemporaryServer server)
     {
         var factory = new EntityFactory();
         var analysis = new DatabaseAnalysis(factory, new TestLogger());
-        var repository = DispatchProxy.Create<IDatabaseRepository, RepositoryStub>();
-        var databases = new List<IDatabase>();
+        var structures = new StructureRepositoryStub();
         foreach (var name in new[] { reference, compared })
-            databases.Add(factory.CreateDatabase(databases.Count, name, null, null, null, await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson())));
-        ((RepositoryStub)(object)repository).Databases = databases;
-        return (await new DatabaseComparisonService(repository, new SyntaxServiceStub()).CompareAsync(databases[0], databases[1]))!;
+            structures.Saved.Add(await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson()));
+        return (await new DatabaseComparisonService(structures, new SyntaxServiceStub()).CompareAsync(
+            factory.CreateDatabase(0, reference, null, null, null), factory.CreateDatabase(1, compared, null, null, null)))!;
     }
 
     private static string Write(IDatabaseComparison comparison, IList<IDifference>? differences) => new SqlSyntax().WriteMigration(new Migration
@@ -155,14 +153,14 @@ public partial class MigrationTests(TemporaryServer server)
         return connection;
     }
 
-    /// <summary>The comparison only reads the structures.</summary>
-    public class RepositoryStub : DispatchProxy
+    /// <summary>The comparison only reads the structures. The identifier of a database is its position.</summary>
+    private class StructureRepositoryStub : IDatabaseStructureRepository
     {
-        public IList<IDatabase> Databases { get; set; } = [];
+        public IList<IDatabaseStructure> Saved { get; set; } = [];
 
-        protected override object? Invoke(MethodInfo? method, object?[]? arguments) => method?.Name == nameof(IDatabaseRepository.GetStructureAsync)
-            ? Task.FromResult<IDatabaseStructure?>(Databases.Single(database => database.Id == (int)arguments![0]!).Structure)
-            : throw new NotSupportedException(method?.Name);
+        public Task<IDatabaseStructure?> GetAsync(int databaseId) => Task.FromResult<IDatabaseStructure?>(Saved[databaseId]);
+        public Task SaveAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
     }
 
     private class SyntaxServiceStub : ISqlSyntaxService

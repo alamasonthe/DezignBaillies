@@ -9,15 +9,17 @@ namespace DezignBaillies.Views.DialogHost.Pages.Settings;
 public partial class SettingsPage : UserControl
 {
     private UserPreferencesService _preferences;
-    private IDialogService _dialogs;
+    private IMessageDialog _messages;
+    private IFileDialog _files;
     private EditedPreferenceDto _databasePath = null!;
     private EditedPreferenceDto _theme = null!;
 
     private FrameworkElement Actions { get; set; }
 
-    public SettingsPage(UserPreferencesService preferences, IDialogService dialogs)
+    public SettingsPage(UserPreferencesService preferences, IMessageDialog messages, IFileDialog files)
     {
-        _dialogs = dialogs;
+        _messages = messages;
+        _files = files;
         _preferences = preferences;
         InitializeComponent();
         ThemeSelector.ItemsSource = ThemeCatalog.Themes;
@@ -39,7 +41,7 @@ public partial class SettingsPage : UserControl
         {
             if (dialog.IsVisible)
             {
-                _dialogs.ShowError("Settings", "The settings could not be loaded.");
+                _messages.ShowError("Settings", "The settings could not be loaded.");
                 dialog.Close();
             }
         }
@@ -72,7 +74,7 @@ public partial class SettingsPage : UserControl
         catch (Exception error) when (UserPreferencesService.IsStorageError(error))
         {
             if (dialog.IsVisible)
-                _dialogs.ShowError("Settings", "Could not finish saving or applying the settings. Earlier changes were kept.");
+                _messages.ShowError("Settings", "Could not finish saving or applying the settings. Earlier changes were kept.");
             return;
         }
         finally
@@ -86,7 +88,7 @@ public partial class SettingsPage : UserControl
         if (failed is null)
             dialog.DialogResult = true;
         else
-            _dialogs.ShowError("Settings", $"Could not save '{failed.Key}'. Earlier changes were kept.");
+            _messages.ShowError("Settings", $"Could not save '{failed.Key}'. Earlier changes were kept.");
     }
 
     #endregion
@@ -95,7 +97,7 @@ public partial class SettingsPage : UserControl
 
     private void BrowseForDatabaseFile_Click(object sender, RoutedEventArgs e)
     {
-        var path = _dialogs.ChooseDatabaseFile(DatabaseLocation.Text);
+        var path = _files.ChooseDatabaseFile(DatabaseLocation.Text);
         if (path is not null)
             DatabaseLocation.Text = path;
     }
@@ -105,7 +107,7 @@ public partial class SettingsPage : UserControl
         if (FilePathService.IsValidDatabase(value))
             return true;
 
-        _dialogs.ShowWarning("Database location", "Enter a full file path in an existing folder.");
+        _messages.ShowWarning("Database location", "Enter a full file path in an existing folder.");
         DatabaseLocation.Focus();
         return false;
     }

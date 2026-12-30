@@ -5,7 +5,7 @@ using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Application.Comparison;
 
-public class DatabaseComparisonService(IDatabaseRepository repository, ISqlSyntaxService syntaxes) : IDatabaseComparisonService
+public class DatabaseComparisonService(IDatabaseStructureRepository structures, ISqlSyntaxService syntaxes) : IDatabaseComparisonService
 {
     // Two types of databases do not describe their columns with the same words.
     public bool CanCompare(IDatabase reference, IDatabase compared) => reference.Id != compared.Id
@@ -14,8 +14,8 @@ public class DatabaseComparisonService(IDatabaseRepository repository, ISqlSynta
     public async Task<IDatabaseComparison?> CompareAsync(IDatabase reference, IDatabase compared)
     {
         if (reference.Id is not { } referenceId || compared.Id is not { } comparedId
-            || await repository.GetStructureAsync(referenceId) is not { } first
-            || await repository.GetStructureAsync(comparedId) is not { } second)
+            || await structures.GetAsync(referenceId) is not { } first
+            || await structures.GetAsync(comparedId) is not { } second)
             return null;
 
         return new StructureComparer(first, second, new SqlTextNormalizer(syntaxes.GetSyntax(reference))).Compare();

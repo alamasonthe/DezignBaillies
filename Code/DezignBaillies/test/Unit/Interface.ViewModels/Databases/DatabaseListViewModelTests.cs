@@ -29,10 +29,10 @@ public class DatabaseListViewModelTests
         databases.Add("Old", "sqlite", new DateTimeOffset(2026, 7, 1, 10, 42, 0, TimeSpan.Zero));
         databases.Add("New", "sqlite", new DateTimeOffset(2026, 12, 28, 23, 42, 0, TimeSpan.Zero));
         databases.Add("Failed", "sqlite");
-        databases.TableCounts = new Dictionary<int, int> { [1] = 1, [2] = 0, [4] = 2, [5] = 3 };
+        var structures = new DatabaseStructureServiceStub { TableCounts = new Dictionary<int, int> { [1] = 1, [2] = 0, [4] = 2, [5] = 3 } };
 
-        using var analysis = new AnalysisService(new DatabaseStructureServiceStub(), new StatusService());
-        var list = new DatabaseListViewModel(databases, new DisplayModelRepositoryStub().CreateService(), catalog, new ParisTime(), analysis);
+        using var analysis = new AnalysisService(structures, new StatusService());
+        var list = new DatabaseListViewModel(databases, structures, new DisplayModelRepositoryStub().CreateService(), catalog, new ParisTime(), analysis);
         var items = (await list.LoadAsync()).Databases;
 
         Assert.Equal(

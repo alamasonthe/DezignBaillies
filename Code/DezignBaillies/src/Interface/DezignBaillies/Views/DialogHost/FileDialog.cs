@@ -1,0 +1,39 @@
+using System.IO;
+using DezignBaillies.Services;
+using Microsoft.Win32;
+
+namespace DezignBaillies.Views.DialogHost;
+
+/// <summary>The file windows of Windows.</summary>
+public class FileDialog : IFileDialog
+{
+    public string? ChooseFileToSave(string title, string filter, string name, string extension)
+    {
+        var picker = new SaveFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            DefaultExt = extension,
+            FileName = name
+        };
+        return picker.ShowDialog(DialogOwner.Find()) == true ? picker.FileName : null;
+    }
+
+    public string? ChooseDatabaseFile(string path)
+    {
+        path = Environment.ExpandEnvironmentVariables(path.Trim());
+        var directory = Path.GetDirectoryName(path);
+        var picker = new OpenFileDialog
+        {
+            Title = "Choose database location",
+            Filter = "Database files (*.db)|*.db|All files (*.*)|*.*",
+            DefaultExt = ".db",
+            CheckFileExists = false,
+            FileName = Path.GetFileName(path)
+        };
+        if (Directory.Exists(directory))
+            picker.InitialDirectory = directory;
+
+        return picker.ShowDialog(DialogOwner.Find()) == true ? picker.FileName : null;
+    }
+}

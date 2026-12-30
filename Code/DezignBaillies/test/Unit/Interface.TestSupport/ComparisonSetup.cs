@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Comparison;
 using DezignBaillies.Application.Structure;
@@ -19,20 +20,20 @@ public class ComparisonSetup
     public DatabaseServiceStub Databases { get; set; } = new();
     public MigrationServiceStub Migrations { get; set; } = new();
     public StatusService Status { get; set; } = new();
-    public ScriptStorageStub Scripts { get; set; } = new();
+    public TextFileStorageStub Scripts { get; set; } = new();
     public DatabaseStructureServiceStub Structures { get; set; } = new() { Analysis = () => Task.FromResult<IDatabaseStructure>(new DatabaseStructure()) };
 
     public void Add(string name, string type, bool isAnalyzed)
     {
         Databases.Add(name, type);
         if (isAnalyzed)
-            Databases.TableCounts[Databases.Databases.Count] = 1;
+            Structures.TableCounts[Databases.Databases.Count] = 1;
     }
 
     public ComparisonViewModel Create()
     {
         var analysis = new AnalysisService(Structures, Status);
-        var databases = new DatabaseListViewModel(Databases, new DisplayModelRepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis);
+        var databases = new DatabaseListViewModel(Databases, Structures, new DisplayModelRepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis);
         return new ComparisonViewModel(Service, databases, analysis, new SyntaxServiceStub(), Migrations, new MigrationScriptViewModel(Scripts, Status), Status);
     }
 
@@ -77,6 +78,7 @@ public class ComparisonSetup
         public IList<string> Functions { get; set; } = [];
         public IList<ISqlSpan> Spans { get; set; } = [];
         public string NameCharacters { get; set; } = "_";
+        public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
         public string VariablePrefixes { get; set; } = "";
 
         public IList<ISqlError>? Check(string script) => script == "wrong" ? [new ErrorStub()] : [];

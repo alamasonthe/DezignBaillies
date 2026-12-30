@@ -12,16 +12,18 @@ namespace DezignBaillies.Views.PageHost;
 public sealed partial class WorkspacePage : UserControl, IDisposable
 {
     private WorkspaceViewModel _workspace;
-    private IDialogService _dialogs;
+    private IMessageDialog _messages;
+    private IFileDialog _files;
     private Point _pressedPoint;
     private UIElement? _usersButton;
 
     public event Action? CloseRequested;
 
-    public WorkspacePage(WorkspaceViewModel workspace, IDialogService dialogs)
+    public WorkspacePage(WorkspaceViewModel workspace, IMessageDialog messages, IFileDialog files)
     {
         InitializeComponent();
-        _dialogs = PerspectiveContent.Dialogs = dialogs;
+        _messages = PerspectiveContent.Messages = messages;
+        _files = files;
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
         _workspace.TableDragged += DragFromDiagram;
@@ -68,7 +70,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     }
 
     private void ShowDiagramError(string message) =>
-        _dialogs.ShowError("Diagram", message);
+        _messages.ShowError("Diagram", message);
 
     private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
 
@@ -116,12 +118,12 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     {
         // An analysis may replace the diagram while the dialog is open.
         var diagram = _workspace.Diagram!;
-        if (_dialogs.ChooseFileToSave("Save diagram", FilePathService.GetDiagramFilter(diagram),
+        if (_files.ChooseFileToSave("Save diagram", FilePathService.GetDiagramFilter(diagram),
             FilePathService.GetFileName(_workspace.DiagramName, diagram.FileExtension), diagram.FileExtension) is not { } path)
             return;
 
         if (await _workspace.SaveAsync(diagram, path) is { } error)
-            _dialogs.ShowError("Save diagram", $"The diagram could not be saved to \"{path}\": {error}");
+            _messages.ShowError("Save diagram", $"The diagram could not be saved to \"{path}\": {error}");
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)

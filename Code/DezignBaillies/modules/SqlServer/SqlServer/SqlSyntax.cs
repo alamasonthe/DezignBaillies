@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
@@ -94,6 +95,9 @@ public class SqlSyntax : ISqlSyntax
     }
 
     public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
+
+    // Without the mark at the start of the file, the tools of SQL Server read the accents wrongly.
+    public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(true);
 
     // SQL Server 2025. An older server can refuse some commands that this syntax accepts.
     internal static TSqlParser CreateParser() => new TSql170Parser(true);

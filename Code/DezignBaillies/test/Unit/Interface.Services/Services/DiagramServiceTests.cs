@@ -1,3 +1,4 @@
+using System.Text;
 using System.IO;
 using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Application.Structure;
@@ -41,25 +42,25 @@ public class DiagramServiceTests
     [Fact]
     public async Task TextIsSavedUnchangedAndTheFileNameIsShown()
     {
-        var storage = new DiagramStorageStub();
+        var storage = new TextFileStorageStub();
         var (error, statuses) = await SaveAsync(storage);
         Assert.Null(error);
-        Assert.Equal(("C:\\Diagrams\\Sales.mmd", "text\n"), storage.Saved);
+        Assert.Equal(("C:\\Diagrams\\Sales.mmd", "text\n", new UTF8Encoding(false)), storage.Saved);
         Assert.Equal(["Diagram saved to \"Sales.mmd\"."], statuses);
     }
 
     [Fact]
     public async Task FailedWritingReturnsItsReason()
     {
-        var (error, statuses) = await SaveAsync(new DiagramStorageStub { Error = new IOException("The disk is full.") });
+        var (error, statuses) = await SaveAsync(new TextFileStorageStub { Error = new IOException("The disk is full.") });
         Assert.Equal("The disk is full.", error);
         Assert.Empty(statuses);
 
-        (error, _) = await SaveAsync(new DiagramStorageStub { Error = new UnauthorizedAccessException("Access to 'Sales.tmp' is denied.") });
+        (error, _) = await SaveAsync(new TextFileStorageStub { Error = new UnauthorizedAccessException("Access to 'Sales.tmp' is denied.") });
         Assert.Equal("Access to this file or folder is denied.", error);
     }
 
-    private static async Task<(string? Error, IList<string> Statuses)> SaveAsync(DiagramStorageStub storage)
+    private static async Task<(string? Error, IList<string> Statuses)> SaveAsync(TextFileStorageStub storage)
     {
         var statuses = new List<string>();
         var status = new StatusService();
@@ -72,7 +73,7 @@ public class DiagramServiceTests
     {
         var statuses = new List<string>();
         var status = new StatusService();
-        var service = new DiagramService(new DatabaseStructureServiceStub(), new DatabaseExplorationServiceStub(), diagrams, new DiagramStorageStub(), new FavoriteServiceStub(), status);
+        var service = new DiagramService(new DatabaseStructureServiceStub(), new DatabaseExplorationServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), status);
         status.Changed += statuses.Add;
         var (diagram, error) = await service.GenerateAsync("Sales", new DiagramContent { Structure = new DatabaseStructure() }, new DiagramOptions());
         if (diagram is not null)

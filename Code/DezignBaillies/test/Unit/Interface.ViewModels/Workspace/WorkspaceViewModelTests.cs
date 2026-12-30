@@ -1349,7 +1349,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         Structures.LoadingError = "The database is locked.";
         using var workspace = new WorkspaceViewModel(CreateDatabase(1), true, Analysis,
-            new DiagramService(Structures, Exploration, Diagrams, new DiagramStorageStub(), Favorites, Status), new PerspectiveServiceStub(Perspectives), new DisplayModelRepositoryStub().CreateService(), Status);
+            new DiagramService(Structures, Exploration, Diagrams, new TextFileStorageStub(), Favorites, Status), new PerspectiveServiceStub(Perspectives), new DisplayModelRepositoryStub().CreateService(), Status);
         Assert.Equal("The database is locked.", await workspace.OpenAsync());
         Assert.False(workspace.HasStructure);
         Assert.Empty(Diagrams.Requested);
@@ -1358,12 +1358,12 @@ public sealed class WorkspaceViewModelTests : IDisposable
     private static string GetNames(WorkspaceViewModel workspace) => string.Join(' ', workspace.Tables.MatchingTables.Select(item => item.Name));
 
     private IDatabase CreateDatabase(int id) =>
-        Factory.CreateDatabase(id, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
+        Factory.CreateDatabase(id, "Sales", null, null, null);
 
     private async Task<WorkspaceViewModel> OpenAsync(int id, bool isAnalyzed)
     {
         var workspace = new WorkspaceViewModel(CreateDatabase(id), isAnalyzed, Analysis,
-            new DiagramService(Structures, Exploration, Diagrams, new DiagramStorageStub(), Favorites, Status), new PerspectiveServiceStub(Perspectives), Models.CreateService(), Status);
+            new DiagramService(Structures, Exploration, Diagrams, new TextFileStorageStub(), Favorites, Status), new PerspectiveServiceStub(Perspectives), Models.CreateService(), Status);
         workspace.DiagramFailed += Errors.Add;
         Assert.Null(await workspace.OpenAsync());
         return workspace;

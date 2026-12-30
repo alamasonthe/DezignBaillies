@@ -1,5 +1,3 @@
-using DezignBaillies.Contracts.Structure;
-
 namespace DezignBaillies.Contracts.Databases;
 
 public interface IDatabase
@@ -14,6 +12,4 @@ public interface IDatabase
 
     /// <summary>Last time the user created or opened the database, or null when it is unknown.</summary>
     DateTimeOffset? LastOpenedAt { get; set; }
-
-    IDatabaseStructure Structure { get; set; }
 }

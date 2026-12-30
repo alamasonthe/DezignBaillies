@@ -21,6 +21,7 @@ public sealed class DatabaseStructureTests : IDisposable
     private ServiceProvider Services { get; set; }
     private DateTimeOffset AnalyzedAt { get; set; } = new(2026, 12, 28, 10, 42, 7, 123, TimeSpan.Zero);
     private IDatabaseRepository Repository => Services.GetRequiredService<IDatabaseRepository>();
+    private IDatabaseStructureRepository Structures => Services.GetRequiredService<IDatabaseStructureRepository>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public DatabaseStructureTests()
@@ -45,7 +46,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var structure = CreateStructure();
         await SaveAsync(database, structure);
 
-        var saved = await Repository.GetStructureAsync(database.Id!.Value);
+        var saved = await Structures.GetAsync(database.Id!.Value);
 
         Assert.NotNull(saved);
         Assert.Equal(Describe(structure), Describe(saved));
@@ -90,7 +91,7 @@ public sealed class DatabaseStructureTests : IDisposable
         await SaveAsync(database, structure, AnalyzedAt.AddDays(1));
 
         Assert.Equal(AnalyzedAt.AddDays(1), Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt);
-        Assert.Equal(Describe(structure), Describe((await Repository.GetStructureAsync(database.Id!.Value))!));
+        Assert.Equal(Describe(structure), Describe((await Structures.GetAsync(database.Id!.Value))!));
         Assert.Equal(1L, Read("SELECT COUNT(*) FROM Views"));
         Assert.Equal(3L, Read("SELECT COUNT(*) FROM StoredProcedures"));
         Assert.Equal(5L, Read("SELECT COUNT(*) FROM StoredProcedureDependencies"));
@@ -120,12 +121,12 @@ public sealed class DatabaseStructureTests : IDisposable
         await SaveAsync(empty, Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "main", [], [], [], [])]));
         await SaveAsync(full, CreateStructure());
 
-        var counts = await Repository.GetTableCountsAsync();
+        var counts = await Structures.GetTableCountsAsync();
 
         Assert.Equal(2, counts.Count);
         Assert.Equal(0, counts[empty.Id!.Value]);
         Assert.Equal(4, counts[full.Id!.Value]);
-        Assert.Null(await Repository.GetStructureAsync(neverAnalyzed.Id!.Value));
+        Assert.Null(await Structures.GetAsync(neverAnalyzed.Id!.Value));
     }
 
     [Fact]
@@ -139,7 +140,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         CheckNothingIsSaved();
         Assert.Null(Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt);
-        Assert.Empty(await Repository.GetTableCountsAsync());
+        Assert.Empty(await Structures.GetTableCountsAsync());
     }
 
     [Fact]
@@ -148,7 +149,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var database = await AddDatabaseAsync("Sales");
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => Repository.SaveStructureAsync(database, CreateStructure(), AnalyzedAt, new CancellationToken(true)));
+            () => Structures.SaveAsync(database, CreateStructure(), AnalyzedAt, new CancellationToken(true)));
 
         CheckNothingIsSaved();
         Assert.Single(await Repository.GetAllAsync());
@@ -165,7 +166,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Read($"DELETE FROM Databases WHERE Id = {first.Id}");
 
         Assert.Equal(4L, Read("SELECT COUNT(*) FROM Tables"));
-        Assert.Equal(Describe(CreateStructure()), Describe((await Repository.GetStructureAsync(second.Id!.Value))!));
+        Assert.Equal(Describe(CreateStructure()), Describe((await Structures.GetAsync(second.Id!.Value))!));
         Assert.Null(Read("SELECT * FROM pragma_foreign_key_check"));
     }
 
@@ -188,9 +189,9 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
         Assert.Equal(DBNull.Value, Read("SELECT ConnectionSettingsJson FROM Databases"));
         Assert.DoesNotContain("{}", (string)Read("SELECT ProtectedConnectionSettings FROM Databases")!);
-        Assert.Empty(await Repository.GetTableCountsAsync());
+        Assert.Empty(await Structures.GetTableCountsAsync());
         await SaveAsync(database, CreateStructure());
-        Assert.Equal(4, (await Repository.GetTableCountsAsync())[database.Id!.Value]);
+        Assert.Equal(4, (await Structures.GetTableCountsAsync())[database.Id!.Value]);
     }
 
     [Fact]
@@ -209,7 +210,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         await PrepareAsync();
 
-        var schema = Assert.Single((await Repository.GetStructureAsync(1))!.Schemas);
+        var schema = Assert.Single((await Structures.GetAsync(1))!.Schemas);
         Assert.Equal("Orders", Assert.Single(schema.Tables).Name);
         Assert.Empty(schema.Views);
         Assert.Empty(schema.StoredProcedures);
@@ -230,7 +231,7 @@ public sealed class DatabaseStructureTests : IDisposable
         await PrepareAsync();
 
         Assert.Null(Assert.Single(await Repository.GetAllAsync()).LastAnalyzedAt);
-        Assert.Equal(0, (await Repository.GetTableCountsAsync())[1]);
+        Assert.Equal(0, (await Structures.GetTableCountsAsync())[1]);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
 
@@ -251,7 +252,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         await PrepareAsync();
 
-        var schema = Assert.Single((await Repository.GetStructureAsync(1))!.Schemas);
+        var schema = Assert.Single((await Structures.GetAsync(1))!.Schemas);
         var objects = new IDependentObject[] { Assert.Single(schema.Views), Assert.Single(schema.StoredProcedures) };
         Assert.Equal(["Totals", "Refresh"], objects.Select(item => item.Name));
         Assert.All(objects, item => Assert.Equal((null, null), (item.Dependencies, item.DependenciesError)));
@@ -462,7 +463,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Read("INSERT INTO ForeignKeyColumns (ForeignKeyId, Position, SourceColumnId, ReferencedColumnId) VALUES (1, 0, 1, 1)");
 
         await PrepareAsync();
-        var structure = (await Repository.GetStructureAsync(1))!;
+        var structure = (await Structures.GetAsync(1))!;
         Assert.Empty(structure.Readings);
         Assert.Empty(structure.SpecificKinds);
         var table = Assert.Single(structure.Schemas[0].Tables);
@@ -474,7 +475,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         // A new analysis then completes it.
         await SaveAsync(Assert.Single(await Repository.GetAllAsync()), CreateStructure());
-        Assert.Equal(2, (await Repository.GetStructureAsync(1))!.Readings.Count);
+        Assert.Equal(2, (await Structures.GetAsync(1))!.Readings.Count);
     }
 
     [Fact]
@@ -502,7 +503,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var edited = (await Repository.GetAllAsync()).Single(item => item.Id == database.Id);
         Assert.Equal(("Sales 2", settings.ConnectionSettingsJson, AnalyzedAt), (edited.Name, edited.ConnectionSettings?.ConnectionSettingsJson, edited.LastAnalyzedAt));
         Assert.DoesNotContain("NewSecret", (string)Read("SELECT ProtectedConnectionSettings FROM Databases WHERE Name = 'Sales 2'")!);
-        Assert.Equal(Describe(CreateStructure()), Describe((await Repository.GetStructureAsync(edited.Id!.Value))!));
+        Assert.Equal(Describe(CreateStructure()), Describe((await Structures.GetAsync(edited.Id!.Value))!));
         Assert.Single(await perspectives.GetAllAsync(edited));
         Assert.Single(await favorites.GetAllAsync(edited));
 
@@ -511,7 +512,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         await Repository.DeleteAsync(edited);
         Assert.Equal("Stock", Assert.Single(await Repository.GetAllAsync()).Name);
-        Assert.Equal(Describe(CreateStructure()), Describe((await Repository.GetStructureAsync(other.Id!.Value))!));
+        Assert.Equal(Describe(CreateStructure()), Describe((await Structures.GetAsync(other.Id!.Value))!));
         // The database that remains keeps its two tables of details: two indexes, one of a view, and so on.
         Assert.Equal((3L, 3L, 3L, 2L, 2L), (Read("SELECT COUNT(*) FROM Indexes"), Read("SELECT COUNT(*) FROM Triggers"),
             Read("SELECT COUNT(*) FROM UniqueConstraints"), Read("SELECT COUNT(*) FROM CheckConstraints"), Read("SELECT COUNT(*) FROM StructureReadings")));
@@ -525,7 +526,7 @@ public sealed class DatabaseStructureTests : IDisposable
     private async Task<IDatabase> AddDatabaseAsync(string name)
     {
         await PrepareAsync();
-        var database = Factory.CreateDatabase(null, name, null, null, null, Factory.CreateDatabaseStructure([]));
+        var database = Factory.CreateDatabase(null, name, null, null, null);
         Assert.True(await Repository.AddAsync(database));
         return database;
     }
@@ -534,7 +535,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Null(await Services.GetRequiredService<IApplicationStorage>().PrepareAsync());
 
     private Task SaveAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset? analyzedAt = null) =>
-        Repository.SaveStructureAsync(database, structure, analyzedAt ?? AnalyzedAt, TestContext.Current.CancellationToken);
+        Structures.SaveAsync(database, structure, analyzedAt ?? AnalyzedAt, TestContext.Current.CancellationToken);
 
     private void CheckNothingIsSaved()
     {

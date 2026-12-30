@@ -35,20 +35,23 @@ namespace DezignBaillies.Views
 
         private string _noDatabaseText;
 
-        private IDialogService _dialogs;
+        private IMessageDialog _messages;
+
+        private IFileDialog _files;
 
         // The settings are written one after the other.
         private Task _panelsSaving = Task.CompletedTask;
 
         public MainWindow(UserPreferencesService preferences, ModulesAdapter modules, SavedDatabasesViewModel savedDatabases, PanelsViewModel panels,
-            ViewModelFactory factory, StatusService status, IDialogService dialogs)
+            ViewModelFactory factory, StatusService status, IMessageDialog messages, IFileDialog files)
         {
             _preferences = preferences;
             _modules = modules;
             _savedDatabases = savedDatabases;
             _panels = panels;
             _factory = factory;
-            _dialogs = dialogs;
+            _messages = messages;
+            _files = files;
             InitializeComponent();
             _applicationName = Title;
             _noDatabaseText = DatabaseText.Text;
@@ -147,7 +150,7 @@ namespace DezignBaillies.Views
             // The panel and the comparison show the error with the database. A dialog would close the panel.
             var isAlreadyTold = isShown || (ToolHost.Content is ComparisonPage page && page.IsAbout(database));
             if (error is not null && !isAlreadyTold)
-                _dialogs.ShowError("Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
+                _messages.ShowError("Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
         }
 
         #region Open database
@@ -159,7 +162,7 @@ namespace DezignBaillies.Views
             // Another database may be open.
             (PageHost.Content as WorkspacePage)?.Dispose();
             _workspace = workspace;
-            var page = new WorkspacePage(workspace, _dialogs);
+            var page = new WorkspacePage(workspace, _messages, _files);
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
             SetBinding(TitleProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
@@ -206,7 +209,7 @@ namespace DezignBaillies.Views
             if (ToolHost.Content is not null)
                 return;
 
-            var page = new ComparisonPage(_factory.CreateComparison(), _dialogs);
+            var page = new ComparisonPage(_factory.CreateComparison(), _messages, _files);
             page.CloseRequested += CloseTool;
             ToolHost.Content = page;
             ToolHost.Visibility = Visibility.Visible;
@@ -325,7 +328,7 @@ namespace DezignBaillies.Views
             }
 
             if (!saved && IsVisible)
-                _dialogs.ShowError("Theme", "The theme preference could not be saved.");
+                _messages.ShowError("Theme", "The theme preference could not be saved.");
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
@@ -347,7 +350,7 @@ namespace DezignBaillies.Views
 
         private async void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            var page = new SettingsPage(_preferences, _dialogs);
+            var page = new SettingsPage(_preferences, _messages, _files);
             var dialog = new ModalDialog("Settings", page, "ic_fluent_settings_24_regular")
             {
                 Owner = this,

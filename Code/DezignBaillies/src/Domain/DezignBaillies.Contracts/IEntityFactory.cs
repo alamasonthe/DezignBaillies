@@ -8,7 +8,7 @@ namespace DezignBaillies.Contracts;
 public interface IEntityFactory
 {
     public IDatabase CreateDatabase(int? id, string name, string? description,
-        IConnectionSettings? connectionSettings, DateTimeOffset? lastAnalyzedAt, IDatabaseStructure structure);
+        IConnectionSettings? connectionSettings, DateTimeOffset? lastAnalyzedAt);
 
     public IConnectionSettings CreateConnectionSettings(string contributionId, string? connectionSettingsJson);
 

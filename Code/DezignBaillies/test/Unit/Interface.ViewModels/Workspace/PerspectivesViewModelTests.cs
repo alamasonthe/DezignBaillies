@@ -189,7 +189,7 @@ public class PerspectivesViewModelTests
 
     private async Task<PerspectivesViewModel> CreateAsync(IList<TableItemViewModel> tables)
     {
-        var database = Factory.CreateDatabase(1, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
+        var database = Factory.CreateDatabase(1, "Sales", null, null, null);
         var perspectives = new PerspectivesViewModel(database, new PerspectiveServiceStub(Repository), new DisplayModelRepositoryStub().CreateService());
         perspectives.Opened += item => Opened.Add(item.Name);
         await perspectives.LoadAsync();

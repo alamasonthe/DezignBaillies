@@ -41,7 +41,7 @@ public sealed class ApplicationStorageTests : IDisposable
 
             var factory = services.GetRequiredService<IEntityFactory>();
             var database = factory.CreateDatabase(null, "Sales", "Main database",
-                factory.CreateConnectionSettings("sqlite.database-analysis", json), null, factory.CreateDatabaseStructure([]));
+                factory.CreateConnectionSettings("sqlite.database-analysis", json), null);
             Assert.True(await GetRepository(services).AddAsync(database));
             Assert.NotNull(database.Id);
         }
@@ -54,7 +54,7 @@ public sealed class ApplicationStorageTests : IDisposable
         Assert.Equal("Main database", saved.Description);
         Assert.Equal("sqlite.database-analysis", saved.ConnectionSettings?.ContributionId);
         Assert.Equal(json, saved.ConnectionSettings?.ConnectionSettingsJson);
-        Assert.Empty(saved.Structure.Schemas);
+        Assert.Null(await restarted.GetRequiredService<IDatabaseStructureRepository>().GetAsync(1));
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class ApplicationStorageTests : IDisposable
         await PrepareAsync(services);
         var factory = services.GetRequiredService<IEntityFactory>();
         await GetRepository(services).AddAsync(factory.CreateDatabase(null, "Sales", null,
-            factory.CreateConnectionSettings("module", "{\"Password\":\"MySecret\"}"), null, factory.CreateDatabaseStructure([])));
+            factory.CreateConnectionSettings("module", "{\"Password\":\"MySecret\"}"), null));
 
         Assert.DoesNotContain("MySecret", await File.ReadAllTextAsync(DatabasePath, TestContext.Current.CancellationToken));
     }
@@ -78,7 +78,7 @@ public sealed class ApplicationStorageTests : IDisposable
         foreach (var name in new[] { "First", "Second" })
         {
             await GetRepository(services).AddAsync(factory.CreateDatabase(null, name, null,
-                factory.CreateConnectionSettings("module", "{}"), null, factory.CreateDatabaseStructure([])));
+                factory.CreateConnectionSettings("module", "{}"), null));
         }
         Execute(DatabasePath, "UPDATE Databases SET ProtectedConnectionSettings = 'AAAA' WHERE Name = 'First'");
 
@@ -224,7 +224,7 @@ public sealed class ApplicationStorageTests : IDisposable
     private static IDatabase CreateDatabase(IServiceProvider services, string name)
     {
         var factory = services.GetRequiredService<IEntityFactory>();
-        return factory.CreateDatabase(null, name, null, null, null, factory.CreateDatabaseStructure([]));
+        return factory.CreateDatabase(null, name, null, null, null);
     }
 
     private string[] GetCopies() => Directory.GetFiles(Path.GetDirectoryName(DatabasePath)!, "*.bak");

@@ -94,6 +94,6 @@ public class AnalysisServiceTests
     private static IDatabase CreateDatabase()
     {
         var factory = new EntityFactory();
-        return factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([]));
+        return factory.CreateDatabase(1, "Sales", null, null, null);
     }
 }

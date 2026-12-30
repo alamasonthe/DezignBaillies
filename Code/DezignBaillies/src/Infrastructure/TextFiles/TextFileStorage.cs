@@ -1,10 +1,11 @@
 using System.Text;
+using DezignBaillies.Contracts.Persistence;
 
-namespace DiagramFiles;
+namespace TextFiles;
 
-internal static class FileWriter
+public class TextFileStorage : ITextFileStorage
 {
-    internal static async Task WriteAsync(string path, string text, Encoding encoding)
+    public async Task SaveAsync(string path, string text, Encoding encoding)
     {
         // The existing file is replaced only once the new one is complete.
         var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";

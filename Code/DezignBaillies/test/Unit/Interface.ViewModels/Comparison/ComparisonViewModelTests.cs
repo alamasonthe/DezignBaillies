@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Application.Comparison;
 using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Comparison;
@@ -322,9 +323,26 @@ public class ComparisonViewModelTests
 
         Setup.Scripts.Error = null;
         Assert.Null(await script.SaveAsync("a.sql"));
-        Assert.Equal(("mine", false), (Setup.Scripts.Saved, script.HasUnsavedChanges));
+        Assert.Equal(("mine", false), (Setup.Scripts.Saved?.Text, script.HasUnsavedChanges));
         script.Text = "again";
         Assert.True(script.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public async Task FileHasTheEncodingOfTheDialectThatWroteTheScript()
+    {
+        var script = new MigrationScriptViewModel(Setup.Scripts, Setup.Status);
+        await script.OpenAsync("Dev", "Prod", new SqlSyntaxStub { ScriptEncoding = Encoding.Unicode }, () => "first");
+        script.Text = "mine";
+        await script.TakeAsync("Other dev", "Other prod", new SqlSyntaxStub { ScriptEncoding = Encoding.UTF32 }, () => "second");
+
+        // The text of the user still belongs to the first dialect.
+        await script.SaveAsync("a.sql");
+        Assert.Equal(("a.sql", "mine", Encoding.Unicode), Setup.Scripts.Saved);
+
+        await script.WriteAgainAsync();
+        await script.SaveAsync("a.sql");
+        Assert.Equal(("a.sql", "second", Encoding.UTF32), Setup.Scripts.Saved);
     }
 
     // A check box cannot be awaited.

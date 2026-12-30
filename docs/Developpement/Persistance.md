@@ -3,7 +3,8 @@
 L’application enregistre ses données dans un fichier SQLite, avec Entity Framework Core. Tout le code se trouve dans le projet `Infrastructure/PersistenceSqlite`, dont le nom indique la technologie. Seul Bootstrap référence ce projet. Les autres ne connaissent que ses contrats, dans `DezignBaillies.Contracts/Persistence` :
 
 - `IApplicationStorage` prépare la base.
-- `IDatabaseRepository` lit et enregistre les bases analysées, leur connexion et leur structure.
+- `IDatabaseRepository` lit et enregistre les bases et leur connexion.
+- `IDatabaseStructureRepository` lit et enregistre la structure de chaque base, avec la date de son analyse.
 - `IDisplayModelRepository` lit les modèles d’affichage, change celui d’une base et enregistre ses réglages.
 - `IPerspectiveRepository` lit et enregistre les perspectives du modèle utilisé par une base.
 - `IFavoriteRepository` lit et enregistre les champs favoris de ce modèle.
@@ -14,7 +15,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 
 | Emplacement | Contenu |
 |---|---|
-| Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository`, `DisplayModelRepository`, `PerspectiveRepository` et `FavoriteRepository`. |
+| Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository`, `DatabaseStructureRepository`, `DisplayModelRepository`, `PerspectiveRepository` et `FavoriteRepository`. |
 | `Dtos` | Les classes enregistrées, une par table. Leur nom se termine par `Dto`. |
 | `Adapters` | La conversion entre les DTO et le domaine. |
 | `EF` | La création et la mise à jour de la base : `ApplicationDbContext`, `DatabaseUpdater` et `DesignTimeDbContextFactory`. |
@@ -23,7 +24,7 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 ## Changer de technologie
 
 1. Créer un projet à côté de `PersistenceSqlite`, nommé selon sa technologie, par exemple `PersistencePostgreSql`.
-2. Y implémenter `IApplicationStorage`, `IDatabaseRepository`, `IDisplayModelRepository`, `IPerspectiveRepository` et `IFavoriteRepository`.
+2. Y implémenter `IApplicationStorage`, `IDatabaseRepository`, `IDatabaseStructureRepository`, `IDisplayModelRepository`, `IPerspectiveRepository` et `IFavoriteRepository`.
 3. Dans Bootstrap, remplacer la référence du projet et les enregistrements de `InfrastructureBootstrap`.
 
 Le domaine, l’interface et les modules ne changent pas. Les données existantes ne sont pas reprises automatiquement. Le paramètre `DatabasePath` désigne un fichier : une technologie sans fichier demande aussi d’adapter **Settings**.
@@ -106,7 +107,7 @@ SQLite ignore la casse des lettres sans accent seulement. `DatabaseNaming` compa
 
 La colonne `Position` conserve l’ordre reçu du module. Supprimer une base supprime toute sa structure.
 
-`SaveStructureAsync` enregistre la structure en une seule transaction : elle est complète ou absente. Une nouvelle structure remplace la précédente et la date de l’analyse. Un échec ou un arrêt ne change ni l’une ni l’autre. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
+`IDatabaseStructureRepository.SaveAsync` enregistre la structure en une seule transaction : elle est complète ou absente. Une nouvelle structure remplace la précédente et la date de l’analyse. Un échec ou un arrêt ne change ni l’une ni l’autre. `StructureDtoAdapter` et `StructureAdapter` la convertissent dans les deux sens. Les clés étrangères sont converties après toutes les tables, car une table peut se référencer elle-même ou faire partie d’un cycle.
 
 Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse. De même, `AreDependenciesKnown` vaut faux pour les vues analysées avant l’ajout de `ViewDependencies` et les procédures analysées avant l’ajout de `StoredProcedureDependencies` : leurs tables sont inconnues jusqu’à une nouvelle analyse. Si l’analyse n’a pas pu lire ces tables, `DependenciesError` contient la raison.
 

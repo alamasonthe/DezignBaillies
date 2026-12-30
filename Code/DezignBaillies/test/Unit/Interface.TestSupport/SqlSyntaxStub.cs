@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 
@@ -19,6 +20,7 @@ public class SqlSyntaxStub : ISqlSyntax
     ];
     public string VariablePrefixes { get; set; } = "@";
     public string NameCharacters { get; set; } = "_@#$";
+    public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 
     public IList<ISqlError>? Check(string script) => null;
     public string? WriteMigration(IMigration migration) => null;

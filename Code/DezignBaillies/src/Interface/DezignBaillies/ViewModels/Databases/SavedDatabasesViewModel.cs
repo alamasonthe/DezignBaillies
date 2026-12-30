@@ -7,7 +7,7 @@ namespace DezignBaillies.ViewModels.Databases;
 
 /// <summary>The saved databases and the actions on them. The home page and the title bar share them.</summary>
 public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsService connections, DatabasesService databases, AnalysisService analysis,
-    IDialogService dialogs, IConnectionDialog connectionDialog, ViewModelFactory factory)
+    IMessageDialog messages, IConnectionDialog connectionDialog, ViewModelFactory factory)
 {
     private bool _isOpening;
 
@@ -50,7 +50,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
             if (await workspace.OpenAsync() is { } error)
             {
                 workspace.Dispose();
-                dialogs.ShowError("Diagram", $"The diagram for \"{item.Name}\" could not be opened: {error}");
+                messages.ShowError("Diagram", $"The diagram for \"{item.Name}\" could not be opened: {error}");
                 return;
             }
 
@@ -96,7 +96,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
 
             var (database, refusal) = await Databases.AddAsync(name, settings);
             if (refusal is not null)
-                dialogs.ShowError("New connection", $"The connection '{item.Label}' could not be created: {refusal}");
+                messages.ShowError("New connection", $"The connection '{item.Label}' could not be created: {refusal}");
             else if (display.IsChanged)
                 await SaveDisplayAsync(display, database!);
 
@@ -105,7 +105,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
         catch (Exception error)
         {
             // The page comes from a module, so any exception is possible.
-            dialogs.ShowError("New connection", $"The connection '{item.Label}' could not be created: {error.Message}");
+            messages.ShowError("New connection", $"The connection '{item.Label}' could not be created: {error.Message}");
             return null;
         }
     }
@@ -115,7 +115,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
         if (await display.SaveAsync(database) is not { } error)
             return true;
 
-        dialogs.ShowError("Display settings", $"The connection \"{database.Name}\" is saved, but its display settings could not be changed: {error}");
+        messages.ShowError("Display settings", $"The connection \"{database.Name}\" is saved, but its display settings could not be changed: {error}");
         return false;
     }
 
@@ -131,7 +131,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
         if (!Analysis.IsRunning(database))
             return true;
 
-        dialogs.ShowMessage(title, $"\"{database.Name}\" is being analyzed. Try again when the analysis ends.");
+        messages.ShowMessage(title, $"\"{database.Name}\" is being analyzed. Try again when the analysis ends.");
         return false;
     }
 
@@ -155,7 +155,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
 
             if (await Databases.UpdateAsync(database, name, settings) is { } refusal)
             {
-                dialogs.ShowError(title, $"The connection \"{database.Name}\" could not be saved: {refusal}");
+                messages.ShowError(title, $"The connection \"{database.Name}\" could not be saved: {refusal}");
                 return;
             }
 
@@ -164,7 +164,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
         catch (Exception error)
         {
             // The page comes from a module, so any exception is possible.
-            dialogs.ShowError(title, $"The connection \"{database.Name}\" could not be edited: {error.Message}");
+            messages.ShowError(title, $"The connection \"{database.Name}\" could not be edited: {error.Message}");
             return;
         }
 
@@ -176,7 +176,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
 
     // When the user refuses, only the connection is saved.
     private bool ConfirmDisplay(DisplaySettingsViewModel display, IDatabase database) =>
-        (display.GetLossQuestion(database) is not { } question || dialogs.Confirm("Display settings", question, "Continue"))
+        (display.GetLossQuestion(database) is not { } question || messages.Confirm("Display settings", question, "Continue"))
         && CanChangeDisplay(database);
 
     public async Task RemoveAsync(IDatabase database)
@@ -187,7 +187,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
 
         var message = $"\"{database.Name}\" will be removed from this application, with its analysis. "
             + "Its perspectives and its favorites are deleted too, except those that other databases share. This cannot be undone. The database itself will not be changed.";
-        if (!dialogs.Confirm(title, message, "Remove"))
+        if (!messages.Confirm(title, message, "Remove"))
             return;
 
         try
@@ -196,7 +196,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
         }
         catch (Exception error)
         {
-            dialogs.ShowError(title, $"\"{database.Name}\" could not be removed: {error.Message}");
+            messages.ShowError(title, $"\"{database.Name}\" could not be removed: {error.Message}");
             return;
         }
 

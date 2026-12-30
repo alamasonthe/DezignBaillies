@@ -98,7 +98,7 @@ public class ConnectionsServiceTests
     {
         AddAnalysis("selected", "Selected");
         var factory = new EntityFactory();
-        var database = factory.CreateDatabase(1, "Sales", null, CreateKnownSettings(), null, factory.CreateDatabaseStructure([]));
+        var database = factory.CreateDatabase(1, "Sales", null, CreateKnownSettings(), null);
 
         var settings = CreateService().GetConnectionSettings(database);
         Assert.Equal(("selected", "known"), (settings.ContributionId, settings.ConnectionSettingsJson));

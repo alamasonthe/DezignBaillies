@@ -22,4 +22,11 @@ public class SqlSyntaxTests
             Assert.All(words, word => Assert.Matches("^[A-Z][A-Z0-9_]*$", word));
         }
     }
+
+    [Fact]
+    public void ScriptFileHasNoMark()
+    {
+        Assert.Empty(new PostgreSQL.SqlSyntax().ScriptEncoding.GetPreamble());
+        Assert.Equal("utf-8", new PostgreSQL.SqlSyntax().ScriptEncoding.WebName);
+    }
 }

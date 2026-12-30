@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Diagrams;
@@ -9,7 +10,7 @@ using DezignBaillies.Contracts.Structure;
 namespace DezignBaillies.Services;
 
 public class DiagramService(IDatabaseStructureService structures, IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams,
-    IDiagramStorage storage, IFavoriteService favorites, StatusService status)
+    ITextFileStorage files, IFavoriteService favorites, StatusService status)
 {
     /// <returns>The structure, whether it is large, the options and the shown columns of the settings, or the reason of the failure.</returns>
     public async Task<(IDatabaseStructure? Structure, bool IsLarge, IDiagramOptions? Options, ColumnDisplayEnum Columns, string? Error)> LoadAsync(IDatabase database)
@@ -101,7 +102,7 @@ public class DiagramService(IDatabaseStructureService structures, IDatabaseExplo
     {
         try
         {
-            await storage.SaveAsync(path, diagram.Text);
+            await files.SaveAsync(path, diagram.Text, new UTF8Encoding(false));
             status.Show($"Diagram saved to \"{Path.GetFileName(path)}\".");
             return null;
         }

@@ -10,13 +10,13 @@ namespace DezignBaillies.Application.Structure;
 public class DatabaseStructureService : IDatabaseStructureService
 {
     private IDatabaseAnalysisService _analysis;
-    private IDatabaseRepository _repository;
+    private IDatabaseStructureRepository _repository;
     private IEntityFactory _factory;
     private ILogger _logger;
     private TimeProvider _time;
     private Task _previous = Task.CompletedTask;
 
-    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseRepository repository, IEntityFactory factory,
+    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseStructureRepository repository, IEntityFactory factory,
         ILogger logger, TimeProvider time)
     {
         _analysis = analysis;
@@ -36,9 +36,11 @@ public class DatabaseStructureService : IDatabaseStructureService
     public async Task<IDatabaseStructure> LoadAsync(IDatabase database)
     {
         // The persistence may work synchronously, so the reading runs in the background.
-        var structure = database.Id is { } id ? await Task.Run(() => _repository.GetStructureAsync(id)) : null;
+        var structure = database.Id is { } id ? await Task.Run(() => _repository.GetAsync(id)) : null;
         return structure ?? throw new InvalidOperationException("The database has not been analyzed.");
     }
+
+    public Task<IDictionary<int, int>> GetTableCountsAsync() => _repository.GetTableCountsAsync();
 
     private async Task<IDatabaseStructure> RunAfterAsync(Task previous, IDatabase database, Action started,
         CancellationToken cancellationToken)
@@ -77,7 +79,7 @@ public class DatabaseStructureService : IDatabaseStructureService
             structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.NotRead, "This type of database does not provide them."));
 
         var analyzedAt = _time.GetUtcNow();
-        await _repository.SaveStructureAsync(database, structure, analyzedAt, cancellationToken);
+        await _repository.SaveAsync(database, structure, analyzedAt, cancellationToken);
         database.LastAnalyzedAt = analyzedAt;
         LogDetails(database, structure);
         return structure;

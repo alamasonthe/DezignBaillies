@@ -19,8 +19,6 @@ public class DatabaseService : IDatabaseService
 
     public Task<IList<IDatabase>> GetAllAsync() => _repository.GetAllAsync();
 
-    public Task<IDictionary<int, int>> GetTableCountsAsync() => _repository.GetTableCountsAsync();
-
     public async Task<IDatabaseNaming> GetNamingAsync(IDatabase? edited = null)
     {
         var databases = await _repository.GetAllAsync();
@@ -36,8 +34,7 @@ public class DatabaseService : IDatabaseService
         if (error is not null)
             return (null, error);
 
-        var database = _factory.CreateDatabase(null, name.Trim(), null, connectionSettings,
-            null, _factory.CreateDatabaseStructure([]));
+        var database = _factory.CreateDatabase(null, name.Trim(), null, connectionSettings, null);
         database.LastOpenedAt = _time.GetUtcNow();
 
         return await _repository.AddAsync(database)

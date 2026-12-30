@@ -13,13 +13,15 @@ namespace DezignBaillies.Views.PageHost;
 public sealed partial class ComparisonPage : UserControl, IDisposable
 {
     private ComparisonViewModel _comparison;
-    private IDialogService _dialogs;
+    private IMessageDialog _messages;
+    private IFileDialog _files;
 
     public event Action? CloseRequested;
 
-    public ComparisonPage(ComparisonViewModel comparison, IDialogService dialogs)
+    public ComparisonPage(ComparisonViewModel comparison, IMessageDialog messages, IFileDialog files)
     {
-        _dialogs = dialogs;
+        _messages = messages;
+        _files = files;
         InitializeComponent();
         _comparison = comparison;
         DataContext = comparison;
@@ -73,7 +75,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     public bool ConfirmClose() => ConfirmLoss("Discard");
 
     private bool ConfirmLoss(string acceptText) => !Script.HasUnsavedChanges
-        || _dialogs.Confirm("Script", "Your changes in the script are not saved. They will be lost.", acceptText);
+        || _messages.Confirm("Script", "Your changes in the script are not saved. They will be lost.", acceptText);
 
     // The three parts stay side by side, even in the smallest window. The user can give more room to one of them.
     private void ShowScript(bool isShown)
@@ -119,7 +121,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         }
         catch (ExternalException)
         {
-            _dialogs.ShowError("Script", "Another application is using the clipboard. Try again.");
+            _messages.ShowError("Script", "Another application is using the clipboard. Try again.");
         }
     }
 
@@ -136,10 +138,10 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private async Task SaveScriptAsync()
     {
-        if (Script.HasText && _dialogs.ChooseFileToSave("Save script", FilePathService.GetFilter("SQL script", "sql"),
+        if (Script.HasText && _files.ChooseFileToSave("Save script", FilePathService.GetFilter("SQL script", "sql"),
                 FilePathService.GetFileName(Script.FileName, "sql"), "sql") is { } path
             && await Script.SaveAsync(path) is { } error)
-            _dialogs.ShowError("Save script", error);
+            _messages.ShowError("Save script", error);
     }
 
     private void ShowError_Click(object sender, RoutedEventArgs e)

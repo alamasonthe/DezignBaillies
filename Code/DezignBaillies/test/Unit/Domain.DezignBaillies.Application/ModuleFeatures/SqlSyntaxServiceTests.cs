@@ -59,7 +59,6 @@ public class SqlSyntaxServiceTests
     private static IDatabase CreateDatabase(string? contributionId)
     {
         var factory = new EntityFactory();
-        return factory.CreateDatabase(1, "Sales", null, contributionId is null ? null : factory.CreateConnectionSettings(contributionId, "{}"),
-            null, factory.CreateDatabaseStructure([]));
+        return factory.CreateDatabase(1, "Sales", null, contributionId is null ? null : factory.CreateConnectionSettings(contributionId, "{}"), null);
     }
 }

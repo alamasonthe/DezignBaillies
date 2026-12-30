@@ -14,7 +14,7 @@ internal static class ComparisonPageChecks
     internal static async Task CheckAsync()
     {
         using var comparison = await new ComparisonSetup().CreateWithDifferencesAsync();
-        using var page = new ComparisonPage(comparison, new WindowDialogs());
+        using var page = new ComparisonPage(comparison, new MessageDialog(), new FileDialog());
         var window = new Window { Content = page, Width = 800, Height = 600, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
         var (reference, compared, rows) = ((ComboBox)page.FindName("ReferenceBox"), (ComboBox)page.FindName("ComparedBox"), (ListBox)page.FindName("RowList"));

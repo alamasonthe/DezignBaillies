@@ -15,13 +15,13 @@ public partial class PerspectivePanel : UserControl
     }
 
     /// <summary>Given by the page that contains this panel.</summary>
-    public IDialogService Dialogs { get; set; } = null!;
+    public IMessageDialog Messages { get; set; } = null!;
 
     private PerspectivesViewModel Perspectives => (PerspectivesViewModel)DataContext;
 
     /// <returns>False when the user wants to continue the edition of the perspective.</returns>
     public bool ConfirmDiscard() => !Perspectives.HasChanges
-        || Dialogs.Confirm("Perspective", Perspectives.DiscardQuestion, "Discard");
+        || Messages.Confirm("Perspective", Perspectives.DiscardQuestion, "Discard");
 
     // The user first gives a name. After a visit to another tab, the focus stays where it is.
     private void FocusName()
@@ -42,9 +42,9 @@ public partial class PerspectivePanel : UserControl
         var item = GetPerspective(sender);
         var (question, readingError) = await Perspectives.GetDeleteQuestionAsync(item);
         if (question is null)
-            Dialogs.ShowError("Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {readingError}");
-        else if (Dialogs.Confirm("Delete perspective", question, "Delete") && await Perspectives.DeleteAsync(item) is { } error)
-            Dialogs.ShowError("Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {error}");
+            Messages.ShowError("Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {readingError}");
+        else if (Messages.Confirm("Delete perspective", question, "Delete") && await Perspectives.DeleteAsync(item) is { } error)
+            Messages.ShowError("Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {error}");
     }
 
     private static PerspectiveItemViewModel GetPerspective(object sender) => (PerspectiveItemViewModel)((Button)sender).DataContext;

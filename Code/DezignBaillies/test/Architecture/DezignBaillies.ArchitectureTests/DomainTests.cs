@@ -1,3 +1,6 @@
+using ArchUnitNET.Domain.Extensions;
+using ArchUnitNET.Loader;
+using DezignBaillies.Application;
 using DezignBaillies.ArchitectureTests.Common;
 using DezignBaillies.Contracts.Catalog;
 using Xunit;
@@ -85,5 +88,14 @@ public class DomainTests
     public void DOM_010_Domain_MayOnlyUseApprovedNuGetPackages()
     {
         ExternalResourceRules.CheckPackages();
+    }
+
+    [Fact]
+    public void DOM_011_Databases_MustNotDependOnTheirStructure()
+    {
+        var types = new ArchLoader().LoadAssemblies(typeof(IFeatureCatalog).Assembly, typeof(EntityFactory).Assembly).Build().Types;
+        var databases = types.Where(type => type.FullName.Contains(".Databases.", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(databases);
+        Assert.DoesNotContain(databases, type => type.GetTypeDependencies().Any(target => target.FullName.Contains(".Structure.", StringComparison.Ordinal)));
     }
 }

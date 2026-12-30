@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
@@ -93,6 +94,7 @@ internal class TestSqlSyntax : ISqlSyntax
     public IList<ISqlSpan> Spans { get; set; } = [];
     public string VariablePrefixes { get; set; } = "";
     public string NameCharacters { get; set; } = "";
+    public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 
     public IList<ISqlError>? Check(string script) => null;
     public string? WriteMigration(IMigration migration) => null;

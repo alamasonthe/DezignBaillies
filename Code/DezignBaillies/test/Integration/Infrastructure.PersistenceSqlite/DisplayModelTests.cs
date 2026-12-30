@@ -125,7 +125,7 @@ public sealed class DisplayModelTests : IDisposable
     private async Task<IDatabase> AddDatabaseAsync(string name)
     {
         Assert.Null(await Services.GetRequiredService<IApplicationStorage>().PrepareAsync());
-        var database = Factory.CreateDatabase(null, name, null, null, null, Factory.CreateDatabaseStructure([]));
+        var database = Factory.CreateDatabase(null, name, null, null, null);
         Assert.True(await Databases.AddAsync(database));
         return database;
     }

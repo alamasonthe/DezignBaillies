@@ -38,8 +38,7 @@ public class SqlDialectColorTests
         using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
         await provider.InitializeModulesAsync();
         var factory = provider.GetRequiredService<IEntityFactory>();
-        var database = factory.CreateDatabase(1, "Sales", null, factory.CreateConnectionSettings(analysisId, "{}"), null,
-            factory.CreateDatabaseStructure([]));
+        var database = factory.CreateDatabase(1, "Sales", null, factory.CreateConnectionSettings(analysisId, "{}"), null);
         var syntax = provider.GetRequiredService<ISqlSyntaxService>().GetSyntax(database);
         Assert.NotNull(syntax);
         return syntax;

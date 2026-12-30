@@ -28,10 +28,11 @@ internal static class WelcomePageChecks
     internal static async Task CheckAsync()
     {
         var databases = new DatabaseServiceStub();
-        using var analysis = new AnalysisService(new DatabaseStructureServiceStub(), new StatusService());
+        var structures = new DatabaseStructureServiceStub();
+        using var analysis = new AnalysisService(structures, new StatusService());
         var page = new WelcomePage
         {
-            SavedDatabases = CreateSavedDatabases(databases, analysis, new DatabaseDiagramServiceStub())
+            SavedDatabases = CreateSavedDatabases(databases, structures, analysis, new DatabaseDiagramServiceStub())
         };
         page.SavedDatabases.ListChanged += page.RefreshAsync;
         var preparation = new TaskCompletionSource<string?>();
@@ -70,30 +71,30 @@ internal static class WelcomePageChecks
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
     }
 
-    private static SavedDatabasesViewModel CreateSavedDatabases(DatabaseServiceStub databases, AnalysisService analysis, DatabaseDiagramServiceStub diagrams)
+    private static SavedDatabasesViewModel CreateSavedDatabases(DatabaseServiceStub databases, DatabaseStructureServiceStub structures,
+        AnalysisService analysis, DatabaseDiagramServiceStub diagrams)
     {
         var displayModels = new DisplayModelRepositoryStub().CreateService();
         var status = new StatusService();
         var services = new ServiceCollection()
             .AddSingleton(analysis)
             .AddSingleton(status)
-            .AddSingleton(new DiagramService(new DatabaseStructureServiceStub(),
-                new DatabaseExplorationServiceStub(), diagrams, new DiagramStorageStub(), new FavoriteServiceStub(), status))
+            .AddSingleton(new DiagramService(structures,
+                new DatabaseExplorationServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), status))
             .AddSingleton<IPerspectiveService>(new PerspectiveServiceStub(new PerspectiveRepositoryStub()))
             .AddSingleton<IDisplayModelService>(displayModels)
             .BuildServiceProvider();
-        var dialogs = new WindowDialogs();
-        return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, displayModels, new FeatureCatalog(), TimeProvider.System, analysis), new ConnectionsService(new FeatureCatalog(), null!),
-            new DatabasesService(databases, databases), analysis, dialogs, dialogs,
+        return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, structures, displayModels, new FeatureCatalog(), TimeProvider.System, analysis), new ConnectionsService(new FeatureCatalog(), null!),
+            new DatabasesService(databases, databases), analysis, new MessageDialog(), new ConnectionDialog(),
             new ViewModelFactory(services, new PanelsViewModel(), new SyntaxServiceStub()));
     }
 
     private static async Task CheckDiagramAsync(WelcomePage page, DatabaseServiceStub databases)
     {
-        databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
+        var structures = new DatabaseStructureServiceStub { TableCounts = new Dictionary<int, int> { [1] = 3 } };
         var diagrams = new DatabaseDiagramServiceStub();
-        using var analysis = new AnalysisService(new DatabaseStructureServiceStub(), new StatusService());
-        page.SavedDatabases = CreateSavedDatabases(databases, analysis, diagrams);
+        using var analysis = new AnalysisService(structures, new StatusService());
+        page.SavedDatabases = CreateSavedDatabases(databases, structures, analysis, diagrams);
         page.SavedDatabases.ListChanged += page.RefreshAsync;
         WorkspaceViewModel? opened = null;
         page.SavedDatabases.Opened += workspace => opened = workspace;
@@ -135,7 +136,7 @@ internal static class WelcomePageChecks
         Assert.Single(diagrams.Requested);
         while (databases.Databases[1].LastOpenedAt is null)
             await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        databases.TableCounts = new Dictionary<int, int>();
+        structures.TableCounts = new Dictionary<int, int>();
     }
 
     private static void CheckPanels(WelcomePage page, string? visiblePanel)
@@ -186,8 +187,9 @@ internal static class WelcomePageChecks
     private static async Task CheckAnalysisInPanelAsync(DatabaseServiceStub databases)
     {
         var structure = new TaskCompletionSource<IDatabaseStructure>();
-        using var analysis = new AnalysisService(new DatabaseStructureServiceStub { Analysis = () => structure.Task }, new StatusService());
-        var savedDatabases = CreateSavedDatabases(databases, analysis, new DatabaseDiagramServiceStub());
+        var structures = new DatabaseStructureServiceStub { Analysis = () => structure.Task };
+        using var analysis = new AnalysisService(structures, new StatusService());
+        var savedDatabases = CreateSavedDatabases(databases, structures, analysis, new DatabaseDiagramServiceStub());
         var panel = new DatabasesPanel();
         var list = Find<DatabaseList>(panel, "List");
         panel.AnalyzeRequested += async item => await savedDatabases.Analysis.AnalyzeAsync(item.Database);

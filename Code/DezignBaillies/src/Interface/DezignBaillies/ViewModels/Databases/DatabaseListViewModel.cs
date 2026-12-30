@@ -2,13 +2,14 @@ using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Display;
-using DezignBaillies.Contracts.ModuleFeatures;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Services;
 
 namespace DezignBaillies.ViewModels.Databases;
 
 /// <summary>Reads the saved databases and makes the rows that every list of databases shows.</summary>
-public class DatabaseListViewModel(IDatabaseService databases, IDisplayModelService displayModels, IFeatureCatalog catalog, TimeProvider time, AnalysisService analysis)
+public class DatabaseListViewModel(IDatabaseService databases, IDatabaseStructureService structures, IDisplayModelService displayModels,
+    IFeatureCatalog catalog, TimeProvider time, AnalysisService analysis)
 {
     /// <returns>The databases with the state of their analysis, or no database and the reason of the failure.</returns>
     public async Task<(IList<DatabaseItemViewModel> Databases, string? Error)> LoadAsync()
@@ -28,7 +29,7 @@ public class DatabaseListViewModel(IDatabaseService databases, IDisplayModelServ
 
     private async Task<IList<DatabaseItemViewModel>> CreateRowsAsync()
     {
-        var tableCounts = await databases.GetTableCountsAsync();
+        var tableCounts = await structures.GetTableCountsAsync();
         var borrowedModels = await displayModels.GetBorrowedAsync();
 
         // The last opened first. The versions that did not save the opening saved the analysis.

@@ -1,3 +1,4 @@
+using System.Text;
 using DezignBaillies.Contracts.Comparison;
 
 namespace DezignBaillies.Contracts.Contributions;
@@ -32,4 +33,7 @@ public interface ISqlSyntax
     /// </summary>
     /// <returns>Null when this contribution cannot write such a script.</returns>
     string? WriteMigration(IMigration migration);
+
+    /// <summary>Encoding of a script file that the usual tools of this dialect read correctly.</summary>
+    Encoding ScriptEncoding { get; set; }
 }

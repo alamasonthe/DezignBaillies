@@ -12,7 +12,7 @@ namespace DezignBaillies.Application;
 public class EntityFactory : IEntityFactory
 {
     public IDatabase CreateDatabase(int? id, string name, string? description,
-        IConnectionSettings? connectionSettings, DateTimeOffset? lastAnalyzedAt, IDatabaseStructure structure)
+        IConnectionSettings? connectionSettings, DateTimeOffset? lastAnalyzedAt)
     {
         return new Database
         {
@@ -20,8 +20,7 @@ public class EntityFactory : IEntityFactory
             Name = name,
             Description = description,
             ConnectionSettings = connectionSettings,
-            LastAnalyzedAt = lastAnalyzedAt,
-            Structure = structure
+            LastAnalyzedAt = lastAnalyzedAt
         };
     }
 

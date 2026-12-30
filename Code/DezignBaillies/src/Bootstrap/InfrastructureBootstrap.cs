@@ -1,8 +1,8 @@
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Persistence;
-using DiagramFiles;
 using Microsoft.Extensions.DependencyInjection;
 using PersistenceSqlite;
+using TextFiles;
 
 namespace Bootstrap;
 
@@ -17,10 +17,10 @@ internal static class InfrastructureBootstrap
         services.AddSingleton<ApplicationStorage>();
         services.AddSingleton<IApplicationStorage>(provider => provider.GetRequiredService<ApplicationStorage>());
         services.AddSingleton<IDatabaseRepository, DatabaseRepository>();
+        services.AddSingleton<IDatabaseStructureRepository, DatabaseStructureRepository>();
         services.AddSingleton<IPerspectiveRepository, PerspectiveRepository>();
         services.AddSingleton<IFavoriteRepository, FavoriteRepository>();
         services.AddSingleton<IDisplayModelRepository, DisplayModelRepository>();
-        services.AddSingleton<IDiagramStorage, DiagramStorage>();
-        services.AddSingleton<IScriptStorage, ScriptStorage>();
+        services.AddSingleton<ITextFileStorage, TextFileStorage>();
     }
 }

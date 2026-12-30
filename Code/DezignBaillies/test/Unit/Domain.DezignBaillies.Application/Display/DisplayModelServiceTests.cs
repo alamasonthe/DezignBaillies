@@ -53,7 +53,7 @@ public class DisplayModelServiceTests
     }
 
     private IDatabase CreateDatabase(int id, string name, string type) =>
-        Factory.CreateDatabase(id, name, null, Factory.CreateConnectionSettings(type, null), null, Factory.CreateDatabaseStructure([]));
+        Factory.CreateDatabase(id, name, null, Factory.CreateConnectionSettings(type, null), null);
 
     private class RepositoryStub : IDisplayModelRepository
     {

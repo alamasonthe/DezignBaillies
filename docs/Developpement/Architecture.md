@@ -67,6 +67,7 @@ flowchart TB
 - **DOM-003** — Contracts ne déclare aucune classe.
 - **DOM-004 à DOM-009** — Les projets de Domain n’accèdent ni aux fichiers, ni au réseau, ni aux bases de données, ni au système d’exploitation, ne démarrent aucun processus et ne chargent aucune DLL.
 - **DOM-010** — Les projets de Domain n’utilisent que les packages NuGet approuvés, actuellement `SonarAnalyzer.CSharp`.
+- **DOM-011** — Dans Domain, le dossier `Databases` ne dépend jamais du dossier `Structure`. Le lien inverse est normal : une structure est celle d’une base.
 
 Les bases de données et leurs diagrammes sont répartis dans quatre dossiers, avec les mêmes noms dans Contracts et dans Application :
 
@@ -109,6 +110,7 @@ Les exceptions connues sont écrites dans les tests, qui échouent aussi quand l
 | Règle | Exception | Raison |
 | --- | --- | --- |
 | INT-009 | `ViewModelFactory`, `IConnectionDialog` | Dans `ViewModels`, la première crée les view models et la seconde décrit la fenêtre qui affiche l’un d’eux. Exception durable |
+| INT-009 | `IMessageDialog`, `IFileDialog` | Dans `Services`, ces contrats décrivent les dialogues que les vues affichent. Exception durable |
 | INT-009 | `ThemeService` | Il appartient au thème. Exception durable |
 
 Les objets de l’interface sont créés par l’injection de dépendances, déclarée dans `App.AddInterface` :
@@ -116,7 +118,7 @@ Les objets de l’interface sont créés par l’injection de dépendances, déc
 - `ViewModelFactory` crée ceux qui vivent moins longtemps que l’application : une base ouverte, une comparaison, des réglages d’affichage.
 - `SavedDatabasesViewModel` coordonne les actions sur les bases enregistrées : ouvrir, ajouter, modifier, retirer. La fenêtre principale suit ses événements.
 - `DatabaseListViewModel` lit les bases enregistrées et prépare leurs lignes, dans leur ordre d’affichage.
-- `IDialogService` et `IConnectionDialog` posent une question ou affichent un message sans connaître de fenêtre. `WindowDialogs` les implémente dans `Views/DialogHost`.
+- Trois contrats affichent un dialogue sans connaître de fenêtre : `IMessageDialog` informe ou demande une confirmation, `IFileDialog` fait choisir un fichier et `IConnectionDialog` montre la page de connexion d’un module. `MessageDialog`, `FileDialog` et `ConnectionDialog` les implémentent dans `Views/DialogHost`. Chaque classe reçoit seulement ceux qu’elle utilise.
 - `WorkspaceViewModel` coordonne la page d’une base : sélection, diagramme, options et favoris. `TableListViewModel` contient la liste des tables, sa recherche et « Used by ».
 - `StatusService` reçoit les textes de la barre d’état. La fenêtre principale les affiche.
 
@@ -156,7 +158,7 @@ dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.JsonSettin
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
 
-Bootstrap associe `IApplicationStorage` et `IDatabaseRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `IDiagramStorage` et `IScriptStorage` au projet `DiagramFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
+Bootstrap associe `IApplicationStorage`, `IDatabaseRepository` et `IDatabaseStructureRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `ITextFileStorage` au projet `TextFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
 ## Analyse d’une base
 
@@ -190,7 +192,7 @@ Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la bas
 - Le bouton **Analyze** de la barre d’action relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceViewModel` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
 - Le service renvoie un `IDatabaseDiagram` : le texte du diagramme, son format, son extension de fichier et l’objet qui l’affiche.
 - Le bouton **Save** enregistre le texte du diagramme affiché, sans le générer de nouveau. Le nom proposé réunit le nom de la base, celui de la table choisie et l’extension déclarée par le module du générateur. L’application ne connaît donc aucun format.
-- `IDiagramStorage`, dans le projet `DiagramFiles`, écrit le fichier. Si l’écriture échoue, un fichier existant reste intact. `IScriptStorage` fait la même chose pour un script SQL.
+- `ITextFileStorage`, dans le projet `TextFiles`, écrit un texte dans un fichier, avec l’encodage demandé. Si l’écriture échoue, un fichier existant reste intact. `DiagramService` demande de l’UTF-8 sans BOM. Pour un script SQL, l’encodage vient du module (`ISqlSyntax.ScriptEncoding`).
 - `DiagramService` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.

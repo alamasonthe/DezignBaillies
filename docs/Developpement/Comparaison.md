@@ -54,7 +54,8 @@ Le domaine n’accepte aucun package. `LineComparer` cherche donc lui-même la p
 | `ISqlSyntax.Check` | Donne les erreurs de syntaxe, ou `null` si le module ne sait pas les chercher. Une liste vide ne veut donc jamais dire « non vérifié » |
 | `MigrationScriptViewModel` | Texte du panneau, modifications, contrôle de la syntaxe et enregistrement |
 | `ScriptEditor`, `ErrorMarker` | Édition avec AvalonEdit et soulignement des erreurs |
-| `IScriptStorage` | Écrit le fichier en UTF-8 avec BOM. Sans lui, les outils de SQL Server lisent mal les accents |
+| `ISqlSyntax.ScriptEncoding` | Encodage du fichier, choisi par le module. SQL Server demande de l’UTF-8 avec BOM, car sans lui ses outils lisent mal les accents. PostgreSQL et SQLite demandent de l’UTF-8 sans BOM |
+| `ITextFileStorage` | Écrit le fichier avec cet encodage |
 
 Chaque différence garde les objets dont elle vient (`IDifference.ReferenceObject`, `ComparedObject` et leurs propriétaires). Le module travaille avec ces objets, jamais avec les textes affichés.
 

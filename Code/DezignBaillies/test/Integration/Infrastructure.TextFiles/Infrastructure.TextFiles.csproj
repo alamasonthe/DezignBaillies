@@ -17,7 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../src/Infrastructure/DiagramFiles/DiagramFiles.csproj" />
+    <ProjectReference Include="../../../src/Infrastructure/TextFiles/TextFiles.csproj" />
   </ItemGroup>
 
 </Project>
