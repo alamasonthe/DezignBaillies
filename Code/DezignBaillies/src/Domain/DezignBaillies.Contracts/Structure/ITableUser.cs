@@ -1,6 +1,4 @@
-using DezignBaillies.Contracts.Structure;
-
-namespace DezignBaillies.Contracts.Diagrams;
+namespace DezignBaillies.Contracts.Structure;
 
 /// <summary>An object of the database that uses a table.</summary>
 public interface ITableUser

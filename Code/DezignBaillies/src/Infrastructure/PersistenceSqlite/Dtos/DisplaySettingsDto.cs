@@ -1,5 +1,5 @@
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Diagrams;
 
 namespace PersistenceSqlite.Dtos;
 

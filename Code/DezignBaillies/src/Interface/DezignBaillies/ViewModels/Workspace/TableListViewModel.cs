@@ -8,7 +8,7 @@ namespace DezignBaillies.ViewModels.Workspace;
 
 /// <summary>The tables of a database, with their search and the list of what uses one of them.</summary>
 /// <param name="objects">The views, the stored procedures and the functions, which may use the tables.</param>
-public class TableListViewModel(IDatabaseExplorationService exploration, IList<DependentListViewModel> objects) : INotifyPropertyChanged
+public class TableListViewModel(IDiagramContentService contents, IObjectDependencyService dependencies, IList<DependentListViewModel> objects) : INotifyPropertyChanged
 {
     private string _search = "";
     private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
@@ -21,8 +21,8 @@ public class TableListViewModel(IDatabaseExplorationService exploration, IList<D
     /// <summary>Takes the tables of a new analysis. The screen follows with <see cref="Refresh"/>, when the objects are known too.</summary>
     public void Renew(IDatabaseStructure structure)
     {
-        var ids = exploration.GetTableIds(structure);
-        _users = exploration.FindUsers(structure);
+        var ids = contents.GetTableIds(structure);
+        _users = dependencies.FindUsers(structure);
         Items = TableAdapter.CreateItems(structure, ids, _users);
     }
 

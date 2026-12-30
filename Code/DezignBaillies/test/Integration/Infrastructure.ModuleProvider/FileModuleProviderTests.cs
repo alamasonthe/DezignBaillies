@@ -5,7 +5,6 @@ using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Diagrams;
-using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Modules;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,7 +87,7 @@ public class FileModuleProviderTests
         var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
         var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children], [], [], [])]);
 
-        var content = services.GetRequiredService<IDatabaseExplorationService>().GetContent(structure, null, ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = services.GetRequiredService<IDiagramContentService>().GetContent(structure, null, ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
         var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, content, new DiagramOptions());
         Assert.StartsWith("<mxfile>", diagram);
         Assert.Contains("table2.1", diagram);

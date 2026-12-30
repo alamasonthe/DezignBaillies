@@ -207,7 +207,7 @@ Une valeur absente garde sa valeur par défaut. Une valeur invalide fait échoue
 | `ShowTypes` | Affiche ou masque le type des colonnes. |
 | `Marks` | Sortes de marques à montrer. Garde une place au bout de chaque ligne pour chacune. Le générateur ne dessine pas les marques. |
 
-Les champs à montrer ne sont pas une option du générateur. `GetContent` les choisit avec `ColumnDisplayEnum`, et le générateur reçoit des tables qui ne contiennent que ces champs. Ce choix vaut donc pour tous les formats. Une clé étrangère garde ses colonnes même si elles ne sont pas montrées : le générateur dessine toujours son lien, alors accroché à la table. `DrawIOMsagl` sépare ces liens sur le côté de la table, qui grandit s’il y en a beaucoup.
+Les champs à montrer ne sont pas une option du générateur. `IDiagramContentService.GetContent` les choisit avec `ColumnDisplayEnum`, et le générateur reçoit des tables qui ne contiennent que ces champs. Ce choix vaut donc pour tous les formats. Une clé étrangère garde ses colonnes même si elles ne sont pas montrées : le générateur dessine toujours son lien, alors accroché à la table. `DrawIOMsagl` sépare ces liens sur le côté de la table, qui grandit s’il y en a beaucoup.
 
 `DatabaseDiagramService` donne leurs valeurs de départ, lues dans les paramètres de l’application.
 

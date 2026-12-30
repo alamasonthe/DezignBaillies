@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Display;
+namespace DezignBaillies.Contracts.Diagrams;
 
 /// <summary>Which columns the tables of a diagram show. The links between the tables are always shown.</summary>
 public enum ColumnDisplayEnum

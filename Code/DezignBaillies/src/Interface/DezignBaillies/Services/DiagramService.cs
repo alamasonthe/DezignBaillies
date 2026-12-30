@@ -9,7 +9,7 @@ using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Services;
 
-public class DiagramService(IDatabaseStructureService structures, IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams,
+public class DiagramService(IDatabaseStructureService structures, IDefaultDisplayService defaults, IDatabaseDiagramService diagrams,
     ITextFileStorage files, IFavoriteService favorites, StatusService status)
 {
     /// <returns>The structure, whether it is large, the options and the shown columns of the settings, or the reason of the failure.</returns>
@@ -18,8 +18,8 @@ public class DiagramService(IDatabaseStructureService structures, IDatabaseExplo
         try
         {
             var structure = await structures.LoadAsync(database);
-            return (structure, await exploration.IsLargeAsync(structure), await diagrams.GetDefaultOptionsAsync(),
-                await exploration.GetDefaultColumnDisplayAsync(), null);
+            return (structure, await defaults.IsLargeAsync(structure), await diagrams.GetDefaultOptionsAsync(),
+                await defaults.GetDefaultColumnDisplayAsync(), null);
         }
         catch (Exception error)
         {
@@ -27,9 +27,6 @@ public class DiagramService(IDatabaseStructureService structures, IDatabaseExplo
             return (null, false, null, ColumnDisplayEnum.All, error.Message);
         }
     }
-
-    /// <summary>Rules to move from table to table.</summary>
-    public IDatabaseExplorationService Exploration => exploration;
 
     public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks) =>
         diagrams.CreateOptions(layout, showTypes, marks);

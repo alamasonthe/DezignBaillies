@@ -1,3 +1,5 @@
+using DezignBaillies.Application.Diagrams;
+using DezignBaillies.Application.Structure;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -9,7 +11,7 @@ using System.Windows.Threading;
 using DesignSystem.Icons;
 using DezignBaillies.Application;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Services;
 using DezignBaillies.Theming;
@@ -30,14 +32,15 @@ internal static class WorkspacePageChecks
     {
         var factory = new EntityFactory();
         var structure = new TaskCompletionSource<IDatabaseStructure>();
-        var exploration = new DatabaseExplorationServiceStub();
+        var contents = new DiagramContentServiceStub();
         var structures = new DatabaseStructureServiceStub { Analysis = () => structure.Task, Saved = SampleStructures.CreateStructure("Orders", "Customers") };
         using var analysis = new AnalysisService(structures, new StatusService());
         var viewer = new ViewerStub();
         var diagrams = new DatabaseDiagramServiceStub { Viewer = viewer };
         await CheckDisplaySettingsAsync();
         var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null),
-            false, analysis, new DiagramService(structures, exploration, diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
+            false, analysis, new DiagramService(structures, new DefaultDisplayServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
+            new DatabaseExplorationService(), contents, new ObjectDependencyService(),
             new PerspectiveServiceStub(new PerspectiveRepositoryStub()), new DisplayModelRepositoryStub().CreateService(), new StatusService())
         {
             SqlSyntax = new SqlSyntaxStub()
@@ -73,7 +76,7 @@ internal static class WorkspacePageChecks
         var row = (Button)GetFirstRow(list).Children[2];
         Assert.Equal("Customers", row.Content);
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Customers", Assert.Single(exploration.Explored));
+        Assert.Equal("Customers", Assert.Single(contents.Explored));
         Assert.Equal((true, "Horizontal layout. Switch to vertical.", true), (layout.IsEnabled, layout.ToolTip, types.IsChecked));
         var horizontalIcon = layout.Content;
         layout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -82,7 +85,7 @@ internal static class WorkspacePageChecks
         CheckActionBar(page, [horizontalIcon, .. workspace.AvailableColumnDisplays.Select(item => item.IconName)]);
         types.IsChecked = false;
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
-        CheckFields(page, workspace, exploration);
+        CheckFields(page, workspace, contents);
         Assert.Equal("0 tables", Find<TextBlock>(page, "TableCount").Text);
         Assert.False(workspace.IsEntireDatabase);
         Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -94,14 +97,14 @@ internal static class WorkspacePageChecks
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
 
         await CheckPerspectivesAsync(page, workspace);
-        await CheckViewsProceduresAndFunctionsAsync(page, workspace, exploration, structures);
+        await CheckViewsProceduresAndFunctionsAsync(page, workspace, contents, structures);
         viewer.DisposeCount = 0;
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
     }
 
-    private static void CheckFields(WorkspacePage page, WorkspaceViewModel workspace, DatabaseExplorationServiceStub exploration)
+    private static void CheckFields(WorkspacePage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
     {
         var button = Find<Button>(page, "FieldsButton");
         var types = Find<ToggleButton>(page, "TypesButton");
@@ -109,11 +112,11 @@ internal static class WorkspacePageChecks
 
         workspace.ColumnDisplay = workspace.AvailableColumnDisplays[1];
         Assert.Equal(("Keys only. Choose the fields to show.", "ic_fluent_key_20_regular", true), (button.ToolTip, button.Content, types.IsEnabled));
-        Assert.Equal(ColumnDisplayEnum.Keys, exploration.RequestedColumns[^1]);
+        Assert.Equal(ColumnDisplayEnum.Keys, contents.RequestedColumns[^1]);
 
         workspace.ColumnDisplay = workspace.AvailableColumnDisplays[^1];
         Assert.Equal(("No fields. Choose the fields to show.", workspace.AvailableColumnDisplays[^1].IconName), (button.ToolTip, button.Content));
-        Assert.Equal(ColumnDisplayEnum.None, exploration.RequestedColumns[^1]);
+        Assert.Equal(ColumnDisplayEnum.None, contents.RequestedColumns[^1]);
 
         // The types have no place, but their choice stays.
         Assert.Equal((false, false), (types.IsEnabled, types.IsChecked));
@@ -135,7 +138,7 @@ internal static class WorkspacePageChecks
         Assert.False(Find<TextBlock>(page, "TableCount").IsHitTestVisible);
     }
 
-    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceViewModel workspace, DatabaseExplorationServiceStub exploration,
+    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents,
         DatabaseStructureServiceStub structures)
     {
         var tabs = Find<TabControl>(page, "PanelTabs");
@@ -181,7 +184,7 @@ internal static class WorkspacePageChecks
         page.UpdateLayout();
         var row = GetFirstRow(list);
         row.Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Table1 Table4", exploration.Explored[^1]);
+        Assert.Equal("Table1 Table4", contents.Explored[^1]);
         Assert.Equal(Visibility.Collapsed, row.Children[0].Visibility);
         workspace.Perspectives.Start();
         Assert.Equal("Add Totals to the perspective", AutomationProperties.GetName(row.Children[0]));
@@ -192,21 +195,21 @@ internal static class WorkspacePageChecks
         Find<SearchField>(panel, "SearchBox").Text = "nothing";
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(panel, "NoMatch").Visibility));
 
-        CheckTableUsers(page, workspace, exploration);
+        CheckTableUsers(page, workspace, contents);
         CheckPanels(page, workspace);
         procedures.IsSelected = true;
         page.UpdateLayout();
         panel = Find<DependentPanel>(page, "ProceduresContent");
         Assert.Equal(("Search procedures", Visibility.Collapsed), (Find<SearchField>(panel, "SearchBox").Label, Find<TextBlock>(panel, "Notice").Visibility));
         GetFirstRow(Find<ItemsControl>(panel, "List")).Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Table1 Table2 Table4 Table5", string.Join(' ', exploration.Explored[^1].Split(' ').Order()));
+        Assert.Equal("Table1 Table2 Table4 Table5", string.Join(' ', contents.Explored[^1].Split(' ').Order()));
 
         functions.IsSelected = true;
         page.UpdateLayout();
         panel = Find<DependentPanel>(page, "FunctionsContent");
         Assert.Equal("Search functions", Find<SearchField>(panel, "SearchBox").Label);
         GetFirstRow(Find<ItemsControl>(panel, "List")).Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Table3", exploration.Explored[^1]);
+        Assert.Equal("Table3", contents.Explored[^1]);
 
         // The tabs leave with the last object of their kind.
         structures.Saved = SampleStructures.CreateStructure("Orders");
@@ -279,7 +282,7 @@ internal static class WorkspacePageChecks
         Assert.Equal(("The SQL text of this view cannot be read.", Visibility.Collapsed), (Find<TextBlock>(content, "Notice").Text, viewer.Visibility));
     }
 
-    private static void CheckTableUsers(WorkspacePage page, WorkspaceViewModel workspace, DatabaseExplorationServiceStub exploration)
+    private static void CheckTableUsers(WorkspacePage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
     {
         Find<TabControl>(page, "PanelTabs").SelectedIndex = 0;
         Find<SearchField>(page, "SearchBox").Text = "Table4";
@@ -304,7 +307,7 @@ internal static class WorkspacePageChecks
         var row = (Button)((DockPanel)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(2), 0)).Children[1];
         Assert.Equal("Totals, through Names", AutomationProperties.GetName(row));
         row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Table1 Table4", exploration.Explored[^1]);
+        Assert.Equal("Table1 Table4", contents.Explored[^1]);
         Assert.Equal(Visibility.Visible, panel.Visibility);
 
         Find<Button>(panel, "BackButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

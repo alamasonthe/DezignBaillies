@@ -4,6 +4,7 @@ using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.Structure;
 

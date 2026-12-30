@@ -1,13 +1,12 @@
 using System.ComponentModel;
 using DezignBaillies.Adapters;
-using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.ViewModels.Workspace;
 
 /// <summary>The views, the stored procedures or the functions of an opened database. The user chooses one to see its tables.</summary>
 public sealed class DependentListViewModel(
-    string kind, Func<ISchema, IEnumerable<IDependentObject>> getObjects, IDatabaseExplorationService exploration) : INotifyPropertyChanged
+    string kind, Func<ISchema, IEnumerable<IDependentObject>> getObjects, IObjectDependencyService dependencies) : INotifyPropertyChanged
 {
     private string _search = "";
 
@@ -59,7 +58,7 @@ public sealed class DependentListViewModel(
     /// <summary>Each analysis creates new objects and new tables.</summary>
     public void Renew(IDatabaseStructure structure, IList<TableItemViewModel> tables)
     {
-        Items = DependentObjectAdapter.CreateItems(structure, getObjects, exploration.FindTables, tables);
+        Items = DependentObjectAdapter.CreateItems(structure, getObjects, dependencies.FindTables, tables);
         ShowMatchingItems();
     }
 

@@ -1,6 +1,8 @@
 using System.Windows.Media;
 using Bootstrap;
 using DezignBaillies.Adapters;
+using DezignBaillies.Application.Diagrams;
+using DezignBaillies.Application.Structure;
 using DezignBaillies.Application;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
@@ -72,7 +74,8 @@ public class ApplicationTests
         Assert.Equal("Open a database", text.Text);
         var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null), false, analysis,
             new DiagramService(new DatabaseStructureServiceStub(),
-                new DatabaseExplorationServiceStub(), new DatabaseDiagramServiceStub(), new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
+                new DefaultDisplayServiceStub(), new DatabaseDiagramServiceStub(), new TextFileStorageStub(), new FavoriteServiceStub(), new StatusService()),
+            new DatabaseExplorationService(), new DiagramContentServiceStub(), new ObjectDependencyService(),
             new PerspectiveServiceStub(new PerspectiveRepositoryStub()), new DisplayModelRepositoryStub().CreateService(), new StatusService());
         main.ShowWorkspace(workspace);
         Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));

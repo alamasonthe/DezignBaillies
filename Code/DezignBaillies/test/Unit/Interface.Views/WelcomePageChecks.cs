@@ -4,8 +4,11 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DezignBaillies.Application.Catalog;
+using DezignBaillies.Application.Diagrams;
+using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Structure;
@@ -80,7 +83,10 @@ internal static class WelcomePageChecks
             .AddSingleton(analysis)
             .AddSingleton(status)
             .AddSingleton(new DiagramService(structures,
-                new DatabaseExplorationServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), status))
+                new DefaultDisplayServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), status))
+            .AddSingleton<IDatabaseExplorationService>(new DatabaseExplorationService())
+            .AddSingleton<IDiagramContentService>(new DiagramContentServiceStub())
+            .AddSingleton<IObjectDependencyService>(new ObjectDependencyService())
             .AddSingleton<IPerspectiveService>(new PerspectiveServiceStub(new PerspectiveRepositoryStub()))
             .AddSingleton<IDisplayModelService>(displayModels)
             .BuildServiceProvider();

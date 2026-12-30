@@ -1,4 +1,4 @@
-using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Diagrams;
 
 namespace DezignBaillies.ViewModels.Workspace;
 

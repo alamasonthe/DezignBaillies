@@ -67,16 +67,16 @@ flowchart TB
 - **DOM-003** — Contracts ne déclare aucune classe.
 - **DOM-004 à DOM-009** — Les projets de Domain n’accèdent ni aux fichiers, ni au réseau, ni aux bases de données, ni au système d’exploitation, ne démarrent aucun processus et ne chargent aucune DLL.
 - **DOM-010** — Les projets de Domain n’utilisent que les packages NuGet approuvés, actuellement `SonarAnalyzer.CSharp`.
-- **DOM-011** — Dans Domain, le dossier `Databases` ne dépend jamais du dossier `Structure`. Le lien inverse est normal : une structure est celle d’une base.
+- **DOM-011** — Dans Domain, les dépendances entre les quatre dossiers ci-dessous vont dans un seul sens : `Display` → `Diagrams` → `Structure` → `Databases`. Un dossier peut utiliser tous ceux qui le suivent, jamais ceux qui le précèdent.
 
 Les bases de données et leurs diagrammes sont répartis dans quatre dossiers, avec les mêmes noms dans Contracts et dans Application :
 
 | Dossier | Contenu |
 |---|---|
 | `Databases` | Base enregistrée, son nom et sa connexion |
-| `Structure` | Tout ce que l’analyse lit : tables, colonnes, clés, vues, procédures, dépendances, objets spécifiques |
-| `Diagrams` | Contenu et génération d’un diagramme, exploration de table en table |
-| `Display` | Ce que l’utilisateur prépare : perspectives, favoris, modèle et réglages d’affichage |
+| `Structure` | Tout ce que l’analyse lit : tables, colonnes, clés, vues, procédures, dépendances, objets spécifiques. `IObjectDependencyService` suit les liens entre ces objets |
+| `Diagrams` | Exploration de table en table (`IDatabaseExplorationService`), contenu d’un diagramme (`IDiagramContentService`), puis génération (`IDatabaseDiagramService`) |
+| `Display` | Ce que l’utilisateur prépare : perspectives, favoris, modèle et réglages d’affichage. `IDefaultDisplayService` lit dans les paramètres les champs montrés à l’ouverture d’une base et la limite des grandes bases |
 
 ### Interface
 
@@ -176,13 +176,13 @@ La page d’accueil affiche la base analysée le plus récemment en premier. Vie
 
 Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la base est analysée, `WorkspaceViewModel` charge d’abord sa structure avec `IDatabaseStructureService`, puis appelle `IDatabaseDiagramService.OpenAsync` :
 
-- Si `IsLargeAsync` répond oui, rien n’est généré avant que l’utilisateur choisisse une table ou la base entière.
+- Si `IDefaultDisplayService.IsLargeAsync` répond oui, rien n’est généré avant que l’utilisateur choisisse une table ou la base entière.
 - Le service reçoit une structure et appelle le générateur en arrière-plan.
-- Le panneau de gauche liste les tables. Pour une table, `GetContent` crée une structure réduite : cette table, ses voisines et les clés étrangères entre elles. Le générateur la dessine comme une base entière.
+- Le panneau de gauche liste les tables. Pour une table, `IDiagramContentService.GetContent` crée une structure réduite : cette table, ses voisines et les clés étrangères entre elles. Le générateur la dessine comme une base entière.
 - `IExploration` décrit le chemin suivi : tables de départ, puis tables dépliées une à une par un clic dans le diagramme. `Toggle` déplie ou replie une table. Une table choisie dans le panneau est une table de départ déjà dépliée. Après une analyse, `Renew` retrouve les mêmes tables par schéma et nom. Une perspective est une exploration qui part de plusieurs tables, sans les déplier. Pendant son édition, ses tables sont dans `KeptTables` : elles restent visibles quel que soit le départ.
 - `PanelsViewModel` partage la largeur de la page entre les tables, le diagramme et le SQL. Les deux panneaux utilisent la même classe `PanelViewModel` et les mêmes styles (`Theming/Styles/SidePanel.xaml`). `TextViewer` affiche un texte en lecture seule avec AvalonEdit (licence MIT, sans dépendance). `ScriptEditor` en hérite pour modifier un script. Rien d’autre que les contrôles de `Views/Controls` ne connaît cet éditeur.
 - `SqlHighlighting` traduit pour AvalonEdit la syntaxe donnée par une contribution (`ISqlSyntax`). Ses couleurs sont dans `DesignSystem`, sous les noms `CodeKeyword`, `CodeType`, `CodeText`, `CodeComment`, `CodeNumber` et `CodeVariable`.
-- `IView`, `IStoredProcedure` et `IFunction` héritent de `IDependentObject`. `Dependencies` contient les tables, les vues, les procédures et les fonctions utilisées directement, ou `null` si elles sont inconnues. `DependenciesError` dit alors pourquoi, sauf si l’analyse est plus ancienne que cette information. `FindTables` parcourt ces objets jusqu’aux tables, même si elles forment un cycle. Seul le module qui analyse la base remplit ces listes : `FindTables` ne lit aucun SQL et ne connaît aucun moteur. `FindUsers` suit les mêmes liens pour donner ce qui utilise chaque table : le résultat est calculé une fois par structure chargée, jamais enregistré. Les onglets **Views**, **Procedures** et **Functions** partagent `DependentListViewModel` pour leur état et `DependentPanel` pour leur affichage.
+- `IView`, `IStoredProcedure` et `IFunction` héritent de `IDependentObject`. `Dependencies` contient les tables, les vues, les procédures et les fonctions utilisées directement, ou `null` si elles sont inconnues. `DependenciesError` dit alors pourquoi, sauf si l’analyse est plus ancienne que cette information. `IObjectDependencyService.FindTables` parcourt ces objets jusqu’aux tables, même si elles forment un cycle. Seul le module qui analyse la base remplit ces listes : `FindTables` ne lit aucun SQL et ne connaît aucun moteur. `FindUsers` suit les mêmes liens pour donner ce qui utilise chaque table : le résultat est calculé une fois par structure chargée, jamais enregistré. Les onglets **Views**, **Procedures** et **Functions** partagent `DependentListViewModel` pour leur état et `DependentPanel` pour leur affichage.
 - `IDisplayModelService` donne les modèles d’affichage qu’une base peut utiliser. Un modèle contient les perspectives, les favoris et l’aspect des diagrammes, et plusieurs bases du même type peuvent le partager. `DisplaySettingsViewModel` contient le choix fait dans la fenêtre de connexion.
 - `IPerspectiveService` contient les règles d’une perspective : nom unique dans son modèle, au moins une table. `PerspectivesViewModel` contient l’état de l’onglet. Ajouter un onglet au panneau de gauche demande un `TabItem` dans `WorkspacePage.xaml`, avec son nom dans `Header` et une icône Fluent dans `PanelTab.IconName`.
 - La structure reste en mémoire tant que la page est ouverte. Choisir une table ne relit donc pas la base de l’application.

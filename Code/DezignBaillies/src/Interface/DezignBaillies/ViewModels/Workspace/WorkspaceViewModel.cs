@@ -20,6 +20,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private IDatabase _database;
     private AnalysisService _analysis;
     private DiagramService _diagrams;
+    private IDatabaseExplorationService _explorations;
+    private IDiagramContentService _contents;
+    private IObjectDependencyService _dependencies;
     private StatusService _status;
     private bool _isAnalyzed;
     private int _lastLoading;
@@ -55,7 +58,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>The user starts to drag a table of the diagram.</summary>
     public event Action<TableItemViewModel>? TableDragged;
 
-    public WorkspaceViewModel(IDatabase database, bool isAnalyzed, AnalysisService analysis, DiagramService diagrams, IPerspectiveService perspectives,
+    public WorkspaceViewModel(IDatabase database, bool isAnalyzed, AnalysisService analysis, DiagramService diagrams,
+        IDatabaseExplorationService explorations, IDiagramContentService contents, IObjectDependencyService dependencies, IPerspectiveService perspectives,
         IDisplayModelService displayModels, StatusService status)
     {
         _status = status;
@@ -63,10 +67,13 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         _isAnalyzed = isAnalyzed;
         _analysis = analysis;
         _diagrams = diagrams;
-        Views = new DependentListViewModel("view", schema => schema.Views, diagrams.Exploration);
-        StoredProcedures = new DependentListViewModel("procedure", schema => schema.StoredProcedures, diagrams.Exploration);
-        Functions = new DependentListViewModel("function", schema => schema.Functions, diagrams.Exploration);
-        Tables = new TableListViewModel(diagrams.Exploration, [Views, StoredProcedures, Functions]);
+        _explorations = explorations;
+        _contents = contents;
+        _dependencies = dependencies;
+        Views = new DependentListViewModel("view", schema => schema.Views, dependencies);
+        StoredProcedures = new DependentListViewModel("procedure", schema => schema.StoredProcedures, dependencies);
+        Functions = new DependentListViewModel("function", schema => schema.Functions, dependencies);
+        Tables = new TableListViewModel(contents, dependencies, [Views, StoredProcedures, Functions]);
         _displayModels = displayModels;
         Perspectives = new PerspectivesViewModel(database, perspectives, displayModels);
         Perspectives.Opened += Show;
@@ -257,7 +264,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             if (Diagram is null || _shownColumnDisplay.Display != ColumnDisplayEnum.KeysAndUsedColumns || _shownItem is not DependentItemViewModel item)
                 return "";
 
-            var columns = _diagrams.Exploration.FindUsedColumns(item.Source);
+            var columns = _dependencies.FindUsedColumns(item.Source);
             if (GetTables(item).Any(table => !columns.ContainsKey(table)))
                 return "The used fields are not known yet, so all the fields are shown. Select Analyze to read them.";
 
@@ -501,7 +508,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     public void Show(TableItemViewModel? table)
     {
-        _exploration = table is null ? null : Explore(_diagrams.Exploration.Start(table.Table));
+        _exploration = table is null ? null : Explore(_explorations.Start(table.Table));
         Select(table, table is null);
         ShowSelection();
     }
@@ -521,7 +528,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        _exploration = Explore(_diagrams.Exploration.Start(GetTables(item)));
+        _exploration = Explore(_explorations.Start(GetTables(item)));
         Select(item, false);
         ShowSelection();
     }
@@ -547,7 +554,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
         // Only the tables of the perspective are shown, without their neighbors.
         // While it is edited, its list replaces its saved tables.
-        _exploration = Explore(_diagrams.Exploration.Start(perspective == Perspectives.Edited ? [] : tables));
+        _exploration = Explore(_explorations.Start(perspective == Perspectives.Edited ? [] : tables));
         Select(perspective, false);
         ShowSelection();
     }
@@ -578,14 +585,14 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     private void KeepEditedTables(IDatabaseStructure structure)
     {
-        var exploration = _exploration ?? Explore(_diagrams.Exploration.Start([]));
+        var exploration = _exploration ?? Explore(_explorations.Start([]));
         var previous = _exploration?.KeptTables ?? [];
         var tables = GetEditedTables();
         var start = _selectedItem is not null && _selectedItem == Perspectives.Edited ? [] : exploration.StartTables;
         if (previous.SequenceEqual(tables) && start.Count == exploration.StartTables.Count)
             return;
 
-        _exploration = _diagrams.Exploration.ChangeTables(structure, exploration, start, tables);
+        _exploration = _explorations.ChangeTables(structure, exploration, start, tables);
         if (_exploration is null)
         {
             // An empty list does not open the entire database while the user composes it.
@@ -621,7 +628,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     {
         // The diagram on the screen no longer matches the choice of the user, for example after an analysis.
         if (_exploration is null || _shownExploration?.StartTables.SequenceEqual(_exploration.StartTables) != true
-            || _diagrams.Exploration.Toggle(_structure!, _exploration, tableId) is not { } exploration)
+            || Tables.Items.FirstOrDefault(item => item.Id == tableId) is not { } clicked
+            || _explorations.Toggle(_structure!, _exploration, clicked.Table) is not { } exploration)
             return;
 
         _exploration = exploration;
@@ -673,10 +681,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         else if (_exploration is not null && _selectedItem is DependentItemViewModel item)
             _exploration.StartTables = GetTables(Find(item));
         else if (_selectedItem is DependentItemViewModel previous && Find(previous) is { HasTables: true } found)
-            _exploration = Explore(_diagrams.Exploration.Start(GetTables(found)));
+            _exploration = Explore(_explorations.Start(GetTables(found)));
 
         // A small database is shown entirely when nothing is chosen, or when the chosen tables no longer exist.
-        _exploration = _exploration is null ? null : _diagrams.Exploration.Renew(structure, _exploration);
+        _exploration = _exploration is null ? null : _explorations.Renew(structure, _exploration);
         SelectExploration(_selectedItem, _isEntireDatabase || !isLarge);
         Perspectives.RenewTables(Tables.Items);
         Tables.Refresh();
@@ -816,7 +824,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     };
 
     private IDiagramContent CreateContent() =>
-        _diagrams.Exploration.GetContent(_structure!, _exploration, ColumnDisplay.Display, _favorites, GetPerspective(_selectedItem),
+        _contents.GetContent(_structure!, _exploration, ColumnDisplay.Display, _favorites, GetPerspective(_selectedItem),
             (_selectedItem as DependentItemViewModel)?.Source);
 
     // The previous diagram stays until the new one is ready.
@@ -863,7 +871,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             _options = _shownOptions ?? options;
             _columnDisplay = _shownOptions is null ? columnDisplay : _shownColumnDisplay;
             (_requestedContent, _requestedStructure) = (_shownContent, _shownStructure);
-            _exploration = _shownExploration is null ? null : _diagrams.Exploration.Renew(_structure!, _shownExploration);
+            _exploration = _shownExploration is null ? null : _explorations.Renew(_structure!, _shownExploration);
             SelectExploration(_shownItem, Diagram is not null && _shownExploration is null);
             return error;
         }

@@ -1,7 +1,6 @@
-using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
 
-namespace DezignBaillies.Application.Diagrams;
+namespace DezignBaillies.Application.Structure;
 
 public class TableUser : ITableUser
 {

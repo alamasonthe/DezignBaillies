@@ -22,8 +22,11 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IDatabaseService, DatabaseService>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDatabaseStructureService, DatabaseStructureService>();
+        services.AddSingleton<IObjectDependencyService, ObjectDependencyService>();
         services.AddSingleton<IDatabaseExplorationService, DatabaseExplorationService>();
+        services.AddSingleton<IDiagramContentService, DiagramContentService>();
         services.AddSingleton<IDatabaseDiagramService, DatabaseDiagramService>();
+        services.AddSingleton<IDefaultDisplayService, DefaultDisplayService>();
         services.AddSingleton<IPerspectiveService, PerspectiveService>();
         services.AddSingleton<IFavoriteService, FavoriteService>();
         services.AddSingleton<IDisplayModelService, DisplayModelService>();

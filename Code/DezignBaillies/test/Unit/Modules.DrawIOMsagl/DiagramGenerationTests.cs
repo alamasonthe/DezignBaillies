@@ -2,8 +2,9 @@ using System.Globalization;
 using System.Xml.Linq;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Diagrams;
+using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
 using DrawIOMsagl;
 using Xunit;
@@ -118,7 +119,7 @@ public class DiagramGenerationTests
     [Fact]
     public async Task TableKeepsItsIdWhenTheOthersAreHidden()
     {
-        var content = Exploration.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]), ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = Contents.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]), ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
         var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}"));
 
         Assert.Equal([("table1", "Countries"), ("table5", "Lines"), ("table6", "Products")],
@@ -210,7 +211,7 @@ public class DiagramGenerationTests
     public async Task ForeignKeyTowardATableOutsideTheDiagramIsMarkedWithoutLink(ColumnDisplayEnum columns)
     {
         var structure = TestStructure.Create("Customers: Id", "Orders: Id, CustomerId > Customers");
-        var content = Exploration.GetContent(structure, Exploration.Start([structure.Schemas[0].Tables[1]]), columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = Contents.GetContent(structure, Exploration.Start([structure.Schemas[0].Tables[1]]), columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
         var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}"));
         Assert.Single(GetTables(cells));
         Assert.Equal(["PK", "FK"], cells.Where(cell => Get(cell, "id").EndsWith(".key")).Select(cell => Get(cell, "value")));
@@ -332,11 +333,12 @@ public class DiagramGenerationTests
     private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}", IDiagramOptions? options = null,
         ColumnDisplayEnum columns = ColumnDisplayEnum.All)
     {
-        var content = Exploration.GetContent(structure, null, columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = Contents.GetContent(structure, null, columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
         return new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, options ?? new DiagramOptions(), settings);
     }
 
-    private static DatabaseExplorationService Exploration { get; set; } = new(new EntityFactory(), null!);
+    private static DatabaseExplorationService Exploration { get; set; } = new();
+    private static DiagramContentService Contents { get; set; } = new(new EntityFactory(), Exploration, new ObjectDependencyService());
 
     #region Reading of the diagram
 

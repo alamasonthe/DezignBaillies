@@ -139,10 +139,14 @@ Unit
 │   ├── CatalogServiceTests
 │   ├── DatabaseComparisonServiceTests
 │   ├── DatabaseDiagramServiceTests
+│   ├── DatabaseExplorationServiceTests
 │   ├── DatabaseNamingTests
 │   ├── DatabaseServiceTests
 │   ├── DatabaseStructureServiceTests
-│   └── ModuleFeatureServicesTests
+│   ├── DefaultDisplayServiceTests
+│   ├── DiagramContentServiceTests
+│   ├── ModuleFeatureServicesTests
+│   └── ObjectDependencyServiceTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
 ├── Infrastructure.TextProtectionWindows

@@ -64,7 +64,7 @@ public class DiagramServiceTests
     {
         var statuses = new List<string>();
         var status = new StatusService();
-        var service = new DiagramService(new DatabaseStructureServiceStub(), new DatabaseExplorationServiceStub(), new DatabaseDiagramServiceStub(), storage, new FavoriteServiceStub(), status);
+        var service = new DiagramService(new DatabaseStructureServiceStub(), new DefaultDisplayServiceStub(), new DatabaseDiagramServiceStub(), storage, new FavoriteServiceStub(), status);
         status.Changed += statuses.Add;
         return (await service.SaveAsync(new DatabaseDiagram { Text = "text\n" }, "C:\\Diagrams\\Sales.mmd"), statuses);
     }
@@ -73,7 +73,7 @@ public class DiagramServiceTests
     {
         var statuses = new List<string>();
         var status = new StatusService();
-        var service = new DiagramService(new DatabaseStructureServiceStub(), new DatabaseExplorationServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), status);
+        var service = new DiagramService(new DatabaseStructureServiceStub(), new DefaultDisplayServiceStub(), diagrams, new TextFileStorageStub(), new FavoriteServiceStub(), status);
         status.Changed += statuses.Add;
         var (diagram, error) = await service.GenerateAsync("Sales", new DiagramContent { Structure = new DatabaseStructure() }, new DiagramOptions());
         if (diagram is not null)
