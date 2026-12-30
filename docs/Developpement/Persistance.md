@@ -18,7 +18,8 @@ Le chemin du fichier est le paramètre `DatabasePath`.
 | Racine | Les classes qui implémentent les contrats : `ApplicationStorage`, `DatabaseRepository`, `DatabaseStructureRepository`, `DisplayModelRepository`, `PerspectiveRepository` et `FavoriteRepository`. |
 | `Dtos` | Les classes enregistrées, une par table. Leur nom se termine par `Dto`. |
 | `Adapters` | La conversion entre les DTO et le domaine. |
-| `EF` | La création et la mise à jour de la base : `ApplicationDbContext`, `DatabaseUpdater` et `DesignTimeDbContextFactory`. |
+| `Protection` | Le chiffrement des textes SQL dans les DTO. |
+| `EF` | La création et la mise à jour de la base : `ApplicationDbContext`, `DatabaseUpdater`, `SavedTextUpdater` et `DesignTimeDbContextFactory`. |
 | `EF/Migrations` | L’historique du modèle, une migration par changement. |
 
 ## Changer de technologie
@@ -56,6 +57,7 @@ Changer d’emplacement ouvre ou crée la base au nouvel endroit. L’ancien fic
 | `ContributionId` | Contribution qui sait lire les paramètres de connexion. |
 | `ProtectedConnectionSettings` | Paramètres de connexion protégés, sans être interprétés. |
 | `ConnectionSettingsJson` | Paramètres lisibles des premières versions. Vide après le démarrage. |
+| `ProtectedTextKey` | Clé des textes SQL de la structure, protégée par Windows. Vide si la base n’a jamais été analysée. |
 | `IsAnalyzed` | Vrai lorsque la structure est enregistrée. Distingue une base sans table d’une base jamais analysée. |
 | `LastAnalyzedAt` | Fin de la dernière analyse réussie, en temps universel. Vide pour une base analysée avant l’ajout de cette colonne. |
 | `LastOpenedAt` | Dernière ouverture par l’utilisateur, en temps universel. Vide avant l’ajout de cette colonne : la page d’accueil trie alors selon `LastAnalyzedAt`. |
@@ -64,7 +66,7 @@ Seul le module connaît le format des paramètres de connexion. Les migrations n
 
 ### Protection des connexions
 
-Les paramètres peuvent contenir un mot de passe. `DatabaseRepository` protège donc le texte entier avant de l’enregistrer, quel que soit le module. Il utilise le contrat `ITextProtection`, implémenté par le projet `TextProtectionWindows` avec la protection des données de Windows (DPAPI).
+Les paramètres peuvent contenir un mot de passe. `DatabaseRepository` protège donc le texte entier avant de l’enregistrer, quel que soit le module. Il utilise le contrat `ITextProtection`, implémenté par le projet `TextProtectionDpapi` avec la protection des données de Windows (DPAPI).
 
 - Seul le compte Windows qui a enregistré la connexion peut la relire, sur le même ordinateur. Un autre programme lancé par ce compte le peut aussi.
 - Une connexion illisible n’empêche pas d’utiliser les autres bases. Elle est signalée dans le journal. Ses paramètres sont alors `null`, mais `ContributionId` reste connu : l’utilisateur peut les saisir de nouveau avec le crayon, sans perdre l’analyse.
@@ -140,7 +142,22 @@ Pour les objets propres à un moteur, `SpecificKinds` contient l’état et la r
 
 Une comparaison ne doit donc jamais conclure « identique » pour une sorte d’objet qui n’est pas `Complete` des deux côtés.
 
-Le texte SQL d’une vue, d’une procédure ou d’une fonction est enregistré tel quel. Il n’est pas chiffré, contrairement aux paramètres de connexion. Il en est de même pour les triggers, les index et les expressions.
+### Protection des textes SQL
+
+Aucun texte SQL n’est lisible dans le fichier. `StructureTextProtection` contient la seule liste des textes chiffrés. Elle les chiffre dans les DTO avant l’enregistrement et les déchiffre après la lecture.
+
+| Chiffré | Lisible |
+|---|---|
+| Texte des vues, des procédures, des fonctions, des triggers, des index et des objets propres à un moteur | Noms, car ils sont recherchés et uniques |
+| Expressions des valeurs par défaut, des calculs, des contraintes `CHECK`, des filtres et des champs d’index | Types, positions et liens |
+| Toutes les valeurs des propriétés propres à un moteur, car un module n’est pas obligé de dire lesquelles sont du SQL | Noms de ces propriétés |
+| `DependenciesError`, car le message du moteur peut citer le SQL | `Reason`, car les modules y mettent leurs propres phrases |
+
+- **Méthode.** Chaque analyse a sa propre clé AES-GCM, tirée au hasard. Seule cette clé est protégée par Windows avec `ITextProtection`, comme une connexion. Protéger chaque texte par Windows ajoutait environ 0,6 seconde à la lecture d’une base de 318 tables. Avec une clé, la différence est d’environ 10 millisecondes.
+- **Textes illisibles.** Si le fichier vient d’un autre compte ou d’un autre ordinateur, les textes valent `null` et `IDatabaseStructure.TextsError` dit pourquoi. Les états de lecture concernés deviennent `Partial`. Les tables et les diagrammes marchent toujours. Une comparaison ne conclut pas « identique » et aucun script de migration n’est écrit. **Analyze** crée une nouvelle clé.
+- **Bases des versions précédentes.** Au démarrage, `SavedTextUpdater` chiffre leurs textes, une transaction par base. Après une interruption, le démarrage suivant continue.
+- **Espace libre du fichier.** SQLite y garde les textes remplacés. `VACUUM` les retire ensuite, avec ceux des anciennes connexions. `PRAGMA user_version` vaut alors 1. Si un autre programme utilise le fichier, l’application démarre quand même et réessaie la prochaine fois.
+- **Copies `.bak`.** Elles gardent les textes lisibles des versions précédentes. L’application ne les supprime pas.
 
 `GetTableCountsAsync` compte les tables sans charger les structures.
 

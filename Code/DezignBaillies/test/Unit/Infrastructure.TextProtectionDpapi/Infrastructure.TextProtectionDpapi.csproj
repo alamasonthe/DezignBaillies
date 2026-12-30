@@ -17,6 +17,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../src/Infrastructure/TextProtectionWindows/TextProtectionWindows.csproj" />
+    <ProjectReference Include="../../../src/Infrastructure/TextProtectionDpapi/TextProtectionDpapi.csproj" />
   </ItemGroup>
 </Project>

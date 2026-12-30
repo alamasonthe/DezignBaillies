@@ -7,6 +7,9 @@ public class DependentItemViewModel : AddableItemViewModel
 {
     public required IDependentObject Source { get; set; }
 
+    /// <summary>Why some saved SQL texts of the database cannot be read, or null.</summary>
+    public string? TextsError { get; set; }
+
     /// <summary>Null when the tables are not known.</summary>
     public IList<TableItemViewModel>? Tables { get; set; }
 
@@ -18,7 +21,7 @@ public class DependentItemViewModel : AddableItemViewModel
     public string SqlText => Source.Definition ?? "";
 
     /// <summary>Why no SQL text is shown, or null.</summary>
-    public string? SqlNotice => Source.Definition is null ? $"The SQL text of this {Kind} cannot be read." : null;
+    public string? SqlNotice => Source.Definition is null ? $"The SQL text of this {Kind} cannot be read. {TextsError}".TrimEnd() : null;
 
     /// <summary>What the user calls this object.</summary>
     public string Kind => Source switch

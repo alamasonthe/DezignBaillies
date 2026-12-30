@@ -142,6 +142,8 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
         Assert.True(workspace.Panels.Sql.IsShown);
         workspace.Selection.ShowTables(workspace.Selection.Views.Items[1]);
         Assert.Equal(("", "The SQL text of this view cannot be read."), (workspace.Diagram.SqlSource.SqlText, workspace.Diagram.SqlSource.SqlNotice));
+        workspace.Diagram.SqlSource.TextsError = "Select Analyze.";
+        Assert.Equal("The SQL text of this view cannot be read. Select Analyze.", workspace.Diagram.SqlSource.SqlNotice);
 
         // The choice of the user is kept for the next object.
         workspace.Panels.Toggle(workspace.Panels.Sql);

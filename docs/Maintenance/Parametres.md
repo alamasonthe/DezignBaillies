@@ -29,7 +29,11 @@ La raison est affichée sous ce titre et écrite dans le journal. Corrigez-la ou
 
 Avant de mettre à jour une base existante, l’application en crée une copie à côté du fichier, par exemple `DezignBaillies.db.20261227-214500.bak`. Pour la reprendre, fermez l’application, mettez de côté le fichier actuel, puis donnez son nom à la copie. Utilisez ensuite la version précédente de l’application, sinon la mise à jour sera refaite.
 
-L’application ne supprime pas ces copies.
+L’application ne supprime pas ces copies. Celles faites avant le chiffrement des textes SQL les contiennent en clair. Supprimez-les vous-même si elles ne servent plus.
+
+## Les textes SQL ne peuvent pas être lus
+
+La base de l’application a été copiée depuis un autre compte Windows ou un autre ordinateur. Seul le compte qui a fait l’analyse peut lire les connexions et les textes SQL. Saisissez de nouveau la connexion, puis choisissez **Analyze**. Les tables, les diagrammes et les perspectives restent utilisables en attendant.
 
 ## Les paramètres ne se chargent pas
 

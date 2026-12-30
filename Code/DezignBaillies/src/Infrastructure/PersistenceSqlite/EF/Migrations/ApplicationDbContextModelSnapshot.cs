@@ -171,6 +171,9 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<string>("ProtectedConnectionSettings")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ProtectedTextKey")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DisplayModelId");

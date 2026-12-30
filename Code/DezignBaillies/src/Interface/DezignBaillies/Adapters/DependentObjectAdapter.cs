@@ -17,6 +17,7 @@ public static class DependentObjectAdapter
             .Select(source => new DependentItemViewModel
             {
                 Source = source,
+                TextsError = structure.TextsError,
                 Name = hasSeveralSchemas ? $"{source.SchemaName}.{source.Name}" : source.Name,
                 Tables = findTables(source)?.Select(table => items[table]).ToList()
             })

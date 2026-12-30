@@ -6,8 +6,19 @@ namespace DezignBaillies.Application.Comparison;
 
 public class MigrationService(ISqlSyntaxService syntaxes) : IMigrationService
 {
-    public string? WriteScript(IDatabase reference, IDatabase compared, IDatabaseComparison comparison, IList<IDifference> differences) =>
-        syntaxes.GetSyntax(compared)?.WriteMigration(new Migration
+    public string? WriteScript(IDatabase reference, IDatabase compared, IDatabaseComparison comparison, IList<IDifference> differences)
+    {
+        if (syntaxes.GetSyntax(compared) is not { } syntax)
+            return null;
+
+        var errors = new[] { (reference.Name, comparison.Reference.TextsError), (compared.Name, comparison.Compared.TextsError) }
+            .Where(item => item.TextsError is not null)
+            .Select(item => $"-- {item.Name.ReplaceLineEndings(" ")}: {item.TextsError}\n")
+            .ToList();
+        if (errors.Count > 0)
+            return $"-- No script was written.\n{string.Concat(errors)}";
+
+        return syntax.WriteMigration(new Migration
         {
             ReferenceName = reference.Name,
             ComparedName = compared.Name,
@@ -16,4 +27,5 @@ public class MigrationService(ISqlSyntaxService syntaxes) : IMigrationService
             Comparison = comparison,
             Differences = differences
         });
+    }
 }

@@ -47,6 +47,58 @@ public class DatabaseComparisonServiceTests
 
     #endregion
 
+    #region Unreadable texts
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task UnreadableTextsAreNeitherIdenticalNorDifferentNorInAScript(bool isReferenceUnreadable, bool isComparedUnreadable)
+    {
+        var (reference, compared) = (CreateFull(), CreateFull());
+        foreach (var table in new[] { reference, compared }.Select(structure => structure.Schemas[0].Tables[0]))
+        {
+            var index = Factory.CreateIndex("IX_Text", false, [Factory.CreateIndexColumn(null, "lower(a)", false)]);
+            index.Definition = "CREATE INDEX";
+            table.Indexes.Add(index);
+        }
+        if (isReferenceUnreadable)
+            HideTexts(reference);
+        if (isComparedUnreadable)
+            HideTexts(compared);
+
+        var result = await CompareAsync(reference, compared);
+
+        Assert.All(result.Differences, difference => Assert.Equal(DifferenceEnum.NotComparable, difference.State));
+        Assert.Equal("AddOrder, CK_Orders, GetText, IX_Text, OrderList, TR_Orders, Total", string.Join(", ", result.Differences.Select(difference => difference.Name).Order(StringComparer.Ordinal)));
+        Assert.Equal(8, result.UnreadParts.Count);
+
+        var script = new MigrationService(Syntaxes).WriteScript(CreateDatabase(1, "one"), CreateDatabase(2, "one"), result, result.Differences)!;
+        Assert.All(script.Split('\n', StringSplitOptions.RemoveEmptyEntries), line => Assert.StartsWith("-- ", line));
+        Assert.Contains("Select Analyze", script);
+    }
+
+    // What the application database gives when it was copied from another Windows account.
+    private void HideTexts(IDatabaseStructure structure)
+    {
+        var (schema, orders) = (structure.Schemas[0], structure.Schemas[0].Tables[0]);
+        foreach (var column in orders.Columns)
+            (column.DefaultExpression, column.ComputedExpression) = (null, null);
+        orders.CheckConstraints[0].Expression = null;
+        orders.Triggers[0].Definition = null;
+        orders.Indexes[^1].Definition = orders.Indexes[^1].Columns[0].Expression = null;
+        schema.Views[0].Definition = schema.StoredProcedures[0].Definition = schema.Functions[0].Definition = null;
+        structure.TextsError = "Select Analyze to read them again.";
+        foreach (var part in new[]
+        {
+            StructureKindEnum.Views, StructureKindEnum.StoredProcedures, StructureKindEnum.Functions, StructureKindEnum.ColumnDefaults,
+            StructureKindEnum.ComputedColumns, StructureKindEnum.CheckConstraints, StructureKindEnum.Indexes, StructureKindEnum.Triggers
+        })
+            structure.Readings[part] = Factory.CreateStructureReading(ReadingStateEnum.Partial, structure.TextsError);
+    }
+
+    #endregion
+
     #region Names
 
     [Fact]

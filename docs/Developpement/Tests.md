@@ -21,7 +21,7 @@ test
 └── Unit
     ├── Domain.DezignBaillies.Application
     ├── Infrastructure.SettingsJson
-    ├── Infrastructure.TextProtectionWindows
+    ├── Infrastructure.TextProtectionDpapi
     ├── Interface.Services
     ├── Interface.TestSupport
     ├── Interface.Theming
@@ -149,7 +149,7 @@ Unit
 │   └── ObjectDependencyServiceTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
-├── Infrastructure.TextProtectionWindows
+├── Infrastructure.TextProtectionDpapi
 │   └── TextProtectionTests
 ├── Interface.Services
 │   ├── AnalysisServiceTests

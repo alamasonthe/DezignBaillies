@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using DezignBaillies.Contracts.CrossCutting;
 
-namespace TextProtectionWindows;
+namespace TextProtectionDpapi;
 
 // Windows keeps the key in the account of the user, so the application has no key to hide.
 [SupportedOSPlatform("windows")]

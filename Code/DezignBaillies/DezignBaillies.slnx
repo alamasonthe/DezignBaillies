@@ -39,7 +39,7 @@
     <Project Path="src/Infrastructure/PersistenceSqlite/PersistenceSqlite.csproj" />
     <Project Path="src/Infrastructure/SettingsJson/SettingsJson.csproj" />
     <Project Path="src/Infrastructure/TextFiles/TextFiles.csproj" />
-    <Project Path="src/Infrastructure/TextProtectionWindows/TextProtectionWindows.csproj" />
+    <Project Path="src/Infrastructure/TextProtectionDpapi/TextProtectionDpapi.csproj" />
   </Folder>
   <Folder Name="/src/Interface/">
     <Project Path="src/Interface/DesignSystem/DesignSystem.csproj" />
@@ -57,7 +57,7 @@
     <Project Path="test/Unit/Modules.SqlServer/Modules.SqlServer.csproj" />
     <Project Path="test/Unit/Domain.DezignBaillies.Application/Domain.DezignBaillies.Application.csproj" />
     <Project Path="test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
-    <Project Path="test/Unit/Infrastructure.TextProtectionWindows/Infrastructure.TextProtectionWindows.csproj" />
+    <Project Path="test/Unit/Infrastructure.TextProtectionDpapi/Infrastructure.TextProtectionDpapi.csproj" />
     <Project Path="test/Unit/Interface.Services/Interface.Services.csproj" />
     <Project Path="test/Unit/Interface.TestSupport/Interface.TestSupport.csproj" />
     <Project Path="test/Unit/Interface.Theming/Interface.Theming.csproj" />

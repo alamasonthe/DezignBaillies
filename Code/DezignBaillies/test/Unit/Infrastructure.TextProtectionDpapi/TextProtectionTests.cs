@@ -1,4 +1,4 @@
-using TextProtectionWindows;
+using TextProtectionDpapi;
 using Xunit;
 
 namespace Unit;

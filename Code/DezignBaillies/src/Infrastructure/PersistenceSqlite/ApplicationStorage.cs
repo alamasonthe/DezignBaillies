@@ -68,7 +68,10 @@ public class ApplicationStorage : IApplicationStorage
         await using var context = CreateContext(path);
         var error = await new DatabaseUpdater(context, path, UpdateTimeout).UpdateAsync();
         if (error is null)
+        {
             await ProtectConnectionSettingsAsync(context);
+            await new SavedTextUpdater(context, _protection, _logger).UpdateAsync();
+        }
 
         return error;
     }

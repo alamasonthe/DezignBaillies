@@ -129,6 +129,8 @@ Les objets de l’interface sont créés par l’injection de dépendances, déc
 
 ### Infrastructure
 
+Le nom d’un projet réunit le rôle de son contrat et la technologie utilisée, par exemple `PersistenceSqlite`, `SettingsJson` ou `TextProtectionDpapi`.
+
 - **INF-001** — Un projet d’Infrastructure peut uniquement référencer Contracts.
 - **INF-002** — Deux projets d’Infrastructure ne peuvent pas se référencer.
 - **INF-003** — La racine de `PersistenceSqlite` contient uniquement les classes qui implémentent un contrat.

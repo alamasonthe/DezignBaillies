@@ -191,7 +191,7 @@ internal class StructureConverter(IDatabaseStructure structure)
             Summary = index.IsUnique ? $"{columns}, unique" : columns,
             Properties =
             [
-                new() { Name = "Fields", Value = columns, IsSql = true },
+                new() { Name = "Fields", Value = columns, IsUnreadable = index.Definition is null && index.Columns.Any(item => item.Column is null && item.Expression is null), IsSql = true },
                 new() { Name = "Unique", Value = GetText(index.IsUnique) },
                 new()
                 {
@@ -203,7 +203,7 @@ internal class StructureConverter(IDatabaseStructure structure)
             ]
         };
         if (index.Definition is not null)
-            element.Properties.Add(new() { Name = "SQL text", Value = index.Definition, IsSql = true });
+            element.Properties.Add(new() { Name = "SQL text", Value = index.Definition, Part = StructureKindEnum.Indexes, IsSql = true });
         AddSpecificProperties(element, index);
         return element;
     }

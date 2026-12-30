@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using PersistenceSqlite;
 using PersistenceSqlite.EF;
 using PersistenceSqlite.EF.Migrations;
-using TextProtectionWindows;
+using TextProtectionDpapi;
 
 namespace Integration;
 
@@ -123,6 +123,10 @@ internal class EighteenthVersionMigration : AddDisplayModels;
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("20261229225657_AddDisplaySettings")]
 internal class NineteenthVersionMigration : AddDisplaySettings;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20261230192450_ProtectSqlTexts")]
+internal class TwentiethVersionMigration : ProtectSqlTexts;
 
 [DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]

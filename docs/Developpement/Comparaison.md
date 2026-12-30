@@ -61,6 +61,8 @@ Chaque différence garde les objets dont elle vient (`IDifference.ReferenceObjec
 
 L’application n’exécute jamais le script. Aucun contrat ne le permet.
 
+Si les textes SQL enregistrés d’une des deux bases ne peuvent pas être lus (`IDatabaseStructure.TextsError`), `MigrationService` n’appelle pas le module. Il renvoie seulement un commentaire avec la raison, car le script perdrait ces textes.
+
 ### Écriture pour SQL Server
 
 Les classes sont dans `SqlServer/Migrations`. `MigrationPlan` décide, les classes `…Writer` écrivent, et `MigrationScript` range les blocs et les avertissements.

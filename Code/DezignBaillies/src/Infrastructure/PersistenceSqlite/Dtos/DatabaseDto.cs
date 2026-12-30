@@ -16,6 +16,10 @@ public class DatabaseDto
     // An analyzed database can have no table.
     public bool IsAnalyzed { get; set; }
 
+    /// <summary>The key of the SQL texts of the structure, protected for the user. Null when these texts are not encrypted yet.</summary>
+    public string? ProtectedTextKey { get; set; }
+
+
     // Unknown for the databases analyzed by the versions that did not save it.
     public DateTimeOffset? LastAnalyzedAt { get; set; }
 

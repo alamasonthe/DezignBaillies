@@ -18,7 +18,7 @@
     <ProjectReference Include="..\Infrastructure\ModuleProvider\ModuleProvider.csproj" />
     <ProjectReference Include="..\Infrastructure\PersistenceSqlite\PersistenceSqlite.csproj" />
     <ProjectReference Include="..\Infrastructure\SettingsJson\SettingsJson.csproj" />
-    <ProjectReference Include="..\Infrastructure\TextProtectionWindows\TextProtectionWindows.csproj" />
+    <ProjectReference Include="..\Infrastructure\TextProtectionDpapi\TextProtectionDpapi.csproj" />
   </ItemGroup>
 
   <!-- The protection of the connection settings requires Windows. -->
