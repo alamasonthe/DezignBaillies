@@ -52,9 +52,14 @@ public class ScriptChoicesViewModel : INotifyPropertyChanged
 
     public bool CanCreateScript => !Script.IsOpen && _result?.Differences.Count > 0;
 
-    public string CreateScriptText => $"Create script for {DifferenceAdapter.Shorten(_compared?.Name)}";
+    public string CreateScriptText => GetCreateText(DifferenceAdapter.Shorten(_reference?.Name), DifferenceAdapter.Shorten(_compared?.Name));
 
-    public string CreateScriptDescription => $"Write the SQL script that changes \"{_compared?.Name}\" to match \"{_reference?.Name}\". Nothing is run.";
+    /// <summary>The same text with the full names.</summary>
+    public string CreateScriptFullText => GetCreateText(_reference?.Name, _compared?.Name);
+
+    public string CreateScriptDescription => $"{CreateScriptFullText}\nThe script changes \"{_compared?.Name}\" to match \"{_reference?.Name}\". Nothing is run.";
+
+    private static string GetCreateText(string? source, string? target) => $"Create migration script from {source} to {target}";
 
     /// <summary>The choices are only useful for a script.</summary>
     public bool CanChoose => Script is { IsOpen: true, IsAvailable: true } && _result?.Differences.Count > 0;
@@ -71,7 +76,7 @@ public class ScriptChoicesViewModel : INotifyPropertyChanged
 
         _notChosen.Clear();
         Changed?.Invoke();
-        return Script.OpenAsync(_compared!.Name, _syntax, GetWriter());
+        return Script.OpenAsync(_reference!.Name, _compared!.Name, _syntax, GetWriter());
     }
 
     /// <summary>The user has nothing more to choose when the comparison finds nothing more.</summary>
@@ -82,7 +87,7 @@ public class ScriptChoicesViewModel : INotifyPropertyChanged
 
         var writer = GetWriter();
         if (writer is not null || Script.HasUnsavedChanges)
-            return Script.TakeAsync(_compared?.Name ?? "", _syntax, writer);
+            return Script.TakeAsync(_reference?.Name ?? "", _compared?.Name ?? "", _syntax, writer);
 
         Script.Close();
         return Task.CompletedTask;

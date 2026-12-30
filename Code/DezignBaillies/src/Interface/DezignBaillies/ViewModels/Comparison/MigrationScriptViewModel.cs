@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Persistence;
@@ -14,6 +15,7 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
     private string? _savedText;
     private string? _error;
     private Func<string?>? _write;
+    private string _nextSource = "";
     private string _nextTarget = "";
     private int _lastWriting;
     private int _lastCheck;
@@ -27,10 +29,16 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
     /// <summary>False when the module of the database cannot write a script.</summary>
     public bool IsAvailable { get; set; } = true;
 
+    /// <summary>Name of the database that is the model of this text.</summary>
+    public string Source { get; set; } = "";
+
     /// <summary>Name of the database on which this text must be run.</summary>
     public string Target { get; set; } = "";
 
     public string Title => $"Script to run on {Target}";
+
+    /// <summary>Name proposed for the file, without extension.</summary>
+    public string FileName => $"Migration {Source} {Target} {DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}";
 
     /// <summary>The SQL dialect of the script, or null.</summary>
     public ISqlSyntax? Syntax { get; set; }
@@ -65,20 +73,20 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
 
     public bool CanWriteAgain => IsOutdated && _write is not null;
 
-    public async Task OpenAsync(string target, ISqlSyntax? syntax, Func<string?>? write)
+    public async Task OpenAsync(string source, string target, ISqlSyntax? syntax, Func<string?>? write)
     {
         IsOpen = true;
-        await TakeAsync(target, syntax, write);
+        await TakeAsync(source, target, syntax, write);
     }
 
     /// <summary>Follows the choices of the user. A text that the user changed stays.</summary>
     /// <param name="write">Null when there is nothing to write.</param>
-    public async Task TakeAsync(string target, ISqlSyntax? syntax, Func<string?>? write)
+    public async Task TakeAsync(string source, string target, ISqlSyntax? syntax, Func<string?>? write)
     {
         if (!IsOpen)
             return;
 
-        (_nextTarget, _write) = (target, write);
+        (_nextSource, _nextTarget, _write) = (source, target, write);
         if (IsEdited)
         {
             IsOutdated = true;
@@ -133,7 +141,7 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusServi
         IsOutdated = false;
         IsAvailable = text is not null || error is not null;
         _error = error;
-        Target = _nextTarget;
+        (Source, Target) = (_nextSource, _nextTarget);
         _text = _writtenText = text ?? "";
         Checking = CheckAsync(TimeSpan.Zero);
         NotifyChange();

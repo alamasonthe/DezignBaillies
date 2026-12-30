@@ -81,7 +81,7 @@ La séquence d’un champ auto-incrémenté est décrite avec ce champ.
 
 ## Préparer le script de migration (SQL Server)
 
-Le bouton **Create script for** suivi du nom de la base comparée est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
+Le bouton **Create migration script from** *référence* **to** *base comparée* est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
 
 Pour SQLite et PostgreSQL, le panneau dit que le script n’est pas encore disponible.
 
@@ -99,7 +99,7 @@ Si un choix ne peut pas marcher seul, le script le dit au lieu d’échouer. Par
 - Un script modifié à la main n’est jamais remplacé sans votre accord. Un message dit s’il ne suit plus les derniers choix, et **Write again** en écrit un nouveau.
 - Les erreurs de syntaxe sont soulignées. La souris montre le message, et **Show** va à la première erreur.
 - **« No syntax error found »** parle seulement de l’écriture du SQL. Seul un essai prouve que le script marche.
-- Les icônes du titre enregistrent le script dans un fichier (aussi avec Ctrl+S), le copient ou ferment le panneau.
+- Les icônes du titre enregistrent le script dans un fichier (aussi avec Ctrl+S), le copient ou ferment le panneau. Le nom proposé contient la référence, la base comparée et le jour, par exemple `Migration Dev Prod 20261230.sql`.
 
 ### Exécuter le script
 

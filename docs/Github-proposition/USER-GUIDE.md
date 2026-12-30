@@ -33,11 +33,11 @@ A row under a table is a part of it: a field, a key, an index. **Filter** hides 
 
 ## 4. Prepare a migration script (SQL Server)
 
-1. Under the list, select **Create script for…**. The script changes the compared database so that it matches the reference.
+1. Under the list, select **Create migration script from… to…**. The script changes the compared database so that it matches the reference.
 2. Uncheck what you do not want. The script is written again.
 3. Read the top of the script: data loss risks, warnings, and what is not done.
 4. To really delete something, remove the comment marks in front of its commands.
-5. Edit the script if needed, then save it.
+5. Edit the script if needed, then save it. The proposed file name has the two databases and the day, for example `Migration Dev Prod 20261230.sql`.
 
 ![Script beside the comparison](images/script.png)
 

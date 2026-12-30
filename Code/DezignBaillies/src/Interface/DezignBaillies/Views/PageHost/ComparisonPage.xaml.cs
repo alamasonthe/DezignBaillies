@@ -137,7 +137,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     private async Task SaveScriptAsync()
     {
         if (Script.HasText && _dialogs.ChooseFileToSave("Save script", FilePathService.GetFilter("SQL script", "sql"),
-                FilePathService.GetFileName($"Script for {Script.Target}", "sql"), "sql") is { } path
+                FilePathService.GetFileName(Script.FileName, "sql"), "sql") is { } path
             && await Script.SaveAsync(path) is { } error)
             _dialogs.ShowError("Save script", error);
     }

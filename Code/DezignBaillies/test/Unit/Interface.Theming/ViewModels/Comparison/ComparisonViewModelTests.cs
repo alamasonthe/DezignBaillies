@@ -257,10 +257,11 @@ public class ComparisonViewModelTests
         using var comparison = await CreateWithDifferencesAsync();
         var script = comparison.Choices.Script;
         script.CheckDelay = TimeSpan.Zero;
-        Assert.Equal((true, false, "Create script for Prod"), (comparison.Choices.CanCreateScript, comparison.Choices.CanChoose, comparison.Choices.CreateScriptText));
+        Assert.Equal((true, false, "Create migration script from Dev to Prod"), (comparison.Choices.CanCreateScript, comparison.Choices.CanChoose, comparison.Choices.CreateScriptText));
 
         await comparison.Choices.OpenScriptAsync();
         Assert.Equal(("Script to run on Prod", "Areas,Id,IX_Orders,OrderList"), (script.Title, script.Text));
+        Assert.Matches(@"^Migration Dev Prod \d{8}$", script.FileName);
         Assert.Equal("4 of 4 differences in the script", comparison.Choices.ChoiceText);
         Assert.False(comparison.Choices.CanCreateScript);
 

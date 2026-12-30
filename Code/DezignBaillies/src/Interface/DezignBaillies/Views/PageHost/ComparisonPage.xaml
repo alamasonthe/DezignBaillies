@@ -316,10 +316,10 @@
                     <Border x:Name="ScriptFooter" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0">
                         <Grid>
                             <Button x:Name="ScriptButton" Style="{StaticResource App.ListRowButton}" Click="CreateScript_Click" ToolTip="{Binding Choices.CreateScriptDescription, Mode=OneWay}"
-                                    AutomationProperties.Name="{Binding Choices.CreateScriptText, Mode=OneWay}" Visibility="{Binding Choices.CanCreateScript, Mode=OneWay, Converter={StaticResource Visibility}}">
+                                    AutomationProperties.Name="{Binding Choices.CreateScriptFullText, Mode=OneWay}" Visibility="{Binding Choices.CanCreateScript, Mode=OneWay, Converter={StaticResource Visibility}}">
                                 <DockPanel Margin="12,6">
                                     <icons:FluentIcon IconName="ic_fluent_script_20_regular" Foreground="{DynamicResource App.Text}" FontSize="16" VerticalAlignment="Center" IsHitTestVisible="False" />
-                                    <TextBlock Text="{Binding Choices.CreateScriptText, Mode=OneWay}" Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Choices.CreateScriptText, Mode=OneWay}" Style="{StaticResource App.StandardTextBlock}" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" />
                                 </DockPanel>
                             </Button>
                             <TextBlock x:Name="ChoiceText" Text="{Binding Choices.ChoiceText, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}" Margin="12,7" TextTrimming="CharacterEllipsis"
