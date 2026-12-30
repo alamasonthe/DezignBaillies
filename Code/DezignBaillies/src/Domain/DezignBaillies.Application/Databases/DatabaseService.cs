@@ -6,22 +6,22 @@ namespace DezignBaillies.Application.Databases;
 
 public class DatabaseService : IDatabaseService
 {
-    private IDatabaseRepository _repository;
+    private IDatabaseStorage _storage;
     private IEntityFactory _factory;
     private TimeProvider _time;
 
-    public DatabaseService(IDatabaseRepository repository, IEntityFactory factory, TimeProvider time)
+    public DatabaseService(IDatabaseStorage storage, IEntityFactory factory, TimeProvider time)
     {
-        _repository = repository;
+        _storage = storage;
         _factory = factory;
         _time = time;
     }
 
-    public Task<IList<IDatabase>> GetAllAsync() => _repository.GetAllAsync();
+    public Task<IList<IDatabase>> GetAllAsync() => _storage.GetAllAsync();
 
     public async Task<IDatabaseNaming> GetNamingAsync(IDatabase? edited = null)
     {
-        var databases = await _repository.GetAllAsync();
+        var databases = await _storage.GetAllAsync();
         return new DatabaseNaming(databases
             .Where(database => edited is null || database.Id != edited.Id)
             .Select(database => database.Name)
@@ -37,7 +37,7 @@ public class DatabaseService : IDatabaseService
         var database = _factory.CreateDatabase(null, name.Trim(), null, connectionSettings, null);
         database.LastOpenedAt = _time.GetUtcNow();
 
-        return await _repository.AddAsync(database)
+        return await _storage.AddAsync(database)
             ? (database, null)
             : (null, GetDuplicateError(database.Name));
     }
@@ -49,7 +49,7 @@ public class DatabaseService : IDatabaseService
             return error;
 
         name = name.Trim();
-        if (!await _repository.UpdateAsync(database, name, connectionSettings))
+        if (!await _storage.UpdateAsync(database, name, connectionSettings))
             return GetDuplicateError(name);
 
         database.Name = name;
@@ -57,12 +57,12 @@ public class DatabaseService : IDatabaseService
         return null;
     }
 
-    public Task RemoveAsync(IDatabase database) => _repository.DeleteAsync(database);
+    public Task RemoveAsync(IDatabase database) => _storage.DeleteAsync(database);
 
     public async Task SaveOpeningAsync(IDatabase database)
     {
         var openedAt = _time.GetUtcNow();
-        await _repository.SaveOpeningAsync(database, openedAt);
+        await _storage.SaveOpeningAsync(database, openedAt);
         database.LastOpenedAt = openedAt;
     }
 

@@ -32,7 +32,7 @@ public class DatabaseListViewModelTests
         var structures = new DatabaseStructureServiceStub { TableCounts = new Dictionary<int, int> { [1] = 1, [2] = 0, [4] = 2, [5] = 3 } };
 
         using var analysis = new AnalysisService(structures, new StatusService());
-        var list = new DatabaseListViewModel(databases, structures, new DisplayModelRepositoryStub().CreateService(), catalog, new ParisTime(), analysis);
+        var list = new DatabaseListViewModel(databases, structures, new DisplayModelStorageStub().CreateService(), catalog, new ParisTime(), analysis);
         var items = (await list.LoadAsync()).Databases;
 
         Assert.Equal(

@@ -9,7 +9,7 @@ using DezignBaillies.Contracts.Persistence;
 namespace TestSupport;
 
 /// <summary>The storage of the display settings, in memory.</summary>
-public class DisplayModelRepositoryStub : IDisplayModelRepository
+public class DisplayModelStorageStub : IDisplayModelStorage
 {
     public IList<IDisplayModel> Models { get; set; } = [];
     public Dictionary<int, IDisplaySettings> Settings { get; set; } = [];
@@ -51,11 +51,11 @@ public class DisplayModelRepositoryStub : IDisplayModelRepository
     }
 
     /// <summary>The same rules, without another thread for the settings. The pages are then ready at once.</summary>
-    private class ImmediateService(DisplayModelRepositoryStub repository) : DisplayModelService(repository, new EntityFactory()), IDisplayModelService
+    private class ImmediateService(DisplayModelStorageStub storage) : DisplayModelService(storage, new EntityFactory()), IDisplayModelService
     {
-        Task<IDisplaySettings?> IDisplayModelService.GetSettingsAsync(IDatabase database) => repository.GetSettingsAsync(database);
+        Task<IDisplaySettings?> IDisplayModelService.GetSettingsAsync(IDatabase database) => storage.GetSettingsAsync(database);
 
         Task IDisplayModelService.SaveSettingsAsync(IDatabase database, IDiagramOptions options, ColumnDisplayEnum columnDisplay) =>
-            repository.SaveSettingsAsync(database, new EntityFactory().CreateDisplaySettings(options.Layout, options.ShowTypes, options.Marks, columnDisplay));
+            storage.SaveSettingsAsync(database, new EntityFactory().CreateDisplaySettings(options.Layout, options.ShowTypes, options.Marks, columnDisplay));
     }
 }

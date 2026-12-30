@@ -8,12 +8,12 @@ using PersistenceSqlite.EF;
 
 namespace PersistenceSqlite;
 
-public class PerspectiveRepository : IPerspectiveRepository
+public class PerspectiveStorage : IPerspectiveStorage
 {
     private ApplicationStorage _storage;
     private IEntityFactory _factory;
 
-    public PerspectiveRepository(ApplicationStorage storage, IEntityFactory factory)
+    public PerspectiveStorage(ApplicationStorage storage, IEntityFactory factory)
     {
         _storage = storage;
         _factory = factory;

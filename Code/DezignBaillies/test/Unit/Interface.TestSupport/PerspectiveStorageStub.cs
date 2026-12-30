@@ -4,7 +4,7 @@ using DezignBaillies.Contracts.Persistence;
 
 namespace TestSupport;
 
-public class PerspectiveRepositoryStub : IPerspectiveRepository
+public class PerspectiveStorageStub : IPerspectiveStorage
 {
     public IList<IPerspective> Saved { get; set; } = [];
     public string? Error { get; set; }

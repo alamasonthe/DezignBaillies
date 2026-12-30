@@ -19,10 +19,10 @@ public sealed class DisplayModelTests : IDisposable
     private string Folder { get; set; } = Path.Combine(Path.GetTempPath(), $"DezignBaillies_{Guid.NewGuid():N}");
     private string DatabasePath => Path.Combine(Folder, "application.db");
     private ServiceProvider Services { get; set; }
-    private IDisplayModelRepository Models => Services.GetRequiredService<IDisplayModelRepository>();
-    private IPerspectiveRepository Perspectives => Services.GetRequiredService<IPerspectiveRepository>();
-    private IFavoriteRepository Favorites => Services.GetRequiredService<IFavoriteRepository>();
-    private IDatabaseRepository Databases => Services.GetRequiredService<IDatabaseRepository>();
+    private IDisplayModelStorage Models => Services.GetRequiredService<IDisplayModelStorage>();
+    private IPerspectiveStorage Perspectives => Services.GetRequiredService<IPerspectiveStorage>();
+    private IFavoriteStorage Favorites => Services.GetRequiredService<IFavoriteStorage>();
+    private IDatabaseStorage Databases => Services.GetRequiredService<IDatabaseStorage>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public DisplayModelTests()

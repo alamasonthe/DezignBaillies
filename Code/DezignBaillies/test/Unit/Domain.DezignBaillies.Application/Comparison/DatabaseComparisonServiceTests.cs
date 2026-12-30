@@ -15,7 +15,7 @@ namespace Unit.Comparison;
 public class DatabaseComparisonServiceTests
 {
     private EntityFactory Factory { get; set; } = new();
-    private RepositoryStub Repository { get; set; } = new();
+    private StorageStub Storage { get; set; } = new();
     private SyntaxServiceStub Syntaxes { get; set; } = new();
 
     #region Databases
@@ -23,7 +23,7 @@ public class DatabaseComparisonServiceTests
     [Fact]
     public async Task OnlyTwoAnalyzedDatabasesOfTheSameTypeAreCompared()
     {
-        var service = new DatabaseComparisonService(Repository, Syntaxes);
+        var service = new DatabaseComparisonService(Storage, Syntaxes);
         var (first, second, other, none) = (CreateDatabase(1, "one"), CreateDatabase(2, "one"), CreateDatabase(3, "two"), CreateDatabase(4, null));
 
         Assert.True(service.CanCompare(first, second));
@@ -32,7 +32,7 @@ public class DatabaseComparisonServiceTests
         Assert.False(service.CanCompare(none, none));
         Assert.False(service.CanCompare(none, first));
 
-        Repository.Structures[1] = Read([]);
+        Storage.Structures[1] = Read([]);
         Assert.Null(await service.CompareAsync(first, second));
     }
 
@@ -479,7 +479,7 @@ public class DatabaseComparisonServiceTests
     }
 
     private IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(string? first, string? second, PropertyStateEnum state) =>
-        new DatabaseComparisonService(Repository, Syntaxes)
+        new DatabaseComparisonService(Storage, Syntaxes)
             .CompareLines(new PropertyDifference { Name = "SQL text", ReferenceValue = first, ComparedValue = second, State = state });
 
     #endregion
@@ -573,8 +573,8 @@ public class DatabaseComparisonServiceTests
 
     private async Task<IDatabaseComparison> CompareAsync(IDatabaseStructure reference, IDatabaseStructure compared)
     {
-        (Repository.Structures[1], Repository.Structures[2]) = (reference, compared);
-        var result = await new DatabaseComparisonService(Repository, Syntaxes).CompareAsync(CreateDatabase(1, "one"), CreateDatabase(2, "one"));
+        (Storage.Structures[1], Storage.Structures[2]) = (reference, compared);
+        var result = await new DatabaseComparisonService(Storage, Syntaxes).CompareAsync(CreateDatabase(1, "one"), CreateDatabase(2, "one"));
         Assert.NotNull(result);
         return result;
     }
@@ -657,7 +657,7 @@ public class DatabaseComparisonServiceTests
         public string? WriteMigration(IMigration migration) => null;
     }
 
-    private class RepositoryStub : IDatabaseStructureRepository
+    private class StorageStub : IDatabaseStructureStorage
     {
         public IDictionary<int, IDatabaseStructure> Structures { get; set; } = new Dictionary<int, IDatabaseStructure>();
 

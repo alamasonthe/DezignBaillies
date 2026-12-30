@@ -23,7 +23,7 @@ public sealed class SqlTextProtectionTests : IDisposable
     private TestProtection Protection { get; set; } = new();
     private TestLogger Logger { get; set; } = new();
     private ServiceProvider Services { get; set; }
-    private IDatabaseStructureRepository Structures => Services.GetRequiredService<IDatabaseStructureRepository>();
+    private IDatabaseStructureStorage Structures => Services.GetRequiredService<IDatabaseStructureStorage>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public SqlTextProtectionTests()
@@ -185,7 +185,7 @@ public sealed class SqlTextProtectionTests : IDisposable
     {
         Assert.Null(await PrepareAsync());
         var database = Factory.CreateDatabase(null, "Sales", null, null, null);
-        Assert.True(await Services.GetRequiredService<IDatabaseRepository>().AddAsync(database));
+        Assert.True(await Services.GetRequiredService<IDatabaseStorage>().AddAsync(database));
         await Structures.SaveAsync(database, structure, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
         return database;
     }

@@ -13,14 +13,14 @@ namespace Unit;
 public sealed class DatabaseStructureServiceTests : IDisposable
 {
     private AnalysisStub Analysis { get; set; } = new();
-    private RepositoryStub Repository { get; set; } = new();
+    private StorageStub Storage { get; set; } = new();
     private TestLogger Logger { get; set; } = new();
     private IList<string> Started { get; set; } = [];
     private DatabaseStructureService Service { get; set; }
 
     public DatabaseStructureServiceTests()
     {
-        Service = new DatabaseStructureService(Analysis, Repository, new EntityFactory(), Logger, new FixedTime());
+        Service = new DatabaseStructureService(Analysis, Storage, new EntityFactory(), Logger, new FixedTime());
     }
 
     public void Dispose() => Analysis.Release.Dispose();
@@ -30,7 +30,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     {
         Analysis.Release.Set();
         var structure = await AnalyzeAsync("Sales");
-        Assert.Same(structure, Repository.Saved["Sales"]);
+        Assert.Same(structure, Storage.Saved["Sales"]);
 
         // This module gives neither the tables of its view and its procedure, nor a reason.
         Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].Views).DependenciesError);
@@ -64,7 +64,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         var database = CreateDatabase("Sales");
         await Service.AnalyzeAsync(database, () => { }, TestContext.Current.CancellationToken);
         Assert.Equal(FixedTime.Now, database.LastAnalyzedAt);
-        Assert.Equal(FixedTime.Now, Repository.AnalyzedAt);
+        Assert.Equal(FixedTime.Now, Storage.AnalyzedAt);
 
         var previous = FixedTime.Now.AddDays(-1);
         database.LastAnalyzedAt = previous;
@@ -76,7 +76,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         using var closing = new CancellationTokenSource();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service.AnalyzeAsync(database, closing.Cancel, closing.Token));
         Assert.Equal(previous, database.LastAnalyzedAt);
-        Assert.Single(Repository.Saved);
+        Assert.Single(Storage.Saved);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         await Task.WhenAll(first, second);
 
         Assert.Equal(["First", "Second"], Started);
-        Assert.Equal(["First", "Second"], Repository.Saved.Keys);
+        Assert.Equal(["First", "Second"], Storage.Saved.Keys);
         Assert.Equal(1, Analysis.MaximumSimultaneousCalls);
     }
 
@@ -106,8 +106,8 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 
         Assert.Equal("Unreadable.", (await Assert.ThrowsAsync<InvalidDataException>(() => first)).Message);
         var structure = await second;
-        Assert.Same(structure, Repository.Saved["Second"]);
-        Assert.Equal(["Second"], Repository.Saved.Keys);
+        Assert.Same(structure, Storage.Saved["Second"]);
+        Assert.Equal(["Second"], Storage.Saved.Keys);
     }
 
     [Fact]
@@ -122,17 +122,17 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
         Assert.Equal(["First"], Started);
-        Assert.Empty(Repository.Saved);
+        Assert.Empty(Storage.Saved);
     }
 
     [Fact]
     public async Task SavedStructureIsReadAndItsAbsenceIsExplained()
     {
         var database = CreateDatabase("Sales");
-        Repository.Structure = new DatabaseStructure();
-        Assert.Same(Repository.Structure, await Service.LoadAsync(database));
+        Storage.Structure = new DatabaseStructure();
+        Assert.Same(Storage.Structure, await Service.LoadAsync(database));
 
-        Repository.Structure = null;
+        Storage.Structure = null;
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Service.LoadAsync(database));
         Assert.Equal("The database has not been analyzed.", error.Message);
     }
@@ -187,7 +187,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         public IConnectionPage? GetConnectionPage(IConnectionSettings settings, IDatabaseNaming naming) => throw new NotSupportedException();
     }
 
-    private class RepositoryStub : IDatabaseStructureRepository
+    private class StorageStub : IDatabaseStructureStorage
     {
         public IDictionary<string, IDatabaseStructure> Saved { get; set; } = new Dictionary<string, IDatabaseStructure>();
         public IDatabaseStructure? Structure { get; set; }

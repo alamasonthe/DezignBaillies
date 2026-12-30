@@ -18,7 +18,7 @@ public class DisplayModelServiceTests
         var sales = CreateDatabase(1, "Sales", "TypeA");
         var archives = CreateDatabase(2, "Archives", "TypeA");
         var other = CreateDatabase(3, "Other", "TypeB");
-        var repository = new RepositoryStub
+        var storage = new StorageStub
         {
             Models =
             [
@@ -30,7 +30,7 @@ public class DisplayModelServiceTests
             ]
         };
 
-        var service = new DisplayModelService(repository, Factory);
+        var service = new DisplayModelService(storage, Factory);
 
         // The own model of Archives is not proposed, because Archives does not show it.
         Assert.Equal(["Sales", "Stock", "Zoo"], (await service.GetAvailableAsync("TypeA", sales)).Select(model => model.Name));
@@ -45,7 +45,7 @@ public class DisplayModelServiceTests
     {
         var sales = CreateDatabase(1, "Sales", "TypeA");
         var archives = CreateDatabase(2, "Archives", "TypeA");
-        var service = new DisplayModelService(new RepositoryStub(), Factory);
+        var service = new DisplayModelService(new StorageStub(), Factory);
 
         Assert.True(service.IsLostWithout(Factory.CreateDisplayModel(1, "Removed", null, [sales]), sales));
         Assert.False(service.IsLostWithout(Factory.CreateDisplayModel(1, "Removed", null, [sales, archives]), sales));
@@ -55,7 +55,7 @@ public class DisplayModelServiceTests
     private IDatabase CreateDatabase(int id, string name, string type) =>
         Factory.CreateDatabase(id, name, null, Factory.CreateConnectionSettings(type, null), null);
 
-    private class RepositoryStub : IDisplayModelRepository
+    private class StorageStub : IDisplayModelStorage
     {
         public IList<IDisplayModel> Models { get; set; } = [];
 

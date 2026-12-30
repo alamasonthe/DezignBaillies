@@ -165,7 +165,9 @@ dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.JsonSettin
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
 
-Bootstrap associe `IApplicationStorage`, `IDatabaseRepository` et `IDatabaseStructureRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `ITextFileStorage` au projet `TextFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
+Un contrat qui conserve des données se termine par `Storage`. Il ne dit pas où : base, fichier ou API.
+
+Bootstrap associe `IApplicationStorage`, `IDatabaseStorage` et `IDatabaseStructureStorage` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `ITextFileStorage` au projet `TextFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
 ## Analyse d’une base
 

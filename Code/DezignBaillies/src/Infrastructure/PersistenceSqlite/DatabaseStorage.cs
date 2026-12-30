@@ -9,14 +9,14 @@ using PersistenceSqlite.EF;
 
 namespace PersistenceSqlite;
 
-public class DatabaseRepository : IDatabaseRepository
+public class DatabaseStorage : IDatabaseStorage
 {
     private ApplicationStorage _storage;
     private IEntityFactory _factory;
     private ITextProtection _protection;
     private ILogger _logger;
 
-    public DatabaseRepository(ApplicationStorage storage, IEntityFactory factory, ITextProtection protection, ILogger logger)
+    public DatabaseStorage(ApplicationStorage storage, IEntityFactory factory, ITextProtection protection, ILogger logger)
     {
         _storage = storage;
         _factory = factory;

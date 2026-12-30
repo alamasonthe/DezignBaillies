@@ -10,13 +10,13 @@ namespace Unit;
 public class PerspectivesViewModelTests
 {
     private EntityFactory Factory { get; set; } = new();
-    private PerspectiveRepositoryStub Repository { get; set; } = new();
+    private PerspectiveStorageStub Storage { get; set; } = new();
     private IList<string> Opened { get; set; } = [];
 
     [Fact]
     public async Task NewPerspectiveIsSavedThenOpened()
     {
-        Repository.Saved.Add(Factory.CreatePerspective(1, "Stock", [("dbo", "Items")]));
+        Storage.Saved.Add(Factory.CreatePerspective(1, "Stock", [("dbo", "Items")]));
         var tables = CreateTables("Orders", "Lines", "Items");
         var perspectives = await CreateAsync(tables);
         Assert.Equal(("Perspectives", false, false), (perspectives.Title, perspectives.IsEditing, tables[0].CanAdd));
@@ -39,7 +39,7 @@ public class PerspectivesViewModelTests
         Assert.Equal([false, false, true], tables.Select(table => table.CanAdd));
 
         await perspectives.SaveAsync();
-        Assert.Equal([("dbo", "Lines"), ("dbo", "Orders")], Repository.Saved[^1].Tables);
+        Assert.Equal([("dbo", "Lines"), ("dbo", "Orders")], Storage.Saved[^1].Tables);
         Assert.Equal(["Billing", "Stock"], perspectives.Items.Select(item => item.Name));
         Assert.Equal(["Billing"], Opened);
         Assert.Equal((false, false, "", 0), (perspectives.IsEditing, perspectives.HasChanges, perspectives.Name, perspectives.Tables.Count));
@@ -54,13 +54,13 @@ public class PerspectivesViewModelTests
         perspectives.Name = "Billing";
         perspectives.Add(tables[0]);
 
-        Repository.Error = "The disk is full.";
+        Storage.Error = "The disk is full.";
         await perspectives.SaveAsync();
         Assert.Equal("The perspective could not be saved: The disk is full.", perspectives.Message);
         Assert.Equal((true, true, 1), (perspectives.IsEditing, perspectives.CanSave, perspectives.Tables.Count));
 
         // The message disappears with the next change.
-        Repository.Error = null;
+        Storage.Error = null;
         perspectives.Name = "Billing 2";
         Assert.Equal("", perspectives.Message);
         perspectives.Cancel();
@@ -71,8 +71,8 @@ public class PerspectivesViewModelTests
     [Fact]
     public async Task SavedPerspectiveIsModified()
     {
-        Repository.Saved.Add(Factory.CreatePerspective(1, "Stock", [("dbo", "Items")]));
-        Repository.Saved.Add(Factory.CreatePerspective(2, "Billing", [("dbo", "Gone"), ("old", "Orders"), ("dbo", "Orders")]));
+        Storage.Saved.Add(Factory.CreatePerspective(1, "Stock", [("dbo", "Items")]));
+        Storage.Saved.Add(Factory.CreatePerspective(2, "Billing", [("dbo", "Gone"), ("old", "Orders"), ("dbo", "Orders")]));
         var tables = CreateTables("Orders", "Lines");
         var perspectives = await CreateAsync(tables);
         perspectives.Edit(perspectives.Items[1]);
@@ -96,8 +96,8 @@ public class PerspectivesViewModelTests
         perspectives.Add(tables[1]);
         await perspectives.SaveAsync();
         Assert.Equal(["Accounts", "Stock"], perspectives.Items.Select(item => item.Name));
-        Assert.Equal((2, 2), (perspectives.Items[0].Perspective.Id, Repository.Saved.Count));
-        Assert.Equal([("dbo", "Gone"), ("dbo", "Orders"), ("dbo", "Lines")], Repository.Saved.Single(item => item.Id == 2).Tables);
+        Assert.Equal((2, 2), (perspectives.Items[0].Perspective.Id, Storage.Saved.Count));
+        Assert.Equal([("dbo", "Gone"), ("dbo", "Orders"), ("dbo", "Lines")], Storage.Saved.Single(item => item.Id == 2).Tables);
         Assert.Equal(["Billing", "Accounts"], Opened);
 
         // A displayed perspective is not drawn again, and a new one does not inherit from the previous edition.
@@ -122,18 +122,18 @@ public class PerspectivesViewModelTests
     [Fact]
     public async Task PerspectiveIsDeletedUnlessTheStorageFails()
     {
-        Repository.Saved.Add(Factory.CreatePerspective(1, "Stock", [("dbo", "Items")]));
+        Storage.Saved.Add(Factory.CreatePerspective(1, "Stock", [("dbo", "Items")]));
         var perspectives = await CreateAsync([]);
         var deleted = new List<string>();
         perspectives.Deleted += item => deleted.Add(item.Name);
-        Repository.Error = "The disk is full.";
+        Storage.Error = "The disk is full.";
         Assert.Equal("The disk is full.", await perspectives.DeleteAsync(perspectives.Items[0]));
         Assert.Single(perspectives.Items);
         Assert.Empty(deleted);
 
-        Repository.Error = null;
+        Storage.Error = null;
         Assert.Null(await perspectives.DeleteAsync(perspectives.Items[0]));
-        Assert.Empty(Repository.Saved);
+        Assert.Empty(Storage.Saved);
         Assert.Equal(["Stock"], deleted);
         Assert.Equal((0, "No perspectives yet."), (perspectives.Items.Count, perspectives.ListMessage));
     }
@@ -141,7 +141,7 @@ public class PerspectivesViewModelTests
     [Fact]
     public async Task UnreadablePerspectivesAreExplained()
     {
-        Repository.Error = "The database is locked.";
+        Storage.Error = "The database is locked.";
         var perspectives = await CreateAsync([]);
         Assert.Equal("The perspectives could not be read: The database is locked.", perspectives.ListMessage);
     }
@@ -166,7 +166,7 @@ public class PerspectivesViewModelTests
     [Fact]
     public async Task FavoritesBelongToTheEdition()
     {
-        Repository.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders"), ("dbo", "Lines")],
+        Storage.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders"), ("dbo", "Lines")],
             new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date") }));
         var perspectives = await CreateAsync(CreateTables("Orders", "Lines"));
         perspectives.Edit(perspectives.Items[0]);
@@ -182,15 +182,15 @@ public class PerspectivesViewModelTests
         perspectives.MarkFavorite(("dbo", "Lines", "Price"), true);
         perspectives.Remove(perspectives.Tables[0]);
         await perspectives.SaveAsync();
-        Assert.Equal([("dbo", "Lines", "Price"), ("dbo", "Orders", "Date")], Repository.Saved[0].FavoriteColumns.Order());
+        Assert.Equal([("dbo", "Lines", "Price"), ("dbo", "Orders", "Date")], Storage.Saved[0].FavoriteColumns.Order());
         Assert.Empty(perspectives.FavoriteColumns);
-        Assert.Empty(Repository.FavoriteChanges);
+        Assert.Empty(Storage.FavoriteChanges);
     }
 
     private async Task<PerspectivesViewModel> CreateAsync(IList<TableItemViewModel> tables)
     {
         var database = Factory.CreateDatabase(1, "Sales", null, null, null);
-        var perspectives = new PerspectivesViewModel(database, new PerspectiveServiceStub(Repository), new DisplayModelRepositoryStub().CreateService());
+        var perspectives = new PerspectivesViewModel(database, new PerspectiveServiceStub(Storage), new DisplayModelStorageStub().CreateService());
         perspectives.Opened += item => Opened.Add(item.Name);
         await perspectives.LoadAsync();
         perspectives.RenewTables(tables);

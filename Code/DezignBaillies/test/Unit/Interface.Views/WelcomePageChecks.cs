@@ -68,7 +68,7 @@ internal static class WelcomePageChecks
     private static SavedDatabasesViewModel CreateSavedDatabases(DatabaseServiceStub databases, DatabaseStructureServiceStub structures,
         AnalysisService analysis, DatabaseDiagramServiceStub diagrams)
     {
-        var displayModels = new DisplayModelRepositoryStub().CreateService();
+        var displayModels = new DisplayModelStorageStub().CreateService();
         return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, structures, displayModels, new FeatureCatalog(), TimeProvider.System, analysis), new ConnectionsService(new FeatureCatalog(), null!),
             new DatabasesService(databases, databases), analysis, new MessageDialog(), new ConnectionDialog(),
             new WorkspaceSetup { Structures = structures, Diagrams = diagrams }.CreateFactory(analysis));

@@ -16,11 +16,11 @@ internal static class InfrastructureBootstrap
 
         services.AddSingleton<ApplicationStorage>();
         services.AddSingleton<IApplicationStorage>(provider => provider.GetRequiredService<ApplicationStorage>());
-        services.AddSingleton<IDatabaseRepository, DatabaseRepository>();
-        services.AddSingleton<IDatabaseStructureRepository, DatabaseStructureRepository>();
-        services.AddSingleton<IPerspectiveRepository, PerspectiveRepository>();
-        services.AddSingleton<IFavoriteRepository, FavoriteRepository>();
-        services.AddSingleton<IDisplayModelRepository, DisplayModelRepository>();
+        services.AddSingleton<IDatabaseStorage, DatabaseStorage>();
+        services.AddSingleton<IDatabaseStructureStorage, DatabaseStructureStorage>();
+        services.AddSingleton<IPerspectiveStorage, PerspectiveStorage>();
+        services.AddSingleton<IFavoriteStorage, FavoriteStorage>();
+        services.AddSingleton<IDisplayModelStorage, DisplayModelStorage>();
         services.AddSingleton<ITextFileStorage, TextFileStorage>();
     }
 }

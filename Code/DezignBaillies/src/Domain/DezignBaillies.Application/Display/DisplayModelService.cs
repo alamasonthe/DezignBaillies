@@ -10,12 +10,12 @@ namespace DezignBaillies.Application.Display;
 // The persistence may work synchronously, so everything runs in the background.
 public class DisplayModelService : IDisplayModelService
 {
-    private IDisplayModelRepository _repository;
+    private IDisplayModelStorage _storage;
     private IEntityFactory _factory;
 
-    public DisplayModelService(IDisplayModelRepository repository, IEntityFactory factory)
+    public DisplayModelService(IDisplayModelStorage storage, IEntityFactory factory)
     {
-        _repository = repository;
+        _storage = storage;
         _factory = factory;
     }
 
@@ -49,17 +49,17 @@ public class DisplayModelService : IDisplayModelService
     public bool IsLostWithout(IDisplayModel model, IDatabase database) =>
         model.Owner is null && model.Databases.All(item => item.Id == database.Id);
 
-    public Task UseAsync(IDatabase database, IDisplayModel model) => Task.Run(() => _repository.UseAsync(database, model));
+    public Task UseAsync(IDatabase database, IDisplayModel model) => Task.Run(() => _storage.UseAsync(database, model));
 
-    public Task<IDisplaySettings?> GetSettingsAsync(IDatabase database) => Task.Run(() => _repository.GetSettingsAsync(database));
+    public Task<IDisplaySettings?> GetSettingsAsync(IDatabase database) => Task.Run(() => _storage.GetSettingsAsync(database));
 
     public Task SaveSettingsAsync(IDatabase database, IDiagramOptions options, ColumnDisplayEnum columnDisplay)
     {
         var settings = _factory.CreateDisplaySettings(options.Layout, options.ShowTypes, options.Marks, columnDisplay);
-        return Task.Run(() => _repository.SaveSettingsAsync(database, settings));
+        return Task.Run(() => _storage.SaveSettingsAsync(database, settings));
     }
 
-    private Task<IList<IDisplayModel>> GetAllAsync() => Task.Run(_repository.GetAllAsync);
+    private Task<IList<IDisplayModel>> GetAllAsync() => Task.Run(_storage.GetAllAsync);
 
     private static bool IsOwner(IDisplayModel model, IDatabase? database) => database is not null && model.Owner?.Id == database.Id;
 

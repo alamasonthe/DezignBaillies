@@ -3,8 +3,8 @@ using DezignBaillies.Contracts.Display;
 
 namespace DezignBaillies.Contracts.Persistence;
 
-/// <summary>The model of a database is created, renamed and removed with it, by <see cref="IDatabaseRepository"/>.</summary>
-public interface IDisplayModelRepository
+/// <summary>The model of a database is created, renamed and removed with it, by <see cref="IDatabaseStorage"/>.</summary>
+public interface IDisplayModelStorage
 {
     /// <summary>Returns all the models. Their databases have no connection settings and no structure.</summary>
     Task<IList<IDisplayModel>> GetAllAsync();

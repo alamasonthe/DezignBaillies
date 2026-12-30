@@ -18,9 +18,9 @@ public sealed class PerspectiveTests : IDisposable
     private string Folder { get; set; } = Path.Combine(Path.GetTempPath(), $"DezignBaillies_{Guid.NewGuid():N}");
     private string DatabasePath => Path.Combine(Folder, "application.db");
     private ServiceProvider Services { get; set; }
-    private IPerspectiveRepository Perspectives => Services.GetRequiredService<IPerspectiveRepository>();
-    private IDatabaseRepository Databases => Services.GetRequiredService<IDatabaseRepository>();
-    private IDatabaseStructureRepository Structures => Services.GetRequiredService<IDatabaseStructureRepository>();
+    private IPerspectiveStorage Perspectives => Services.GetRequiredService<IPerspectiveStorage>();
+    private IDatabaseStorage Databases => Services.GetRequiredService<IDatabaseStorage>();
+    private IDatabaseStructureStorage Structures => Services.GetRequiredService<IDatabaseStructureStorage>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public PerspectiveTests()

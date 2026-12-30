@@ -5,7 +5,7 @@ using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Application.Comparison;
 
-public class DatabaseComparisonService(IDatabaseStructureRepository structures, ISqlSyntaxService syntaxes) : IDatabaseComparisonService
+public class DatabaseComparisonService(IDatabaseStructureStorage structures, ISqlSyntaxService syntaxes) : IDatabaseComparisonService
 {
     // Two types of databases do not describe their columns with the same words.
     public bool CanCompare(IDatabase reference, IDatabase compared) => reference.Id != compared.Id
