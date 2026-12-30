@@ -1,0 +1,25 @@
+using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Contributions;
+
+namespace TestSupport;
+
+public class SqlSyntaxStub : ISqlSyntax
+{
+    public IList<string> Keywords { get; set; } = ["SELECT", "FROM", "WHERE", "AS", "CREATE", "VIEW", "CASE", "WHEN", "THEN", "ELSE", "END"];
+    public IList<string> Types { get; set; } = ["INT"];
+    public IList<string> Functions { get; set; } = ["COUNT", "COALESCE"];
+    public IList<ISqlSpan> Spans { get; set; } =
+    [
+        new SqlSpanStub { Kind = SqlSpanEnum.Comment, Start = "--" },
+        new SqlSpanStub { Kind = SqlSpanEnum.Comment, Start = "/*", End = "*/", IsNested = true },
+        new SqlSpanStub { Kind = SqlSpanEnum.Text, Start = "'", End = "'", IsEndEscapedByDoubling = true },
+        new SqlSpanStub { Kind = SqlSpanEnum.Text, Start = "N'", End = "'", IsEndEscapedByDoubling = true },
+        new SqlSpanStub { Kind = SqlSpanEnum.Name, Start = "[", End = "]", IsEndEscapedByDoubling = true },
+        new SqlSpanStub { Kind = SqlSpanEnum.Name, Start = "\"", End = "\"", IsEndEscapedByDoubling = true }
+    ];
+    public string VariablePrefixes { get; set; } = "@";
+    public string NameCharacters { get; set; } = "_@#$";
+
+    public IList<ISqlError>? Check(string script) => null;
+    public string? WriteMigration(IMigration migration) => null;
+}

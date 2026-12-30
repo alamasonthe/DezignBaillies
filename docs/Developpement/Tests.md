@@ -15,13 +15,18 @@ test
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
 │   ├── Infrastructure.SettingsJson
+│   ├── Interface.Modules
 │   ├── Modules.PostgreSQL
 │   └── Modules.SqlServer
 └── Unit
     ├── Domain.DezignBaillies.Application
     ├── Infrastructure.SettingsJson
     ├── Infrastructure.TextProtectionWindows
+    ├── Interface.Services
+    ├── Interface.TestSupport
     ├── Interface.Theming
+    ├── Interface.ViewModels
+    ├── Interface.Views
     ├── Modules.DrawIOMsagl
     ├── Modules.DrawIOWPF
     ├── Modules.PostgreSQL
@@ -33,7 +38,7 @@ Le projet transversal `DezignBaillies.ArchitectureTests` conserve son nom. Il v�
 
 ## Créer un projet de tests unitaires ou d’intégration
 
-1. Choisir `Unit` pour le comportement d’une unité isolée ou `Integration` pour les interactions entre composants ou avec une dépendance réelle. Créer un seul projet par couple **nature et projet testé**, dès le premier test.
+1. Choisir `Unit` pour le comportement d’une unité isolée ou `Integration` pour les interactions entre composants ou avec une dépendance réelle. Créer un seul projet par couple **nature et projet testé**, dès le premier test. L’interface fait exception, car elle réunit plusieurs responsabilités : voir [Tests de l’interface](#tests-de-linterface).
 2. Former le nom `<Couche>.<Projet>` à partir du dossier de couche sous `src` et du nom complet du fichier de production sans `.csproj`. Par exemple, `src/Domain/DezignBaillies.Application` donne `Domain.DezignBaillies.Application`. Ne pas ajouter de suffixe de test ni de dossier intermédiaire de couche.
 3. Utiliser le même nom pour le répertoire, le fichier projet sans extension, le projet affiché et l’assembly. Laisser le SDK déduire `AssemblyName` du nom du fichier projet.
 4. Définir `RootNamespace` dans le fichier projet et le `namespace` des classes de tests sur `Unit` ou `Integration`. Conserver cette valeur dans les sous-dossiers. Utiliser la même nature pour le trait xUnit, par exemple `[Trait("Nature", "Unit")]`.
@@ -49,6 +54,22 @@ test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj
 ```
 
 Chacun produit `Infrastructure.SettingsJson.dll` dans son propre répertoire de sortie. Conserver les sorties séparées lors de la collecte des assemblies. Pour lancer une seule suite, cibler le chemin de son fichier `.csproj`.
+
+### Tests de l’interface
+
+Les tests de `src/Interface` sont séparés par responsabilité. Ajouter un test dans le projet qui correspond à la classe testée :
+
+| Projet | Contenu |
+|---|---|
+| `Unit/Interface.Theming` | Thèmes, icônes et couleurs du SQL |
+| `Unit/Interface.Services` | `Services` et `Adapters` |
+| `Unit/Interface.ViewModels` | View models, dans les mêmes sous-dossiers que `ViewModels` |
+| `Unit/Interface.Views` | Fenêtre principale, pages et dialogues réels |
+| `Integration/Interface.Modules` | Interface avec les vrais modules SQLite et PostgreSQL |
+
+`Unit/Interface.TestSupport` n’est pas un projet de tests. Cette bibliothèque contient les doublures et les données utilisées par plusieurs de ces projets. Une doublure utilisée par un seul projet reste dans ce projet.
+
+WPF n’accepte qu’une application par processus. Un projet qui a besoin de l’application n’a donc qu’un test qui appelle `WpfApplication.Run`. Dans `Interface.Views`, `ApplicationTests` lance les vérifications de chaque page.
 
 ### Modules de test
 
@@ -106,13 +127,14 @@ Integration
 │   └── DatabaseStructureTests
 ├── Infrastructure.SettingsJson
 │   └── JsonSettingsStorageTests
+├── Interface.Modules
+│   ├── ModuleLoadingTests
+│   └── SqlDialectColorTests
 ├── Modules.PostgreSQL
 │   └── DatabaseAnalysisTests
-├── Modules.SqlServer
-│   ├── DatabaseAnalysisTests
-│   └── MigrationTests
-└── Interface.Theming
-    └── ModuleLoadingTests
+└── Modules.SqlServer
+    ├── DatabaseAnalysisTests
+    └── MigrationTests
 Unit
 ├── Domain.DezignBaillies.Application
 │   ├── CatalogServiceTests
@@ -126,21 +148,25 @@ Unit
 │   └── SettingsJsonProcessorTests
 ├── Infrastructure.TextProtectionWindows
 │   └── TextProtectionTests
-├── Interface.Theming
+├── Interface.Services
 │   ├── AnalysisServiceTests
-│   ├── ComparisonViewModelTests
 │   ├── ConnectionsServiceTests
-│   ├── DatabaseListViewModelTests
 │   ├── DiagramServiceTests
-│   ├── DisplaySettingsViewModelTests
 │   ├── FilePathServiceTests
 │   ├── ModulesAdapterTests
+│   └── UserPreferencesServiceTests
+├── Interface.Theming
+│   ├── SqlHighlightingTests
+│   └── ThemingTests
+├── Interface.ViewModels
+│   ├── ComparisonViewModelTests
+│   ├── DatabaseListViewModelTests
+│   ├── DisplaySettingsViewModelTests
 │   ├── PanelsViewModelTests
 │   ├── PerspectivesViewModelTests
-│   ├── SqlHighlightingTests
-│   ├── ThemingTests
-│   ├── UserPreferencesServiceTests
 │   └── WorkspaceViewModelTests
+├── Interface.Views
+│   └── ApplicationTests
 ├── Modules.DrawIOMsagl
 │   ├── DiagramGenerationTests
 │   └── DrawIOSettingsTests

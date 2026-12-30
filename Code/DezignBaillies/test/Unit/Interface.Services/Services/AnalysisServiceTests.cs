@@ -1,7 +1,8 @@
-using DezignBaillies.Services;
 using DezignBaillies.Application;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Structure;
+using DezignBaillies.Services;
+using TestSupport;
 using Xunit;
 
 namespace Unit;
@@ -53,7 +54,7 @@ public class AnalysisServiceTests
     [Fact]
     public async Task ClosingTheApplicationIsNotAFailure()
     {
-        var structures = new StructuresStub { Analysis = () => throw new OperationCanceledException() };
+        var structures = new DatabaseStructureServiceStub { Analysis = () => throw new OperationCanceledException() };
         var service = new AnalysisService(structures, new StatusService());
         structures.Started = service.Dispose;
         service.Completed += (_, _) => Assert.Fail("A stopped analysis has no result.");
@@ -82,7 +83,7 @@ public class AnalysisServiceTests
     {
         var statuses = new List<string>();
         var status = new StatusService();
-        using var service = new AnalysisService(new StructuresStub { Analysis = analysis }, status);
+        using var service = new AnalysisService(new DatabaseStructureServiceStub { Analysis = analysis }, status);
         status.Changed += statuses.Add;
         var results = new List<string?>();
         service.Completed += (_, error) => results.Add(error);
@@ -94,20 +95,5 @@ public class AnalysisServiceTests
     {
         var factory = new EntityFactory();
         return factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([]));
-    }
-
-    internal class StructuresStub : IDatabaseStructureService
-    {
-        public required Func<Task<IDatabaseStructure>> Analysis { get; set; }
-        public Action? Started { get; set; }
-        public int CallCount { get; set; }
-
-        public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
-        {
-            CallCount++;
-            started();
-            Started?.Invoke();
-            return Analysis();
-        }
     }
 }

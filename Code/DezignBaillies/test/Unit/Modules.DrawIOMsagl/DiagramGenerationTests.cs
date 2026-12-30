@@ -336,7 +336,7 @@ public class DiagramGenerationTests
         return new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, options ?? new DiagramOptions(), settings);
     }
 
-    private static DatabaseExplorationService Exploration { get; set; } = new(null!, new EntityFactory(), null!);
+    private static DatabaseExplorationService Exploration { get; set; } = new(new EntityFactory(), null!);
 
     #region Reading of the diagram
 

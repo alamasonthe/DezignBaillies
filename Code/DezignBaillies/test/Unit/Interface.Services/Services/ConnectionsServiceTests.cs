@@ -1,12 +1,12 @@
-using DezignBaillies.Application.Databases;
-using DezignBaillies.Services;
 using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
+using DezignBaillies.Application.Databases;
 using DezignBaillies.Application.ModuleFeatures;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Structure;
-using DezignBaillies.Contracts.Modules;
+using DezignBaillies.Services;
+using TestSupport;
 using Xunit;
 
 namespace Unit;
@@ -24,8 +24,8 @@ public class ConnectionsServiceTests
         AddAnalysis("first", "Oracle");
         Catalog.DiagramGenerators.Add("generator", new CatalogEntry<IDiagramGeneration>
         {
-            ModuleInfo = new Metadata(),
-            ContributionInfo = new Metadata { Label = "Generator" },
+            ModuleInfo = new ContributionMetadataStub(),
+            ContributionInfo = new ContributionMetadataStub { Label = "Generator" },
             Instance = null!
         });
 
@@ -121,8 +121,8 @@ public class ConnectionsServiceTests
         var analysis = new AnalysisStub();
         Catalog.DatabaseAnalyses.Add(id, new CatalogEntry<IDatabaseAnalysis>
         {
-            ModuleInfo = new Metadata(),
-            ContributionInfo = new Metadata { Id = id, Label = label },
+            ModuleInfo = new ContributionMetadataStub(),
+            ContributionInfo = new ContributionMetadataStub { Id = id, Label = label },
             Instance = analysis
         });
         return analysis;
@@ -155,20 +155,5 @@ public class ConnectionsServiceTests
 
         public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) =>
             throw new NotSupportedException();
-    }
-
-    internal class Metadata : IModuleInfo, IContributionInfo
-    {
-        public string Name { get; set; } = "Example module";
-        public string Version { get; set; } = "1.0.0";
-        public string Author { get; set; } = "";
-        public string Description { get; set; } = "";
-        public string FilePath { get; set; } = "module.json";
-        public string? Format { get; set; }
-        public string? FileExtension { get; set; }
-        public string? Dialect { get; set; }
-        public string Id { get; set; } = "";
-        public ContributionTypeEnum? Type { get; set; }
-        public string Label { get; set; } = "";
     }
 }

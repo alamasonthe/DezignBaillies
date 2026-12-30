@@ -125,6 +125,18 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Assert.Empty(Repository.Saved);
     }
 
+    [Fact]
+    public async Task SavedStructureIsReadAndItsAbsenceIsExplained()
+    {
+        var database = CreateDatabase("Sales");
+        Repository.Structure = new DatabaseStructure();
+        Assert.Same(Repository.Structure, await Service.LoadAsync(database));
+
+        Repository.Structure = null;
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Service.LoadAsync(database));
+        Assert.Equal("The database has not been analyzed.", error.Message);
+    }
+
     private static IDatabase CreateDatabase(string name)
     {
         var factory = new EntityFactory();
@@ -178,6 +190,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     private class RepositoryStub : IDatabaseRepository
     {
         public IDictionary<string, IDatabaseStructure> Saved { get; set; } = new Dictionary<string, IDatabaseStructure>();
+        public IDatabaseStructure? Structure { get; set; }
         public DateTimeOffset? AnalyzedAt { get; set; }
 
         public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken)
@@ -194,6 +207,6 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         public Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
         public Task DeleteAsync(IDatabase database) => throw new NotSupportedException();
         public Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt) => throw new NotSupportedException();
-        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => throw new NotSupportedException();
+        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => Task.FromResult(Structure);
     }
 }

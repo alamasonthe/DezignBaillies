@@ -8,15 +8,15 @@ using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Services;
 
-public class DiagramService(IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams, IDiagramStorage storage, IFavoriteService favorites,
-    StatusService status)
+public class DiagramService(IDatabaseStructureService structures, IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams,
+    IDiagramStorage storage, IFavoriteService favorites, StatusService status)
 {
     /// <returns>The structure, whether it is large, the options and the shown columns of the settings, or the reason of the failure.</returns>
     public async Task<(IDatabaseStructure? Structure, bool IsLarge, IDiagramOptions? Options, ColumnDisplayEnum Columns, string? Error)> LoadAsync(IDatabase database)
     {
         try
         {
-            var structure = await exploration.LoadStructureAsync(database);
+            var structure = await structures.LoadAsync(database);
             return (structure, await exploration.IsLargeAsync(structure), await diagrams.GetDefaultOptionsAsync(),
                 await exploration.GetDefaultColumnDisplayAsync(), null);
         }

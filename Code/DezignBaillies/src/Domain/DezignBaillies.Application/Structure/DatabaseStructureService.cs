@@ -33,6 +33,13 @@ public class DatabaseStructureService : IDatabaseStructureService
         return analysis;
     }
 
+    public async Task<IDatabaseStructure> LoadAsync(IDatabase database)
+    {
+        // The persistence may work synchronously, so the reading runs in the background.
+        var structure = database.Id is { } id ? await Task.Run(() => _repository.GetStructureAsync(id)) : null;
+        return structure ?? throw new InvalidOperationException("The database has not been analyzed.");
+    }
+
     private async Task<IDatabaseStructure> RunAfterAsync(Task previous, IDatabase database, Action started,
         CancellationToken cancellationToken)
     {

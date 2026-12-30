@@ -1,10 +1,7 @@
-using DezignBaillies.Application.Display;
-using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Application;
-using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.Display;
-using DezignBaillies.Contracts.Structure;
-using DezignBaillies.Contracts.Persistence;
+using DezignBaillies.Application.Structure;
+using DezignBaillies.ViewModels.Workspace;
+using TestSupport;
 using Xunit;
 
 namespace Unit;
@@ -13,7 +10,7 @@ namespace Unit;
 public class PerspectivesViewModelTests
 {
     private EntityFactory Factory { get; set; } = new();
-    private RepositoryStub Repository { get; set; } = new();
+    private PerspectiveRepositoryStub Repository { get; set; } = new();
     private IList<string> Opened { get; set; } = [];
 
     [Fact]
@@ -193,7 +190,7 @@ public class PerspectivesViewModelTests
     private async Task<PerspectivesViewModel> CreateAsync(IList<TableItemViewModel> tables)
     {
         var database = Factory.CreateDatabase(1, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
-        var perspectives = new PerspectivesViewModel(database, new ServiceStub(Repository), new DisplaySettingsViewModelTests.RepositoryStub().CreateService());
+        var perspectives = new PerspectivesViewModel(database, new PerspectiveServiceStub(Repository), new DisplayModelRepositoryStub().CreateService());
         perspectives.Opened += item => Opened.Add(item.Name);
         await perspectives.LoadAsync();
         perspectives.RenewTables(tables);
@@ -203,74 +200,4 @@ public class PerspectivesViewModelTests
     private IList<TableItemViewModel> CreateTables(params string[] names) => names
         .Select(name => new TableItemViewModel { Name = name, Id = name, Table = Factory.CreateTable("dbo", name, [], null, []) })
         .ToList();
-
-    // The real rules, without the reading in the background.
-    internal class ServiceStub(RepositoryStub repository) : IPerspectiveService
-    {
-        private PerspectiveService Rules { get; set; } = new(repository, new EntityFactory());
-
-        public Task<IList<IPerspective>> GetAllAsync(IDatabase database) => repository.GetAllAsync(database);
-
-        public string? GetError(string name, int tableCount, IList<IPerspective> perspectives) => Rules.GetError(name, tableCount, perspectives);
-
-        public async Task<(IPerspective? Perspective, string? ErrorMessage)> SaveAsync(IDatabase database, IPerspective? previous, string name,
-            IList<(string SchemaName, string TableName)> tables, ISet<(string SchemaName, string TableName, string ColumnName)> favoriteColumns)
-        {
-            var perspective = new EntityFactory().CreatePerspective(previous?.Id, name.Trim(), tables, favoriteColumns);
-            await repository.GetAllAsync(database);
-            await (previous is null ? repository.AddAsync(database, perspective) : repository.UpdateAsync(database, perspective));
-            return (perspective, null);
-        }
-
-        public Task SaveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite) => isFavorite
-            ? repository.AddFavoriteAsync(database, perspective, column)
-            : repository.RemoveFavoriteAsync(database, perspective, column);
-
-        public Task DeleteAsync(IDatabase database, IPerspective perspective) => repository.DeleteAsync(database, perspective);
-
-        public IList<ITable> FindTables(IDatabaseStructure structure, IPerspective perspective) => Rules.FindTables(structure, perspective);
-    }
-
-    internal class RepositoryStub : IPerspectiveRepository
-    {
-        public IList<IPerspective> Saved { get; set; } = [];
-        public string? Error { get; set; }
-
-        public Task<IList<IPerspective>> GetAllAsync(IDatabase database) =>
-            Error is null ? Task.FromResult<IList<IPerspective>>(Saved.ToList()) : throw new InvalidOperationException(Error);
-
-        public Task<bool> AddAsync(IDatabase database, IPerspective perspective)
-        {
-            Saved.Add(perspective);
-            return Task.FromResult(true);
-        }
-
-        public Task<bool> UpdateAsync(IDatabase database, IPerspective perspective)
-        {
-            Saved[Saved.Index().Single(item => item.Item.Id == perspective.Id).Index] = perspective;
-            return Task.FromResult(true);
-        }
-
-        public Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, true);
-
-        public Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, false);
-
-        // The perspectives of the application are not copies, so only the requests are kept.
-        public IList<(string Name, string ColumnName, bool IsFavorite)> FavoriteChanges { get; set; } = [];
-
-        private Task ChangeAsync(IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
-        {
-            FavoriteChanges.Add((perspective.Name, column.ColumnName, isFavorite));
-            return Error is null ? Task.CompletedTask : throw new InvalidOperationException(Error);
-        }
-
-        public Task DeleteAsync(IDatabase database, IPerspective perspective)
-        {
-            if (Error is not null)
-                throw new InvalidOperationException(Error);
-
-            Saved.Remove(Saved.Single(item => item.Id == perspective.Id));
-            return Task.CompletedTask;
-        }
-    }
 }

@@ -172,7 +172,7 @@ La page d’accueil affiche la base analysée le plus récemment en premier. Vie
 
 ## Affichage d’un diagramme
 
-Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la base est analysée, `WorkspaceViewModel` charge d’abord sa structure avec `IDatabaseExplorationService`, puis appelle `IDatabaseDiagramService.OpenAsync` :
+Un clic sur une base, dans la page d’accueil, ouvre `WorkspacePage`. Si la base est analysée, `WorkspaceViewModel` charge d’abord sa structure avec `IDatabaseStructureService`, puis appelle `IDatabaseDiagramService.OpenAsync` :
 
 - Si `IsLargeAsync` répond oui, rien n’est généré avant que l’utilisateur choisisse une table ou la base entière.
 - Le service reçoit une structure et appelle le générateur en arrière-plan.

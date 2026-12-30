@@ -11,4 +11,7 @@ public interface IDatabaseStructureService
     /// <param name="started">Called when the analysis leaves the queue.</param>
     /// <returns>The saved structure.</returns>
     Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken);
+
+    /// <summary>Reads the saved structure of an analyzed database, without blocking the caller.</summary>
+    Task<IDatabaseStructure> LoadAsync(IDatabase database);
 }

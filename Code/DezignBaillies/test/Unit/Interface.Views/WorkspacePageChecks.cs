@@ -6,157 +6,41 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
-using DezignBaillies.Services;
-using DezignBaillies.ViewModels;
-using DezignBaillies.ViewModels.Databases;
-using DezignBaillies.ViewModels.Workspace;
+using DesignSystem.Icons;
 using DezignBaillies.Application;
-using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.Structure;
-using DezignBaillies.Contracts.ModuleFeatures;
+using DezignBaillies.Services;
 using DezignBaillies.Theming;
-using DezignBaillies.Theming.Services;
+using DezignBaillies.ViewModels.Databases;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Views.Controls;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
-using DesignSystem.Icons;
-using Microsoft.Extensions.DependencyInjection;
+using TestSupport;
 using Xunit;
+using static Unit.PageElements;
 
 namespace Unit;
 
-// WPF allows one application per process, so ThemingTests runs these checks in its own thread.
-internal static class WelcomePageChecks
+internal static class WorkspacePageChecks
 {
     internal static async Task CheckAsync()
     {
-        var databases = new DatabaseListViewModelTests.DatabasesStub();
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() }, new StatusService());
-        var page = new WelcomePage
-        {
-            SavedDatabases = CreateSavedDatabases(databases, analysis, new DiagramServiceTests.DiagramsStub())
-        };
-        page.SavedDatabases.ListChanged += page.RefreshAsync;
-        var preparation = new TaskCompletionSource<string?>();
-        var loading = page.LoadAsync(preparation.Task);
-        CheckPanels(page, null);
-
-        preparation.SetResult(null);
-        await loading;
-        CheckPanels(page, "EmptyPanel");
-
-        databases.Add("Sales", "sqlite");
-        databases.Add("Archives", "sqlite");
-        await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());
-        CheckPanels(page, "ListPanel");
-        CheckList(page, "Archives", "Sales");
-        await CheckDiagramAsync(page, databases);
-
-        // Only the last databases are here. The button leads to the others.
-        var all = Find<Button>(page, "AllButton");
-        Assert.Equal(Visibility.Collapsed, all.Visibility);
-        foreach (var name in new[] { "A", "B", "C", "D" })
-            databases.Add(name, "sqlite");
-        await page.RefreshAsync();
-        CheckList(page, "Archives", "Sales", "D", "C", "B");
-        Assert.Equal((Visibility.Visible, "All databases (6)"), (all.Visibility, all.Content));
-        var requests = 0;
-        page.AllRequested += () => requests++;
-        all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(1, requests);
-        CheckDatabasesPanel((await page.SavedDatabases.GetDatabasesAsync()).Databases);
-        await CheckAnalysisInPanelAsync(databases);
-
-        databases.StorageError = "The database is locked.";
-        await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());
-        CheckPanels(page, "ErrorPanel");
-        Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
-    }
-
-    private static SavedDatabasesViewModel CreateSavedDatabases(DatabaseListViewModelTests.DatabasesStub databases, AnalysisService analysis, DiagramServiceTests.DiagramsStub diagrams)
-    {
-        var displayModels = new DisplaySettingsViewModelTests.RepositoryStub().CreateService();
-        var status = new StatusService();
-        var services = new ServiceCollection()
-            .AddSingleton(analysis)
-            .AddSingleton(status)
-            .AddSingleton(new DiagramService(new DiagramServiceTests.ExplorationStub(), diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub(), status))
-            .AddSingleton<IPerspectiveService>(new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()))
-            .AddSingleton<IDisplayModelService>(displayModels)
-            .BuildServiceProvider();
-        var dialogs = new WindowDialogs();
-        return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, displayModels, new FeatureCatalog(), TimeProvider.System, analysis), new ConnectionsService(new FeatureCatalog(), null!),
-            new DatabasesService(databases, databases), analysis, dialogs, dialogs,
-            new ViewModelFactory(services, new PanelsViewModel(), new SyntaxServiceStub()));
-    }
-
-    private static async Task CheckDiagramAsync(WelcomePage page, DatabaseListViewModelTests.DatabasesStub databases)
-    {
-        databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
-        var diagrams = new DiagramServiceTests.DiagramsStub();
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() }, new StatusService());
-        page.SavedDatabases = CreateSavedDatabases(databases, analysis, diagrams);
-        page.SavedDatabases.ListChanged += page.RefreshAsync;
-        WorkspaceViewModel? opened = null;
-        page.SavedDatabases.Opened += workspace => opened = workspace;
-        await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());
-        page.Measure(new Size(800, 600));
-        page.Arrange(new Rect(0, 0, 800, 600));
-        page.UpdateLayout();
-
-        var list = Find<ItemsControl>(Find<DatabaseList>(page, "RecentList"), "Rows");
-        // Each opening renews the list.
-        IList<Button> GetRows()
-        {
-            page.UpdateLayout();
-            return list.Items.Cast<object>()
-                .Select(item => (ContentPresenter)list.ItemContainerGenerator.ContainerFromItem(item))
-                .Select(container => Assert.IsType<Border>(VisualTreeHelper.GetChild(container, 0)))
-                .Select(border => Assert.IsType<Button>(((Grid)border.Child).Children[0]))
-                .ToList();
-        }
-
-        // The analyzed database is now the first one.
-        CheckList(page, "Sales", "Archives");
-        Assert.Equal("sqlite  ·  3 tables", AutomationProperties.GetHelpText(GetRows()[0]));
-
-        GetRows()[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Single(diagrams.Requested);
-        Assert.Equal(("Sales", diagrams.Viewer), (opened!.Name, opened.Viewer));
-        Assert.IsType<SqlHighlightingTests.SyntaxStub>(opened.SqlSyntax);
-
-        // Only one database opens at a time. The opening is saved in the background.
-        GetRows()[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Sales", opened.Name);
-        while (databases.Databases[0].LastOpenedAt is null)
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        GetRows()[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(("Archives", null), (opened.Name, opened.Viewer));
-        Assert.Single(diagrams.Requested);
-        while (databases.Databases[1].LastOpenedAt is null)
-            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
-        databases.TableCounts = new Dictionary<int, int>();
-    }
-
-    internal static async Task CheckWorkspaceAsync()
-    {
         var factory = new EntityFactory();
         var structure = new TaskCompletionSource<IDatabaseStructure>();
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task }, new StatusService());
-        var viewer = new WorkspaceViewModelTests.ViewerStub();
-        var diagrams = new DiagramServiceTests.DiagramsStub { Viewer = viewer };
-        var exploration = new DiagramServiceTests.ExplorationStub { Structure = WorkspaceViewModelTests.CreateStructure("Orders", "Customers") };
+        var exploration = new DatabaseExplorationServiceStub();
+        var structures = new DatabaseStructureServiceStub { Analysis = () => structure.Task, Saved = SampleStructures.CreateStructure("Orders", "Customers") };
+        using var analysis = new AnalysisService(structures, new StatusService());
+        var viewer = new ViewerStub();
+        var diagrams = new DatabaseDiagramServiceStub { Viewer = viewer };
         await CheckDisplaySettingsAsync();
         var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramService(exploration, diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub(), new StatusService()),
-            new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()), new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new StatusService())
+            false, analysis, new DiagramService(structures, exploration, diagrams, new DiagramStorageStub(), new FavoriteServiceStub(), new StatusService()),
+            new PerspectiveServiceStub(new PerspectiveRepositoryStub()), new DisplayModelRepositoryStub().CreateService(), new StatusService())
         {
-            SqlSyntax = new SqlHighlightingTests.SyntaxStub()
+            SqlSyntax = new SqlSyntaxStub()
         };
         var page = new WorkspacePage(workspace, new WindowDialogs());
         page.Measure(new Size(800, 600));
@@ -210,14 +94,14 @@ internal static class WelcomePageChecks
         Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
 
         await CheckPerspectivesAsync(page, workspace);
-        await CheckViewsProceduresAndFunctionsAsync(page, workspace, exploration);
+        await CheckViewsProceduresAndFunctionsAsync(page, workspace, exploration, structures);
         viewer.DisposeCount = 0;
         page.Dispose();
         page.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
     }
 
-    private static void CheckFields(WorkspacePage page, WorkspaceViewModel workspace, DiagramServiceTests.ExplorationStub exploration)
+    private static void CheckFields(WorkspacePage page, WorkspaceViewModel workspace, DatabaseExplorationServiceStub exploration)
     {
         var button = Find<Button>(page, "FieldsButton");
         var types = Find<ToggleButton>(page, "TypesButton");
@@ -251,7 +135,8 @@ internal static class WelcomePageChecks
         Assert.False(Find<TextBlock>(page, "TableCount").IsHitTestVisible);
     }
 
-    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceViewModel workspace, DiagramServiceTests.ExplorationStub exploration)
+    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceViewModel workspace, DatabaseExplorationServiceStub exploration,
+        DatabaseStructureServiceStub structures)
     {
         var tabs = Find<TabControl>(page, "PanelTabs");
         var tab = Find<TabItem>(page, "ViewsTab");
@@ -259,7 +144,7 @@ internal static class WelcomePageChecks
         var functions = Find<TabItem>(page, "FunctionsTab");
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
         workspace.Show(null);
-        exploration.Structure = WorkspaceViewModelTests.CreateChainWithViewsProceduresAndFunctions();
+        structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Visible, item.Visibility));
@@ -324,7 +209,7 @@ internal static class WelcomePageChecks
         Assert.Equal("Table3", exploration.Explored[^1]);
 
         // The tabs leave with the last object of their kind.
-        exploration.Structure = WorkspaceViewModelTests.CreateStructure("Orders");
+        structures.Saved = SampleStructures.CreateStructure("Orders");
         workspace.Show(null);
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
@@ -394,7 +279,7 @@ internal static class WelcomePageChecks
         Assert.Equal(("The SQL text of this view cannot be read.", Visibility.Collapsed), (Find<TextBlock>(content, "Notice").Text, viewer.Visibility));
     }
 
-    private static void CheckTableUsers(WorkspacePage page, WorkspaceViewModel workspace, DiagramServiceTests.ExplorationStub exploration)
+    private static void CheckTableUsers(WorkspacePage page, WorkspaceViewModel workspace, DatabaseExplorationServiceStub exploration)
     {
         Find<TabControl>(page, "PanelTabs").SelectedIndex = 0;
         Find<SearchField>(page, "SearchBox").Text = "Table4";
@@ -429,7 +314,7 @@ internal static class WelcomePageChecks
     // The application adds the choice below the page of the module.
     private static async Task CheckDisplaySettingsAsync()
     {
-        var repository = new DisplaySettingsViewModelTests.RepositoryStub();
+        var repository = new DisplayModelRepositoryStub();
         var sales = repository.Add(1, "Sales");
         repository.Add(2, "Archives");
         var settings = new DisplaySettingsViewModel(repository.CreateService());
@@ -503,106 +388,4 @@ internal static class WelcomePageChecks
     // A button to add the table to a perspective, then the table.
     private static DockPanel GetFirstRow(ItemsControl list) =>
         (DockPanel)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(0), 0);
-
-    internal static void Run(Func<Task> check)
-    {
-        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-        var frame = new DispatcherFrame();
-        var task = check();
-        task.ContinueWith(_ => frame.Continue = false, TaskScheduler.FromCurrentSynchronizationContext());
-        Dispatcher.PushFrame(frame);
-        task.GetAwaiter().GetResult();
-    }
-
-    private static void CheckPanels(WelcomePage page, string? visiblePanel)
-    {
-        foreach (var name in new[] { "ListPanel", "EmptyPanel", "ErrorPanel" })
-            Assert.Equal(name == visiblePanel ? Visibility.Visible : Visibility.Collapsed, Find<StackPanel>(page, name).Visibility);
-        Assert.Equal(visiblePanel is null ? Visibility.Visible : Visibility.Collapsed, Find<TextBlock>(page, "LoadingText").Visibility);
-    }
-
-    private static void CheckList(WelcomePage page, params string[] names)
-    {
-        Assert.Equal(names, Find<DatabaseList>(page, "RecentList").Items.Select(item => item.Name));
-    }
-
-    private static void CheckDatabasesPanel(IList<DatabaseItemViewModel> items)
-    {
-        var panel = new DatabasesPanel();
-        var list = Find<DatabaseList>(panel, "List");
-        var search = Find<SearchField>(panel, "SearchBox");
-        var message = Find<TextBlock>(panel, "Message");
-        IEnumerable<string> GetNames() => list.Items.Select(item => item.Name);
-
-        panel.Clear(500);
-        Assert.Equal("Loading databases...", message.Text);
-        panel.Show(items, 1, null);
-        Assert.Equal(["A", "Archives", "B", "C", "D", "Sales"], GetNames());
-        Assert.Equal("Sales", Assert.Single(list.Items, item => item.IsOpen).Name);
-        Assert.Equal("", message.Text);
-
-        search.Text = " ar ";
-        Assert.Equal(["Archives"], GetNames());
-        search.Text = "unknown";
-        Assert.Equal((0, "No databases match your search."), (list.Items.Count, message.Text));
-        panel.Clear(500);
-        Assert.Equal("", search.Text);
-        panel.Show([], null, null);
-        Assert.Equal("No databases yet.", message.Text);
-        panel.Show([], null, "Locked.");
-        Assert.Equal("Locked.", message.Text);
-
-        panel.Types = [];
-        Assert.Equal(Visibility.Visible, Find<TextBlock>(panel, "NoTypeText").Visibility);
-        panel.Types = [new() { ContributionId = "one", Label = "One", ModuleName = "First module" }];
-        Assert.Equal(Visibility.Collapsed, Find<TextBlock>(panel, "NoTypeText").Visibility);
-    }
-
-    // The lines stay the same, because a new line would lose the keyboard and close the panel.
-    private static async Task CheckAnalysisInPanelAsync(DatabaseListViewModelTests.DatabasesStub databases)
-    {
-        var structure = new TaskCompletionSource<IDatabaseStructure>();
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task }, new StatusService());
-        var savedDatabases = CreateSavedDatabases(databases, analysis, new DiagramServiceTests.DiagramsStub());
-        var panel = new DatabasesPanel();
-        var list = Find<DatabaseList>(panel, "List");
-        panel.AnalyzeRequested += async item => await savedDatabases.Analysis.AnalyzeAsync(item.Database);
-        savedDatabases.Analysis.Started += _ => panel.ShowAnalyses(savedDatabases.Analysis);
-        panel.Clear(500);
-        panel.Show((await savedDatabases.GetDatabasesAsync()).Databases, null, null);
-        panel.Measure(new Size(double.PositiveInfinity, 400));
-        panel.Arrange(new Rect(panel.DesiredSize));
-        panel.UpdateLayout();
-        Assert.InRange(panel.ActualWidth, 320, 500);
-
-        var rows = Find<ItemsControl>(list, "Rows").ItemContainerGenerator;
-        var container = (ContentPresenter)rows.ContainerFromIndex(0);
-        var row = (Grid)((Border)VisualTreeHelper.GetChild(container, 0)).Child;
-        var item = list.Items[0];
-        var button = row.Children.OfType<Button>().Single(child => AutomationProperties.GetName(child) == $"Analyze {item.Name}");
-        var details = item.Details;
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal((true, "Analyzing...", ""), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
-        Assert.Equal((true, "The analysis is running"), (button.IsEnabled, button.ToolTip));
-        Assert.Single(list.Items, other => other.IsAnalyzing);
-
-        // A panel opened again also shows it.
-        Assert.Single((await savedDatabases.GetDatabasesAsync()).Databases, other => other.IsAnalyzing);
-
-        structure.SetException(new InvalidOperationException("No password."));
-        while (savedDatabases.Analysis.IsRunning(item.Database))
-            await Dispatcher.Yield(DispatcherPriority.Background);
-        panel.Show((await savedDatabases.GetDatabasesAsync()).Databases, null, null);
-        Assert.Same(item, list.Items[0]);
-        Assert.Same(container, rows.ContainerFromIndex(0));
-        Assert.Equal((false, details, "The last analysis failed: No password."), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
-    }
-
-    private static T Find<T>(FrameworkElement page, string name) => Assert.IsType<T>(page.FindName(name));
-
-    private class SyntaxServiceStub : ISqlSyntaxService
-    {
-        public ISqlSyntax? GetSyntax(IDatabase database) => new SqlHighlightingTests.SyntaxStub();
-    }
 }

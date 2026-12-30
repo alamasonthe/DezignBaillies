@@ -58,13 +58,18 @@
     <Project Path="test/Unit/Domain.DezignBaillies.Application/Domain.DezignBaillies.Application.csproj" />
     <Project Path="test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
     <Project Path="test/Unit/Infrastructure.TextProtectionWindows/Infrastructure.TextProtectionWindows.csproj" />
+    <Project Path="test/Unit/Interface.Services/Interface.Services.csproj" />
+    <Project Path="test/Unit/Interface.TestSupport/Interface.TestSupport.csproj" />
     <Project Path="test/Unit/Interface.Theming/Interface.Theming.csproj" />
+    <Project Path="test/Unit/Interface.ViewModels/Interface.ViewModels.csproj" />
+    <Project Path="test/Unit/Interface.Views/Interface.Views.csproj" />
   </Folder>
   <Folder Name="/test/Integration/">
     <Project Path="test/Integration/Infrastructure.DiagramFiles/Infrastructure.DiagramFiles.csproj" />
     <Project Path="test/Integration/Infrastructure.ModuleProvider/Infrastructure.ModuleProvider.csproj" />
     <Project Path="test/Integration/Infrastructure.PersistenceSqlite/Infrastructure.PersistenceSqlite.csproj" />
     <Project Path="test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
+    <Project Path="test/Integration/Interface.Modules/Interface.Modules.csproj" />
     <Project Path="test/Integration/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Integration/Modules.SqlServer/Modules.SqlServer.csproj" />
   </Folder>

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Integration</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../modules/PostgreSQL/PostgreSQLWPF/PostgreSQLWPF.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../modules/SQLite/SQLiteWPF/SQLiteWPF.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../Unit/Interface.TestSupport/Interface.TestSupport.csproj" />
+    <ProjectReference Include="../../../src/Interface/DezignBaillies/DezignBaillies.csproj" />
+  </ItemGroup>
+  <Target Name="CopyModulesForTests" AfterTargets="Build">
+    <ItemGroup>
+      <PostgreSQLFile Include="../../../src/Interface/DezignBaillies/bin/$(Configuration)/$(TargetFramework)/Modules/PostgreSQL/**/*" />
+      <SQLiteFile Include="../../../src/Interface/DezignBaillies/bin/$(Configuration)/$(TargetFramework)/Modules/SQLite/**/*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(PostgreSQLFile)" DestinationFolder="$(TargetDir)Modules/PostgreSQL/%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SQLiteFile)" DestinationFolder="$(TargetDir)Modules/SQLite/%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>
+

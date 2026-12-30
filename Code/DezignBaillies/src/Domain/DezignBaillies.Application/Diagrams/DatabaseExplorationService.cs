@@ -2,10 +2,8 @@ using System.Globalization;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
-using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Display;
-using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Application.Diagrams;
@@ -16,13 +14,11 @@ public class DatabaseExplorationService : IDatabaseExplorationService
     private static string ColumnDisplayKey { get; set; } = "ColumnDisplay";
     private static int DefaultFullDiagramTableLimit { get; set; } = 50;
 
-    private IDatabaseRepository _repository;
     private IEntityFactory _factory;
     private ISettingsStorage _settings;
 
-    public DatabaseExplorationService(IDatabaseRepository repository, IEntityFactory factory, ISettingsStorage settings)
+    public DatabaseExplorationService(IEntityFactory factory, ISettingsStorage settings)
     {
-        _repository = repository;
         _factory = factory;
         _settings = settings;
     }
@@ -37,13 +33,6 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         Enum.TryParse<ColumnDisplayEnum>(await _settings.GetSetting(ColumnDisplayKey), out var columns) && Enum.IsDefined(columns)
             ? columns
             : ColumnDisplayEnum.All;
-
-    public async Task<IDatabaseStructure> LoadStructureAsync(IDatabase database)
-    {
-        // The persistence may work synchronously, so the reading runs in the background.
-        var structure = database.Id is { } id ? await Task.Run(() => _repository.GetStructureAsync(id)) : null;
-        return structure ?? throw new InvalidOperationException("The database has not been analyzed.");
-    }
 
     public IExploration Start(ITable table) => new Exploration { StartTables = [table], ExpandedTables = [table] };
 

@@ -14,7 +14,6 @@ namespace Unit;
 public class DatabaseExplorationServiceTests
 {
     private EntityFactory Factory { get; set; } = new();
-    private RepositoryStub Repository { get; set; } = new();
     private ISet<(string SchemaName, string TableName, string ColumnName)> Favorites { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
     private TestSettingsStorage Settings { get; set; } = new();
     private IDictionary<string, ITable> Tables { get; set; } = new Dictionary<string, ITable>();
@@ -510,33 +509,5 @@ public class DatabaseExplorationServiceTests
     private string GetNames(IExploration exploration) => string.Join(' ', CreateService().GetContent(Structure, exploration, ColumnDisplayEnum.All, Favorites)
         .Structure.Schemas.SelectMany(schema => schema.Tables).Select(table => table.Name));
 
-    [Fact]
-    public async Task SavedStructureIsReadAndItsAbsenceIsExplained()
-    {
-        var database = Factory.CreateDatabase(1, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));
-        Repository.Structure = Structure;
-        Assert.Same(Structure, await CreateService().LoadStructureAsync(database));
-
-        Repository.Structure = null;
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService().LoadStructureAsync(database));
-        Assert.Equal("The database has not been analyzed.", error.Message);
-    }
-
-    private DatabaseExplorationService CreateService() => new(Repository, Factory, Settings);
-
-    private class RepositoryStub : IDatabaseRepository
-    {
-        public IDatabaseStructure? Structure { get; set; }
-
-        public Task<IDatabaseStructure?> GetStructureAsync(int databaseId) => Task.FromResult(Structure);
-
-        public Task<IList<IDatabase>> GetAllAsync() => throw new NotSupportedException();
-        public Task<IDictionary<int, int>> GetTableCountsAsync() => throw new NotSupportedException();
-        public Task<bool> AddAsync(IDatabase database) => throw new NotSupportedException();
-        public Task<bool> UpdateAsync(IDatabase database, string name, IConnectionSettings connectionSettings) => throw new NotSupportedException();
-        public Task DeleteAsync(IDatabase database) => throw new NotSupportedException();
-        public Task SaveOpeningAsync(IDatabase database, DateTimeOffset openedAt) => throw new NotSupportedException();
-        public Task SaveStructureAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-    }
+    private DatabaseExplorationService CreateService() => new(Factory, Settings);
 }

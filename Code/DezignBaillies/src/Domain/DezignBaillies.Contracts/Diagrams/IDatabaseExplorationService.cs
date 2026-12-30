@@ -1,4 +1,3 @@
-using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.Structure;
 
@@ -6,9 +5,6 @@ namespace DezignBaillies.Contracts.Diagrams;
 
 public interface IDatabaseExplorationService
 {
-    /// <summary>Reads the saved structure of an analyzed database, without blocking the caller.</summary>
-    Task<IDatabaseStructure> LoadStructureAsync(IDatabase database);
-
     /// <summary>
     /// Tells whether a database has too many tables to be drawn without a request of the user.
     /// The limit comes from the settings. It is 50 tables when it is missing or invalid.

@@ -1,21 +1,9 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Threading;
-using DezignBaillies.Services;
-using DezignBaillies.ViewModels.Comparison;
-using DezignBaillies.ViewModels.Databases;
-using DezignBaillies.Application;
-using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Comparison;
+using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Comparison;
-using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Structure;
-using DezignBaillies.Contracts.ModuleFeatures;
-using DezignBaillies.Contracts.Persistence;
-using DezignBaillies.Views.Controls;
-using DezignBaillies.Views.DialogHost;
-using DezignBaillies.Views.PageHost;
+using DezignBaillies.ViewModels.Comparison;
+using TestSupport;
 using Xunit;
 
 namespace Unit;
@@ -23,22 +11,16 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class ComparisonViewModelTests
 {
-    private ServiceStub Service { get; set; } = new();
-    private DatabaseListViewModelTests.DatabasesStub Databases { get; set; } = new();
-    private MigrationStub Migrations { get; set; } = new();
-    private StatusService Status { get; set; } = new();
-    private ScriptStorageStub Scripts { get; set; } = new();
-    private static IDatabaseStructure Empty => new EntityFactory().CreateDatabaseStructure([]);
-    private AnalysisServiceTests.StructuresStub Structures { get; set; } =
-        new() { Analysis = () => Task.FromResult(new EntityFactory().CreateDatabaseStructure([])) };
+    private ComparisonSetup Setup { get; set; } = new();
+    private static IDatabaseStructure Empty => new DatabaseStructure();
 
     [Fact]
     public async Task OpenedDatabaseIsTheReferenceAndOnlyItsTypeIsProposed()
     {
-        Add("Dev", "one", true);
-        Add("Prod", "one", true);
-        Add("Other", "two", true);
-        using var comparison = Create();
+        Setup.Add("Dev", "one", true);
+        Setup.Add("Prod", "one", true);
+        Setup.Add("Other", "two", true);
+        using var comparison = Setup.Create();
 
         await comparison.RefreshAsync(1);
         Assert.Equal(("Dev", "Prod"), (comparison.Reference?.Name, comparison.Compared?.Name));
@@ -58,13 +40,13 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task EachEmptyStateTellsWhatToDo()
     {
-        using var comparison = Create();
+        using var comparison = Setup.Create();
         await comparison.RefreshAsync();
         Assert.StartsWith("Two saved databases are needed.", comparison.Message);
 
-        Add("Dev", "one", true);
-        Add("Prod", "one", false);
-        Add("Test", "one", true);
+        Setup.Add("Dev", "one", true);
+        Setup.Add("Prod", "one", false);
+        Setup.Add("Test", "one", true);
         await comparison.RefreshAsync();
         Assert.StartsWith("Choose the reference", comparison.Message);
 
@@ -75,13 +57,13 @@ public class ComparisonViewModelTests
         Assert.StartsWith("\"Prod\" was never analyzed.", comparison.Message);
         Assert.True(comparison.CanAnalyze);
         Assert.False(comparison.List.HasResult);
-        Assert.Equal(0, Service.CallCount);
+        Assert.Equal(0, Setup.Service.CallCount);
     }
 
     [Fact]
     public async Task DifferencesAreGroupedAndNamedFromTheReference()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
 
         Assert.Equal(
             [
@@ -102,7 +84,7 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task SearchAndFiltersKeepTheHeadingsAndTheSelection()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         comparison.List.Expand(comparison.List.Rows.Single(row => row.Name == "dbo.Orders"), true);
         var selected = comparison.List.Rows.Single(row => row.Name == "IX_Orders");
         comparison.List.SelectedRow = selected;
@@ -126,7 +108,7 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task SectionsAndObjectsHideAndShowWhatIsBelow()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         string[] Names() => [.. comparison.List.Rows.Select(row => row.Name)];
         void Expand(string name, bool isExpanded) => comparison.List.Expand(comparison.List.Rows.Single(row => row.Name == name), isExpanded);
 
@@ -154,7 +136,7 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task AllTheNumbersCountTheSameDifferences()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         static int Read(ComparisonRowViewModel row) => row.Count ?? 1;
 
         foreach (var search in new[] { "", "orders", "index", "dbo", "nothing" })
@@ -177,9 +159,9 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task LongDatabaseNamesKeepTheirEnd()
     {
-        Add("EntityFrameworkWarehouseDevelopment", "one", true);
-        Add("EntityFrameworkWarehouseProduction", "one", true);
-        using var comparison = Create();
+        Setup.Add("EntityFrameworkWarehouseDevelopment", "one", true);
+        Setup.Add("EntityFrameworkWarehouseProduction", "one", true);
+        using var comparison = Setup.Create();
         await comparison.RefreshAsync(1);
 
         Assert.Equal(["Only in EntityFram…seDevelopment (0)", "Only in EntityFram…useProduction (0)"], comparison.List.Filters.Take(2).Select(filter => filter.ShortText));
@@ -190,7 +172,7 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task ValuesTellWhatIsMissingAndWhatWasNotRead()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         comparison.List.SelectedRow = comparison.List.Rows.Single(row => row.Name == "dbo.Orders");
         Assert.Equal(["Id", "IX_Orders"], comparison.Details.Parts.Select(part => part.Name));
         comparison.List.OpenPart(comparison.Details.Parts[0]);
@@ -210,12 +192,12 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task AnalyzeBothComparesOnceAndTellsTheFailure()
     {
-        using var comparison = await CreateWithDifferencesAsync();
-        Service.CallCount = 0;
+        using var comparison = await Setup.CreateWithDifferencesAsync();
+        Setup.Service.CallCount = 0;
         await comparison.AnalyzeAsync();
-        Assert.Equal((2, 1, ""), (Structures.CallCount, Service.CallCount, comparison.Reference?.ErrorText));
+        Assert.Equal((2, 1, ""), (Setup.Structures.CallCount, Setup.Service.CallCount, comparison.Reference?.ErrorText));
 
-        Structures.Analysis = () => throw new InvalidOperationException("The server is stopped.");
+        Setup.Structures.Analysis = () => throw new InvalidOperationException("The server is stopped.");
         await comparison.AnalyzeAsync();
         Assert.Equal("The last analysis failed: The server is stopped.", comparison.Reference?.ErrorText);
         Assert.True(comparison.List.HasResult);
@@ -225,10 +207,10 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task OldAnalysisIsComparedAllTheSame()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         Assert.False(comparison.HasOldAnalysis);
 
-        Service.Result!.IsComparedOutdated = true;
+        Setup.Service.Result!.IsComparedOutdated = true;
         await comparison.RefreshAsync();
         Assert.StartsWith("\"Prod\" was analyzed by an older version of the application", comparison.OldAnalysisText);
         Assert.Equal((true, "4 differences", ""), (comparison.List.HasResult, comparison.List.Summary, comparison.Notice));
@@ -243,8 +225,8 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task FailedComparisonIsExplained()
     {
-        Service.Error = new InvalidOperationException("The file is locked.");
-        using var comparison = await CreateWithDifferencesAsync();
+        Setup.Service.Error = new InvalidOperationException("The file is locked.");
+        using var comparison = await Setup.CreateWithDifferencesAsync();
 
         Assert.Equal("The databases could not be compared: The file is locked.", comparison.Message);
         Assert.False(comparison.List.HasResult);
@@ -255,7 +237,7 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task ScriptFollowsTheChoicesUntilTheUserChangesIt()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         var script = comparison.Choices.Script;
         script.CheckDelay = TimeSpan.Zero;
         Assert.Equal((true, false, "Create migration script from Dev to Prod"), (comparison.Choices.CanCreateScript, comparison.Choices.CanChoose, comparison.Choices.CreateScriptText));
@@ -291,7 +273,7 @@ public class ComparisonViewModelTests
         Assert.Equal(("Script to run on Dev", "Areas,Id,IX_Orders,OrderList"), (script.Title, script.Text));
 
         // Nothing is left to do.
-        Service.Result = new DatabaseComparison { Reference = Empty, Compared = Empty };
+        Setup.Service.Result = new DatabaseComparison { Reference = Empty, Compared = Empty };
         await comparison.RefreshAsync();
         Assert.False(script.IsOpen);
     }
@@ -299,7 +281,7 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task TheStateNeverTellsMoreThanWhatWasChecked()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         var script = comparison.Choices.Script;
         script.CheckDelay = TimeSpan.Zero;
         await comparison.Choices.OpenScriptAsync();
@@ -316,12 +298,12 @@ public class ComparisonViewModelTests
         Assert.Equal("The syntax cannot be checked for this type of database.", script.State);
 
         script.Close();
-        Migrations.Error = new InvalidOperationException("Out of memory.");
+        Setup.Migrations.Error = new InvalidOperationException("Out of memory.");
         await comparison.Choices.OpenScriptAsync();
         Assert.Equal("The script could not be written: Out of memory.", script.State);
 
         script.Close();
-        (Migrations.Error, Migrations.IsAvailable) = (null, false);
+        (Setup.Migrations.Error, Setup.Migrations.IsAvailable) = (null, false);
         await comparison.Choices.OpenScriptAsync();
         Assert.Equal("A script cannot be written yet for this type of database.", script.State);
         Assert.False(comparison.Choices.CanChoose);
@@ -330,17 +312,17 @@ public class ComparisonViewModelTests
     [Fact]
     public async Task SavedChangesAreNotAskedAgain()
     {
-        using var comparison = await CreateWithDifferencesAsync();
+        using var comparison = await Setup.CreateWithDifferencesAsync();
         var script = comparison.Choices.Script;
         await comparison.Choices.OpenScriptAsync();
         script.Text = "mine";
-        Scripts.Error = new UnauthorizedAccessException();
+        Setup.Scripts.Error = new UnauthorizedAccessException();
         Assert.Equal("Access to this file or folder is denied.", await script.SaveAsync("a.sql"));
         Assert.True(script.HasUnsavedChanges);
 
-        Scripts.Error = null;
+        Setup.Scripts.Error = null;
         Assert.Null(await script.SaveAsync("a.sql"));
-        Assert.Equal(("mine", false), (Scripts.Saved, script.HasUnsavedChanges));
+        Assert.Equal(("mine", false), (Setup.Scripts.Saved, script.HasUnsavedChanges));
         script.Text = "again";
         Assert.True(script.HasUnsavedChanges);
     }
@@ -354,165 +336,4 @@ public class ComparisonViewModelTests
     }
 
     #endregion
-
-    // Called by the only test that may create the application.
-    internal static async Task CheckPageAsync()
-    {
-        using var comparison = await new ComparisonViewModelTests().CreateWithDifferencesAsync();
-        using var page = new ComparisonPage(comparison, new WindowDialogs());
-        var window = new Window { Content = page, Width = 800, Height = 600, ShowInTaskbar = false, ShowActivated = false };
-        window.Show();
-        var (reference, compared, rows) = ((ComboBox)page.FindName("ReferenceBox"), (ComboBox)page.FindName("ComparedBox"), (ListBox)page.FindName("RowList"));
-
-        // The controls keep their selection when their list is replaced.
-        async Task CheckAsync()
-        {
-            await Dispatcher.Yield(DispatcherPriority.Background);
-            Assert.Same(comparison.Reference, reference.SelectedItem);
-            Assert.Same(comparison.Compared, compared.SelectedItem);
-            Assert.Equal((comparison.References.IndexOf(comparison.Reference!), 0), (reference.SelectedIndex, compared.SelectedIndex));
-            Assert.Equal(comparison.List.Rows.IndexOf(comparison.List.SelectedRow!), rows.SelectedIndex);
-            Assert.NotNull(rows.SelectedItem);
-            Assert.Same(comparison.List.SelectedRow, rows.SelectedItem);
-        }
-
-        await CheckAsync();
-        await comparison.SwapAsync();
-        await CheckAsync();
-        await comparison.RefreshAsync();
-        await CheckAsync();
-        await comparison.AnalyzeAsync();
-        await CheckAsync();
-        ((SearchField)page.FindName("SearchBox")).Text = "orderlist";
-        await CheckAsync();
-        Assert.Equal("dbo.OrderList", comparison.List.SelectedRow?.Name);
-
-        // The script is beside the details, and what the user types reaches the view model.
-        await comparison.Choices.OpenScriptAsync();
-        await CheckAsync();
-        var (details, panel, editor) = ((Grid)page.FindName("Details"), (Border)page.FindName("ScriptPanel"), (ScriptEditor)page.FindName("ScriptText"));
-        window.Width = 480;
-        window.UpdateLayout();
-        Assert.True(details.ActualWidth > 80 && panel.ActualWidth > 160 && rows.ActualWidth > 130, $"{rows.ActualWidth}, {details.ActualWidth}, {panel.ActualWidth}");
-        Assert.True(panel.TranslatePoint(new Point(panel.ActualWidth, 0), page).X <= page.ActualWidth);
-        var text = (ICSharpCode.AvalonEdit.TextEditor)editor.FindName("Editor");
-        text.Text = "wrong";
-        await comparison.Choices.Script.Checking;
-        Assert.Equal(("wrong", 1), (comparison.Choices.Script.Text, editor.Errors?.Count));
-        ((Button)page.FindName("ShowErrorButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        Assert.Equal(2, text.CaretOffset);
-        comparison.Choices.Script.Close();
-        window.UpdateLayout();
-        Assert.Equal((Visibility.Collapsed, 0), (panel.Visibility, panel.ActualWidth));
-        window.Close();
-    }
-
-    private void Add(string name, string type, bool isAnalyzed)
-    {
-        Databases.Add(name, type);
-        if (isAnalyzed)
-            Databases.TableCounts[Databases.Databases.Count] = 1;
-    }
-
-    private ComparisonViewModel Create()
-    {
-        var analysis = new AnalysisService(Structures, Status);
-        var databases = new DatabaseListViewModel(Databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis);
-        return new ComparisonViewModel(Service, databases, analysis, new SyntaxServiceStub(), Migrations, new MigrationScriptViewModel(Scripts, Status), Status);
-    }
-
-    private async Task<ComparisonViewModel> CreateWithDifferencesAsync()
-    {
-        Add("Dev", "one", true);
-        Add("Prod", "one", true);
-        Service.Result = new DatabaseComparison
-        {
-            Reference = Empty,
-            Compared = Empty,
-            Differences =
-            [
-                CreateDifference("Table", "Areas", DifferenceEnum.OnlyInReference, null, new PropertyDifference { Name = "Field Id", ReferenceValue = "int", State = PropertyStateEnum.Different }),
-                CreateDifference("Field", "Id", DifferenceEnum.Different, "Orders",
-                    new PropertyDifference { Name = "Type", ReferenceValue = "int", ComparedValue = "bigint", State = PropertyStateEnum.Different },
-                    new PropertyDifference { Name = "Default value", IsComparedRead = false, State = PropertyStateEnum.Unknown }),
-                CreateDifference("Index", "IX_Orders", DifferenceEnum.OnlyInCompared, "Orders"),
-                CreateDifference("View", "OrderList", DifferenceEnum.Different, null,
-                    new PropertyDifference { Name = "SQL text", ReferenceValue = "SELECT 1", ComparedValue = "SELECT 2", State = PropertyStateEnum.Different, IsText = true })
-            ],
-            UnreadParts = [new Difference { Kind = "Analysis", Name = "Triggers", State = DifferenceEnum.NotComparable, Reason = "Not read." }]
-        };
-        var comparison = Create();
-        await comparison.RefreshAsync(1);
-        return comparison;
-    }
-
-    private static Difference CreateDifference(string kind, string name, DifferenceEnum state, string? table, params IPropertyDifference[] properties) =>
-        new() { Kind = kind, GroupName = table is null ? $"{kind}s" : "Tables", SchemaName = "dbo", Name = name, State = state, OwnerKind = table is null ? null : "Table", OwnerName = table, Properties = properties };
-
-    internal class ServiceStub : IDatabaseComparisonService
-    {
-        public IDatabaseComparison? Result { get; set; } = new DatabaseComparison { Reference = Empty, Compared = Empty };
-        public Exception? Error { get; set; }
-        public int CallCount { get; set; }
-
-        public bool CanCompare(IDatabase reference, IDatabase compared) =>
-            reference.Id != compared.Id && reference.ConnectionSettings?.ContributionId == compared.ConnectionSettings?.ContributionId;
-
-        public Task<IDatabaseComparison?> CompareAsync(IDatabase reference, IDatabase compared)
-        {
-            CallCount++;
-            return Error is null ? Task.FromResult(Result) : throw Error;
-        }
-
-        public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(IPropertyDifference property) =>
-            [(property.ReferenceValue, property.ComparedValue, true)];
-    }
-
-    private class SyntaxServiceStub : ISqlSyntaxService
-    {
-        public ISqlSyntax? GetSyntax(IDatabase database) => new SyntaxStub();
-    }
-
-    // Understands everything, except one word.
-    private class SyntaxStub : ISqlSyntax
-    {
-        public IList<string> Keywords { get; set; } = ["SELECT"];
-        public IList<string> Types { get; set; } = [];
-        public IList<string> Functions { get; set; } = [];
-        public IList<ISqlSpan> Spans { get; set; } = [];
-        public string NameCharacters { get; set; } = "_";
-        public string VariablePrefixes { get; set; } = "";
-
-        public IList<ISqlError>? Check(string script) => script == "wrong" ? [new ErrorStub()] : [];
-
-        public string? WriteMigration(IMigration migration) => null;
-    }
-
-    private class ErrorStub : ISqlError
-    {
-        public int Line { get; set; } = 1;
-        public int Column { get; set; } = 3;
-        public string Message { get; set; } = "Not understood.";
-    }
-
-    private class MigrationStub : IMigrationService
-    {
-        public bool IsAvailable { get; set; } = true;
-        public Exception? Error { get; set; }
-
-        public string? WriteScript(IDatabase reference, IDatabase compared, IDatabaseComparison comparison, IList<IDifference> differences) =>
-            Error is not null ? throw Error : IsAvailable ? string.Join(',', differences.Select(difference => difference.Name)) : null;
-    }
-
-    private class ScriptStorageStub : IScriptStorage
-    {
-        public string? Saved { get; set; }
-        public Exception? Error { get; set; }
-
-        public Task SaveAsync(string path, string script)
-        {
-            Saved = script;
-            return Error is null ? Task.CompletedTask : throw Error;
-        }
-    }
 }
