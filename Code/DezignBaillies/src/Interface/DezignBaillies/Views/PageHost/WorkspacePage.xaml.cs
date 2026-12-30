@@ -90,14 +90,14 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     // The keyboard goes to the list, then comes back to the same row.
     private void Users_Click(object sender, RoutedEventArgs e)
     {
-        _workspace.ShowUsers(GetTable(sender));
+        _workspace.Tables.ShowUsers(GetTable(sender));
         _usersButton = (UIElement)sender;
         UsersContent.FocusBack();
     }
 
     private void Users_Closed()
     {
-        _workspace.HideUsers();
+        _workspace.Tables.HideUsers();
         _usersButton?.Focus();
     }
 

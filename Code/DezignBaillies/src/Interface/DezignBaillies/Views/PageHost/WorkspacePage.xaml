@@ -91,14 +91,14 @@
                                         <Style TargetType="DockPanel">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding TableUsers}" Value="{x:Null}">
+                                                <DataTrigger Binding="{Binding Tables.TableUsers}" Value="{x:Null}">
                                                     <Setter Property="Visibility" Value="Visible" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </DockPanel.Style>
-                                    <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search tables" Margin="10" Text="{Binding Search}" />
-                                    <TextBlock x:Name="UsersNotice" DockPanel.Dock="Top" Text="{Binding UsersNotice, Mode=OneWay}"
+                                    <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search tables" Margin="10" Text="{Binding Tables.Search}" />
+                                    <TextBlock x:Name="UsersNotice" DockPanel.Dock="Top" Text="{Binding Tables.UsersNotice, Mode=OneWay}"
                                                Style="{StaticResource App.OptionalTextBlock}" Margin="12,0,12,10" TextWrapping="Wrap" />
                                     <Button x:Name="EntireDatabaseButton" DockPanel.Dock="Top" Content="Entire database" Click="EntireDatabase_Click">
                                         <Button.Style>
@@ -117,7 +117,7 @@
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
                                                     <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding HasNoMatch}" Value="False">
+                                                        <DataTrigger Binding="{Binding Tables.HasNoMatch}" Value="False">
                                                             <Setter Property="Visibility" Value="Collapsed" />
                                                         </DataTrigger>
                                                     </Style.Triggers>
@@ -125,7 +125,7 @@
                                             </TextBlock.Style>
                                         </TextBlock>
 
-                                        <ItemsControl x:Name="TableList" ItemsSource="{Binding MatchingTables}" Style="{StaticResource App.PanelList}">
+                                        <ItemsControl x:Name="TableList" ItemsSource="{Binding Tables.MatchingTables}" Style="{StaticResource App.PanelList}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <DockPanel>
@@ -139,7 +139,7 @@
                                         </ItemsControl>
                                     </Grid>
                                 </DockPanel>
-                                <pages:TableUsersPanel x:Name="UsersContent" Closed="Users_Closed" Opened="Dependent_Opened" Toggled="Dependent_Toggled">
+                                <pages:TableUsersPanel x:Name="UsersContent" DataContext="{Binding Tables}" Closed="Users_Closed" Opened="Dependent_Opened" Toggled="Dependent_Toggled">
                                     <pages:TableUsersPanel.Style>
                                         <Style TargetType="UserControl">
                                             <Style.Triggers>

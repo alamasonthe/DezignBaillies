@@ -22,7 +22,6 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private int _lastLoading;
     private int _lastRequest;
     private IDatabaseStructure? _structure;
-    private IList<TableItemViewModel> _tables = [];
     private IDatabaseStructure? _shownStructure;
     private ListItemViewModel? _selectedItem;
     private ListItemViewModel? _shownItem;
@@ -44,8 +43,6 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private ISet<(string SchemaName, string TableName, string ColumnName)>? _favorites;
     private HashSet<(IPerspective? Perspective, (string SchemaName, string TableName, string ColumnName) Column)> _savingMarks = [];
     private bool _isClosed;
-    private string _search = "";
-    private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -66,6 +63,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Views = new DependentListViewModel("view", schema => schema.Views, diagrams.Exploration);
         StoredProcedures = new DependentListViewModel("procedure", schema => schema.StoredProcedures, diagrams.Exploration);
         Functions = new DependentListViewModel("function", schema => schema.Functions, diagrams.Exploration);
+        Tables = new TableListViewModel(diagrams.Exploration, [Views, StoredProcedures, Functions]);
         _displayModels = displayModels;
         Perspectives = new PerspectivesViewModel(database, perspectives, displayModels);
         Perspectives.Opened += Show;
@@ -89,7 +87,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Name of the database and, when its structure is known, its total number of tables.</summary>
-    public string Title => HasStructure ? $"{Name} ({_tables.Count})" : Name;
+    public string Title => HasStructure ? $"{Name} ({Tables.Items.Count})" : Name;
+
+    public TableListViewModel Tables { get; set; }
 
     public DependentListViewModel Views { get; set; }
 
@@ -390,7 +390,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
         // The shown columns may depend on this mark. Otherwise, the diagram stays.
         if (!_isClosed && HasSelection && ColumnDisplay.Display != ColumnDisplayEnum.All)
-            ShowSelection(_tables.FirstOrDefault(item => (item.Table.SchemaName, item.Table.Name) == (column.SchemaName, column.TableName))?.Id ?? "", true);
+            ShowSelection(Tables.Items.FirstOrDefault(item => (item.Table.SchemaName, item.Table.Name) == (column.SchemaName, column.TableName))?.Id ?? "", true);
     }
 
     /// <returns>False when the same mark is already being saved.</returns>
@@ -486,23 +486,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     #endregion
 
-    #region Tables
+    #region Selection
 
     public bool HasStructure => _structure is not null;
-
-    public string Search
-    {
-        get => _search;
-        set
-        {
-            _search = value;
-            ShowMatchingTables();
-        }
-    }
-
-    public IList<TableItemViewModel> MatchingTables { get; set; } = [];
-
-    public bool HasNoMatch => _tables.Count > 0 && MatchingTables.Count == 0;
 
     public bool IsEntireDatabase => _isEntireDatabase;
 
@@ -606,7 +592,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
         NotifyChange();
         var changed = tables.Except(previous).LastOrDefault() ?? previous.Except(tables).LastOrDefault();
-        ShowSelection(_tables.FirstOrDefault(item => item.Table == changed)?.Id ?? "", true);
+        ShowSelection(Tables.Items.FirstOrDefault(item => item.Table == changed)?.Id ?? "", true);
     }
 
     private void ShowOpening(bool isEntireDatabase)
@@ -642,7 +628,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private void DragTable(string tableId)
     {
         // The ids of an older structure may belong to other tables.
-        if (_shownStructure == _structure && Perspectives.IsEditing && _tables.FirstOrDefault(item => item.Id == tableId) is { } table)
+        if (_shownStructure == _structure && Perspectives.IsEditing && Tables.Items.FirstOrDefault(item => item.Id == tableId) is { } table)
             TableDragged?.Invoke(table);
     }
 
@@ -673,16 +659,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     {
         _structure = structure;
         _isLarge = isLarge;
-        var ids = _diagrams.Exploration.GetTableIds(structure);
-        _users = _diagrams.Exploration.FindUsers(structure);
-        _tables = TableAdapter.CreateItems(structure, ids, _users);
-
-        Views.Renew(structure, _tables);
-        StoredProcedures.Renew(structure, _tables);
-        Functions.Renew(structure, _tables);
-
-        // The list of a table that nothing uses any more is closed.
-        TableUsers = TableUsers is null ? null : CreateTableUsers(Find(TableUsers.Table));
+        Tables.Renew(structure);
+        Views.Renew(structure, Tables.Items);
+        StoredProcedures.Renew(structure, Tables.Items);
+        Functions.Renew(structure, Tables.Items);
 
         // A table of the perspective may exist again, and a view or a procedure may use other tables.
         if (_exploration is not null && _selectedItem is PerspectiveItemViewModel perspective && perspective != Perspectives.Edited)
@@ -695,8 +675,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         // A small database is shown entirely when nothing is chosen, or when the chosen tables no longer exist.
         _exploration = _exploration is null ? null : _diagrams.Exploration.Renew(structure, _exploration);
         SelectExploration(_selectedItem, _isEntireDatabase || !isLarge);
-        Perspectives.RenewTables(_tables);
-        ShowMatchingTables();
+        Perspectives.RenewTables(Tables.Items);
+        Tables.Refresh();
+        NotifyChange();
     }
 
     // Without exploration, nothing or the entire database is selected.
@@ -714,70 +695,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             {
                 PerspectiveItemViewModel => item,
                 DependentItemViewModel source => Find(source),
-                _ => _tables.FirstOrDefault(table => table.Table == _exploration.StartTables.FirstOrDefault())
+                _ => Tables.Items.FirstOrDefault(table => table.Table == _exploration.StartTables.FirstOrDefault())
             }, false);
-    }
-
-    private void ShowMatchingTables()
-    {
-        var search = Search.Trim();
-        MatchingTables = _tables.Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToList();
-        NotifyChange();
-    }
-
-    #endregion
-
-    #region Table users
-
-    /// <summary>What uses the table chosen by the user, shown in place of the tables, or null.</summary>
-    public TableUsersViewModel? TableUsers { get; set; }
-
-    /// <summary>Tells that the lists of users are perhaps incomplete, or null.</summary>
-    public string? UsersNotice => GetDependentLists().Sum(list => list.Items.Count(item => item.Tables is null)) switch
-    {
-        0 => null,
-        1 => "The tables used by 1 object are not known, so some uses may be missing.",
-        var count => $"The tables used by {count} objects are not known, so some uses may be missing."
-    };
-
-    /// <summary>Lists what uses a table. The diagram does not change.</summary>
-    public void ShowUsers(TableItemViewModel table)
-    {
-        TableUsers = CreateTableUsers(table);
-        NotifyChange();
-    }
-
-    /// <summary>Goes back to the tables.</summary>
-    public void HideUsers()
-    {
-        TableUsers = null;
-        NotifyChange();
-    }
-
-    private IList<DependentListViewModel> GetDependentLists() => [Views, StoredProcedures, Functions];
-
-    // Finds the same table, by schema and name, in the last analysis.
-    private TableItemViewModel? Find(TableItemViewModel item) =>
-        _tables.FirstOrDefault(other => other.Table.SchemaName == item.Table.SchemaName && other.Table.Name == item.Table.Name);
-
-    private TableUsersViewModel? CreateTableUsers(TableItemViewModel? table)
-    {
-        if (table is null || !_users.TryGetValue(table.Table, out var tableUsers))
-            return null;
-
-        var users = tableUsers.ToDictionary(user => user.Source, user => user.Through);
-        var names = GetDependentLists().SelectMany(list => list.Items).ToDictionary(item => item.Source, item => item.Name);
-        var rows = new List<object>();
-        foreach (var list in GetDependentLists())
-        {
-            var items = list.Items.Where(item => users.ContainsKey(item.Source))
-                .Select(item => new TableUserViewModel { Item = item, Through = users[item.Source] is { } through ? names[through] : null })
-                .ToList();
-            if (items.Count > 0)
-                rows.AddRange([list.Title, .. items]);
-        }
-
-        return new TableUsersViewModel { Table = table, Rows = rows };
     }
 
     #endregion
@@ -797,7 +716,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             if (SqlSource is { HasTables: false } source)
                 return source.Notice!;
             if (_structure is not null)
-                return $"{StructureAdapter.GetTableText(_tables.Count)}. Choose a table to explore its neighbors, or open the entire database.";
+                return $"{StructureAdapter.GetTableText(Tables.Items.Count)}. Choose a table to explore its neighbors, or open the entire database.";
 
             return _isAnalyzed
                 ? "The diagram could not be shown."

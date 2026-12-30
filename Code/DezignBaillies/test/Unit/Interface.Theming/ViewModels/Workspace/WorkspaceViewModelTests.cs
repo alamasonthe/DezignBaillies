@@ -148,11 +148,11 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenAsync(1, true);
         Assert.Equal("Countries Customers orders", GetNames(workspace));
 
-        workspace.Search = " ORD ";
+        workspace.Tables.Search = " ORD ";
         Assert.Equal("orders", GetNames(workspace));
-        Assert.False(workspace.HasNoMatch);
-        workspace.Search = "unknown";
-        Assert.True(workspace.HasNoMatch);
+        Assert.False(workspace.Tables.HasNoMatch);
+        workspace.Tables.Search = "unknown";
+        Assert.True(workspace.Tables.HasNoMatch);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.True(workspace.IsEntireDatabase);
         Assert.Equal("Sales", workspace.DiagramName);
 
-        var orders = workspace.MatchingTables[1];
+        var orders = workspace.Tables.MatchingTables[1];
         workspace.Show(orders);
         Assert.True(orders.IsSelected);
         Assert.False(workspace.IsEntireDatabase);
@@ -193,12 +193,12 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         Exploration.Structure = CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
-        workspace.Show(workspace.MatchingTables[0]);
+        workspace.Show(workspace.Tables.MatchingTables[0]);
         Diagrams.Error = "Too large.";
-        workspace.Show(workspace.MatchingTables[1]);
+        workspace.Show(workspace.Tables.MatchingTables[1]);
 
         Assert.Equal(["The diagram for \"Orders\" could not be shown: Too large."], Errors);
-        Assert.Equal((true, false), (workspace.MatchingTables[0].IsSelected, workspace.MatchingTables[1].IsSelected));
+        Assert.Equal((true, false), (workspace.Tables.MatchingTables[0].IsSelected, workspace.Tables.MatchingTables[1].IsSelected));
         Assert.Equal("Sales - Customers", workspace.DiagramName);
     }
 
@@ -211,7 +211,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Equal((DiagramLayoutEnum.Vertical, true), (workspace.Layout, workspace.ShowTypes));
 
         workspace.Layout = DiagramLayoutEnum.Horizontal;
-        workspace.Show(workspace.MatchingTables[1]);
+        workspace.Show(workspace.Tables.MatchingTables[1]);
         workspace.ShowTypes = false;
         workspace.ShowTypes = false;
         Assert.Equal([(DiagramLayoutEnum.Vertical, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, false)],
@@ -429,9 +429,9 @@ public sealed class WorkspaceViewModelTests : IDisposable
         // The entire database is shown during the creation.
         perspectives.Start();
         Assert.Equal((true, ""), (workspace.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
-        perspectives.Add(workspace.MatchingTables[0]);
+        perspectives.Add(workspace.Tables.MatchingTables[0]);
         Assert.Equal("2.2", GetBookmarks(viewer));
-        perspectives.Add(workspace.MatchingTables[1]);
+        perspectives.Add(workspace.Tables.MatchingTables[1]);
         Assert.Equal("1.2 1.3 2.2", GetBookmarks(viewer));
         var count = Diagrams.Requested.Count;
         viewer.ClickBookmark("table2.2");
@@ -442,7 +442,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         perspectives.Remove(perspectives.Tables[0]);
         Assert.Equal("1.2* 1.3", GetBookmarks(viewer));
         viewer.ClickBookmark("table2.2");
-        perspectives.Add(workspace.MatchingTables[0]);
+        perspectives.Add(workspace.Tables.MatchingTables[0]);
         Assert.Equal(("1.2* 1.3 2.2*", count), (GetBookmarks(viewer), Diagrams.Requested.Count));
         Assert.Empty(Perspectives.FavoriteChanges);
         perspectives.Name = "Stock";
@@ -507,10 +507,10 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenAsync(1, true);
         var slow = new TaskCompletionSource<IDatabaseDiagram>();
         Diagrams.Opening = () => slow.Task;
-        workspace.Show(workspace.MatchingTables[0]);
+        workspace.Show(workspace.Tables.MatchingTables[0]);
         Diagrams.Opening = null;
         Diagrams.Viewer = new ViewerStub();
-        workspace.Show(workspace.MatchingTables[1]);
+        workspace.Show(workspace.Tables.MatchingTables[1]);
 
         var late = new ViewerStub();
         slow.SetResult(new DatabaseDiagram { Viewer = late });
@@ -526,7 +526,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         Exploration.Structure = CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
-        workspace.Show(workspace.MatchingTables[1]);
+        workspace.Show(workspace.Tables.MatchingTables[1]);
 
         Exploration.Structure = CreateStructure(table);
         Structure.SetResult(Exploration.Structure);
@@ -535,7 +535,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Equal(table, GetNames(workspace));
         Assert.Equal(diagramName, workspace.DiagramName);
         Assert.Equal(messages, Errors);
-        Assert.Equal(diagramName != "Sales", workspace.MatchingTables[0].IsSelected);
+        Assert.Equal(diagramName != "Sales", workspace.Tables.MatchingTables[0].IsSelected);
     }
 
     [Theory]
@@ -570,7 +570,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Exploration.IsLarge = true;
         Exploration.Structure = CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
-        workspace.Show(workspace.MatchingTables[1]);
+        workspace.Show(workspace.Tables.MatchingTables[1]);
         var viewer = (ViewerStub)workspace.Viewer!;
 
         Exploration.Structure = CreateStructure("Customers");
@@ -625,7 +625,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         // The table of the panel folds too, then the panel starts again from it.
         next.Click("table1");
         Assert.Equal(["Table1"], GetVisible(workspace));
-        workspace.Show(workspace.MatchingTables[0]);
+        workspace.Show(workspace.Tables.MatchingTables[0]);
         Assert.Equal(["Table1", "Table2"], GetVisible(workspace));
     }
 
@@ -685,7 +685,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         var viewer = await OpenOrdersAsync();
         using var workspace = viewer.Workspace;
         Diagrams.Opening = () => new TaskCompletionSource<IDatabaseDiagram>().Task;
-        workspace.Show(workspace.MatchingTables[2]);
+        workspace.Show(workspace.Tables.MatchingTables[2]);
         var count = Diagrams.Requested.Count;
         viewer.Click("table2");
         Assert.Equal(count, Diagrams.Requested.Count);
@@ -706,9 +706,9 @@ public sealed class WorkspaceViewModelTests : IDisposable
         viewer.Drag("table3");
         viewer.Drag("unknown");
         Assert.Equal(["Table3"], dragged);
-        workspace.Perspectives.Add(workspace.MatchingTables[2]);
-        workspace.Perspectives.Add(workspace.MatchingTables[4]);
-        workspace.Perspectives.Add(workspace.MatchingTables[4]);
+        workspace.Perspectives.Add(workspace.Tables.MatchingTables[2]);
+        workspace.Perspectives.Add(workspace.Tables.MatchingTables[4]);
+        workspace.Perspectives.Add(workspace.Tables.MatchingTables[4]);
         Assert.Equal(["table3", "table5"], viewer.SelectedTables);
         Assert.Equal(["table3", "table5"], viewer.Shown.Select(item => item.TableId));
 
@@ -727,11 +727,11 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Equal(["table3", "table5"], next.ClickableTables.Order());
         Assert.Equal(("Sales - Billing", false), (workspace.DiagramName, workspace.IsEntireDatabase));
         Assert.True(workspace.Perspectives.Items[0].IsSelected);
-        Assert.DoesNotContain(workspace.MatchingTables, table => table.IsSelected);
+        Assert.DoesNotContain(workspace.Tables.MatchingTables, table => table.IsSelected);
         next.Click("table3");
         Assert.Single(next.Shown);
 
-        workspace.Show(workspace.MatchingTables[0]);
+        workspace.Show(workspace.Tables.MatchingTables[0]);
         Assert.False(workspace.Perspectives.Items[0].IsSelected);
         Assert.Equal("Sales - Table1", workspace.DiagramName);
         workspace.Perspectives.Open(workspace.Perspectives.Items[0]);
@@ -744,7 +744,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         var viewer = await OpenOrdersAsync();
         using var workspace = viewer.Workspace;
-        var tables = workspace.MatchingTables;
+        var tables = workspace.Tables.MatchingTables;
         workspace.Perspectives.Start();
         Assert.Empty(viewer.Shown);
 
@@ -788,7 +788,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Equal(count, Diagrams.Requested.Count);
         Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.DiagramName, workspace.TableCount));
 
-        workspace.Perspectives.Add(workspace.MatchingTables[4]);
+        workspace.Perspectives.Add(workspace.Tables.MatchingTables[4]);
         workspace.Perspectives.Remove(workspace.Perspectives.Tables[0]);
         Assert.Equal(["Table3", "Table5"], GetVisible(workspace));
         Assert.Equal(("Sales - Billing", "0 tables, 1 missing"), (workspace.DiagramName, workspace.TableCount));
@@ -800,7 +800,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         while (workspace.Perspectives.Tables.Count > 0)
             workspace.Perspectives.Remove(workspace.Perspectives.Tables[0]);
         Assert.Equal((false, null), (workspace.IsEntireDatabase, workspace.Diagram));
-        workspace.Perspectives.Add(workspace.MatchingTables[1]);
+        workspace.Perspectives.Add(workspace.Tables.MatchingTables[1]);
         Assert.Equal(["Table2"], GetVisible(workspace));
         Assert.Equal("Sales", workspace.DiagramName);
 
@@ -818,7 +818,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenAsync(1, true);
         workspace.Perspectives.Start();
         Assert.Null(workspace.Diagram);
-        workspace.Perspectives.Add(workspace.MatchingTables[2]);
+        workspace.Perspectives.Add(workspace.Tables.MatchingTables[2]);
         Assert.Equal(["Table3"], GetVisible(workspace));
         Assert.NotNull(workspace.Diagram);
         workspace.Perspectives.Cancel();
@@ -833,7 +833,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         using var workspace = await OpenAsync(1, true);
         var count = Diagrams.Requested.Count;
         workspace.Perspectives.Start();
-        workspace.Perspectives.Add(workspace.MatchingTables[2]);
+        workspace.Perspectives.Add(workspace.Tables.MatchingTables[2]);
         workspace.Perspectives.Cancel();
         Assert.Equal((count, true), (Diagrams.Requested.Count, workspace.IsEntireDatabase));
     }
@@ -909,7 +909,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         var workspace = await OpenAsync(1, true);
         var viewer = new ExplorableViewerStub { Workspace = workspace };
         Diagrams.Viewer = viewer;
-        workspace.Show(workspace.MatchingTables[0]);
+        workspace.Show(workspace.Tables.MatchingTables[0]);
         return viewer;
     }
 
@@ -943,7 +943,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         return structure;
     }
 
-    private static string GetUsers(WorkspaceViewModel workspace) => string.Join(", ", workspace.TableUsers!.Rows
+    private static string GetUsers(WorkspaceViewModel workspace) => string.Join(", ", workspace.Tables.TableUsers!.Rows
         .Select(row => row is TableUserViewModel user ? user.Description : $"[{row}]"));
 
     [Fact]
@@ -963,7 +963,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Contains("Select Analyze", workspace.FieldsNotice);
 
         // Without source, only the keys stay. The choice comes back with the next source.
-        workspace.Show(workspace.MatchingTables[0]);
+        workspace.Show(workspace.Tables.MatchingTables[0]);
         Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.ColumnDisplay.Display, used.IsAvailable, workspace.FieldsNotice));
         workspace.ShowTables(totals);
         Assert.Equal((used, true), (workspace.ColumnDisplay, used.IsSelected));
@@ -986,19 +986,19 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
         using var workspace = await OpenAsync(1, true);
-        Assert.Equal([2, 2, 1, 3, 1], workspace.MatchingTables.Take(5).Select(table => table.UserCount));
-        Assert.Equal(("Used by 3 objects", "Used by 1 object"), (workspace.MatchingTables[3].UsersText, workspace.MatchingTables[4].UsersText));
-        Assert.Equal("The tables used by 1 object are not known, so some uses may be missing.", workspace.UsersNotice);
+        Assert.Equal([2, 2, 1, 3, 1], workspace.Tables.MatchingTables.Take(5).Select(table => table.UserCount));
+        Assert.Equal(("Used by 3 objects", "Used by 1 object"), (workspace.Tables.MatchingTables[3].UsersText, workspace.Tables.MatchingTables[4].UsersText));
+        Assert.Equal("The tables used by 1 object are not known, so some uses may be missing.", workspace.Tables.UsersNotice);
 
-        workspace.Search = "table4";
+        workspace.Tables.Search = "table4";
         var explored = Exploration.Explored.Count;
-        workspace.ShowUsers(Assert.Single(workspace.MatchingTables));
-        Assert.Equal("Used by Table4", workspace.TableUsers!.Title);
+        workspace.Tables.ShowUsers(Assert.Single(workspace.Tables.MatchingTables));
+        Assert.Equal("Used by Table4", workspace.Tables.TableUsers!.Title);
         Assert.Equal("[Views], Names, Totals, through Names, [Procedures], Import, through Totals", GetUsers(workspace));
         Assert.Equal((explored, true), (Exploration.Explored.Count, workspace.IsEntireDatabase));
 
         // The list stays when one of its objects is shown, and follows the next analysis.
-        var totals = workspace.TableUsers.Rows.OfType<TableUserViewModel>().First(user => user.Item.Name == "Totals").Item;
+        var totals = workspace.Tables.TableUsers.Rows.OfType<TableUserViewModel>().First(user => user.Item.Name == "Totals").Item;
         workspace.ShowTables(totals);
         Assert.Equal(("Table1 Table4", true), (Exploration.Explored[^1], totals.IsSelected));
         Exploration.Structure = CreateChainWithViewsProceduresAndFunctions();
@@ -1006,16 +1006,16 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Structure.SetResult(Exploration.Structure);
         await workspace.AnalyzeAsync();
         Assert.Equal("[Views], Names, Totals, through Names", GetUsers(workspace));
-        Assert.True(workspace.TableUsers!.Rows.OfType<TableUserViewModel>().Last().Item.IsSelected);
+        Assert.True(workspace.Tables.TableUsers!.Rows.OfType<TableUserViewModel>().Last().Item.IsSelected);
 
-        workspace.HideUsers();
-        Assert.Equal((true, "table4", 1), (workspace.TableUsers is null, workspace.Search, workspace.MatchingTables.Count));
+        workspace.Tables.HideUsers();
+        Assert.Equal((true, "table4", 1), (workspace.Tables.TableUsers is null, workspace.Tables.Search, workspace.Tables.MatchingTables.Count));
 
         // Nothing uses the table any more.
-        workspace.ShowUsers(workspace.MatchingTables[0]);
+        workspace.Tables.ShowUsers(workspace.Tables.MatchingTables[0]);
         Exploration.Structure = CreateChain();
         await workspace.AnalyzeAsync();
-        Assert.Equal((true, null, 0), (workspace.TableUsers is null, workspace.UsersNotice, workspace.MatchingTables[0].UserCount));
+        Assert.Equal((true, null, 0), (workspace.Tables.TableUsers is null, workspace.Tables.UsersNotice, workspace.Tables.MatchingTables[0].UserCount));
     }
 
     [Fact]
@@ -1035,7 +1035,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
 
         // The choice of the user is kept for the next object.
         workspace.Panels.Toggle(workspace.Panels.Sql);
-        workspace.Show(workspace.MatchingTables[0]);
+        workspace.Show(workspace.Tables.MatchingTables[0]);
         Assert.Null(workspace.SqlSource);
         Assert.False(workspace.Panels.Sql.IsAvailable);
         workspace.ShowTables(totals);
@@ -1087,7 +1087,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         workspace.Perspectives.Start();
         workspace.ShowTables(workspace.Views.Items[0]);
         Assert.Null(workspace.Diagram);
-        workspace.Perspectives.Toggle(workspace.MatchingTables[0]);
+        workspace.Perspectives.Toggle(workspace.Tables.MatchingTables[0]);
         Assert.Equal(["Table1"], GetVisible(workspace));
         Assert.Equal("Constant", workspace.SqlSource?.Name);
         workspace.ShowTables(workspace.Views.Items[2]);
@@ -1123,7 +1123,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
         Assert.Equal(["Table1", "Table2", "Table4"], GetVisible(workspace));
         workspace.ShowTypes = false;
         Assert.Equal(["Table1", "Table2", "Table4"], GetVisible(workspace));
-        workspace.Show(workspace.MatchingTables[4]);
+        workspace.Show(workspace.Tables.MatchingTables[4]);
         Assert.False(totals.IsSelected);
 
         // A view without known table replaces the diagram with its SQL text.
@@ -1397,7 +1397,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
             [.. tables.Select(name => factory.CreateTable("dbo", name, [], null, []))], [], [], [])]);
     }
 
-    private static string GetNames(WorkspaceViewModel workspace) => string.Join(' ', workspace.MatchingTables.Select(item => item.Name));
+    private static string GetNames(WorkspaceViewModel workspace) => string.Join(' ', workspace.Tables.MatchingTables.Select(item => item.Name));
 
     private IDatabase CreateDatabase(int id) =>
         Factory.CreateDatabase(id, "Sales", null, null, null, Factory.CreateDatabaseStructure([]));

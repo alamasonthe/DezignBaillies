@@ -9,7 +9,10 @@
 | `StructureComparer` | Compare deux listes d’éléments communs. Ne connaît aucun type d’objet |
 | `SqlTextNormalizer` | Ignore les espaces d’un texte SQL, avec la syntaxe donnée par le module |
 | `LineComparer` | Aligne deux textes ligne par ligne |
-| `ComparisonViewModel`, `ComparisonPage` | Choix des bases, filtres, recherche et affichage |
+| `ComparisonViewModel`, `ComparisonPage` | Choix des bases et lancement de la comparaison. Ce view model coordonne les trois suivants, qui ne l’appellent jamais |
+| `DifferenceListViewModel` | Liste des différences, recherche, filtres et ligne sélectionnée |
+| `DifferenceDetailsViewModel` | Détail de la ligne sélectionnée |
+| `ScriptChoicesViewModel` | Différences choisies pour le script |
 | `DifferenceAdapter`, `PropertyDifferenceAdapter` | Convertissent les différences et leurs propriétés en lignes, avec leurs textes |
 
 Le calcul est dans le domaine. Il ne contient ni SQL ni nom de moteur. Un nouveau type d’objet demande seulement une conversion.

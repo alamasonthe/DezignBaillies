@@ -108,6 +108,7 @@ Les objets de l’interface sont créés par l’injection de dépendances, déc
 - `SavedDatabasesViewModel` coordonne les actions sur les bases enregistrées : ouvrir, ajouter, modifier, retirer. La fenêtre principale suit ses événements.
 - `DatabaseListViewModel` lit les bases enregistrées et prépare leurs lignes, dans leur ordre d’affichage.
 - `IDialogService` et `IConnectionDialog` posent une question ou affichent un message sans connaître de fenêtre. `WindowDialogs` les implémente dans `Views/DialogHost`.
+- `WorkspaceViewModel` coordonne la page d’une base : sélection, diagramme, options et favoris. `TableListViewModel` contient la liste des tables, sa recherche et « Used by ».
 - `StatusService` reçoit les textes de la barre d’état. La fenêtre principale les affiche.
 
 ### Infrastructure
