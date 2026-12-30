@@ -2,7 +2,7 @@ using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Dtos;
 
 namespace DezignBaillies.Services;

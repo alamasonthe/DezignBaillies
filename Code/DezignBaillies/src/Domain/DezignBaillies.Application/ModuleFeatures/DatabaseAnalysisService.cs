@@ -2,9 +2,9 @@ using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.ModuleFeatures;
 
-namespace DezignBaillies.Application.ModuleFeatures.DatabaseAnalysis;
+namespace DezignBaillies.Application.ModuleFeatures;
 
 public class DatabaseAnalysisService : IDatabaseAnalysisService
 {

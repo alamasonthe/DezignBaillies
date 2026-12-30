@@ -1,7 +1,7 @@
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 
-namespace DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
+namespace DezignBaillies.Contracts.ModuleFeatures;
 
 public interface IDiagramGenerationService
 {

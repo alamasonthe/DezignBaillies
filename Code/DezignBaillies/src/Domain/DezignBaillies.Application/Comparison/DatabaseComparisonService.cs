@@ -1,6 +1,6 @@
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Application.Comparison;

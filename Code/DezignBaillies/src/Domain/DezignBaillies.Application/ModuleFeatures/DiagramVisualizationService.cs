@@ -1,7 +1,7 @@
 using DezignBaillies.Contracts.Catalog;
-using DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
+using DezignBaillies.Contracts.ModuleFeatures;
 
-namespace DezignBaillies.Application.ModuleFeatures.DiagramVisualization;
+namespace DezignBaillies.Application.ModuleFeatures;
 
 public class DiagramVisualizationService : IDiagramVisualizationService
 {

@@ -1,7 +1,7 @@
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Application.Databases;

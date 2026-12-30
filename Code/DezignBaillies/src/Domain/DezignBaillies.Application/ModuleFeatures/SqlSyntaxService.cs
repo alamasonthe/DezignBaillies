@@ -1,9 +1,9 @@
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.ModuleFeatures;
 
-namespace DezignBaillies.Application.ModuleFeatures.SqlSyntax;
+namespace DezignBaillies.Application.ModuleFeatures;
 
 public class SqlSyntaxService : ISqlSyntaxService
 {

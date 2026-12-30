@@ -13,7 +13,7 @@ using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Theming;
 using DezignBaillies.Theming.Services;
 using DezignBaillies.Views.Controls;

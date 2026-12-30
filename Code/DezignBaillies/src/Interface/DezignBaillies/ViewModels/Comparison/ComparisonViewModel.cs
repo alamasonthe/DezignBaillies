@@ -3,7 +3,7 @@ using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Dtos;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Databases;

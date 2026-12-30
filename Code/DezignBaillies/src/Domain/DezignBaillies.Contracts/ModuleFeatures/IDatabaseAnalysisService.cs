@@ -1,7 +1,7 @@
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Contributions;
 
-namespace DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+namespace DezignBaillies.Contracts.ModuleFeatures;
 
 public interface IDatabaseAnalysisService
 {

@@ -5,7 +5,7 @@ using DesignSystem.Themes;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Views.Controls;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Highlighting;

@@ -2,9 +2,9 @@ using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.DiagramGeneration;
+using DezignBaillies.Contracts.ModuleFeatures;
 
-namespace DezignBaillies.Application.ModuleFeatures.DiagramGeneration;
+namespace DezignBaillies.Application.ModuleFeatures;
 
 public class DiagramGenerationService : IDiagramGenerationService
 {

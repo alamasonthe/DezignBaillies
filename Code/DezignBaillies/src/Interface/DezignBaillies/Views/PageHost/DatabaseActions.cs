@@ -6,7 +6,7 @@ using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;

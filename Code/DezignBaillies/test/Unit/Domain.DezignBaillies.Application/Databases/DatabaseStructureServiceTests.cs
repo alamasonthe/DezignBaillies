@@ -2,7 +2,7 @@ using DezignBaillies.Application;
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
+using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Persistence;
 using Xunit;
 

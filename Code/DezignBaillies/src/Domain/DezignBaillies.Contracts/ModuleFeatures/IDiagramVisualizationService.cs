@@ -1,5 +1,5 @@
 
-namespace DezignBaillies.Contracts.ModuleFeatures.DiagramVisualization;
+namespace DezignBaillies.Contracts.ModuleFeatures;
 
 public interface IDiagramVisualizationService
 {
