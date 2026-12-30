@@ -116,7 +116,7 @@ Tout est dans une transaction. À la première erreur, tout est annulé. D’aut
 ### Ce que le script ne sait pas
 
 - Le script connaît seulement les deux analyses. Si une base a changé depuis, relisez-la avant.
-- Un objet renommé est vu comme un nouvel objet et un ancien. Ses données ne sont pas déplacées.
+- Un objet renommé est vu comme un nouvel objet et un ancien. Ses données ne sont pas déplacées. Pour un champ qui a peut-être été renommé, la commande est proposée en commentaire.
 - Un nouveau champ est ajouté à la fin de la table.
 - Un objet recréé perd les droits donnés dessus. Un avertissement le dit.
 - L’auto-incrément d’un champ existant, les types de tables, les partitions et le début ou l’arrêt d’un historique ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
