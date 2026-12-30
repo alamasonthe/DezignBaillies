@@ -60,8 +60,7 @@ public class InterfaceLayerTests
 
     [Fact]
     public void INT_007_Views_DoNotCallTheDomain() =>
-        AssertUsers("Views", target => IsContract(target) && (target.Name.EndsWith("Service", StringComparison.Ordinal) || target.Name.EndsWith("Storage", StringComparison.Ordinal)),
-            "DatabaseActions", "MainWindow");
+        AssertUsers("Views", target => IsContract(target) && (target.Name.EndsWith("Service", StringComparison.Ordinal) || target.Name.EndsWith("Storage", StringComparison.Ordinal)));
 
     [Fact]
     public void INT_008_Theming_DoesNotKnowTheApplication() =>
@@ -70,10 +69,12 @@ public class InterfaceLayerTests
     [Fact]
     public void INT_009_NamesMatchFolders()
     {
-        AssertNames("Dtos", "Dto");
-        AssertNames("Adapters", "Adapter");
-        AssertNames("Services", "Service", "DialogService", "ThemeService");
-        AssertNames("ViewModels", "ViewModel");
+        AssertNames("Dtos", "Dto", []);
+        AssertNames("Adapters", "Adapter", []);
+        AssertNames("Services", "Service", [], "ThemeService");
+
+        // One class creates the view models, and one interface describes the dialog that shows one of them.
+        AssertNames("ViewModels", "ViewModel", ["IConnectionDialog", "ViewModelFactory"]);
     }
 
     [Fact]
@@ -85,9 +86,9 @@ public class InterfaceLayerTests
         Assert.Equal(["App"], classes);
     }
 
-    private static void AssertNames(string layer, string suffix, params string[] exceptions)
+    private static void AssertNames(string layer, string suffix, IList<string> otherNames, params string[] exceptions)
     {
-        Assert.All(GetClasses(layer), type => Assert.EndsWith(suffix, type.Name));
+        Assert.Equal(otherNames, GetClasses(layer).Select(type => type.Name).Where(name => !name.EndsWith(suffix, StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         var others = Application.GetTypes()
             .Where(type => !type.IsNested && !IsInFolder(type, layer) && type.Name.EndsWith(suffix, StringComparison.Ordinal))
             .Select(type => type.Name).Order(StringComparer.Ordinal);

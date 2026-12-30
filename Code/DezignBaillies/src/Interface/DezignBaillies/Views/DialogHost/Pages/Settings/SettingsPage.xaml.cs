@@ -9,13 +9,15 @@ namespace DezignBaillies.Views.DialogHost.Pages.Settings;
 public partial class SettingsPage : UserControl
 {
     private UserPreferencesService _preferences;
+    private IDialogService _dialogs;
     private EditedPreferenceDto _databasePath = null!;
     private EditedPreferenceDto _theme = null!;
 
     private FrameworkElement Actions { get; set; }
 
-    public SettingsPage(UserPreferencesService preferences)
+    public SettingsPage(UserPreferencesService preferences, IDialogService dialogs)
     {
+        _dialogs = dialogs;
         _preferences = preferences;
         InitializeComponent();
         ThemeSelector.ItemsSource = ThemeCatalog.Themes;
@@ -37,8 +39,7 @@ public partial class SettingsPage : UserControl
         {
             if (dialog.IsVisible)
             {
-                DialogService.ShowMessage(dialog, "Settings", "The settings could not be loaded.",
-                    "ic_fluent_error_circle_24_regular", "App.Danger");
+                _dialogs.ShowError("Settings", "The settings could not be loaded.");
                 dialog.Close();
             }
         }
@@ -71,8 +72,7 @@ public partial class SettingsPage : UserControl
         catch (Exception error) when (UserPreferencesService.IsStorageError(error))
         {
             if (dialog.IsVisible)
-                DialogService.ShowMessage(dialog, "Settings", "Could not finish saving or applying the settings. Earlier changes were kept.",
-                    "ic_fluent_error_circle_24_regular", "App.Danger");
+                _dialogs.ShowError("Settings", "Could not finish saving or applying the settings. Earlier changes were kept.");
             return;
         }
         finally
@@ -86,8 +86,7 @@ public partial class SettingsPage : UserControl
         if (failed is null)
             dialog.DialogResult = true;
         else
-            DialogService.ShowMessage(dialog, "Settings", $"Could not save '{failed.Key}'. Earlier changes were kept.",
-                "ic_fluent_error_circle_24_regular", "App.Danger");
+            _dialogs.ShowError("Settings", $"Could not save '{failed.Key}'. Earlier changes were kept.");
     }
 
     #endregion
@@ -96,7 +95,7 @@ public partial class SettingsPage : UserControl
 
     private void BrowseForDatabaseFile_Click(object sender, RoutedEventArgs e)
     {
-        var path = FilePathService.BrowseDatabase(Window.GetWindow(this), DatabaseLocation.Text);
+        var path = _dialogs.ChooseDatabaseFile(DatabaseLocation.Text);
         if (path is not null)
             DatabaseLocation.Text = path;
     }
@@ -106,8 +105,7 @@ public partial class SettingsPage : UserControl
         if (FilePathService.IsValidDatabase(value))
             return true;
 
-        DialogService.ShowMessage(Window.GetWindow(this), "Database location", "Enter a full file path in an existing folder.",
-            "ic_fluent_warning_24_regular", "App.StatusWarning");
+        _dialogs.ShowWarning("Database location", "Enter a full file path in an existing folder.");
         DatabaseLocation.Focus();
         return false;
     }

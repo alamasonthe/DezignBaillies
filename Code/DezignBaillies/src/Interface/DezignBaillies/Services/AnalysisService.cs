@@ -3,13 +3,11 @@ using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Services;
 
-public sealed class AnalysisService(IDatabaseStructureService structures) : IDisposable
+public sealed class AnalysisService(IDatabaseStructureService structures, StatusService status) : IDisposable
 {
     private CancellationTokenSource _closing = new();
     private ISet<int?> _running = new HashSet<int?>();
     private IDictionary<int, string> _errors = new Dictionary<int, string>();
-
-    public event Action<string>? StatusChanged;
 
     /// <summary>The analysis of a database is now waiting or in progress.</summary>
     public event Action<IDatabase>? Started;
@@ -59,14 +57,14 @@ public sealed class AnalysisService(IDatabaseStructureService structures) : IDis
         try
         {
             var structure = await structures.AnalyzeAsync(database,
-                () => StatusChanged?.Invoke($"Analyzing database \"{database.Name}\"..."), _closing.Token);
-            StatusChanged?.Invoke($"Database \"{database.Name}\" analyzed: {StructureAdapter.GetSummary(structure)}.");
+                () => status.Show($"Analyzing database \"{database.Name}\"..."), _closing.Token);
+            status.Show($"Database \"{database.Name}\" analyzed: {StructureAdapter.GetSummary(structure)}.");
             return null;
         }
         catch (Exception error) when (error is not OperationCanceledException || !_closing.IsCancellationRequested)
         {
             // The analysis comes from a module, so any exception is possible.
-            StatusChanged?.Invoke($"Analysis of database \"{database.Name}\" failed.");
+            status.Show($"Analysis of database \"{database.Name}\" failed.");
             return error.Message;
         }
     }

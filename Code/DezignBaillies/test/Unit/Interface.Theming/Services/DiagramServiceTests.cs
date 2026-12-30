@@ -64,16 +64,18 @@ public class DiagramServiceTests
     private static async Task<(string? Error, IList<string> Statuses)> SaveAsync(StorageStub storage)
     {
         var statuses = new List<string>();
-        var service = new DiagramService(new ExplorationStub(), new DiagramsStub(), storage, new FavoritesStub());
-        service.StatusChanged += statuses.Add;
+        var status = new StatusService();
+        var service = new DiagramService(new ExplorationStub(), new DiagramsStub(), storage, new FavoritesStub(), status);
+        status.Changed += statuses.Add;
         return (await service.SaveAsync(new DatabaseDiagram { Text = "text\n" }, "C:\\Diagrams\\Sales.mmd"), statuses);
     }
 
     private static async Task<(object? Viewer, string? Error, IList<string> Statuses)> OpenAsync(DiagramsStub diagrams)
     {
         var statuses = new List<string>();
-        var service = new DiagramService(new ExplorationStub(), diagrams, new StorageStub(), new FavoritesStub());
-        service.StatusChanged += statuses.Add;
+        var status = new StatusService();
+        var service = new DiagramService(new ExplorationStub(), diagrams, new StorageStub(), new FavoritesStub(), status);
+        status.Changed += statuses.Add;
         var (diagram, error) = await service.GenerateAsync("Sales", new DiagramContent { Structure = new DatabaseStructure() }, new DiagramOptions());
         if (diagram is not null)
             error = await service.CreateViewerAsync("Sales", diagram);

@@ -3,12 +3,10 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using DezignBaillies.Adapters;
 using DezignBaillies.Services;
-using DezignBaillies.ViewModels.Comparison;
+using DezignBaillies.ViewModels;
+using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.ViewModels.Workspace;
-using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Contracts.ModuleFeatures;
-using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
@@ -26,61 +24,47 @@ namespace DezignBaillies.Views
 
         private string _applicationName;
 
-        private PanelsViewModel _panels = new();
+        private PanelsViewModel _panels;
 
-        private DatabaseActions _actions;
+        private ViewModelFactory _factory;
+
+        private SavedDatabasesViewModel _savedDatabases;
 
         // The open database, or null.
         private WorkspaceViewModel? _workspace;
 
         private string _noDatabaseText;
 
-        private IDatabaseComparisonService _comparisons;
-
-        private IMigrationService _migrations;
-
-        private IScriptStorage _scripts;
+        private IDialogService _dialogs;
 
         // The settings are written one after the other.
         private Task _panelsSaving = Task.CompletedTask;
 
-        public MainWindow(UserPreferencesService preferences, ConnectionsService connections, DatabasesService databases,
-            AnalysisService analysis, DiagramService diagrams, IPerspectiveService perspectives, IDisplayModelService displayModels, ISqlSyntaxService syntaxes,
-            ModulesAdapter modules, IDatabaseComparisonService comparisons, IMigrationService migrations, IScriptStorage scripts)
+        public MainWindow(UserPreferencesService preferences, ModulesAdapter modules, SavedDatabasesViewModel savedDatabases, PanelsViewModel panels,
+            ViewModelFactory factory, StatusService status, IDialogService dialogs)
         {
-            _comparisons = comparisons;
-            _migrations = migrations;
-            _scripts = scripts;
-            _modules = modules;
             _preferences = preferences;
+            _modules = modules;
+            _savedDatabases = savedDatabases;
+            _panels = panels;
+            _factory = factory;
+            _dialogs = dialogs;
             InitializeComponent();
             _applicationName = Title;
             _noDatabaseText = DatabaseText.Text;
-            _actions = new DatabaseActions
-            {
-                Connections = connections,
-                Databases = databases,
-                Analysis = analysis,
-                Diagrams = diagrams,
-                Perspectives = perspectives,
-                DisplayModels = displayModels,
-                Syntaxes = syntaxes,
-                Panels = _panels
-            };
-            _actions.Opened += ShowWorkspace;
-            _actions.Edited += FollowEditedDatabase;
-            _actions.DisplayChanged += RenewDisplay;
-            _actions.CanChangeDisplay = CanChangeDisplay;
-            _actions.Removed += LeaveRemovedDatabase;
-            _actions.ListChanged += RefreshListsAsync;
-            Welcome.Actions = _actions;
+            _savedDatabases.Opened += ShowWorkspace;
+            _savedDatabases.Edited += FollowEditedDatabase;
+            _savedDatabases.DisplayChanged += RenewDisplay;
+            _savedDatabases.CanChangeDisplay = CanChangeDisplay;
+            _savedDatabases.Removed += LeaveRemovedDatabase;
+            _savedDatabases.ListChanged += RefreshListsAsync;
+            Welcome.SavedDatabases = _savedDatabases;
             Welcome.AllRequested += ShowDatabases;
             InitializeDatabasesPanel();
             _panels.Chosen += () => _panelsSaving = SavePanelsAsync(_panelsSaving);
-            analysis.StatusChanged += status => StatusText.Text = status;
-            diagrams.StatusChanged += status => StatusText.Text = status;
-            analysis.Started += _ => ShowAnalyses();
-            analysis.Completed += ShowAnalysisResult;
+            status.Changed += text => StatusText.Text = text;
+            _savedDatabases.Analysis.Started += _ => ShowAnalyses();
+            _savedDatabases.Analysis.Completed += ShowAnalysisResult;
             ThemeService.ThemeChanged += UpdateThemeButton;
             Closing += (_, e) => e.Cancel = !ConfirmCloseTool() || (PageHost.Content is WorkspacePage page && !page.ConfirmClose());
             Closed += (_, _) =>
@@ -147,7 +131,7 @@ namespace DezignBaillies.Views
         private void ShowAnalyses()
         {
             Welcome.ShowAnalyses();
-            DatabasesContent.ShowAnalyses(_actions.Analysis);
+            DatabasesContent.ShowAnalyses(_savedDatabases.Analysis);
         }
 
         // The user may be on any page when an analysis ends.
@@ -161,7 +145,7 @@ namespace DezignBaillies.Views
             // The panel and the comparison show the error with the database. A dialog would close the panel.
             var isAlreadyTold = isShown || (ToolHost.Content is ComparisonPage page && page.IsAbout(database));
             if (error is not null && !isAlreadyTold)
-                DialogService.ShowError(this, "Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
+                _dialogs.ShowError("Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
         }
 
         #region Open database
@@ -173,7 +157,7 @@ namespace DezignBaillies.Views
             // Another database may be open.
             (PageHost.Content as WorkspacePage)?.Dispose();
             _workspace = workspace;
-            var page = new WorkspacePage(workspace);
+            var page = new WorkspacePage(workspace, _dialogs);
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
             SetBinding(TitleProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
@@ -220,11 +204,7 @@ namespace DezignBaillies.Views
             if (ToolHost.Content is not null)
                 return;
 
-            var script = new MigrationScriptViewModel(_scripts);
-            var comparison = new ComparisonViewModel(_comparisons, _actions.Databases, _actions.Analysis, _actions.Syntaxes, _migrations, script);
-            comparison.StatusChanged += status => StatusText.Text = status;
-            script.StatusChanged += status => StatusText.Text = status;
-            var page = new ComparisonPage(comparison);
+            var page = new ComparisonPage(_factory.CreateComparison(), _dialogs);
             page.CloseRequested += CloseTool;
             ToolHost.Content = page;
             ToolHost.Visibility = Visibility.Visible;
@@ -268,23 +248,23 @@ namespace DezignBaillies.Views
 
                 // A perspective may be unfinished.
                 if (PageHost.Content is not WorkspacePage page || page.ConfirmClose())
-                    await _actions.OpenAsync(item, this);
+                    await _savedDatabases.OpenAsync(item);
             };
-            DatabasesContent.AnalyzeRequested += async item => await _actions.Analysis.AnalyzeAsync(item.Database);
+            DatabasesContent.AnalyzeRequested += async item => await _savedDatabases.Analysis.AnalyzeAsync(item.Database);
             DatabasesContent.EditRequested += async item =>
             {
                 CloseDatabases();
-                await _actions.EditAsync(item.Database, this);
+                await _savedDatabases.EditAsync(item.Database);
             };
             DatabasesContent.RemoveRequested += async item =>
             {
                 CloseDatabases();
-                await _actions.RemoveAsync(item.Database, this);
+                await _savedDatabases.RemoveAsync(item.Database);
             };
             DatabasesContent.NewRequested += async type =>
             {
                 CloseDatabases();
-                await _actions.AddAndAnalyzeAsync(type, this);
+                await _savedDatabases.AddAndAnalyzeAsync(type);
             };
             DatabasesContent.Left += CloseDatabases;
 
@@ -305,13 +285,13 @@ namespace DezignBaillies.Views
             DatabasesPopup.IsOpen = true;
             var margin = 16;
             DatabasesContent.Clear(ActualWidth - DatabasesButton.TranslatePoint(new Point(), this).X - margin);
-            DatabasesContent.Types = _actions.Connections.GetDatabaseAnalyses();
+            DatabasesContent.Types = _savedDatabases.Connections.GetDatabaseAnalyses();
             await LoadDatabasesPanelAsync();
         }
 
         private async Task LoadDatabasesPanelAsync()
         {
-            var (databases, error) = await _actions.GetDatabasesAsync();
+            var (databases, error) = await _savedDatabases.GetDatabasesAsync();
             DatabasesContent.Show(databases, _workspace?.DatabaseId, error);
         }
 
@@ -343,7 +323,7 @@ namespace DezignBaillies.Views
             }
 
             if (!saved && IsVisible)
-                DialogService.ShowError(this, "Theme", "The theme preference could not be saved.");
+                _dialogs.ShowError("Theme", "The theme preference could not be saved.");
         }
 
         private void MenuButton_Click(object sender, RoutedEventArgs e)
@@ -365,7 +345,7 @@ namespace DezignBaillies.Views
 
         private async void SettingsMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            var page = new SettingsPage(_preferences);
+            var page = new SettingsPage(_preferences, _dialogs);
             var dialog = new ModalDialog("Settings", page, "ic_fluent_settings_24_regular")
             {
                 Owner = this,
@@ -375,7 +355,7 @@ namespace DezignBaillies.Views
             dialog.ShowDialog();
 
             // The database location may have changed.
-            await LoadDatabasesAsync(_actions.Databases.PrepareStorageAsync());
+            await LoadDatabasesAsync(_savedDatabases.Databases.PrepareStorageAsync());
             if (ToolHost.Content is ComparisonPage comparison)
                 await comparison.RefreshAsync();
         }

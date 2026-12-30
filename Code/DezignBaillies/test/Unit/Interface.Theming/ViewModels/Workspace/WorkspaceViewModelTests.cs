@@ -12,6 +12,7 @@ namespace Unit;
 public sealed class WorkspaceViewModelTests : IDisposable
 {
     private EntityFactory Factory { get; set; } = new();
+    private StatusService Status { get; set; } = new();
     private AnalysisServiceTests.StructuresStub Structures { get; set; }
     private DiagramServiceTests.DiagramsStub Diagrams { get; set; } = new() { Viewer = new ViewerStub() };
     private DiagramServiceTests.ExplorationStub Exploration { get; set; } = new();
@@ -24,7 +25,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     public WorkspaceViewModelTests()
     {
         Structures = new AnalysisServiceTests.StructuresStub { Analysis = () => Structure.Task };
-        Analysis = new AnalysisService(Structures);
+        Analysis = new AnalysisService(Structures, Status);
     }
 
     public void Dispose() => Analysis.Dispose();
@@ -1383,7 +1384,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     {
         Exploration.Error = "The database is locked.";
         using var workspace = new WorkspaceViewModel(CreateDatabase(1), true, Analysis,
-            new DiagramService(Exploration, Diagrams, new DiagramServiceTests.StorageStub(), Favorites), new PerspectivesViewModelTests.ServiceStub(Perspectives), new DisplaySettingsViewModelTests.RepositoryStub().CreateService());
+            new DiagramService(Exploration, Diagrams, new DiagramServiceTests.StorageStub(), Favorites, Status), new PerspectivesViewModelTests.ServiceStub(Perspectives), new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), Status);
         Assert.Equal("The database is locked.", await workspace.OpenAsync());
         Assert.False(workspace.HasStructure);
         Assert.Empty(Diagrams.Requested);
@@ -1404,7 +1405,7 @@ public sealed class WorkspaceViewModelTests : IDisposable
     private async Task<WorkspaceViewModel> OpenAsync(int id, bool isAnalyzed)
     {
         var workspace = new WorkspaceViewModel(CreateDatabase(id), isAnalyzed, Analysis,
-            new DiagramService(Exploration, Diagrams, new DiagramServiceTests.StorageStub(), Favorites), new PerspectivesViewModelTests.ServiceStub(Perspectives), Models.CreateService());
+            new DiagramService(Exploration, Diagrams, new DiagramServiceTests.StorageStub(), Favorites, Status), new PerspectivesViewModelTests.ServiceStub(Perspectives), Models.CreateService(), Status);
         workspace.DiagramFailed += Errors.Add;
         Assert.Null(await workspace.OpenAsync());
         return workspace;

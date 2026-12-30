@@ -7,6 +7,7 @@ using DezignBaillies.Theming.Services;
 using DezignBaillies.Adapters;
 using DezignBaillies.Dtos;
 using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Application;
 using Bootstrap;
@@ -15,6 +16,7 @@ using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Persistence;
@@ -62,20 +64,17 @@ public class ThemingTests
                 try
                 {
                     app.InitializeComponent();
-                    var settings = new UserPreferencesService(new UserPreferencesServiceTests.SettingsStub());
-                    using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
-                    var modules = new ModulesAdapter(provider.GetRequiredService<IModuleLoadReport>());
-                    var connections = new ConnectionsService(provider.GetRequiredService<IFeatureCatalog>(),
-                        provider.GetRequiredService<IDatabaseAnalysisService>());
-                    var databases = new DatabasesService(provider.GetRequiredService<IApplicationStorage>(),
-                        provider.GetRequiredService<IDatabaseService>(), provider.GetRequiredService<IDisplayModelService>(), provider.GetRequiredService<IFeatureCatalog>(), TimeProvider.System);
-                    using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
-                    var main = new MainWindow(settings, connections, databases, analysis,
-                        new DiagramService(provider.GetRequiredService<IDatabaseExplorationService>(),
-                            provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>(), provider.GetRequiredService<IFavoriteService>()),
-                        provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<IDisplayModelService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules,
-                        new ComparisonViewModelTests.ServiceStub(), provider.GetRequiredService<IMigrationService>(), provider.GetRequiredService<IScriptStorage>());
-                    CheckEmptyConnectionMenu(connections);
+                    var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
+                    DezignBaillies.App.AddInterface(services);
+                    services.AddSingleton<ISettingsStorage>(new UserPreferencesServiceTests.SettingsStub());
+                    services.AddSingleton<IDatabaseStructureService>(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
+                    services.AddSingleton<IDatabaseComparisonService>(new ComparisonViewModelTests.ServiceStub());
+                    using var provider = services.BuildServiceProvider();
+                    var settings = provider.GetRequiredService<UserPreferencesService>();
+                    var modules = provider.GetRequiredService<ModulesAdapter>();
+                    var analysis = provider.GetRequiredService<AnalysisService>();
+                    var main = provider.GetRequiredService<MainWindow>();
+                    CheckEmptyConnectionMenu(provider.GetRequiredService<SavedDatabasesViewModel>());
                     WelcomePageChecks.Run(() => CheckTitleAsync(main, analysis));
                     WelcomePageChecks.Run(ComparisonViewModelTests.CheckPageAsync);
                     WelcomePageChecks.Run(WelcomePageChecks.CheckAsync);
@@ -87,7 +86,7 @@ public class ThemingTests
                     Assert.Equal("Modules", modulesDialog.Title);
                     modulesDialog.Close();
                     Assert.NotNull(main.Icon);
-                    var dialog = new ModalDialog("Settings", new SettingsPage(settings));
+                    var dialog = new ModalDialog("Settings", new SettingsPage(settings, new WindowDialogs()));
                     Assert.Equal("Settings", dialog.Title);
                     Assert.Equal(2, app.Resources.MergedDictionaries.Count);
                     var icons = new IconService();
@@ -172,8 +171,8 @@ public class ThemingTests
         var text = (System.Windows.Controls.TextBlock)main.FindName("DatabaseText");
         Assert.Equal("Open a database", text.Text);
         var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])), false, analysis,
-            new DiagramService(new DiagramServiceTests.ExplorationStub(), new DiagramServiceTests.DiagramsStub(), new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub()),
-            new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()), new DisplaySettingsViewModelTests.RepositoryStub().CreateService());
+            new DiagramService(new DiagramServiceTests.ExplorationStub(), new DiagramServiceTests.DiagramsStub(), new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub(), new StatusService()),
+            new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()), new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new StatusService());
         main.ShowWorkspace(workspace);
         Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));
         workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null, factory.CreateDatabaseStructure([])));
@@ -196,9 +195,9 @@ public class ThemingTests
         Assert.Equal((name, "Open a database"), (main.Title, text.Text));
     }
 
-    private static void CheckEmptyConnectionMenu(ConnectionsService connections)
+    private static void CheckEmptyConnectionMenu(SavedDatabasesViewModel savedDatabases)
     {
-        var menu = new DatabaseActions { Connections = connections }.CreateConnectionMenu(() => throw new NotSupportedException());
+        var menu = new WelcomePage { SavedDatabases = savedDatabases }.CreateConnectionMenu();
         var item = Assert.IsType<System.Windows.Controls.MenuItem>(Assert.Single(menu.Items));
         Assert.Equal("No database modules available", item.Header);
         Assert.False(item.IsEnabled);

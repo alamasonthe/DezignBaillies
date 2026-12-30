@@ -5,7 +5,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Workspace;
-using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -13,14 +12,16 @@ namespace DezignBaillies.Views.PageHost;
 public sealed partial class WorkspacePage : UserControl, IDisposable
 {
     private WorkspaceViewModel _workspace;
+    private IDialogService _dialogs;
     private Point _pressedPoint;
     private UIElement? _usersButton;
 
     public event Action? CloseRequested;
 
-    public WorkspacePage(WorkspaceViewModel workspace)
+    public WorkspacePage(WorkspaceViewModel workspace, IDialogService dialogs)
     {
         InitializeComponent();
+        _dialogs = PerspectiveContent.Dialogs = dialogs;
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
         _workspace.TableDragged += DragFromDiagram;
@@ -54,7 +55,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     #endregion
 
     /// <returns>False when the user wants to stay on the page to finish a perspective.</returns>
-    public bool ConfirmClose() => PerspectiveContent.ConfirmDiscard(Window.GetWindow(this)!);
+    public bool ConfirmClose() => PerspectiveContent.ConfirmDiscard();
 
     public void Dispose()
     {
@@ -67,7 +68,7 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     }
 
     private void ShowDiagramError(string message) =>
-        DialogService.ShowError(Window.GetWindow(this)!, "Diagram", message);
+        _dialogs.ShowError("Diagram", message);
 
     private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
 
@@ -113,15 +114,14 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        var window = Window.GetWindow(this)!;
-
         // An analysis may replace the diagram while the dialog is open.
         var diagram = _workspace.Diagram!;
-        if (FilePathService.BrowseDiagram(window, _workspace.DiagramName, diagram) is not { } path)
+        if (_dialogs.ChooseFileToSave("Save diagram", FilePathService.GetDiagramFilter(diagram),
+            FilePathService.GetFileName(_workspace.DiagramName, diagram.FileExtension), diagram.FileExtension) is not { } path)
             return;
 
         if (await _workspace.SaveAsync(diagram, path) is { } error)
-            DialogService.ShowError(window, "Save diagram", $"The diagram could not be saved to \"{path}\": {error}");
+            _dialogs.ShowError("Save diagram", $"The diagram could not be saved to \"{path}\": {error}");
     }
 
     private void Back_Click(object sender, RoutedEventArgs e)

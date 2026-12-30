@@ -5,12 +5,9 @@ using DezignBaillies.Contracts.Persistence;
 
 namespace DezignBaillies.Services;
 
-public class DiagramService(IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams, IDiagramStorage storage, IFavoriteService favorites)
+public class DiagramService(IDatabaseExplorationService exploration, IDatabaseDiagramService diagrams, IDiagramStorage storage, IFavoriteService favorites,
+    StatusService status)
 {
-    public event Action<string>? StatusChanged;
-
-    public void ShowStatus(string status) => StatusChanged?.Invoke(status);
-
     /// <returns>The structure, whether it is large, the options and the shown columns of the settings, or the reason of the failure.</returns>
     public async Task<(IDatabaseStructure? Structure, bool IsLarge, IDiagramOptions? Options, ColumnDisplayEnum Columns, string? Error)> LoadAsync(IDatabase database)
     {
@@ -65,17 +62,17 @@ public class DiagramService(IDatabaseExplorationService exploration, IDatabaseDi
     /// <returns>The diagram without its viewer, or the reason of the failure.</returns>
     public async Task<(IDatabaseDiagram? Diagram, string? Error)> GenerateAsync(string name, IDiagramContent content, IDiagramOptions options)
     {
-        StatusChanged?.Invoke($"Generating diagram for \"{name}\"...");
+        status.Show($"Generating diagram for \"{name}\"...");
         try
         {
             var diagram = await diagrams.GenerateAsync(content, options);
-            StatusChanged?.Invoke($"Diagram for \"{name}\" generated.");
+            status.Show($"Diagram for \"{name}\" generated.");
             return (diagram, null);
         }
         catch (Exception error)
         {
             // The generator comes from a module, so any exception is possible.
-            StatusChanged?.Invoke($"Diagram for \"{name}\" failed.");
+            status.Show($"Diagram for \"{name}\" failed.");
             return (null, error.Message);
         }
     }
@@ -91,7 +88,7 @@ public class DiagramService(IDatabaseExplorationService exploration, IDatabaseDi
         catch (Exception error)
         {
             // The viewer comes from a module too.
-            StatusChanged?.Invoke($"Diagram for \"{name}\" failed.");
+            status.Show($"Diagram for \"{name}\" failed.");
             return error.Message;
         }
     }
@@ -102,7 +99,7 @@ public class DiagramService(IDatabaseExplorationService exploration, IDatabaseDi
         try
         {
             await storage.SaveAsync(path, diagram.Text);
-            StatusChanged?.Invoke($"Diagram saved to \"{Path.GetFileName(path)}\".");
+            status.Show($"Diagram saved to \"{Path.GetFileName(path)}\".");
             return null;
         }
         catch (UnauthorizedAccessException)

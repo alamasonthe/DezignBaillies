@@ -2,11 +2,12 @@ using System.ComponentModel;
 using System.IO;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Persistence;
+using DezignBaillies.Services;
 
 namespace DezignBaillies.ViewModels.Comparison;
 
 /// <summary>The script that gives the chosen differences to a database. The user can change it, and the application never runs it.</summary>
-public sealed class MigrationScriptViewModel(IScriptStorage storage) : INotifyPropertyChanged
+public sealed class MigrationScriptViewModel(IScriptStorage storage, StatusService status) : INotifyPropertyChanged
 {
     private string _text = "";
     private string _writtenText = "";
@@ -20,8 +21,6 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage) : INotifyPr
     private bool _isWriting;
 
     public event PropertyChangedEventHandler? PropertyChanged;
-
-    public event Action<string>? StatusChanged;
 
     public bool IsOpen { get; set; }
 
@@ -161,7 +160,7 @@ public sealed class MigrationScriptViewModel(IScriptStorage storage) : INotifyPr
             var text = _text;
             await storage.SaveAsync(path, text);
             _savedText = text;
-            StatusChanged?.Invoke($"Script saved to \"{Path.GetFileName(path)}\".");
+            status.Show($"Script saved to \"{Path.GetFileName(path)}\".");
             NotifyChange();
             return null;
         }

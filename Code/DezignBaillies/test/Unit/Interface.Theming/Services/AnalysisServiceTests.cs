@@ -53,7 +53,7 @@ public class AnalysisServiceTests
     public async Task ClosingTheApplicationIsNotAFailure()
     {
         var structures = new StructuresStub { Analysis = () => throw new OperationCanceledException() };
-        var service = new AnalysisService(structures);
+        var service = new AnalysisService(structures, new StatusService());
         structures.Started = service.Dispose;
         service.Completed += (_, _) => Assert.Fail("A stopped analysis has no result.");
 
@@ -80,8 +80,9 @@ public class AnalysisServiceTests
     private static async Task<(string? Error, IList<string> Statuses)> AnalyzeAsync(Func<Task<IDatabaseStructure>> analysis)
     {
         var statuses = new List<string>();
-        using var service = new AnalysisService(new StructuresStub { Analysis = analysis });
-        service.StatusChanged += statuses.Add;
+        var status = new StatusService();
+        using var service = new AnalysisService(new StructuresStub { Analysis = analysis }, status);
+        status.Changed += statuses.Add;
         var results = new List<string?>();
         service.Completed += (_, error) => results.Add(error);
         await service.AnalyzeAsync(CreateDatabase());

@@ -6,7 +6,6 @@ using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Comparison;
 using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.Contracts.Databases;
-using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -14,11 +13,13 @@ namespace DezignBaillies.Views.PageHost;
 public sealed partial class ComparisonPage : UserControl, IDisposable
 {
     private ComparisonViewModel _comparison;
+    private IDialogService _dialogs;
 
     public event Action? CloseRequested;
 
-    public ComparisonPage(ComparisonViewModel comparison)
+    public ComparisonPage(ComparisonViewModel comparison, IDialogService dialogs)
     {
+        _dialogs = dialogs;
         InitializeComponent();
         _comparison = comparison;
         DataContext = comparison;
@@ -72,7 +73,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
     public bool ConfirmClose() => ConfirmLoss("Discard");
 
     private bool ConfirmLoss(string acceptText) => !Script.HasUnsavedChanges
-        || DialogService.Confirm(Window.GetWindow(this)!, "Script", "Your changes in the script are not saved. They will be lost.", acceptText);
+        || _dialogs.Confirm("Script", "Your changes in the script are not saved. They will be lost.", acceptText);
 
     // The three parts stay side by side, even in the smallest window. The user can give more room to one of them.
     private void ShowScript(bool isShown)
@@ -118,7 +119,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         }
         catch (ExternalException)
         {
-            DialogService.ShowError(Window.GetWindow(this)!, "Script", "Another application is using the clipboard. Try again.");
+            _dialogs.ShowError("Script", "Another application is using the clipboard. Try again.");
         }
     }
 
@@ -135,10 +136,10 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private async Task SaveScriptAsync()
     {
-        var window = Window.GetWindow(this)!;
-        if (Script.HasText && FilePathService.Browse(window, "Save script", "SQL script", $"Script for {Script.Target}", "sql") is { } path
+        if (Script.HasText && _dialogs.ChooseFileToSave("Save script", FilePathService.GetFilter("SQL script", "sql"),
+                FilePathService.GetFileName($"Script for {Script.Target}", "sql"), "sql") is { } path
             && await Script.SaveAsync(path) is { } error)
-            DialogService.ShowError(window, "Save script", error);
+            _dialogs.ShowError("Save script", error);
     }
 
     private void ShowError_Click(object sender, RoutedEventArgs e)

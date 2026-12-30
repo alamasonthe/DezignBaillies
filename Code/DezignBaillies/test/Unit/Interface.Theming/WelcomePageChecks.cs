@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DezignBaillies.Services;
+using DezignBaillies.ViewModels;
 using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Application;
@@ -20,6 +21,7 @@ using DezignBaillies.Views.Controls;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
 using DesignSystem.Icons;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Unit;
@@ -30,16 +32,12 @@ internal static class WelcomePageChecks
     internal static async Task CheckAsync()
     {
         var databases = new DatabasesServiceTests.DatabasesStub();
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() }, new StatusService());
         var page = new WelcomePage
         {
-            Actions = new DatabaseActions
-            {
-                Databases = new DatabasesService(databases, databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
-                Analysis = analysis
-            }
+            SavedDatabases = CreateSavedDatabases(databases, analysis, new DiagramServiceTests.DiagramsStub())
         };
-        page.Actions.ListChanged += page.RefreshAsync;
+        page.SavedDatabases.ListChanged += page.RefreshAsync;
         var preparation = new TaskCompletionSource<string?>();
         var loading = page.LoadAsync(preparation.Task);
         CheckPanels(page, null);
@@ -50,7 +48,7 @@ internal static class WelcomePageChecks
 
         databases.Add("Sales", "sqlite");
         databases.Add("Archives", "sqlite");
-        await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
+        await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());
         CheckPanels(page, "ListPanel");
         CheckList(page, "Archives", "Sales");
         await CheckDiagramAsync(page, databases);
@@ -67,27 +65,42 @@ internal static class WelcomePageChecks
         page.AllRequested += () => requests++;
         all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal(1, requests);
-        CheckDatabasesPanel(await page.Actions.Databases.GetDatabasesAsync());
-        await CheckAnalysisInPanelAsync(page.Actions);
+        CheckDatabasesPanel(await page.SavedDatabases.Databases.GetDatabasesAsync());
+        await CheckAnalysisInPanelAsync(databases);
 
         databases.StorageError = "The database is locked.";
-        await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
+        await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());
         CheckPanels(page, "ErrorPanel");
         Assert.Equal("The database is locked.", Find<TextBlock>(page, "StorageError").Text);
+    }
+
+    private static SavedDatabasesViewModel CreateSavedDatabases(DatabasesServiceTests.DatabasesStub databases, AnalysisService analysis, DiagramServiceTests.DiagramsStub diagrams)
+    {
+        var displayModels = new DisplaySettingsViewModelTests.RepositoryStub().CreateService();
+        var status = new StatusService();
+        var services = new ServiceCollection()
+            .AddSingleton(analysis)
+            .AddSingleton(status)
+            .AddSingleton(new DiagramService(new DiagramServiceTests.ExplorationStub(), diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub(), status))
+            .AddSingleton<IPerspectiveService>(new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()))
+            .AddSingleton<IDisplayModelService>(displayModels)
+            .BuildServiceProvider();
+        var dialogs = new WindowDialogs();
+        return new SavedDatabasesViewModel(new ConnectionsService(new FeatureCatalog(), null!),
+            new DatabasesService(databases, databases, displayModels, new FeatureCatalog(), TimeProvider.System), analysis, dialogs, dialogs,
+            new ViewModelFactory(services, new PanelsViewModel(), new SyntaxServiceStub()));
     }
 
     private static async Task CheckDiagramAsync(WelcomePage page, DatabasesServiceTests.DatabasesStub databases)
     {
         databases.TableCounts = new Dictionary<int, int> { [1] = 3 };
         var diagrams = new DiagramServiceTests.DiagramsStub();
-        page.Actions.Diagrams = new DiagramService(new DiagramServiceTests.ExplorationStub(), diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub());
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() });
-        page.Actions.Analysis = analysis;
-        page.Actions.Perspectives = new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub());
-        page.Actions.Syntaxes = new SyntaxServiceStub();
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => throw new NotSupportedException() }, new StatusService());
+        page.SavedDatabases = CreateSavedDatabases(databases, analysis, diagrams);
+        page.SavedDatabases.ListChanged += page.RefreshAsync;
         WorkspaceViewModel? opened = null;
-        page.Actions.Opened += workspace => opened = workspace;
-        await page.LoadAsync(page.Actions.Databases.PrepareStorageAsync());
+        page.SavedDatabases.Opened += workspace => opened = workspace;
+        await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
         page.UpdateLayout();
@@ -132,18 +145,18 @@ internal static class WelcomePageChecks
     {
         var factory = new EntityFactory();
         var structure = new TaskCompletionSource<IDatabaseStructure>();
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task });
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task }, new StatusService());
         var viewer = new WorkspaceViewModelTests.ViewerStub();
         var diagrams = new DiagramServiceTests.DiagramsStub { Viewer = viewer };
         var exploration = new DiagramServiceTests.ExplorationStub { Structure = WorkspaceViewModelTests.CreateStructure("Orders", "Customers") };
         await CheckDisplaySettingsAsync();
         var workspace = new WorkspaceViewModel(factory.CreateDatabase(1, "Sales", null, null, null, factory.CreateDatabaseStructure([])),
-            false, analysis, new DiagramService(exploration, diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub()),
-            new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()), new DisplaySettingsViewModelTests.RepositoryStub().CreateService())
+            false, analysis, new DiagramService(exploration, diagrams, new DiagramServiceTests.StorageStub(), new DiagramServiceTests.FavoritesStub(), new StatusService()),
+            new PerspectivesViewModelTests.ServiceStub(new PerspectivesViewModelTests.RepositoryStub()), new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new StatusService())
         {
             SqlSyntax = new SqlHighlightingTests.SyntaxStub()
         };
-        var page = new WorkspacePage(workspace);
+        var page = new WorkspacePage(workspace, new WindowDialogs());
         page.Measure(new Size(800, 600));
         page.Arrange(new Rect(0, 0, 800, 600));
         await Dispatcher.Yield(DispatcherPriority.Background);
@@ -544,17 +557,17 @@ internal static class WelcomePageChecks
     }
 
     // The lines stay the same, because a new line would lose the keyboard and close the panel.
-    private static async Task CheckAnalysisInPanelAsync(DatabaseActions actions)
+    private static async Task CheckAnalysisInPanelAsync(DatabasesServiceTests.DatabasesStub databases)
     {
         var structure = new TaskCompletionSource<IDatabaseStructure>();
-        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task });
-        actions.Analysis = analysis;
+        using var analysis = new AnalysisService(new AnalysisServiceTests.StructuresStub { Analysis = () => structure.Task }, new StatusService());
+        var savedDatabases = CreateSavedDatabases(databases, analysis, new DiagramServiceTests.DiagramsStub());
         var panel = new DatabasesPanel();
         var list = Find<DatabaseList>(panel, "List");
-        panel.AnalyzeRequested += async item => await actions.Analysis.AnalyzeAsync(item.Database);
-        actions.Analysis.Started += _ => panel.ShowAnalyses(actions.Analysis);
+        panel.AnalyzeRequested += async item => await savedDatabases.Analysis.AnalyzeAsync(item.Database);
+        savedDatabases.Analysis.Started += _ => panel.ShowAnalyses(savedDatabases.Analysis);
         panel.Clear(500);
-        panel.Show((await actions.GetDatabasesAsync()).Databases, null, null);
+        panel.Show((await savedDatabases.GetDatabasesAsync()).Databases, null, null);
         panel.Measure(new Size(double.PositiveInfinity, 400));
         panel.Arrange(new Rect(panel.DesiredSize));
         panel.UpdateLayout();
@@ -573,12 +586,12 @@ internal static class WelcomePageChecks
         Assert.Single(list.Items, other => other.IsAnalyzing);
 
         // A panel opened again also shows it.
-        Assert.Single((await actions.GetDatabasesAsync()).Databases, other => other.IsAnalyzing);
+        Assert.Single((await savedDatabases.GetDatabasesAsync()).Databases, other => other.IsAnalyzing);
 
         structure.SetException(new InvalidOperationException("No password."));
-        while (actions.Analysis.IsRunning(item.Database))
+        while (savedDatabases.Analysis.IsRunning(item.Database))
             await Dispatcher.Yield(DispatcherPriority.Background);
-        panel.Show((await actions.GetDatabasesAsync()).Databases, null, null);
+        panel.Show((await savedDatabases.GetDatabasesAsync()).Databases, null, null);
         Assert.Same(item, list.Items[0]);
         Assert.Same(container, rows.ContainerFromIndex(0));
         Assert.Equal((false, details, "The last analysis failed: No password."), (item.IsAnalyzing, item.DetailsText, item.ErrorText));

@@ -12,6 +12,7 @@ using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Views.Controls;
+using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
 using Xunit;
 
@@ -23,6 +24,7 @@ public class ComparisonViewModelTests
     private ServiceStub Service { get; set; } = new();
     private DatabasesServiceTests.DatabasesStub Databases { get; set; } = new();
     private MigrationStub Migrations { get; set; } = new();
+    private StatusService Status { get; set; } = new();
     private ScriptStorageStub Scripts { get; set; } = new();
     private static IDatabaseStructure Empty => new EntityFactory().CreateDatabaseStructure([]);
     private AnalysisServiceTests.StructuresStub Structures { get; set; } =
@@ -354,7 +356,7 @@ public class ComparisonViewModelTests
     internal static async Task CheckPageAsync()
     {
         using var comparison = await new ComparisonViewModelTests().CreateWithDifferencesAsync();
-        using var page = new ComparisonPage(comparison);
+        using var page = new ComparisonPage(comparison, new WindowDialogs());
         var window = new Window { Content = page, Width = 800, Height = 600, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
         var (reference, compared, rows) = ((ComboBox)page.FindName("ReferenceBox"), (ComboBox)page.FindName("ComparedBox"), (ListBox)page.FindName("RowList"));
@@ -410,7 +412,7 @@ public class ComparisonViewModelTests
     }
 
     private ComparisonViewModel Create() => new(Service, new DatabasesService(Databases, Databases, new DisplaySettingsViewModelTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
-        new AnalysisService(Structures), new SyntaxServiceStub(), Migrations, new MigrationScriptViewModel(Scripts));
+        new AnalysisService(Structures, Status), new SyntaxServiceStub(), Migrations, new MigrationScriptViewModel(Scripts, Status), Status);
 
     private async Task<ComparisonViewModel> CreateWithDifferencesAsync()
     {

@@ -17,6 +17,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private IDatabase _database;
     private AnalysisService _analysis;
     private DiagramService _diagrams;
+    private StatusService _status;
     private bool _isAnalyzed;
     private int _lastLoading;
     private int _lastRequest;
@@ -55,8 +56,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     public event Action<TableItemViewModel>? TableDragged;
 
     public WorkspaceViewModel(IDatabase database, bool isAnalyzed, AnalysisService analysis, DiagramService diagrams, IPerspectiveService perspectives,
-        IDisplayModelService displayModels)
+        IDisplayModelService displayModels, StatusService status)
     {
+        _status = status;
         _database = database;
         _isAnalyzed = isAnalyzed;
         _analysis = analysis;
@@ -526,7 +528,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             _exploration = null;
             Select(item, false);
             ClearDiagram(item);
-            _diagrams.ShowStatus($"\"{item.Name}\" has no diagram.");
+            _status.Show($"\"{item.Name}\" has no diagram.");
             return;
         }
 
@@ -620,7 +622,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     // Without its perspective, the page returns to the state of its opening.
     private void Leave(PerspectiveItemViewModel perspective)
     {
-        _diagrams.ShowStatus($"Perspective \"{perspective.Name}\" deleted.");
+        _status.Show($"Perspective \"{perspective.Name}\" deleted.");
         if (perspective == _selectedItem)
             ShowOpening(!_isLarge);
     }

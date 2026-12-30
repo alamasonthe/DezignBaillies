@@ -1,0 +1,28 @@
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures;
+using DezignBaillies.ViewModels.Comparison;
+using DezignBaillies.ViewModels.Databases;
+using DezignBaillies.ViewModels.Workspace;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DezignBaillies.ViewModels;
+
+/// <summary>
+/// Creates the view models that do not live as long as the application. Their services come from the container.
+/// The caller disposes what it receives.
+/// </summary>
+public class ViewModelFactory(IServiceProvider services, PanelsViewModel panels, ISqlSyntaxService syntaxes)
+{
+    public WorkspaceViewModel CreateWorkspace(IDatabase database, bool isAnalyzed)
+    {
+        var workspace = ActivatorUtilities.CreateInstance<WorkspaceViewModel>(services, database, isAnalyzed);
+        workspace.Panels = panels;
+        workspace.SqlSyntax = syntaxes.GetSyntax(database);
+        return workspace;
+    }
+
+    public ComparisonViewModel CreateComparison() =>
+        ActivatorUtilities.CreateInstance<ComparisonViewModel>(services, ActivatorUtilities.CreateInstance<MigrationScriptViewModel>(services));
+
+    public DisplaySettingsViewModel CreateDisplaySettings() => ActivatorUtilities.CreateInstance<DisplaySettingsViewModel>(services);
+}

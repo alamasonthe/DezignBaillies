@@ -20,6 +20,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     private AnalysisService _analysis;
     private ISqlSyntaxService _syntaxes;
     private IMigrationService _migrations;
+    private StatusService _status;
     private DatabaseItemViewModel? _reference;
     private DatabaseItemViewModel? _compared;
     private IDatabaseComparison? _result;
@@ -38,16 +39,15 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public event Action<string>? StatusChanged;
-
     public ComparisonViewModel(IDatabaseComparisonService comparisons, DatabasesService databases, AnalysisService analysis, ISqlSyntaxService syntaxes,
-        IMigrationService migrations, MigrationScriptViewModel script)
+        IMigrationService migrations, MigrationScriptViewModel script, StatusService status)
     {
         _comparisons = comparisons;
         _databases = databases;
         _analysis = analysis;
         _syntaxes = syntaxes;
         _migrations = migrations;
+        _status = status;
         Script = script;
         Script.PropertyChanged += (_, _) => ShowChoices();
         _analysis.Started += ShowStart;
@@ -296,7 +296,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         SqlSyntax = _syntaxes.GetSyntax(reference.Database);
         ShowRows();
         if (result is not null)
-            StatusChanged?.Invoke($"\"{reference.Name}\" compared with \"{compared.Name}\". {CountText}");
+            _status.Show($"\"{reference.Name}\" compared with \"{compared.Name}\". {CountText}");
         await FollowScriptAsync();
     }
 

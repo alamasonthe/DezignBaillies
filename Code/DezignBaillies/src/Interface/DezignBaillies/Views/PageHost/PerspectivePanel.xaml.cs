@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Workspace;
-using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -14,11 +14,14 @@ public partial class PerspectivePanel : UserControl
         NameBox.IsVisibleChanged += (_, _) => FocusName();
     }
 
+    /// <summary>Given by the page that contains this panel.</summary>
+    public IDialogService Dialogs { get; set; } = null!;
+
     private PerspectivesViewModel Perspectives => (PerspectivesViewModel)DataContext;
 
     /// <returns>False when the user wants to continue the edition of the perspective.</returns>
-    public bool ConfirmDiscard(Window window) => !Perspectives.HasChanges
-        || DialogService.Confirm(window, "Perspective", Perspectives.DiscardQuestion, "Discard");
+    public bool ConfirmDiscard() => !Perspectives.HasChanges
+        || Dialogs.Confirm("Perspective", Perspectives.DiscardQuestion, "Discard");
 
     // The user first gives a name. After a visit to another tab, the focus stays where it is.
     private void FocusName()
@@ -36,13 +39,12 @@ public partial class PerspectivePanel : UserControl
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        var window = Window.GetWindow(this)!;
         var item = GetPerspective(sender);
         var (question, readingError) = await Perspectives.GetDeleteQuestionAsync(item);
         if (question is null)
-            DialogService.ShowError(window, "Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {readingError}");
-        else if (DialogService.Confirm(window, "Delete perspective", question, "Delete") && await Perspectives.DeleteAsync(item) is { } error)
-            DialogService.ShowError(window, "Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {error}");
+            Dialogs.ShowError("Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {readingError}");
+        else if (Dialogs.Confirm("Delete perspective", question, "Delete") && await Perspectives.DeleteAsync(item) is { } error)
+            Dialogs.ShowError("Delete perspective", $"The perspective \"{item.Name}\" could not be deleted: {error}");
     }
 
     private static PerspectiveItemViewModel GetPerspective(object sender) => (PerspectiveItemViewModel)((Button)sender).DataContext;
@@ -54,7 +56,7 @@ public partial class PerspectivePanel : UserControl
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
-        if (ConfirmDiscard(Window.GetWindow(this)!))
+        if (ConfirmDiscard())
             Perspectives.Cancel();
     }
 }

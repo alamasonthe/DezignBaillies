@@ -4,7 +4,11 @@ using Bootstrap;
 using DezignBaillies.Adapters;
 using DezignBaillies.Services;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.ViewModels;
+using DezignBaillies.ViewModels.Databases;
+using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Views;
+using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies
 {
@@ -18,13 +22,7 @@ namespace DezignBaillies
 
             var services = new ServiceCollection();
             services.Initialize(InterfaceTypeEnum.Wpf);
-            services.AddSingleton<UserPreferencesService>();
-            services.AddSingleton<ModulesAdapter>();
-            services.AddSingleton<ConnectionsService>();
-            services.AddSingleton<DatabasesService>();
-            services.AddSingleton<AnalysisService>();
-            services.AddSingleton<DiagramService>();
-            services.AddSingleton<MainWindow>();
+            AddInterface(services);
 
             ServiceProvider serviceProvider = services.BuildServiceProvider();
             _serviceProvider = serviceProvider;
@@ -34,12 +32,28 @@ namespace DezignBaillies
             await serviceProvider.InitializeModulesAsync();
 
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
-
-
             await mainWindow.LoadThemeAsync();
             mainWindow.Show();
             await mainWindow.LoadPanelsAsync();
             await mainWindow.LoadDatabasesAsync(preparation);
+        }
+
+        /// <summary>Everything that the window needs, besides the domain.</summary>
+        public static void AddInterface(IServiceCollection services)
+        {
+            services.AddSingleton<UserPreferencesService>();
+            services.AddSingleton<ModulesAdapter>();
+            services.AddSingleton<ConnectionsService>();
+            services.AddSingleton<DatabasesService>();
+            services.AddSingleton<AnalysisService>();
+            services.AddSingleton<DiagramService>();
+            services.AddSingleton<StatusService>();
+            services.AddSingleton<IDialogService, WindowDialogs>();
+            services.AddSingleton<IConnectionDialog, WindowDialogs>();
+            services.AddSingleton<PanelsViewModel>();
+            services.AddSingleton<ViewModelFactory>();
+            services.AddSingleton<SavedDatabasesViewModel>();
+            services.AddSingleton<MainWindow>();
         }
 
         protected override void OnExit(ExitEventArgs e)
