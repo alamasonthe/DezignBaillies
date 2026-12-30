@@ -1,10 +1,11 @@
 using System.Runtime.Loader;
 using Bootstrap;
 using DezignBaillies.Application.Catalog;
-using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
+using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Modules;
 using Microsoft.Extensions.DependencyInjection;

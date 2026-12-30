@@ -4,6 +4,7 @@ using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using SqlServer;
 
 namespace SqlServerWPF;

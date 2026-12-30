@@ -1,6 +1,7 @@
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Services;
 

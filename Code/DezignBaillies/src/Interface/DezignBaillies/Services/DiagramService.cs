@@ -1,7 +1,10 @@
 using System.IO;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
+using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.Persistence;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Services;
 

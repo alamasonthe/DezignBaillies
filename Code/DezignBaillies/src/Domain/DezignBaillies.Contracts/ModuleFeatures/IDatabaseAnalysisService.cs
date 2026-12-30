@@ -1,4 +1,5 @@
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Contracts.Contributions;
 
 namespace DezignBaillies.Contracts.ModuleFeatures;

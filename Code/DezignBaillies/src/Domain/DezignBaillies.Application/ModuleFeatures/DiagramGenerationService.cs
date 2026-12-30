@@ -1,7 +1,7 @@
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.ModuleFeatures;
 
 namespace DezignBaillies.Application.ModuleFeatures;

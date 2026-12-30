@@ -1,5 +1,6 @@
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
 
 namespace DezignBaillies.ViewModels.Databases;
 

@@ -3,6 +3,7 @@ using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
 using DezignBaillies.Contracts.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

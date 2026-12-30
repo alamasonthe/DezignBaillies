@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.ViewModels.Workspace;
 

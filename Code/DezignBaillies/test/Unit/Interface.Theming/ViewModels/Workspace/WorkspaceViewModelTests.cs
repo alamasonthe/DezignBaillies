@@ -1,9 +1,12 @@
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Application;
-using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 using Xunit;
 
 namespace Unit;

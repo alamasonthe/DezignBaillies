@@ -1,4 +1,4 @@
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Contracts.Comparison;
 

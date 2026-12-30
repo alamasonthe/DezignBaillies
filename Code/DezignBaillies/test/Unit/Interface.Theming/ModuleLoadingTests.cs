@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Bootstrap;
 using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;

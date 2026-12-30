@@ -2,7 +2,7 @@ using System.Data;
 using System.Globalization;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.CrossCutting;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using Npgsql;
 
 namespace PostgreSQL;

@@ -1,6 +1,6 @@
 using System.Globalization;
 using DezignBaillies.Contracts;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using Microsoft.Data.SqlClient;
 
 namespace SqlServer;

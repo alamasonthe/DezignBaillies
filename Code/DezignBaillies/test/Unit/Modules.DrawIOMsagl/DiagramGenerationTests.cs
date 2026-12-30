@@ -1,9 +1,10 @@
 using System.Globalization;
 using System.Xml.Linq;
 using DezignBaillies.Application;
-using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 using DrawIOMsagl;
 using Xunit;
 

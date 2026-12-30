@@ -1,9 +1,13 @@
 using System.IO;
 using DezignBaillies.Services;
 using DezignBaillies.Application;
-using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.Diagrams;
+using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Contracts.Persistence;
 using Xunit;
 

@@ -1,5 +1,6 @@
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Services;
 

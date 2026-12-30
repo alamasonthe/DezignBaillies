@@ -1,9 +1,15 @@
 using DezignBaillies.Application;
 using DezignBaillies.Application.Comparison;
 using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.Diagrams;
+using DezignBaillies.Application.Display;
+using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bootstrap;

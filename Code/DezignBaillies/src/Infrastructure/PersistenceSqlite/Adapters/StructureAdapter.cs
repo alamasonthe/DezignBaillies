@@ -1,5 +1,5 @@
 using DezignBaillies.Contracts;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using PersistenceSqlite.Dtos;
 
 namespace PersistenceSqlite.Adapters;

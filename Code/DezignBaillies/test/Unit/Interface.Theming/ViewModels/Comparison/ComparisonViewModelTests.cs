@@ -10,6 +10,7 @@ using DezignBaillies.Application.Comparison;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Views.Controls;

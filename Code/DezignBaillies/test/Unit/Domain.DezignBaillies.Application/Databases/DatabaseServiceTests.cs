@@ -2,6 +2,7 @@ using DezignBaillies.Application;
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
+using DezignBaillies.Contracts.Structure;
 using Xunit;
 
 namespace Unit;

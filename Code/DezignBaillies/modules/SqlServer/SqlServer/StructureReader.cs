@@ -1,7 +1,7 @@
 using System.Data;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.CrossCutting;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using Microsoft.Data.SqlClient;
 
 namespace SqlServer;

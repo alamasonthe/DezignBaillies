@@ -1,0 +1,112 @@
+using DezignBaillies.Contracts;
+using DezignBaillies.Contracts.CrossCutting;
+using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.ModuleFeatures;
+using DezignBaillies.Contracts.Persistence;
+using DezignBaillies.Contracts.Structure;
+
+namespace DezignBaillies.Application.Structure;
+
+public class DatabaseStructureService : IDatabaseStructureService
+{
+    private IDatabaseAnalysisService _analysis;
+    private IDatabaseRepository _repository;
+    private IEntityFactory _factory;
+    private ILogger _logger;
+    private TimeProvider _time;
+    private Task _previous = Task.CompletedTask;
+
+    public DatabaseStructureService(IDatabaseAnalysisService analysis, IDatabaseRepository repository, IEntityFactory factory,
+        ILogger logger, TimeProvider time)
+    {
+        _analysis = analysis;
+        _repository = repository;
+        _factory = factory;
+        _logger = logger;
+        _time = time;
+    }
+
+    public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
+    {
+        var analysis = RunAfterAsync(_previous, database, started, cancellationToken);
+        _previous = analysis;
+        return analysis;
+    }
+
+    private async Task<IDatabaseStructure> RunAfterAsync(Task previous, IDatabase database, Action started,
+        CancellationToken cancellationToken)
+    {
+        // The failure of one analysis does not prevent the next one.
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        cancellationToken.ThrowIfCancellationRequested();
+        started();
+
+        // Modules and persistence may work synchronously, so everything runs in the background.
+        return await Task.Run(() => ExtractAndSaveAsync(database, cancellationToken), cancellationToken);
+    }
+
+    private async Task<IDatabaseStructure> ExtractAndSaveAsync(IDatabase database, CancellationToken cancellationToken)
+    {
+        if (database.ConnectionSettings is not { ConnectionSettingsJson: not null } settings)
+            throw new InvalidOperationException("The connection settings are missing or cannot be read with this Windows account. Edit the connection to enter them again.");
+
+        var structure = await _analysis.ExtractStructureAsync(settings);
+
+        // Without a reason, the user would be invited to analyze again, which would change nothing.
+        var objects = structure.Schemas.SelectMany(schema => schema.Views
+            .Concat<IDependentObject>(schema.StoredProcedures)
+            .Concat(schema.Functions));
+        foreach (var item in objects.Where(item => item.Dependencies is null))
+            item.DependenciesError ??= "This type of database does not provide them.";
+
+        // The same for the columns: a module that does not know them would not know them better next time.
+        foreach (var dependencies in objects.Select(item => item.Dependencies).OfType<IDependencies>())
+        {
+            foreach (var table in dependencies.Tables.Where(table => !dependencies.UsedColumns.ContainsKey(table)))
+                dependencies.UsedColumns.Add(table, null);
+        }
+
+        foreach (var kind in Enum.GetValues<StructureKindEnum>().Where(kind => !structure.Readings.ContainsKey(kind)))
+            structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.NotRead, "This type of database does not provide them."));
+
+        var analyzedAt = _time.GetUtcNow();
+        await _repository.SaveStructureAsync(database, structure, analyzedAt, cancellationToken);
+        database.LastAnalyzedAt = analyzedAt;
+        LogDetails(database, structure);
+        return structure;
+    }
+
+    // No page shows these objects yet, so the log tells what was read.
+    private void LogDetails(IDatabase database, IDatabaseStructure structure)
+    {
+        var tables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
+        var views = structure.Schemas.SelectMany(schema => schema.Views).ToList();
+        var columns = tables.SelectMany(table => table.Columns).ToList();
+        var actions = tables.SelectMany(table => table.ForeignKeys)
+            .Count(key => key.DeleteAction is not (null or ReferentialActionEnum.NoAction) || key.UpdateAction is not (null or ReferentialActionEnum.NoAction));
+        var counts = new (string Name, int Count)[]
+        {
+            ("indexes", tables.Sum(table => table.Indexes.Count) + views.Sum(view => view.Indexes.Count)),
+            ("unique constraints", tables.Sum(table => table.UniqueConstraints.Count)),
+            ("check constraints", tables.Sum(table => table.CheckConstraints.Count)),
+            ("triggers", tables.Sum(table => table.Triggers.Count) + views.Sum(view => view.Triggers.Count)),
+            ("default values", columns.Count(column => column.DefaultExpression is not null)),
+            ("computed columns", columns.Count(column => column.IsComputed)),
+            ("auto-increment columns", columns.Count(column => column.IsAutoIncrement)),
+            ("foreign keys with an ON DELETE or ON UPDATE action", actions)
+        };
+        _logger.Log(LogLevelEnum.Information,
+            $"Details of database '{database.Name}': {string.Join(", ", counts.Select(item => $"{item.Name} {item.Count}"))}.");
+        if (structure.SpecificKinds.Count > 0)
+            _logger.Log(LogLevelEnum.Information,
+                $"Specific objects of database '{database.Name}': {string.Join(", ", structure.SpecificKinds.Select(kind => $"{kind.PluralName} {kind.Objects.Count}"))}.");
+
+        var readings = structure.Readings.Select(item => (Name: item.Key.ToString(), Reading: item.Value))
+            .Concat(structure.SpecificKinds.Select(kind => (Name: kind.PluralName, kind.Reading)));
+        foreach (var (kind, reading) in readings.Where(item => item.Reading.State != ReadingStateEnum.Complete))
+        {
+            var state = reading.State == ReadingStateEnum.Partial ? "partly read" : "not read";
+            _logger.Log(LogLevelEnum.Information, $"{kind} of database '{database.Name}': {state}. {reading.Reason}");
+        }
+    }
+}

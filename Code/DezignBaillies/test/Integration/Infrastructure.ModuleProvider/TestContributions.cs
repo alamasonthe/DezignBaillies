@@ -2,6 +2,7 @@ using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 
 namespace Integration;
 

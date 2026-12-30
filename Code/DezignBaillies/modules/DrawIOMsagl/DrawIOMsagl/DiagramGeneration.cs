@@ -1,5 +1,5 @@
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 
 namespace DrawIOMsagl;
 

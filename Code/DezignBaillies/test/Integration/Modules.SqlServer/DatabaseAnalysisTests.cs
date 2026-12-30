@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using DezignBaillies.Application;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using SqlServer;
 using Xunit;
 

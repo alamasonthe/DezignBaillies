@@ -68,6 +68,15 @@ flowchart TB
 - **DOM-004 à DOM-009** — Les projets de Domain n’accèdent ni aux fichiers, ni au réseau, ni aux bases de données, ni au système d’exploitation, ne démarrent aucun processus et ne chargent aucune DLL.
 - **DOM-010** — Les projets de Domain n’utilisent que les packages NuGet approuvés, actuellement `SonarAnalyzer.CSharp`.
 
+Les bases de données et leurs diagrammes sont répartis dans quatre dossiers, avec les mêmes noms dans Contracts et dans Application :
+
+| Dossier | Contenu |
+|---|---|
+| `Databases` | Base enregistrée, son nom et sa connexion |
+| `Structure` | Tout ce que l’analyse lit : tables, colonnes, clés, vues, procédures, dépendances, objets spécifiques |
+| `Diagrams` | Contenu et génération d’un diagramme, exploration de table en table |
+| `Display` | Ce que l’utilisateur prépare : perspectives, favoris, modèle et réglages d’affichage |
+
 ### Interface
 
 - **INT-001** — Un projet d’Interface peut uniquement référencer Bootstrap et Contracts. Seule l’application WPF `DezignBaillies` peut également référencer `DesignSystem` pour charger les thèmes et les icônes.

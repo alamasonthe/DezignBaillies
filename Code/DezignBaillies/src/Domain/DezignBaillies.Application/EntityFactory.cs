@@ -1,7 +1,11 @@
 using DezignBaillies.Application.Databases;
+using DezignBaillies.Application.Display;
+using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Application;
 
@@ -120,7 +124,7 @@ public class EntityFactory : IEntityFactory
 
     public IIndex CreateIndex(string name, bool isUnique, IList<IIndexColumn> columns)
     {
-        return new Databases.Index { Name = name, IsUnique = isUnique, Columns = new List<IIndexColumn>(columns) };
+        return new Structure.Index { Name = name, IsUnique = isUnique, Columns = new List<IIndexColumn>(columns) };
     }
 
     public IIndexColumn CreateIndexColumn(IColumn? column, string? expression, bool isDescending)

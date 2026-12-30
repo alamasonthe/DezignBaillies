@@ -1,7 +1,9 @@
+using DezignBaillies.Application.Display;
 using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Application;
-using DezignBaillies.Application.Databases;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Contracts.Persistence;
 using Xunit;
 

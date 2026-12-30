@@ -2,7 +2,6 @@ using System.ComponentModel;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
-using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Dtos;
 
 namespace DezignBaillies.ViewModels.Comparison;

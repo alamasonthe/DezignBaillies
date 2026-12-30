@@ -3,6 +3,7 @@ using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Application.ModuleFeatures;
 

@@ -1,5 +1,5 @@
 using DezignBaillies.Application;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 using PostgreSQL;
 using Xunit;
 

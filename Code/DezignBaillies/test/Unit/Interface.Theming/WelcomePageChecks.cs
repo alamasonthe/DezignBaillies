@@ -14,6 +14,8 @@ using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Theming;
 using DezignBaillies.Theming.Services;

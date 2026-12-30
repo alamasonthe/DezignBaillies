@@ -2,6 +2,7 @@ using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Persistence;
+using DezignBaillies.Contracts.Structure;
 using Microsoft.EntityFrameworkCore;
 using PersistenceSqlite.Adapters;
 using PersistenceSqlite.Dtos;

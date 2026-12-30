@@ -1,3 +1,5 @@
+using DezignBaillies.Contracts.Structure;
+
 namespace DezignBaillies.Contracts.Databases;
 
 public interface IDatabase

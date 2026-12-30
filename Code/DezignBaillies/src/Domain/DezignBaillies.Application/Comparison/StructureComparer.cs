@@ -1,5 +1,5 @@
 using DezignBaillies.Contracts.Comparison;
-using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Application.Comparison;
 

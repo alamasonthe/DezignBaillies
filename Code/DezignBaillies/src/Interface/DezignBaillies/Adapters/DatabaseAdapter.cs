@@ -1,6 +1,7 @@
 using System.Globalization;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Display;
 using DezignBaillies.ViewModels.Databases;
 
 namespace DezignBaillies.Adapters;
