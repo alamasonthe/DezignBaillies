@@ -1,8 +1,10 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Views.DialogHost;
 
 namespace DezignBaillies.Views.PageHost;
 
@@ -19,6 +21,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         _comparison = comparison;
         DataContext = comparison;
         Loaded += (_, _) => ReferenceBox.Focus();
+        comparison.Script.PropertyChanged += (_, _) => ShowScript(comparison.Script.IsOpen);
     }
 
     public Task RefreshAsync(int? openedId = null) => _comparison.RefreshAsync(openedId);
@@ -28,7 +31,11 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     public void Dispose() => _comparison.Dispose();
 
-    private void Back_Click(object sender, RoutedEventArgs e) => CloseRequested?.Invoke();
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (ConfirmClose())
+            CloseRequested?.Invoke();
+    }
 
     private async void Swap_Click(object sender, RoutedEventArgs e) => await _comparison.SwapAsync();
 
@@ -52,6 +59,94 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         FilterButton.Focus();
     }
 
+    #region Script
+
+    private GridLength _listWidth;
+    private GridLength _detailsWidth;
+
+    private MigrationScriptAdapter Script => _comparison.Script;
+
+    /// <summary>Asks before the changes of the user in the script are lost.</summary>
+    public bool ConfirmClose() => ConfirmLoss("Discard");
+
+    private bool ConfirmLoss(string acceptText) => !Script.HasUnsavedChanges
+        || DialogService.Confirm(Window.GetWindow(this)!, "Script", "Your changes in the script are not saved. They will be lost.", acceptText);
+
+    // The three parts stay side by side, even in the smallest window. The user can give more room to one of them.
+    private void ShowScript(bool isShown)
+    {
+        if (isShown == ScriptColumn.Width.Value > 0)
+            return;
+
+        if (isShown)
+            (_listWidth, _detailsWidth) = (ListColumn.Width, DetailsColumn.Width);
+        ListColumn.Width = isShown ? new GridLength(8, GridUnitType.Star) : _listWidth;
+        DetailsColumn.Width = isShown ? new GridLength(8, GridUnitType.Star) : _detailsWidth;
+        ScriptColumn.Width = isShown ? new GridLength(12, GridUnitType.Star) : new GridLength(0);
+        (ListColumn.MinWidth, DetailsColumn.MinWidth, ScriptColumn.MinWidth) = isShown ? (140, 90, 170) : (230, 200, 0);
+    }
+
+    private async void CreateScript_Click(object sender, RoutedEventArgs e)
+    {
+        await _comparison.OpenScriptAsync();
+        if (Script.IsOpen)
+            ScriptText.Editor.TextArea.Focus();
+    }
+
+    private void CloseScript_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ConfirmLoss("Discard"))
+            return;
+
+        Script.Close();
+        ScriptButton.Focus();
+    }
+
+    private async void WriteAgain_Click(object sender, RoutedEventArgs e)
+    {
+        if (ConfirmLoss("Replace"))
+            await Script.WriteAgainAsync();
+    }
+
+    private void CopyScript_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(Script.Text);
+        }
+        catch (ExternalException)
+        {
+            DialogService.ShowError(Window.GetWindow(this)!, "Script", "Another application is using the clipboard. Try again.");
+        }
+    }
+
+    private async void SaveScript_Click(object sender, RoutedEventArgs e) => await SaveScriptAsync();
+
+    private async void Script_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.S || Keyboard.Modifiers != ModifierKeys.Control)
+            return;
+
+        e.Handled = true;
+        await SaveScriptAsync();
+    }
+
+    private async Task SaveScriptAsync()
+    {
+        var window = Window.GetWindow(this)!;
+        if (Script.HasText && FilePathAdapter.Browse(window, "Save script", "SQL script", $"Script for {Script.Target}", "sql") is { } path
+            && await Script.SaveAsync(path) is { } error)
+            DialogService.ShowError(window, "Save script", error);
+    }
+
+    private void ShowError_Click(object sender, RoutedEventArgs e)
+    {
+        if (Script.Errors is { Count: > 0 } errors)
+            ScriptText.GoTo(errors[0]);
+    }
+
+    #endregion
+
     private void Expander_Click(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is ComparisonRowAdapter row)
@@ -65,9 +160,16 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
             Select(selected);
     }
 
-    // As in a tree: Right expands, Left collapses, or goes to the parent.
+    // The Space key changes the check box. As in a tree: Right expands, Left collapses, or goes to the parent.
     private void Rows_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Space && _comparison.CanChoose && RowList.SelectedItem is ComparisonRowAdapter { CanChoose: true } chosen)
+        {
+            e.Handled = true;
+            chosen.IsChosen = chosen.IsChosen != true;
+            return;
+        }
+
         if (e.Key is not (Key.Left or Key.Right) || RowList.SelectedItem is not ComparisonRowAdapter row)
             return;
 

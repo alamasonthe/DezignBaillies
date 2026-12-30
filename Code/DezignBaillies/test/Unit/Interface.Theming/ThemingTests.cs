@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using DezignBaillies.Views.DialogHost.Pages.Modules;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.DatabaseAnalysis;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
@@ -71,7 +72,7 @@ public class ThemingTests
                         new DiagramAdapter(provider.GetRequiredService<IDatabaseExplorationService>(),
                             provider.GetRequiredService<IDatabaseDiagramService>(), provider.GetRequiredService<IDiagramStorage>(), provider.GetRequiredService<IFavoriteService>()),
                         provider.GetRequiredService<IPerspectiveService>(), provider.GetRequiredService<IDisplayModelService>(), provider.GetRequiredService<ISqlSyntaxService>(), modules,
-                        new ComparisonAdapterTests.ServiceStub());
+                        new ComparisonAdapterTests.ServiceStub(), provider.GetRequiredService<IMigrationService>(), provider.GetRequiredService<IScriptStorage>());
                     CheckEmptyConnectionMenu(connections);
                     WelcomePageChecks.Run(() => CheckTitleAsync(main, analysis));
                     WelcomePageChecks.Run(ComparisonAdapterTests.CheckPageAsync);

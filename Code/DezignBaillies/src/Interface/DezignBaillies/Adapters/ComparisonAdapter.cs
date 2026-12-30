@@ -15,6 +15,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     private DatabasesAdapter _databases;
     private AnalysisAdapter _analysis;
     private ISqlSyntaxService _syntaxes;
+    private IMigrationService _migrations;
     private DatabaseItemAdapter? _reference;
     private DatabaseItemAdapter? _compared;
     private IDatabaseComparison? _result;
@@ -35,12 +36,16 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
 
     public event Action<string>? StatusChanged;
 
-    public ComparisonAdapter(IDatabaseComparisonService comparisons, DatabasesAdapter databases, AnalysisAdapter analysis, ISqlSyntaxService syntaxes)
+    public ComparisonAdapter(IDatabaseComparisonService comparisons, DatabasesAdapter databases, AnalysisAdapter analysis, ISqlSyntaxService syntaxes,
+        IMigrationService migrations, MigrationScriptAdapter script)
     {
         _comparisons = comparisons;
         _databases = databases;
         _analysis = analysis;
         _syntaxes = syntaxes;
+        _migrations = migrations;
+        Script = script;
+        Script.PropertyChanged += (_, _) => ShowChoices();
         _analysis.Started += ShowStart;
         _analysis.Completed += FollowAnalysis;
         foreach (var filter in Filters)
@@ -67,6 +72,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
             if (value is null)
                 return;
 
+            _notChosen.Clear();
             ChooseCompared(_compared?.Database.Id);
             _ = CompareAsync();
         }
@@ -81,6 +87,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
                 return;
 
             _compared = value;
+            _notChosen.Clear();
             if (value is not null)
                 _ = CompareAsync();
         }
@@ -120,6 +127,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
         if (!CanSwap)
             return Task.CompletedTask;
 
+        _notChosen.Clear();
         var previous = _reference!.Database.Id;
         _reference = _compared;
         ChooseCompared(previous);
@@ -256,7 +264,10 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
         _isComparing = _reference is { IsAnalyzed: true } && _compared is { IsAnalyzed: true };
         NotifyChange();
         if (!_isComparing)
+        {
+            await FollowScriptAsync();
             return;
+        }
 
         var (reference, compared) = (_reference!, _compared!);
         IDatabaseComparison? result = null;
@@ -282,6 +293,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
         ShowRows();
         if (result is not null)
             StatusChanged?.Invoke($"\"{reference.Name}\" compared with \"{compared.Name}\". {CountText}");
+        await FollowScriptAsync();
     }
 
     private string GetStateText(DifferenceEnum state) => GetStateText(state, _reference?.Name, _compared?.Name);
@@ -409,6 +421,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
             var isUnread = _result!.UnreadParts.Contains(section.First());
             var count = section.Count();
             var heading = CreateSectionRow(section.Key, count, !isUnread ? GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
+            heading.Differences = isUnread ? [] : section.ToList();
             rows.Add(heading);
             if (!heading.IsExpanded)
                 continue;
@@ -417,11 +430,17 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
             {
                 var parts = item.Where(difference => difference.OwnerName is not null).ToList();
                 var row = CreateObjectRow(item.Key, item.First(), item.FirstOrDefault(difference => difference.OwnerName is null), parts.Count);
+                row.Differences = isUnread ? [] : item.ToList();
                 row.Parts = parts.Select(CreatePartRow).ToList();
                 rows.Add(row);
                 if (row.IsExpanded)
                     rows.AddRange(row.Parts);
             }
+        }
+        foreach (var row in rows.Concat(rows.Where(row => !row.IsExpanded).SelectMany(row => row.Parts)))
+        {
+            row.ShowChoice(GetChoice(row));
+            row.ChoiceRequested += Choose;
         }
         return rows;
     }
@@ -474,6 +493,7 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     private ComparisonRowAdapter CreatePartRow(IDifference difference) => new()
     {
         Difference = difference,
+        Differences = [difference],
         Key = GetTitle(difference),
         Kind = difference.Kind,
         Name = difference.Name,
@@ -496,6 +516,92 @@ public sealed class ComparisonAdapter : INotifyPropertyChanged, IDisposable
     private static string GetTitle(IDifference difference) => difference.OwnerName is null
         ? $"{difference.Kind} {GetOwnerName(difference)}"
         : $"{difference.Kind} {difference.Name} of {GetOwnerName(difference)}";
+
+    #endregion
+
+    #region Script
+
+    // By their names, so a new analysis keeps the choices.
+    private ISet<string> _notChosen = new HashSet<string>();
+
+    /// <summary>The script that gives the chosen differences to the compared database.</summary>
+    public MigrationScriptAdapter Script { get; set; }
+
+    public bool CanCreateScript => !Script.IsOpen && _result?.Differences.Count > 0;
+
+    public string CreateScriptText => $"Create script for {Shorten(_compared?.Name)}";
+
+    public string CreateScriptDescription => $"Write the SQL script that changes \"{_compared?.Name}\" to match \"{_reference?.Name}\". Nothing is run.";
+
+    /// <summary>The choices are only useful for a script.</summary>
+    public bool CanChoose => Script is { IsOpen: true, IsAvailable: true } && _result?.Differences.Count > 0;
+
+    /// <summary>All the choices, even the ones that the search or the filters hide.</summary>
+    public string ChoiceText => CanChoose ? $"{Chosen.Count} of {GetCountText(_result!.Differences.Count)} in the script" : "";
+
+    private IList<IDifference> Chosen => _result?.Differences.Where(difference => !_notChosen.Contains(GetTitle(difference))).ToList() ?? [];
+
+    public Task OpenScriptAsync()
+    {
+        if (!CanCreateScript)
+            return Task.CompletedTask;
+
+        _notChosen.Clear();
+        foreach (var row in Rows.Concat(Rows.SelectMany(row => row.Parts)))
+            row.ShowChoice(GetChoice(row));
+        return Script.OpenAsync(_compared!.Name, SqlSyntax, GetWriter());
+    }
+
+    /// <summary>The user has nothing more to choose when the comparison finds nothing more.</summary>
+    private Task FollowScriptAsync()
+    {
+        if (_isClosed || !Script.IsOpen)
+            return Task.CompletedTask;
+
+        var writer = GetWriter();
+        if (writer is not null || Script.HasUnsavedChanges)
+            return Script.TakeAsync(_compared?.Name ?? "", SqlSyntax, writer);
+
+        Script.Close();
+        return Task.CompletedTask;
+    }
+
+    private Func<string?>? GetWriter()
+    {
+        if (_result is not { Differences.Count: > 0 } result || _reference is null || _compared is null)
+            return null;
+
+        var (reference, compared, chosen) = (_reference.Database, _compared.Database, Chosen);
+        return () => chosen.Count == 0 ? "" : _migrations.WriteScript(reference, compared, result, chosen);
+    }
+
+    private bool? GetChoice(ComparisonRowAdapter row)
+    {
+        var count = row.Differences.Count(difference => !_notChosen.Contains(GetTitle(difference)));
+        return count == row.Differences.Count ? true : count == 0 ? false : null;
+    }
+
+    private async void Choose(ComparisonRowAdapter changed, bool isChosen)
+    {
+        foreach (var title in changed.Differences.Select(GetTitle))
+        {
+            if (isChosen)
+                _notChosen.Remove(title);
+            else
+                _notChosen.Add(title);
+        }
+
+        foreach (var row in Rows.Concat(Rows.SelectMany(row => row.Parts)))
+            row.ShowChoice(GetChoice(row));
+        ShowChoices();
+        await FollowScriptAsync();
+    }
+
+    private void ShowChoices()
+    {
+        foreach (var name in new[] { nameof(CanCreateScript), nameof(CanChoose), nameof(ChoiceText) })
+            NotifyChange(name);
+    }
 
     #endregion
 

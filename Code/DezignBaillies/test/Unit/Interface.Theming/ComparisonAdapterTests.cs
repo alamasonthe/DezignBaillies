@@ -9,6 +9,7 @@ using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Views.Controls;
 using DezignBaillies.Views.PageHost;
 using Xunit;
@@ -20,6 +21,9 @@ public class ComparisonAdapterTests
 {
     private ServiceStub Service { get; set; } = new();
     private DatabasesAdapterTests.DatabasesStub Databases { get; set; } = new();
+    private MigrationStub Migrations { get; set; } = new();
+    private ScriptStorageStub Scripts { get; set; } = new();
+    private static IDatabaseStructure Empty => new EntityFactory().CreateDatabaseStructure([]);
     private AnalysisAdapterTests.StructuresStub Structures { get; set; } =
         new() { Analysis = () => Task.FromResult(new EntityFactory().CreateDatabaseStructure([])) };
 
@@ -241,6 +245,110 @@ public class ComparisonAdapterTests
         Assert.False(comparison.HasResult);
     }
 
+    #region Script
+
+    [Fact]
+    public async Task ScriptFollowsTheChoicesUntilTheUserChangesIt()
+    {
+        using var comparison = await CreateWithDifferencesAsync();
+        var script = comparison.Script;
+        script.CheckDelay = TimeSpan.Zero;
+        Assert.Equal((true, false, "Create script for Prod"), (comparison.CanCreateScript, comparison.CanChoose, comparison.CreateScriptText));
+
+        await comparison.OpenScriptAsync();
+        Assert.Equal(("Script to run on Prod", "Areas,Id,IX_Orders,OrderList"), (script.Title, script.Text));
+        Assert.Equal("4 of 4 differences in the script", comparison.ChoiceText);
+        Assert.False(comparison.CanCreateScript);
+
+        // A choice also changes the lines above and below it.
+        ComparisonRowAdapter Row(string name) => comparison.Rows.Single(row => row.Name == name);
+        Row("dbo.Orders").Parts[0].IsChosen = false;
+        await WaitAsync(() => script.Text == "Areas,IX_Orders,OrderList");
+        Assert.Equal((null, null, true), (Row("Tables").IsChosen, Row("dbo.Orders").IsChosen, Row("Views").IsChosen));
+        Row("Tables").IsChosen = false;
+        await WaitAsync(() => script.Text == "Areas,Id,IX_Orders,OrderList");
+        Row("Tables").IsChosen = false;
+        await WaitAsync(() => script.Text == "OrderList");
+        Assert.All(Row("dbo.Orders").Parts, part => Assert.False(part.IsChosen));
+        Assert.False(Row("Not completely read").CanChoose);
+
+        // A new analysis keeps the choices, and the text of the user is never replaced without asking.
+        await comparison.RefreshAsync();
+        Assert.Equal("OrderList", script.Text);
+        script.Text = "mine";
+        Row("dbo.Areas").IsChosen = true;
+        Assert.Equal(("mine", true, true), (script.Text, script.IsOutdated, script.HasUnsavedChanges));
+        await script.WriteAgainAsync();
+        Assert.Equal(("Areas,OrderList", false, false), (script.Text, script.IsOutdated, script.HasUnsavedChanges));
+
+        await comparison.SwapAsync();
+        Assert.Equal(("Script to run on Dev", "Areas,Id,IX_Orders,OrderList"), (script.Title, script.Text));
+
+        // Nothing is left to do.
+        Service.Result = new DatabaseComparison { Reference = Empty, Compared = Empty };
+        await comparison.RefreshAsync();
+        Assert.False(script.IsOpen);
+    }
+
+    [Fact]
+    public async Task TheStateNeverTellsMoreThanWhatWasChecked()
+    {
+        using var comparison = await CreateWithDifferencesAsync();
+        var script = comparison.Script;
+        script.CheckDelay = TimeSpan.Zero;
+        await comparison.OpenScriptAsync();
+        await script.Checking;
+        Assert.StartsWith("No syntax error found.", script.State);
+
+        script.Text = "wrong";
+        await script.Checking;
+        Assert.Equal("Syntax error, line 1: Not understood.", script.State);
+
+        script.Syntax = null;
+        script.Text = "other";
+        await script.Checking;
+        Assert.Equal("The syntax cannot be checked for this type of database.", script.State);
+
+        script.Close();
+        Migrations.Error = new InvalidOperationException("Out of memory.");
+        await comparison.OpenScriptAsync();
+        Assert.Equal("The script could not be written: Out of memory.", script.State);
+
+        script.Close();
+        (Migrations.Error, Migrations.IsAvailable) = (null, false);
+        await comparison.OpenScriptAsync();
+        Assert.Equal("A script cannot be written yet for this type of database.", script.State);
+        Assert.False(comparison.CanChoose);
+    }
+
+    [Fact]
+    public async Task SavedChangesAreNotAskedAgain()
+    {
+        using var comparison = await CreateWithDifferencesAsync();
+        var script = comparison.Script;
+        await comparison.OpenScriptAsync();
+        script.Text = "mine";
+        Scripts.Error = new UnauthorizedAccessException();
+        Assert.Equal("Access to this file or folder is denied.", await script.SaveAsync("a.sql"));
+        Assert.True(script.HasUnsavedChanges);
+
+        Scripts.Error = null;
+        Assert.Null(await script.SaveAsync("a.sql"));
+        Assert.Equal(("mine", false), (Scripts.Saved, script.HasUnsavedChanges));
+        script.Text = "again";
+        Assert.True(script.HasUnsavedChanges);
+    }
+
+    // A check box cannot be awaited.
+    private static async Task WaitAsync(Func<bool> isDone)
+    {
+        for (var attempt = 0; attempt < 200 && !isDone(); attempt++)
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        Assert.True(isDone());
+    }
+
+    #endregion
+
     // Called by the only test that may create the application.
     internal static async Task CheckPageAsync()
     {
@@ -272,6 +380,24 @@ public class ComparisonAdapterTests
         ((SearchField)page.FindName("SearchBox")).Text = "orderlist";
         await CheckAsync();
         Assert.Equal("dbo.OrderList", comparison.SelectedRow?.Name);
+
+        // The script is beside the details, and what the user types reaches the adapter.
+        await comparison.OpenScriptAsync();
+        await CheckAsync();
+        var (details, panel, editor) = ((Grid)page.FindName("Details"), (Border)page.FindName("ScriptPanel"), (ScriptEditor)page.FindName("ScriptText"));
+        window.Width = 480;
+        window.UpdateLayout();
+        Assert.True(details.ActualWidth > 80 && panel.ActualWidth > 160 && rows.ActualWidth > 130, $"{rows.ActualWidth}, {details.ActualWidth}, {panel.ActualWidth}");
+        Assert.True(panel.TranslatePoint(new Point(panel.ActualWidth, 0), page).X <= page.ActualWidth);
+        var text = (ICSharpCode.AvalonEdit.TextEditor)editor.FindName("Editor");
+        text.Text = "wrong";
+        await comparison.Script.Checking;
+        Assert.Equal(("wrong", 1), (comparison.Script.Text, editor.Errors?.Count));
+        ((Button)page.FindName("ShowErrorButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(2, text.CaretOffset);
+        comparison.Script.Close();
+        window.UpdateLayout();
+        Assert.Equal((Visibility.Collapsed, 0), (panel.Visibility, panel.ActualWidth));
         window.Close();
     }
 
@@ -283,7 +409,7 @@ public class ComparisonAdapterTests
     }
 
     private ComparisonAdapter Create() => new(Service, new DatabasesAdapter(Databases, Databases, new DisplaySettingsAdapterTests.RepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System),
-        new AnalysisAdapter(Structures), new SyntaxServiceStub());
+        new AnalysisAdapter(Structures), new SyntaxServiceStub(), Migrations, new MigrationScriptAdapter(Scripts));
 
     private async Task<ComparisonAdapter> CreateWithDifferencesAsync()
     {
@@ -291,6 +417,8 @@ public class ComparisonAdapterTests
         Add("Prod", "one", true);
         Service.Result = new DatabaseComparison
         {
+            Reference = Empty,
+            Compared = Empty,
             Differences =
             [
                 CreateDifference("Table", "Areas", DifferenceEnum.OnlyInReference, null, new PropertyDifference { Name = "Field Id", ReferenceValue = "int", State = PropertyStateEnum.Different }),
@@ -313,7 +441,7 @@ public class ComparisonAdapterTests
 
     internal class ServiceStub : IDatabaseComparisonService
     {
-        public IDatabaseComparison? Result { get; set; } = new DatabaseComparison();
+        public IDatabaseComparison? Result { get; set; } = new DatabaseComparison { Reference = Empty, Compared = Empty };
         public Exception? Error { get; set; }
         public int CallCount { get; set; }
 
@@ -332,6 +460,49 @@ public class ComparisonAdapterTests
 
     private class SyntaxServiceStub : ISqlSyntaxService
     {
-        public ISqlSyntax? GetSyntax(IDatabase database) => null;
+        public ISqlSyntax? GetSyntax(IDatabase database) => new SyntaxStub();
+    }
+
+    // Understands everything, except one word.
+    private class SyntaxStub : ISqlSyntax
+    {
+        public IList<string> Keywords { get; set; } = ["SELECT"];
+        public IList<string> Types { get; set; } = [];
+        public IList<string> Functions { get; set; } = [];
+        public IList<ISqlSpan> Spans { get; set; } = [];
+        public string NameCharacters { get; set; } = "_";
+        public string VariablePrefixes { get; set; } = "";
+
+        public IList<ISqlError>? Check(string script) => script == "wrong" ? [new ErrorStub()] : [];
+
+        public string? WriteMigration(IMigration migration) => null;
+    }
+
+    private class ErrorStub : ISqlError
+    {
+        public int Line { get; set; } = 1;
+        public int Column { get; set; } = 3;
+        public string Message { get; set; } = "Not understood.";
+    }
+
+    private class MigrationStub : IMigrationService
+    {
+        public bool IsAvailable { get; set; } = true;
+        public Exception? Error { get; set; }
+
+        public string? WriteScript(IDatabase reference, IDatabase compared, IDatabaseComparison comparison, IList<IDifference> differences) =>
+            Error is not null ? throw Error : IsAvailable ? string.Join(',', differences.Select(difference => difference.Name)) : null;
+    }
+
+    private class ScriptStorageStub : IScriptStorage
+    {
+        public string? Saved { get; set; }
+        public Exception? Error { get; set; }
+
+        public Task SaveAsync(string path, string script)
+        {
+            Saved = script;
+            return Error is null ? Task.CompletedTask : throw Error;
+        }
     }
 }

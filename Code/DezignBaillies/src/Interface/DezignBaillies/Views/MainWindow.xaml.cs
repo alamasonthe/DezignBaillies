@@ -5,6 +5,7 @@ using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.ModuleFeatures.SqlSyntax;
+using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Views.DialogHost;
 using DezignBaillies.Views.PageHost;
 using DezignBaillies.Views.DialogHost.Pages.Settings;
@@ -33,14 +34,20 @@ namespace DezignBaillies.Views
 
         private IDatabaseComparisonService _comparisons;
 
+        private IMigrationService _migrations;
+
+        private IScriptStorage _scripts;
+
         // The settings are written one after the other.
         private Task _panelsSaving = Task.CompletedTask;
 
         public MainWindow(SettingsAdapter settings, ConnectionsAdapter connections, DatabasesAdapter databases,
             AnalysisAdapter analysis, DiagramAdapter diagrams, IPerspectiveService perspectives, IDisplayModelService displayModels, ISqlSyntaxService syntaxes,
-            ModulesAdapter modules, IDatabaseComparisonService comparisons)
+            ModulesAdapter modules, IDatabaseComparisonService comparisons, IMigrationService migrations, IScriptStorage scripts)
         {
             _comparisons = comparisons;
+            _migrations = migrations;
+            _scripts = scripts;
             _modules = modules;
             _settings = settings;
             InitializeComponent();
@@ -72,7 +79,7 @@ namespace DezignBaillies.Views
             analysis.Started += _ => ShowAnalyses();
             analysis.Completed += ShowAnalysisResult;
             ThemeService.ThemeChanged += UpdateThemeButton;
-            Closing += (_, e) => e.Cancel = PageHost.Content is WorkspacePage page && !page.ConfirmClose();
+            Closing += (_, e) => e.Cancel = !ConfirmCloseTool() || (PageHost.Content is WorkspacePage page && !page.ConfirmClose());
             Closed += (_, _) =>
             {
                 ThemeService.ThemeChanged -= UpdateThemeButton;
@@ -210,8 +217,10 @@ namespace DezignBaillies.Views
             if (ToolHost.Content is not null)
                 return;
 
-            var comparison = new ComparisonAdapter(_comparisons, _actions.Databases, _actions.Analysis, _actions.Syntaxes);
+            var script = new MigrationScriptAdapter(_scripts);
+            var comparison = new ComparisonAdapter(_comparisons, _actions.Databases, _actions.Analysis, _actions.Syntaxes, _migrations, script);
             comparison.StatusChanged += status => StatusText.Text = status;
+            script.StatusChanged += status => StatusText.Text = status;
             var page = new ComparisonPage(comparison);
             page.CloseRequested += CloseTool;
             ToolHost.Content = page;
@@ -219,6 +228,9 @@ namespace DezignBaillies.Views
             PageHost.Visibility = Visibility.Collapsed;
             await page.RefreshAsync(_workspace?.DatabaseId);
         }
+
+        // A script may contain changes of the user.
+        private bool ConfirmCloseTool() => ToolHost.Content is not ComparisonPage page || page.ConfirmClose();
 
         // The diagram, its place and an unfinished perspective are still there.
         private void CloseTool()
@@ -242,6 +254,8 @@ namespace DezignBaillies.Views
             DatabasesContent.Opened += async item =>
             {
                 CloseDatabases();
+                if (!ConfirmCloseTool())
+                    return;
                 if (_workspace?.DatabaseId == item.Database.Id)
                 {
                     // A tool may hide it.

@@ -6,7 +6,7 @@ using DezignBaillies.Contracts.Contributions;
 
 namespace DezignBaillies.Views.Controls;
 
-/// <summary>Shows a text with its line numbers. The user can select and copy it, but not change it.</summary>
+/// <summary>Shows a text with its line numbers. The user can select and copy it, but only an editor can change it.</summary>
 public partial class TextViewer : UserControl
 {
     public static DependencyProperty TextProperty { get; set; } = DependencyProperty.Register(nameof(Text), typeof(string),
@@ -17,15 +17,20 @@ public partial class TextViewer : UserControl
 
     private LineMarker? _marker;
 
-    public TextViewer()
+    public TextViewer() : this(true)
+    {
+    }
+
+    protected TextViewer(bool isReadOnly)
     {
         InitializeComponent();
+        Editor.IsReadOnly = isReadOnly;
 
         // An address in the text must not open a browser.
         Editor.Options.EnableHyperlinks = false;
         Editor.Options.EnableEmailHyperlinks = false;
 
-        // The text is never edited, so the Tab key goes to the next control.
+        // The Tab key always goes to the next control, so the keyboard can leave the text.
         var keys = Editor.TextArea.DefaultInputHandler.Editing.InputBindings;
         foreach (var binding in keys.OfType<KeyBinding>().Where(binding => binding.Key == Key.Tab).ToList())
             keys.Remove(binding);
@@ -86,6 +91,10 @@ public partial class TextViewer : UserControl
 
     private void ShowText(string? text)
     {
+        // The user has just typed it.
+        if (Editor.Text == (text ?? ""))
+            return;
+
         Editor.Text = text ?? "";
         Editor.ScrollToHome();
     }

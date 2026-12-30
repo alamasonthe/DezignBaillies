@@ -1,10 +1,36 @@
+using System.ComponentModel;
 using DezignBaillies.Contracts.Comparison;
 
 namespace DezignBaillies.Adapters;
 
 /// <summary>One line of the list of differences: a section, an object, or a part of the object above it.</summary>
-public class ComparisonRowAdapter
+public class ComparisonRowAdapter : INotifyPropertyChanged
 {
+    private bool? _isChosen;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>The user wants these differences in the script, or not.</summary>
+    public event Action<ComparisonRowAdapter, bool>? ChoiceRequested;
+
+    /// <summary>The differences of this line and of the ones below it, without the ones that the search or the filters hide.</summary>
+    public IList<IDifference> Differences { get; set; } = [];
+
+    public bool CanChoose => Differences.Count > 0;
+
+    /// <summary>Null when only some of the differences are in the script. The next click then chooses all of them.</summary>
+    public bool? IsChosen
+    {
+        get => _isChosen;
+        set => ChoiceRequested?.Invoke(this, value == true || _isChosen is null);
+    }
+
+    internal void ShowChoice(bool? isChosen)
+    {
+        _isChosen = isChosen;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsChosen)));
+    }
+
     /// <summary>Null for a section, and for an object that is the same itself but has different parts.</summary>
     public IDifference? Difference { get; set; }
 

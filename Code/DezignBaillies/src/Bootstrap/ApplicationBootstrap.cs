@@ -22,5 +22,6 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IFavoriteService, FavoriteService>();
         services.AddSingleton<IDisplayModelService, DisplayModelService>();
         services.AddSingleton<IDatabaseComparisonService, DatabaseComparisonService>();
+        services.AddSingleton<IMigrationService, MigrationService>();
     }
 }
