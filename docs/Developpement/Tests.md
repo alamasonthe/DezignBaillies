@@ -130,7 +130,7 @@ Unit
 │   ├── AnalysisServiceTests
 │   ├── ComparisonViewModelTests
 │   ├── ConnectionsServiceTests
-│   ├── DatabasesServiceTests
+│   ├── DatabaseListViewModelTests
 │   ├── DiagramServiceTests
 │   ├── DisplaySettingsViewModelTests
 │   ├── FilePathServiceTests

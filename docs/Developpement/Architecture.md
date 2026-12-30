@@ -81,7 +81,7 @@ Le projet `DezignBaillies` est lui-même un adaptateur du domaine. Il ne contien
 | --- | --- | --- |
 | `Views` | Fenêtres, pages et contrôles | |
 | `ViewModels` | État et actions d’un écran ou d’une ligne de liste, rangés par sujet | `ViewModel` |
-| `Services` | Ce que plusieurs écrans partagent : analyses, réglages, choix de fichiers | `Service` |
+| `Services` | Ce que plusieurs écrans partagent : analyses, diagrammes, réglages, barre d’état, demandes à l’utilisateur | `Service` |
 | `Adapters` | Conversion des objets du domaine en DTO ou en lignes de liste | `Adapter` |
 | `Dtos` | Données simples à afficher | `Dto` |
 | `Theming` | Thèmes, styles et icônes | |
@@ -99,10 +99,16 @@ Les exceptions connues sont écrites dans les tests, qui échouent aussi quand l
 
 | Règle | Exception | Raison |
 | --- | --- | --- |
-| INT-005 | `DatabasesService`, `UserPreferencesService` | Le premier donne des lignes de liste, le second remplit l’état des panneaux. À corriger |
-| INT-007 | `DatabaseActions`, `MainWindow` | Ils créent les view models et leur donnent les services du domaine. À corriger |
-| INT-009 | `DialogService` | Il ouvre des fenêtres depuis `Views/DialogHost`. À corriger |
+| INT-009 | `ViewModelFactory`, `IConnectionDialog` | Dans `ViewModels`, la première crée les view models et la seconde décrit la fenêtre qui affiche l’un d’eux. Exception durable |
 | INT-009 | `ThemeService` | Il appartient au thème. Exception durable |
+
+Les objets de l’interface sont créés par l’injection de dépendances, déclarée dans `App.AddInterface` :
+
+- `ViewModelFactory` crée ceux qui vivent moins longtemps que l’application : une base ouverte, une comparaison, des réglages d’affichage.
+- `SavedDatabasesViewModel` coordonne les actions sur les bases enregistrées : ouvrir, ajouter, modifier, retirer. La fenêtre principale suit ses événements.
+- `DatabaseListViewModel` lit les bases enregistrées et prépare leurs lignes, dans leur ordre d’affichage.
+- `IDialogService` et `IConnectionDialog` posent une question ou affichent un message sans connaître de fenêtre. `WindowDialogs` les implémente dans `Views/DialogHost`.
+- `StatusService` reçoit les textes de la barre d’état. La fenêtre principale les affiche.
 
 ### Infrastructure
 
@@ -152,7 +158,7 @@ Après l’enregistrement d’une nouvelle base, l’interface appelle `IDatabas
 - À la fin d’une analyse, la fenêtre principale actualise la liste. En cas d’échec, un message donne la raison. La structure, la date et le diagramme précédents restent.
 - La fermeture de l’application arrête l’analyse. Aucune structure partielle n’est enregistrée.
 
-La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabasesService` contient ce tri. `DatabaseAdapter` écrit la date en heure locale, au format régional de Windows.
+La page d’accueil affiche la base analysée le plus récemment en premier. Viennent ensuite les bases analysées sans date connue, puis celles jamais analysées. `DatabaseListViewModel` contient ce tri. `DatabaseAdapter` écrit la date en heure locale, au format régional de Windows.
 
 ## Affichage d’un diagramme
 
