@@ -25,5 +25,7 @@
     <None Update="shop.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Update="links.sql" CopyToOutputDirectory="PreserveNewest" />
     <None Update="details.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="MigrationModel.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="MigrationTarget.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

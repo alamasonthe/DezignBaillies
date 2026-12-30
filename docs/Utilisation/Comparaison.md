@@ -79,11 +79,9 @@ La séquence d’un champ auto-incrémenté est décrite avec ce champ.
 | Champ | **Collation** si ce n’est pas `BINARY`, **Calculation is stored**, **ON CONFLICT** |
 | Clé étrangère | **Can be checked later** |
 
-## Préparer le script de migration (SQL Server et SQLite)
+## Préparer le script de migration
 
 Le bouton **Create migration script from** *référence* **to** *base comparée* est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
-
-Pour PostgreSQL, le panneau dit que le script n’est pas encore disponible.
 
 ### Choisir les différences
 
@@ -129,6 +127,22 @@ Si une table à recréer a changé depuis son analyse, le script annule tout : r
 
 Le script ne modifie pas une table virtuelle, par exemple un index de recherche `fts5`. Une table recréée perd les commentaires de son texte SQL et les noms de ses clés. Il faut SQLite 3.26 ou plus récent.
 
+### Exécuter le script pour PostgreSQL
+
+1. Sauvegardez la base.
+2. Essayez d’abord le script sur une copie de la base.
+3. Lisez le début du script, comme pour SQL Server.
+4. Exécutez le script entier, en une fois, **en dehors d’une transaction**, avec `psql` ou pgAdmin.
+5. Vérifiez que le dernier résultat est **The whole script was run.**
+
+Tout est dans une transaction. À la première erreur, tout est annulé. Si votre outil s’arrête à cette erreur, exécutez `ROLLBACK`. Si l’outil avait déjà ouvert une transaction, l’annulation ou l’enregistrement concerne aussi ce qu’elle contenait.
+
+Les tables modifiées sont bloquées jusqu’à la fin : les programmes qui les utilisent attendent.
+
+PostgreSQL ne modifie pas un champ qu’une vue utilise. Le script supprime donc ces vues ou ces fonctions, puis les recrée. Elles perdent leurs droits, leur propriétaire et leurs commentaires. Un avertissement les cite.
+
+Une nouvelle valeur d’une énumération ne peut pas être utilisée dans le même script. Le script le dit : exécutez-le, relisez la base, puis faites un deuxième script.
+
 ### Ce que le script ne sait pas
 
 - Le script connaît seulement les deux analyses. Si une base a changé depuis, relisez-la avant.
@@ -137,6 +151,9 @@ Le script ne modifie pas une table virtuelle, par exemple un index de recherche 
 - Pour SQL Server, un objet recréé perd les droits donnés dessus. Un avertissement le dit.
 - Pour SQL Server, l’auto-incrément d’un champ existant, les types de tables, les partitions et le début ou l’arrêt d’un historique ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
 - L’analyse de SQL Server ne lit pas la compression, les champs `SPARSE` ou masqués, l’ordre décroissant dans une clé primaire, les statistiques et les options `SET` d’une procédure. Le script ne peut donc pas en parler.
+- Pour PostgreSQL, le découpage d’une table, les tables dont elle hérite, l’ordre des champs, le type de base d’un domaine et la suppression d’une valeur d’énumération ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
+- Pour PostgreSQL, une table distante et une fonction d’agrégation ne sont pas créées, car l’analyse ne lit pas tout leur texte.
+- L’analyse de PostgreSQL ne lit pas les droits, les propriétaires, les commentaires, les espaces de stockage, les publications, les options d’une clé comme `fillfactor`, ni les états `ALWAYS` et `REPLICA` d’un trigger. Le script ne peut donc pas en parler.
 
 ## Limites
 

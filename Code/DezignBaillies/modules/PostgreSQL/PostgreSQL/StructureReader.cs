@@ -88,13 +88,13 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         {
             var table = factory.CreateTable(row.GetString(1), row.GetString(2), [], null, []);
             Tables.Add(GetId(row, 0), table);
-            Add(table, "Kind", GetText(row, 3));
-            Add(table, "Partition key", GetText(row, 4), true);
-            Add(table, row.IsDBNull(6) ? "Inherits from" : "Partition of", GetText(row, 5), true);
-            Add(table, "Rows of the partition", GetText(row, 6), true);
-            Add(table, "Safe after a crash", GetText(row, 7));
-            Add(table, "Row security", GetText(row, 8));
-            Add(table, "Storage options", GetText(row, 9));
+            Add(table, PropertyNames.Kind, GetText(row, 3));
+            Add(table, PropertyNames.PartitionKey, GetText(row, 4), true);
+            Add(table, row.IsDBNull(6) ? PropertyNames.InheritsFrom : PropertyNames.PartitionOf, GetText(row, 5), true);
+            Add(table, PropertyNames.PartitionRows, GetText(row, 6), true);
+            Add(table, PropertyNames.SafeAfterCrash, GetText(row, 7));
+            Add(table, PropertyNames.RowSecurity, GetText(row, 8));
+            Add(table, PropertyNames.StorageOptions, GetText(row, 9));
         });
     }
 
@@ -177,12 +177,12 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
                 // The last number given changes each time the table is used, so it is not read.
                 if (column.IsAutoIncrement)
                 {
-                    Add(column, "Auto-increment kind", GetText(row, 8) ?? "Default value (serial)");
-                    Add(column, "Auto-increment start", row.IsDBNull(9) ? null : row.GetInt64(9).ToString(CultureInfo.InvariantCulture));
-                    Add(column, "Auto-increment step", row.IsDBNull(10) ? null : row.GetInt64(10).ToString(CultureInfo.InvariantCulture));
+                    Add(column, PropertyNames.AutoIncrementKind, GetText(row, 8) ?? PropertyNames.Serial);
+                    Add(column, PropertyNames.AutoIncrementStart, row.IsDBNull(9) ? null : row.GetInt64(9).ToString(CultureInfo.InvariantCulture));
+                    Add(column, PropertyNames.AutoIncrementStep, row.IsDBNull(10) ? null : row.GetInt64(10).ToString(CultureInfo.InvariantCulture));
                 }
-                Add(column, "Calculation is stored", GetText(row, 11));
-                Add(column, "Collation", GetText(row, 12));
+                Add(column, PropertyNames.IsStored, GetText(row, 11));
+                Add(column, PropertyNames.Collation, GetText(row, 12));
             }
         });
     }
@@ -194,20 +194,24 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
              CROSS JOIN LATERAL unnest(i.indkey::int2[]) WITH ORDINALITY AS m(id, position) JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = m.id
              WHERE i.indexrelid = c.conindid AND m.position > i.indnkeyatts AND c.contype IN ('p', 'u')),
             (SELECT CASE WHEN to_jsonb(i) ->> 'indnullsnotdistinct' = 'true' THEN 'Yes' END FROM pg_index i WHERE i.indexrelid = c.conindid AND c.contype = 'u'),
-            c.convalidated, COALESCE(to_jsonb(c) ->> 'conenforced', 'true') = 'true'
+            c.convalidated, COALESCE(to_jsonb(c) ->> 'conenforced', 'true') = 'true', CASE WHEN to_jsonb(c) ->> 'conperiod' = 'true' THEN 'Yes' END,
+            (SELECT string_agg(a.attname::text, ', ' ORDER BY a.attname) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(to_jsonb(c) -> 'confdelsetcols') = 'array' THEN to_jsonb(c) -> 'confdelsetcols' END) AS d(id)
+             JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = d.id::int2)
         """;
 
     /// <param name="index">Position of the first of the <see cref="ConstraintColumns"/>.</param>
     private void AddConstraintProperties(ISpecificDetails constraint, NpgsqlDataReader row, int index)
     {
         if (constraint is not ICheckConstraint)
-            Add(constraint, "Can be checked later", row.GetString(index));
-        Add(constraint, "Included fields", GetText(row, index + 1));
-        Add(constraint, "NULL values are equal", GetText(row, index + 2));
+            Add(constraint, PropertyNames.CheckedLater, row.GetString(index));
+        Add(constraint, PropertyNames.IncludedFields, GetText(row, index + 1));
+        Add(constraint, PropertyNames.EqualNulls, GetText(row, index + 2));
+        Add(constraint, PropertyNames.EndsWithPeriod, GetText(row, index + 5));
+        Add(constraint, PropertyNames.DeleteActionFields, GetText(row, index + 6));
         if (constraint is IForeignKey or ICheckConstraint)
         {
-            Add(constraint, "Enabled", GetText(row.GetBoolean(index + 4)));
-            Add(constraint, "All the rows were checked", GetText(row.GetBoolean(index + 3)));
+            Add(constraint, PropertyNames.Enabled, GetText(row.GetBoolean(index + 4)));
+            Add(constraint, PropertyNames.AllRowsChecked, GetText(row.GetBoolean(index + 3)));
         }
     }
 
@@ -264,7 +268,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
                 foreignKey = factory.CreateForeignKey(name, Tables[GetId(row, 4)], []);
                 foreignKey.DeleteAction = GetAction(row.GetString(6));
                 foreignKey.UpdateAction = GetAction(row.GetString(7));
-                Add(foreignKey, "MATCH", GetText(row, 8));
+                Add(foreignKey, PropertyNames.Match, GetText(row, 8));
                 AddConstraintProperties(foreignKey, row, 9);
                 foreignKeys.Add(GetId(row, 0), foreignKey);
                 table.ForeignKeys.Add(foreignKey);
@@ -315,9 +319,9 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
                 index.FilterExpression = GetText(row, 4);
                 index.IsFiltered = index.FilterExpression is not null;
                 index.Definition = row.GetString(5);
-                Add(index, "Index kind", row.GetString(9));
-                Add(index, "Can be used", GetText(row.GetBoolean(10)));
-                Add(index, "Included fields", GetText(row, 11));
+                Add(index, PropertyNames.IndexKind, row.GetString(9));
+                Add(index, PropertyNames.CanBeUsed, GetText(row.GetBoolean(10)));
+                Add(index, PropertyNames.IncludedFields, GetText(row, 11));
                 indexes.Add(GetId(row, 1), index);
                 owner.Add(index);
             }
@@ -369,7 +373,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
                 return;
 
             var constraint = factory.CreateCheckConstraint(row.GetString(1), GetText(row, 2));
-            Add(constraint, "Also for the inherited tables", GetText(row, 3));
+            Add(constraint, PropertyNames.Inherited, GetText(row, 3));
             AddConstraintProperties(constraint, row, 4);
             table.CheckConstraints.Add(constraint);
         });

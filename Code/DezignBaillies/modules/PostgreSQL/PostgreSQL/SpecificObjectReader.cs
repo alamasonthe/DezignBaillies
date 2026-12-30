@@ -13,13 +13,13 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
 {
     internal async Task<IList<ISpecificKind>> ReadAsync() =>
     [
-        CreateKind("Sequence", "Sequences", await ReadSequencesAsync()),
-        CreateKind("Type", "Types", [.. await ReadEnumsAsync(), .. await ReadCompositeTypesAsync(), .. await ReadDomainsAsync(), .. await ReadRangesAsync()]),
-        CreateKind("Exclusion constraint", "Exclusion constraints", await ReadExclusionConstraintsAsync()),
-        CreateKind("Rule", "Rules", await ReadRulesAsync()),
-        CreateKind("Row security policy", "Row security policies", await ReadPoliciesAsync()),
-        CreateKind("Extension", "Extensions", await ReadExtensionsAsync()),
-        CreateKind("Event trigger", "Event triggers", await ReadEventTriggersAsync())
+        CreateKind(KindNames.Sequence, "Sequences", await ReadSequencesAsync()),
+        CreateKind(KindNames.Type, "Types", [.. await ReadEnumsAsync(), .. await ReadCompositeTypesAsync(), .. await ReadDomainsAsync(), .. await ReadRangesAsync()]),
+        CreateKind(KindNames.ExclusionConstraint, "Exclusion constraints", await ReadExclusionConstraintsAsync()),
+        CreateKind(KindNames.Rule, "Rules", await ReadRulesAsync()),
+        CreateKind(KindNames.Policy, "Row security policies", await ReadPoliciesAsync()),
+        CreateKind(KindNames.Extension, "Extensions", await ReadExtensionsAsync()),
+        CreateKind(KindNames.EventTrigger, "Event triggers", await ReadEventTriggersAsync())
     ];
 
     // The catalogs of PostgreSQL are visible to everyone.
@@ -62,13 +62,13 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
             ORDER BY n.nspname, o.relname
             """;
         return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1),
-            CreateProperty("Data type", row.GetString(2)),
-            CreateProperty("Start", GetNumber(row, 3)),
-            CreateProperty("Increment", GetNumber(row, 4)),
-            CreateProperty("Minimum", GetNumber(row, 5)),
-            CreateProperty("Maximum", GetNumber(row, 6)),
-            CreateProperty("Starts again after the last number", GetText(row.GetBoolean(7))),
-            CreateProperty("Cache", GetNumber(row, 8), true)));
+            CreateProperty(PropertyNames.DataType, row.GetString(2)),
+            CreateProperty(PropertyNames.Start, GetNumber(row, 3)),
+            CreateProperty(PropertyNames.Increment, GetNumber(row, 4)),
+            CreateProperty(PropertyNames.Minimum, GetNumber(row, 5)),
+            CreateProperty(PropertyNames.Maximum, GetNumber(row, 6)),
+            CreateProperty(PropertyNames.StartsAgain, GetText(row.GetBoolean(7))),
+            CreateProperty(PropertyNames.Cache, GetNumber(row, 8), true)));
     }
 
     private static string GetNumber(NpgsqlDataReader row, int index) => row.GetInt64(index).ToString(CultureInfo.InvariantCulture);
@@ -83,7 +83,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
             WHERE o.typtype = 'e' AND {schemaCondition} AND {getExtensionCondition("pg_type")}
             ORDER BY n.nspname, o.typname
             """;
-        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty("Kind", "Enumeration"), CreateProperty("Values", GetText(row, 2))));
+        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty(PropertyNames.Kind, PropertyNames.Enumeration), CreateProperty(PropertyNames.Values, GetText(row, 2))));
     }
 
     private Task<IList<ISpecificObject>> ReadCompositeTypesAsync()
@@ -97,7 +97,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
             WHERE o.typtype = 'c' AND c.relkind = 'c' AND {schemaCondition} AND {getExtensionCondition("pg_type")}
             ORDER BY n.nspname, o.typname
             """;
-        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty("Kind", "Composite type"), CreateProperty("Fields", GetText(row, 2))));
+        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty(PropertyNames.Kind, PropertyNames.CompositeType), CreateProperty(PropertyNames.Fields, GetText(row, 2))));
     }
 
     private Task<IList<ISpecificObject>> ReadDomainsAsync()
@@ -111,11 +111,11 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
             ORDER BY n.nspname, o.typname
             """;
         return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1),
-            CreateProperty("Kind", "Domain"),
-            CreateProperty("Base type", row.GetString(2)),
-            CreateProperty("Accepts NULL", GetText(!row.GetBoolean(3))),
-            CreateSql("Default value", GetText(row, 4)),
-            CreateSql("Check constraint", GetText(row, 5))));
+            CreateProperty(PropertyNames.Kind, PropertyNames.Domain),
+            CreateProperty(PropertyNames.BaseType, row.GetString(2)),
+            CreateProperty(PropertyNames.AcceptsNull, GetText(!row.GetBoolean(3))),
+            CreateSql(PropertyNames.DefaultValue, GetText(row, 4)),
+            CreateSql(PropertyNames.CheckConstraint, GetText(row, 5))));
     }
 
     private Task<IList<ISpecificObject>> ReadRangesAsync()
@@ -126,7 +126,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
             WHERE {schemaCondition} AND {getExtensionCondition("pg_type")}
             ORDER BY n.nspname, o.typname
             """;
-        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty("Kind", "Range"), CreateProperty("Type of the limits", row.GetString(2))));
+        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty(PropertyNames.Kind, PropertyNames.Range), CreateProperty(PropertyNames.LimitType, row.GetString(2))));
     }
 
     #endregion
@@ -139,7 +139,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         FROM pg_constraint c
         WHERE c.contype = 'x' AND c.conparentid = 0
         ORDER BY c.conrelid, c.conname
-        """, row => Create("", row.GetString(1), CreateSql("Condition", row.GetString(2))));
+        """, row => Create("", row.GetString(1), CreateSql(PropertyNames.Condition, row.GetString(2))));
 
     // The query of a view is also a rule, which is always named "_RETURN".
     private Task<IList<ISpecificObject>> ReadRulesAsync() => ReadOwnedAsync("""
@@ -149,7 +149,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         ORDER BY r.ev_class, r.rulename
         """, row =>
     {
-        var rule = Create("", row.GetString(1), CreateProperty("Enabled", GetText(row.GetBoolean(2))));
+        var rule = Create("", row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(row.GetBoolean(2))));
         rule.Definition = row.GetString(3);
         return rule;
     });
@@ -160,11 +160,11 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         FROM pg_policy p
         ORDER BY p.polrelid, p.polname
         """, row => Create("", row.GetString(1),
-        CreateProperty("Statements", row.GetString(3) switch { "r" => "SELECT", "a" => "INSERT", "w" => "UPDATE", "d" => "DELETE", _ => "All" }),
-        CreateProperty("Roles", GetText(row, 6)),
-        CreateProperty("With several policies", row.GetBoolean(2) ? "One is enough (PERMISSIVE)" : "This one is always required (RESTRICTIVE)"),
-        CreateSql("Visible rows", GetText(row, 4)),
-        CreateSql("Accepted rows", GetText(row, 5))));
+        CreateProperty(PropertyNames.Statements, row.GetString(3) switch { "r" => "SELECT", "a" => "INSERT", "w" => "UPDATE", "d" => "DELETE", _ => PropertyNames.AllStatements }),
+        CreateProperty(PropertyNames.Roles, GetText(row, 6)),
+        CreateProperty(PropertyNames.SeveralPolicies, row.GetBoolean(2) ? PropertyNames.Permissive : PropertyNames.Restrictive),
+        CreateSql(PropertyNames.VisibleRows, GetText(row, 4)),
+        CreateSql(PropertyNames.AcceptedRows, GetText(row, 5))));
 
     #endregion
 
@@ -174,7 +174,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         SELECT o.extname::text, o.extversion, n.nspname::text
         FROM pg_extension o JOIN pg_namespace n ON n.oid = o.extnamespace
         ORDER BY o.extname
-        """, row => Create("", row.GetString(0), CreateProperty("Version", row.GetString(1)), CreateProperty("Schema", row.GetString(2))));
+        """, row => Create("", row.GetString(0), CreateProperty(PropertyNames.Version, row.GetString(1)), CreateProperty(PropertyNames.Schema, row.GetString(2))));
 
     private Task<IList<ISpecificObject>> ReadEventTriggersAsync() => ReadAsync($"""
         SELECT o.evtname::text, o.evtevent::text, o.evtfoid::regprocedure::text, o.evtenabled <> 'D', array_to_string(o.evttags, ', ')
@@ -182,10 +182,10 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         WHERE {getExtensionCondition("pg_event_trigger")}
         ORDER BY o.evtname
         """, row => Create("", row.GetString(0),
-        CreateProperty("Event", row.GetString(1)),
-        CreateSql("Function", row.GetString(2)),
-        CreateProperty("Enabled", GetText(row.GetBoolean(3))),
-        CreateSql("Only for", GetText(row, 4))));
+        CreateProperty(PropertyNames.Event, row.GetString(1)),
+        CreateSql(PropertyNames.Function, row.GetString(2)),
+        CreateProperty(PropertyNames.Enabled, GetText(row.GetBoolean(3))),
+        CreateSql(PropertyNames.OnlyFor, GetText(row, 4))));
 
     #endregion
 

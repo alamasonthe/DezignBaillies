@@ -17,6 +17,7 @@ public sealed class TemporaryServer : IAsyncLifetime
     private string? BinaryFolder { get; set; }
     private string Folder { get; set; } = "";
     private bool IsStarted { get; set; }
+    private IList<string> Added { get; set; } = [];
     private string DataFolder => Path.Combine(Folder, "data");
 
     public int Port { get; set; }
@@ -76,9 +77,56 @@ public sealed class TemporaryServer : IAsyncLifetime
             await RunScriptAsync(database);
     }
 
+    private Task RunScriptAsync(string database) => RunFileAsync(database, Path.Combine(AppContext.BaseDirectory, $"{database}.sql"));
+
     // Npgsql would cut the bodies written with BEGIN ATOMIC at each semicolon.
-    private Task RunScriptAsync(string database) => RunAsync("psql", true, "-X", "-q", "-v", "ON_ERROR_STOP=1",
-        "-h", "localhost", "-p", Port.ToString(), "-U", "postgres", "-d", database, "-f", Path.Combine(AppContext.BaseDirectory, $"{database}.sql"));
+    private async Task RunFileAsync(string database, string path)
+    {
+        var (output, exitCode) = await StartAsync("psql", true, GetPsqlArguments(database, path, true));
+        if (exitCode != 0)
+            throw new InvalidOperationException(output);
+    }
+
+    private string[] GetPsqlArguments(string database, string path, bool isStopping) => ["-X", "-q", "-A", "-t", "-v", $"ON_ERROR_STOP={(isStopping ? 1 : 0)}",
+        "-h", "localhost", "-p", Port.ToString(), "-U", "postgres", "-d", database, "-f", path];
+
+    /// <returns>Name of the new database.</returns>
+    public async Task<string> CreateDatabaseFromAsync(string file)
+    {
+        CreateSettings();
+        var database = $"{file.ToLowerInvariant()}_{Guid.NewGuid():N}";
+        await ExecuteAsync("postgres", $"CREATE DATABASE {database}");
+        Added.Add(database);
+        await RunFileAsync(database, Path.Combine(AppContext.BaseDirectory, $"{file}.sql"));
+        return database;
+    }
+
+    /// <summary>The model must have no open connection.</summary>
+    public async Task<string> CopyDatabaseAsync(string model)
+    {
+        var database = $"copy_{Guid.NewGuid():N}";
+        await ExecuteAsync("postgres", $"CREATE DATABASE {database} TEMPLATE {model}");
+        Added.Add(database);
+        return database;
+    }
+
+    /// <summary>The other tests only expect the databases of the server.</summary>
+    public async Task DeleteAddedDatabasesAsync()
+    {
+        foreach (var database in Added)
+            await ExecuteAsync("postgres", $"DROP DATABASE {database} WITH (FORCE)");
+        Added.Clear();
+    }
+
+    /// <summary>Runs a script as a user does, with psql.</summary>
+    /// <param name="isStopping">Stops at the first error. By default, psql continues.</param>
+    /// <returns>The results and the messages.</returns>
+    public async Task<string> RunSqlAsync(string database, string sql, bool isStopping)
+    {
+        var path = Path.Combine(Folder, $"{Guid.NewGuid():N}.sql");
+        await File.WriteAllTextAsync(path, sql);
+        return (await StartAsync("psql", true, GetPsqlArguments(database, path, isStopping))).Output;
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -171,6 +219,13 @@ public sealed class TemporaryServer : IAsyncLifetime
 
     private async Task RunAsync(string program, bool readsOutput, params string[] arguments)
     {
+        var (output, exitCode) = await StartAsync(program, readsOutput, arguments);
+        if (exitCode != 0)
+            throw new InvalidOperationException($"{program} failed with the code {exitCode}. {output}");
+    }
+
+    private async Task<(string Output, int ExitCode)> StartAsync(string program, bool readsOutput, string[] arguments)
+    {
         var start = new ProcessStartInfo(Path.Combine(BinaryFolder!, $"{program}.exe"), arguments)
         {
             RedirectStandardOutput = readsOutput,
@@ -178,12 +233,13 @@ public sealed class TemporaryServer : IAsyncLifetime
             CreateNoWindow = true
         };
         start.Environment["PGPASSWORD"] = Password;
+        if (readsOutput)
+            start.StandardOutputEncoding = start.StandardErrorEncoding = System.Text.Encoding.UTF8;
         using var process = Process.Start(start)!;
         var output = readsOutput
             ? string.Concat(await Task.WhenAll(process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync()))
             : "";
         await process.WaitForExitAsync();
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"{program} failed with the code {process.ExitCode}. {output}");
+        return (output, process.ExitCode);
     }
 }

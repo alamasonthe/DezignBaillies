@@ -106,7 +106,7 @@ Le point d’entrée se trouve hors du projet d’analyse pour deux raisons :
 
 ## Dialecte SQL
 
-Une contribution `SqlSyntax` décrit un dialecte SQL. Ses données servent à colorer les textes : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle a aussi deux méthodes, `Check` et `WriteMigration`, décrites dans [Comparaison de deux bases](Comparaison.md#script-de-migration). Un module qui ne sait pas faire l’une d’elles renvoie `null`. Aujourd’hui, SQL Server répond aux deux, et SQLite seulement à `WriteMigration`. `ScriptEncoding` donne l’encodage des fichiers de script. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
+Une contribution `SqlSyntax` décrit un dialecte SQL. Ses données servent à colorer les textes : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle a aussi deux méthodes, `Check` et `WriteMigration`, décrites dans [Comparaison de deux bases](Comparaison.md#script-de-migration). Un module qui ne sait pas faire l’une d’elles renvoie `null`. Aujourd’hui, SQL Server répond aux deux, PostgreSQL et SQLite seulement à `WriteMigration`. `ScriptEncoding` donne l’encodage des fichiers de script. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
 
 Le champ `dialect` relie l’analyse d’une base à cette syntaxe, comme `format` relie un générateur à un visualiseur. La syntaxe peut donc venir d’un autre module que l’analyse, et servir à plusieurs types de bases.
 
@@ -377,6 +377,8 @@ Le module `SqlServer` suit la même organisation que `SQLite`. Il utilise le pil
 | `ServerConnection` | Ouvre la connexion, explique les échecs et liste les bases du serveur. |
 | `StructureReader` | Lit la structure dans le catalogue de la base. |
 | `EntraSignIn` | Indique à Windows la fenêtre au-dessus de laquelle afficher la connexion interactive. |
+| `SqlSyntax` | Décrit les mots et les délimiteurs du dialecte, et vérifie un script. |
+| `Migrations` | Écrit le script de migration. |
 
 ### Authentifications
 
@@ -456,7 +458,7 @@ Le module `PostgreSQL` suit la même organisation que `SqlServer`. Il utilise le
 | `ConnectionStringFactory` | Contrôle les paramètres et crée la chaîne de connexion. |
 | `ServerConnection` | Ouvre la connexion, explique les échecs et liste les bases du serveur. |
 | `StructureReader` | Lit la structure dans le catalogue de la base. |
-| `SqlSyntax`, `SqlSpan` | Décrivent les mots et les délimiteurs du dialecte. `SqlSyntax` vérifie aussi un script. |
+| `SqlSyntax`, `SqlSpan` | Décrivent les mots et les délimiteurs du dialecte. |
 | `Migrations` | Écrit le script de migration. |
 
 ### Connexion à PostgreSQL
@@ -492,6 +494,8 @@ Le module lit seulement les catalogues, dans une transaction en lecture seule qu
 - **Versions.** Une colonne du catalogue ajoutée par PostgreSQL 15 ou 18 est lue avec `to_jsonb` : elle est vide dans une version plus ancienne, sans erreur.
 
 `SpecificObjectReader` lit les objets propres à PostgreSQL : séquences, types, contraintes `EXCLUDE`, règles, politiques d’accès aux lignes, extensions et triggers d’événement. La valeur actuelle d’une séquence n’est jamais lue. Les options d’une table distante ne le sont pas non plus, car elles peuvent contenir un secret.
+
+`KindNames` et `PropertyNames` contiennent les noms des sortes d’objets et des détails. Les lecteurs et le script de migration utilisent les mêmes. Pour une clé, l’analyse lit aussi `WITHOUT OVERLAPS` ou `PERIOD`, et les champs de `ON DELETE SET NULL (…)`.
 
 ### Objets utilisés dans PostgreSQL
 

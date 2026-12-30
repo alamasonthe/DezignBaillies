@@ -164,10 +164,10 @@ Aucune modification d'une vraie base sans accord explicite.
     Créer une base, ou son script,
     à partir d'une structure.
 
-22. Migration (SQL SERVER ET SQLITE : PRÊTS À ESSAYER)
+22. Migration (PRÊT À ESSAYER)
     Produire le script qui fait passer
-    d'une structure à l'autre.
-    Reste : PostgreSQL.
+    d'une structure à l'autre, pour
+    SQL Server, SQLite et PostgreSQL.
 
 
 À SURVEILLER

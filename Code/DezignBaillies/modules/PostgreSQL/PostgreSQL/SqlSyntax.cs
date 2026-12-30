@@ -1,6 +1,7 @@
 using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
+using PostgreSQL.Migrations;
 
 namespace PostgreSQL;
 
@@ -108,10 +109,10 @@ public class SqlSyntax : ISqlSyntax
 
     public string NameCharacters { get; set; } = "_$";
 
-    // These two are not available for this dialect yet.
+    // Not available for this dialect yet.
     public IList<ISqlError>? Check(string script) => null;
 
-    public string? WriteMigration(IMigration migration) => null;
+    public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
 
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 

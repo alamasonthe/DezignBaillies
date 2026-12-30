@@ -90,6 +90,21 @@ L’analyse ne lit pas les commentaires du texte d’une table ni les noms de se
 
 Les `MigrationTests` de `Modules.SQLite` exécutent les scripts sur des fichiers temporaires, avec un outil qui s’arrête à la première erreur et un autre qui continue. Ils mettent une erreur à la place de chaque commande, annulent la transaction après chacune et limitent la taille du fichier.
 
+### Écriture pour PostgreSQL
+
+Les classes sont dans `PostgreSQL/Migrations`, avec les mêmes rôles. `RebuiltObjects` trouve ce qui doit être retiré un moment, `TablePartFactory` écrit les clés, contraintes, index, triggers, règles et politiques, et `RoutineText` lit l’en-tête d’une fonction.
+
+- **ALTER.** PostgreSQL change une table sans la recréer. Un changement de type demande `USING` seulement si la conversion n’est pas automatique, avec un avertissement.
+- **Ordre.** L’analyse écrit chaque nom avec son schéma. Le module cherche donc ces noms dans les textes pour savoir qui utilise quoi. `MigrationStep.Order` range les étapes : chaque objet vient après ceux qu’il utilise. Les retraits et les suppressions suivent l’ordre inverse. Les clés étrangères, les triggers, les règles et les politiques viennent à la fin.
+- **Objets retirés un moment.** PostgreSQL refuse de changer un champ qu’une vue utilise, et `CREATE OR REPLACE` n’accepte que peu de changements. Le module retire exactement les objets concernés, y compris ceux qui en dépendent à leur tour, puis les recrée. Il n’écrit jamais `CASCADE`.
+- **Numéros.** Un champ auto-incrémenté garde son prochain numéro. Quand le mode change, un bloc `DO` lit le dernier numéro et le donne à la nouvelle séquence.
+- **Tout ou rien.** Après une erreur, PostgreSQL refuse chaque commande jusqu’à la fin de la transaction, et `COMMIT` devient une annulation. Le paramètre `migration.result` est donné dans la transaction : il disparaît avec elle, donc le dernier résultat est toujours juste.
+- **Nouvelle valeur d’un type.** PostgreSQL l’ajoute, mais refuse de l’utiliser avant la fin de la transaction. Ce qui l’utilise attend donc un deuxième script, et la raison est écrite.
+- **Fonctions.** `check_function_bodies = off` permet de créer deux fonctions qui s’appellent l’une l’autre. PostgreSQL ne contrôle donc pas leur contenu, et le début du script le dit.
+- **Nom d’une fonction.** L’analyse ajoute les types au nom quand plusieurs fonctions ont le même. `MigrationPlan` reconnaît une même fonction sous ces deux noms.
+
+Les `MigrationTests` de `Modules.PostgreSQL` exécutent les scripts avec `psql` sur le serveur temporaire : script entier et suppressions dans les deux sens, chaque différence seule, et une erreur avant chaque commande.
+
 ## Navigation
 
 La fenêtre a deux emplacements superposés : `PageHost` pour la page et `ToolHost` pour un outil. La page reste vivante derrière l’outil. Le diagramme et une perspective en cours de modification sont donc conservés, sans question. Ouvrir une autre base ferme l’outil, avec la question habituelle si une perspective est en cours. Fermer l’outil ou l’application demande aussi confirmation si le script contient des modifications non enregistrées.
