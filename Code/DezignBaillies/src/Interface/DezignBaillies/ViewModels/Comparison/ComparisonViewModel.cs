@@ -257,7 +257,8 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         NotifyChange();
         if (!_isComparing)
         {
-            await Choices.FollowScriptAsync();
+            if (!_isClosed)
+                await Choices.FollowScriptAsync();
             return;
         }
 
