@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Sql;
 
 /// <summary>The rows that a query returned, already converted into texts to show.</summary>
 public interface IQueryResult

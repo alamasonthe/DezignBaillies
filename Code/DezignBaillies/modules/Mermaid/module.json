@@ -1,0 +1,23 @@
+{
+  "name": "Mermaid",
+  "version": "1.0.0",
+  "author": "Alamasonthe",
+  "description": "Generates Mermaid entity relationship diagrams.",
+  "contributions": [
+    {
+      "id": "mermaid.diagram-generation",
+      "type": "DiagramGeneration",
+      "format": "mermaid",
+      "fileExtension": "mmd",
+      "label": "Mermaid",
+      "description": "Exports tables, columns, keys and relationships as Mermaid text.",
+      "entryPoints": [
+        {
+          "assembly": "Mermaid.dll",
+          "className": "Mermaid.DiagramGeneration"
+        }
+      ],
+      "active": true
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Diagrams;
 
 /// <summary>Choices of the user that apply to any diagram format. A generator ignores the ones it cannot respect.</summary>
 public interface IDiagramOptions

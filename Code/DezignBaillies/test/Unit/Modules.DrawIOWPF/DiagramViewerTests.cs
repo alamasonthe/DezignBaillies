@@ -8,7 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Diagrams;
 using DrawIOWPF;
 using Microsoft.Web.WebView2.Wpf;
 using Xunit;

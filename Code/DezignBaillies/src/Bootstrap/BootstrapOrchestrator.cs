@@ -1,4 +1,4 @@
-using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Modules;
 using DezignBaillies.Contracts.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 

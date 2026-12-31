@@ -1,6 +1,7 @@
 using System.Data;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Sql;
 using Microsoft.Data.SqlClient;
 
 namespace SqlServer;

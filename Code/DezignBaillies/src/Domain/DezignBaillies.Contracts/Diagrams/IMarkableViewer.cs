@@ -1,4 +1,6 @@
-namespace DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Contributions;
+
+namespace DezignBaillies.Contracts.Diagrams;
 
 /// <summary>
 /// Optional ability of a viewer returned by <see cref="IDiagramVisualization"/>.

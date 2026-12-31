@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using Microsoft.Win32;
 using SQLite;

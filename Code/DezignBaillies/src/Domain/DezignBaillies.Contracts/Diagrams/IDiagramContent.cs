@@ -1,4 +1,3 @@
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Contracts.Diagrams;

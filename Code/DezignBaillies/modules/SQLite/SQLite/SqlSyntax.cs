@@ -1,6 +1,7 @@
 using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Sql;
 using DezignBaillies.Contracts.Structure;
 using SQLite.Migrations;
 

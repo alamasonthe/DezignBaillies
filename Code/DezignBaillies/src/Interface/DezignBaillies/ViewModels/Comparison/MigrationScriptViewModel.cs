@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Persistence;
+using DezignBaillies.Contracts.Sql;
 using DezignBaillies.Services;
 
 namespace DezignBaillies.ViewModels.Comparison;

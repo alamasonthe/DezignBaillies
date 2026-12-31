@@ -1,3 +1,5 @@
+using DezignBaillies.Contracts.Sql;
+
 namespace DezignBaillies.Contracts.Contributions;
 
 /// <summary>Contribution that runs a query in a database. It belongs to the module that knows the connection settings of this database.</summary>

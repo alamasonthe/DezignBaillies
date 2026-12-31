@@ -1,5 +1,6 @@
 using System.Text;
 using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Sql;
 using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Contracts.Contributions;

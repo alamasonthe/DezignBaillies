@@ -3,7 +3,9 @@ using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Databases;
+using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Modules;
+using DezignBaillies.Contracts.Sql;
 using DezignBaillies.Contracts.Structure;
 
 namespace Unit;

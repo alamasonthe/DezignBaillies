@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
-using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Sql;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Rendering;
 

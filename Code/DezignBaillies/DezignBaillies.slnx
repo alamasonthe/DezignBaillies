@@ -8,6 +8,10 @@
     <File Path="modules/DrawIOWPF/module.json" />
     <Project Path="modules/DrawIOWPF/DrawIOWPF/DrawIOWPF.csproj" />
   </Folder>
+  <Folder Name="/modules/Mermaid/">
+    <File Path="modules/Mermaid/module.json" />
+    <Project Path="modules/Mermaid/Mermaid/Mermaid.csproj" />
+  </Folder>
   <Folder Name="/modules/PostgreSQL/">
     <File Path="modules/PostgreSQL/module.json" />
     <Project Path="modules/PostgreSQL/PostgreSQL/PostgreSQL.csproj" />

@@ -1,6 +1,6 @@
 using System.IO;
 using DezignBaillies.Application;
-using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Sql;
 using Microsoft.Data.Sqlite;
 using SQLite;
 using Xunit;

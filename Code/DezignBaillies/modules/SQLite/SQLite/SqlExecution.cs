@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Sql;
 using Microsoft.Data.Sqlite;
 using SQLitePCL;
 

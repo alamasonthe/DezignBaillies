@@ -1,4 +1,4 @@
-using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Diagrams;
 using Microsoft.Msagl.Core.Geometry;
 using Microsoft.Msagl.Core.Geometry.Curves;
 using Microsoft.Msagl.Core.Layout;

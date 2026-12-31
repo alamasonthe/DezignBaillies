@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Display;

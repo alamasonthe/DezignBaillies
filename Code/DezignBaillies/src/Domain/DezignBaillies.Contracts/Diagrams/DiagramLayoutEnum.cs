@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Diagrams;
 
 public enum DiagramLayoutEnum
 {

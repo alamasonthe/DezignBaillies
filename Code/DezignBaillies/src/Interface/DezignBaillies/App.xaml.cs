@@ -1,9 +1,9 @@
 using System.Windows;
+using DezignBaillies.Contracts.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using Bootstrap;
 using DezignBaillies.Adapters;
 using DezignBaillies.Services;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.ViewModels;
 using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.ViewModels.Workspace;

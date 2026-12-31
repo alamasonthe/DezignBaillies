@@ -1,7 +1,6 @@
 using DezignBaillies.Application;
 using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Application.Structure;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
 using Xunit;

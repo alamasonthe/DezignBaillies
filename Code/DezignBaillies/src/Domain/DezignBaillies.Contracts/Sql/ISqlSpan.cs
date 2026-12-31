@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Sql;
 
 /// <summary>A part of a SQL text between two delimiters: a string, a comment, a delimited name, or code written inside a string.</summary>
 public interface ISqlSpan

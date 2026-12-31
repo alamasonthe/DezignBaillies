@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Databases;
 
 /// <summary>Page of a module where the user names a database and enters its connection settings.</summary>
 public interface IConnectionPage

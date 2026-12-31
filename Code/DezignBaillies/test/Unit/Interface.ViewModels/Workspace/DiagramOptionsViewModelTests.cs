@@ -1,5 +1,4 @@
 using DezignBaillies.Application.Diagrams;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Diagrams;
 using TestSupport;
 using Xunit;

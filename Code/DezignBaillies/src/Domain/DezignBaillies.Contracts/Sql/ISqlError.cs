@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Sql;
 
 /// <summary>A syntax error in a script.</summary>
 public interface ISqlError

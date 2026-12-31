@@ -1,5 +1,5 @@
 using DezignBaillies.Application;
-using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Sql;
 using SqlServer;
 using Xunit;
 

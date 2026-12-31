@@ -1,4 +1,4 @@
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Diagrams;
 
 /// <summary>What the user says about a column with a mark in the diagram.</summary>
 public enum ColumnMarkEnum

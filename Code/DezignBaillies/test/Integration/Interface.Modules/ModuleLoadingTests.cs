@@ -7,8 +7,8 @@ using DezignBaillies.Application.Databases;
 using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Catalog;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.ModuleFeatures;
+using DezignBaillies.Contracts.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 

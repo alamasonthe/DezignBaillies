@@ -5,6 +5,7 @@ using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Modules;
+using DezignBaillies.Contracts.Sql;
 using Xunit;
 
 namespace Unit;

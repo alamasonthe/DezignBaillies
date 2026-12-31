@@ -8,7 +8,6 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using DesignSystem.Icons;
 using DezignBaillies.Application;
-using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Services;

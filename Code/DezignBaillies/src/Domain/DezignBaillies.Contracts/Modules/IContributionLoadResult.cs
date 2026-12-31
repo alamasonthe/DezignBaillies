@@ -1,6 +1,7 @@
+using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
 
-namespace DezignBaillies.Contracts.Contributions;
+namespace DezignBaillies.Contracts.Modules;
 
 public interface IContributionLoadResult
 {
