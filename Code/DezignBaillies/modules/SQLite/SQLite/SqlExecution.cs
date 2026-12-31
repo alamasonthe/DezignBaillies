@@ -62,7 +62,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
         throw new InvalidOperationException("Invalid SQLite connection settings.");
     }
 
-    // In SQLite, each value has its own type, whatever the type of its field.
+    // In SQLite, each value has its own type, whatever the type of its column.
     private static string? ReadValue(SqliteDataReader reader, int index, int maximumTextLength) => raw.sqlite3_column_type(reader.Handle, index) switch
     {
         raw.SQLITE_NULL => null,

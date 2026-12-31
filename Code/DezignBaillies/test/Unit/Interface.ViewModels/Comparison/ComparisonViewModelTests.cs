@@ -72,7 +72,7 @@ public class ComparisonViewModelTests
                 "0  Tables (3) ", "1  dbo.Areas Only in Dev", "1  dbo.Orders (2) ",
                 "0  Views (1) ", "0  Not completely read (1) "
             ],
-            comparison.List.Rows.Select(row => $"{row.Level} {row.Kind} {row.Name}{row.CountText} {row.Result}"));
+            comparison.List.Rows.Select(row => $"{row.Level} {row.ObjectType} {row.Name}{row.CountText} {row.Result}"));
         Assert.Equal(["Only in Dev (1)", "Only in Prod (1)", "Different (2)", "Cannot be compared (0)"], comparison.List.Filters.Select(filter => filter.Text));
         Assert.Equal(("4 differences", "Some parts could not be compared: see the end of the list."), (comparison.List.Summary, comparison.Notice));
         Assert.Equal("Table dbo.Areas, Only in Dev", comparison.List.Rows[1].Description);
@@ -80,7 +80,7 @@ public class ComparisonViewModelTests
         // The first difference is already shown.
         Assert.Same(comparison.List.Rows[1], comparison.List.SelectedRow);
         Assert.Equal("It exists in \"Dev\", but not in \"Prod\".", comparison.Details.Explanation);
-        Assert.Equal(("int", ""), (comparison.Details.Properties[0].ReferenceText, comparison.Details.Properties[0].ComparedText));
+        Assert.Equal(("int, required", ""), (comparison.Details.Properties[0].ReferenceText, comparison.Details.Properties[0].ComparedText));
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class ComparisonViewModelTests
         comparison.List.OpenPart(comparison.Details.Parts[0]);
         Assert.Equal(("Id", true), (comparison.List.SelectedRow?.Name, comparison.List.Rows.Contains(comparison.List.SelectedRow!)));
 
-        Assert.Equal("Field Id of dbo.Orders", comparison.Details.Title);
+        Assert.Equal("Column Id of dbo.Orders", comparison.Details.Title);
         Assert.Equal(["Type: int > bigint, True", "Default value: None > Not read, False"],
             comparison.Details.Properties.Select(property => $"{property.Name}: {property.ReferenceText} > {property.ComparedText}, {property.IsDifferent}"));
         Assert.Null(comparison.Details.Lines);
@@ -232,21 +232,16 @@ public class ComparisonViewModelTests
     }
 
     [Fact]
-    public void SummaryTellsWhatThePartIsAndWhatChanges()
+    public async Task UnreadPartTellsWhatEachAnalysisRead()
     {
-        static PropertyDifference Property(string name, string? reference, string? compared) =>
-            new() { Name = name, ReferenceValue = reference, ComparedValue = compared, State = reference == compared ? PropertyStateEnum.Same : PropertyStateEnum.Different };
-        static (string, string) Summarize(DifferenceEnum state, params IPropertyDifference[] properties)
-        {
-            var difference = new Difference { Kind = "Field", Name = "Email", State = state, Properties = properties };
-            return (PropertyDifferenceAdapter.GetSummary(difference, true), PropertyDifferenceAdapter.GetSummary(difference, false));
-        }
+        using var comparison = await Setup.CreateWithDifferencesAsync();
+        comparison.List.Expand(comparison.List.Rows.Single(row => row.Name == "Not completely read"), true);
+        comparison.List.SelectedRow = comparison.List.Rows.Single(row => row.UnreadPart is not null);
 
-        Assert.Equal(("nvarchar(200), required", "nvarchar(200), accepts NULL"),
-            Summarize(DifferenceEnum.Different, Property("Type", "nvarchar(200)", "nvarchar(200)"), Property("Accepts NULL", "No", "Yes"), Property("Computed", "No", "No")));
-        Assert.Equal(("int, required, Default value: 0", "None"),
-            Summarize(DifferenceEnum.OnlyInReference, Property("Type", "int", null), Property("Accepts NULL", "No", null), Property("Default value", "0", null), Property("Computed", "No", null)));
-        Assert.Equal(("Number, unique", "Number, not unique"), Summarize(DifferenceEnum.Different, Property("Fields", "Number", "Number"), Property("Unique", "Yes", "No")));
+        Assert.True(comparison.Details.HasDetails);
+        Assert.Equal(("Triggers", "Cannot be compared"), (comparison.List.SelectedRow.Name, comparison.List.SelectedRow.Result));
+        Assert.Equal("Cannot be compared. At least one analysis did not read all of them. Differences may be missing here.", comparison.Details.Explanation);
+        Assert.Equal(("Reading", "Complete", "Not read. No right."), comparison.Details.Properties.Select(item => (item.Name, item.ReferenceText, item.ComparedText)).Single());
     }
 
     [Fact]

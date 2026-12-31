@@ -1,0 +1,60 @@
+using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Structure;
+
+namespace PostgreSQL.Migrations;
+
+/// <summary>Says in words what the comparison found, for the comments of the script.</summary>
+internal static class DifferenceText
+{
+    /// <summary>For example "Primary key".</summary>
+    internal static string GetObjectType(IDifference difference) => difference.ObjectType switch
+    {
+        ObjectTypeEnum.PrimaryKey => "Primary key",
+        ObjectTypeEnum.ForeignKey => "Foreign key",
+        ObjectTypeEnum.UniqueConstraint => "Unique constraint",
+        ObjectTypeEnum.CheckConstraint => "Check constraint",
+        ObjectTypeEnum.StoredProcedure => "Stored procedure",
+        ObjectTypeEnum.Specific => difference.SpecificKind!.Name,
+        _ => difference.ObjectType.ToString()
+    };
+
+    /// <summary>Why the comparison is impossible.</summary>
+    internal static string GetObstacle(IDifference difference) => difference.Obstacle switch
+    {
+        ObstacleEnum.PartialReading => $"It was not found in the other database, but the analysis may have missed it there. {difference.ReadingReason}".TrimEnd(),
+        ObstacleEnum.OutdatedAnalysis => "It was not found in the other database, but the analysis may have missed it there. The saved analysis is older than this feature. Analyze the database again.",
+        ObstacleEnum.UnknownIdentity => "It has no name of its own and its content was not read, so it cannot be recognized in the other database.",
+        _ => "At least one database does not give all its content."
+    };
+
+    /// <summary>The part, and what this means for the script.</summary>
+    internal static string GetUnreadPart(IUnreadPart part)
+    {
+        var name = part.SpecificKind?.PluralName ?? part.Part switch
+        {
+            StructureKindEnum.StoredProcedures => "Stored procedures",
+            StructureKindEnum.ColumnDefaults => "Default values",
+            StructureKindEnum.ComputedColumns => "Computed columns",
+            StructureKindEnum.AutoIncrements => "Auto-increment columns",
+            StructureKindEnum.ForeignKeyRules => "ON DELETE and ON UPDATE",
+            StructureKindEnum.UniqueConstraints => "Unique constraints",
+            StructureKindEnum.CheckConstraints => "Check constraints",
+            StructureKindEnum.SpecificObjects => "Other objects of this type of database",
+            StructureKindEnum.SpecificProperties => "Other details of the tables and of their columns, keys and indexes",
+            _ => part.Part.ToString()
+        };
+        return $"{name}: At least one analysis did not read all of them. Differences may be missing here.";
+    }
+
+    /// <summary>A property of a table in both databases, or null where it is absent.</summary>
+    internal static (string Name, string? Reference, string? Compared) GetTableProperty(IPropertyDifference property, IDifference difference)
+    {
+        if (property.Property == ComparedPropertyEnum.ColumnOrder)
+            return ("Column order", GetColumns(difference.ReferenceObject), GetColumns(difference.ComparedObject));
+
+        var (reference, compared) = (property.ReferenceItem as ISpecificProperty, property.ComparedItem as ISpecificProperty);
+        return ((reference ?? compared)!.Name, reference?.Value, compared?.Value);
+    }
+
+    private static string GetColumns(object? table) => string.Join(", ", ((ITable)table!).Columns.Select(column => column.Name));
+}

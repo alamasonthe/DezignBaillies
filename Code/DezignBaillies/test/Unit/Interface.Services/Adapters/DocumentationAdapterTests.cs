@@ -15,7 +15,7 @@ public class DocumentationAdapterTests
     private DatabaseDocumentationService Service { get; set; } = new(new ObjectDependencyService());
 
     [Fact]
-    public void RulesOfTheFieldsAreWrittenInWords()
+    public void RulesOfTheColumnsAreWrittenInWords()
     {
         IColumn CreateColumn(string name, bool isNullable = false, string? value = null)
         {
@@ -24,7 +24,7 @@ public class DocumentationAdapterTests
             return column;
         }
         var customer = Factory.CreateTable("dbo", "Customer", [CreateColumn("Id")], null, []);
-        IList<IColumn> columns = [CreateColumn("Id"), CreateColumn("CustomerId"), CreateColumn("ReferrerId", true), CreateColumn("Price", true, "((0))"), CreateColumn("State", false, "('a)' + (1))"),
+        IList<IColumn> columns = [CreateColumn("Id"), CreateColumn("CustomerId"), CreateColumn("ReferrerId", true), CreateColumn("Price", true, "0"), CreateColumn("State", false, "'a)' + (1)"),
             CreateColumn("Total"), CreateColumn("Code"), CreateColumn("Line")];
         columns[0].IsAutoIncrement = true;
         columns[5].IsComputed = true;
@@ -33,14 +33,14 @@ public class DocumentationAdapterTests
             [Factory.CreateForeignKey("FK1", customer, [(columns[1], customer.Columns[0])]), Factory.CreateForeignKey("FK2", customer, [(columns[2], customer.Columns[0])])]);
         order.Indexes.Add(Factory.CreateIndex("IX_Code", true, [Factory.CreateIndexColumn(columns[6], null, false)]));
         order.Indexes.Add(Factory.CreateIndex("IX_Two", true, [Factory.CreateIndexColumn(columns[1], null, false), Factory.CreateIndexColumn(columns[3], null, true)]));
-        order.CheckConstraints.Add(Factory.CreateCheckConstraint(null, "([Price]>=(0))"));
+        order.CheckConstraints.Add(Factory.CreateCheckConstraint(null, "[Price]>=(0)"));
         order.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.After, [TriggerEventEnum.Insert, TriggerEventEnum.Update], null));
 
         var documentation = Create([customer, order]);
         var sheet = documentation.Chapters[0].Sheets[1];
         Assert.Equal(["Primary key, automatic number", "Link, required", "Link, optional", "Optional, default 0", "Required, default 'a)' + (1)",
-            "Computed: ([Price]) * (2)", "Required, unique", "Primary key"], sheet.Fields.Select(field => field.Rules));
-        Assert.Equal("8 fields", sheet.FieldCountText);
+            "Computed: ([Price]) * (2)", "Required, unique", "Primary key"], sheet.Columns.Select(column => column.Rules));
+        Assert.Equal("8 columns", sheet.ColumnCountText);
         Assert.Equal("Depends on: Customer by CustomerId and by ReferrerId", GetLinks(sheet));
         Assert.Equal("Tables that need it: Order by CustomerId and by ReferrerId", GetLinks(documentation.Chapters[0].Sheets[0]));
         Assert.Equal("2 indexes, 1 check, 1 trigger", sheet.TechnicalDetailsText);
@@ -128,12 +128,12 @@ public class DocumentationAdapterTests
         table.PrimaryKey = Factory.CreatePrimaryKey("PK", [table.Columns[0]]);
         table.ForeignKeys.Add(Factory.CreateForeignKey("FK", table, [(table.Columns[1], table.Columns[0])]));
         table.Indexes.Add(Factory.CreateIndex("IX", false, [Factory.CreateIndexColumn(table.Columns[1], null, false)]));
-        foreach (var (owner, name) in new (ISpecificDetails, string)[] { (table, "Row security"), (table.PrimaryKey, "Index kind"), (table.ForeignKeys[0], "Enabled"), (table.Indexes[0], "Included fields"), (table.Columns[0], "Collation") })
+        foreach (var (owner, name) in new (ISpecificDetails, string)[] { (table, "Row security"), (table.PrimaryKey, "Index kind"), (table.ForeignKeys[0], "Enabled"), (table.Indexes[0], "Included columns"), (table.Columns[0], "Collation") })
             owner.SpecificProperties.Add(Factory.CreateSpecificProperty(name, "Value"));
 
         var sheet = Create([table]).Chapters[0].Sheets[0];
-        Assert.Equal("1 table detail, 1 primary key, 1 foreign key, 1 index, 1 field detail", sheet.TechnicalDetailsText);
-        Assert.Equal(["Row security Value", "PK index kind: Value", "FK to Orders; enabled: Value", "IX on ParentId; included fields: Value", "Id collation: Value"],
+        Assert.Equal("1 table detail, 1 primary key, 1 foreign key, 1 index, 1 column detail", sheet.TechnicalDetailsText);
+        Assert.Equal(["Row security Value", "PK index kind: Value", "FK to Orders; enabled: Value", "IX on ParentId; included columns: Value", "Id collation: Value"],
             sheet.TechnicalDetails.Select(detail => $"{detail.Name} {detail.Explanation}"));
     }
 

@@ -129,6 +129,10 @@ internal class NineteenthVersionMigration : AddDisplaySettings;
 internal class TwentiethVersionMigration : ProtectSqlTexts;
 
 [DbContext(typeof(NextVersionDbContext))]
+[Migration("20261231215624_AddTriggerProperties")]
+internal class TwentyFirstVersionMigration : AddTriggerProperties;
+
+[DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
 internal class NextVersionMigration : Migration
 {

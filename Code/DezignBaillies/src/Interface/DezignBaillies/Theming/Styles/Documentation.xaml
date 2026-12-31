@@ -66,7 +66,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- The title of a chapter, or one object with its number of fields. It follows an ObjectRowViewModel. -->
+    <!-- The title of a chapter, or one object with its number of columns. It follows an ObjectRowViewModel. -->
     <Style x:Key="Documentation.OverviewRow" TargetType="ListBoxItem" BasedOn="{StaticResource ObjectList.SectionRow}">
         <Setter Property="Template">
             <Setter.Value>
@@ -78,7 +78,7 @@
                         </Border>
                         <Button x:Name="WholeRow" Style="{StaticResource Button.WholeRow}" Focusable="False" AutomationProperties.Name="{Binding Name}">
                             <DockPanel Margin="{StaticResource Spacing.NestedListRow}">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Item.Sheet.FieldCountText, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Item.Sheet.ColumnCountText, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="16,0,0,0" VerticalAlignment="Center" />
                                 <TextBlock Text="{Binding Name}" Style="{StaticResource Documentation.LinkedName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
                             </DockPanel>
                         </Button>
@@ -109,8 +109,8 @@
         <Setter Property="MaxWidth" Value="{StaticResource Width.ReadablePage}" />
     </Style>
 
-    <!-- The fields of the keys are the first ones to find. -->
-    <Style x:Key="Documentation.FieldName" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+    <!-- The columns of the keys are the first ones to find. -->
+    <Style x:Key="Documentation.ColumnName" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsKey}" Value="True">
                 <Setter Property="FontWeight" Value="SemiBold" />
@@ -118,8 +118,8 @@
         </Style.Triggers>
     </Style>
 
-    <!-- The fields of a table or of a view, or the parameters of a procedure. Its Tag is their DocumentedObjectDto. -->
-    <Style x:Key="Documentation.Fields" TargetType="ItemsControl">
+    <!-- The columns of a table or of a view, or the parameters of a procedure. Its Tag is their DocumentedObjectDto. -->
+    <Style x:Key="Documentation.Columns" TargetType="ItemsControl">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
@@ -132,7 +132,7 @@
                                     <ColumnDefinition Width="22*" />
                                     <ColumnDefinition Width="48*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding FieldTitle, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" />
+                                <TextBlock Text="{Binding ColumnTitle, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" />
                                 <TextBlock Grid.Column="1" Text="Type" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" />
                                 <TextBlock x:Name="RulesTitle" Grid.Column="2" Text="Rules" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" />
                             </Grid>
@@ -157,7 +157,7 @@
                                 <ColumnDefinition Width="22*" />
                                 <ColumnDefinition Width="48*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Name}" Style="{StaticResource Documentation.FieldName}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource Documentation.ColumnName}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
                             <TextBlock Grid.Column="1" Text="{Binding DataType}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
                             <TextBlock Grid.Column="2" Text="{Binding Rules}" Style="{StaticResource Text.Body}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
                         </Grid>

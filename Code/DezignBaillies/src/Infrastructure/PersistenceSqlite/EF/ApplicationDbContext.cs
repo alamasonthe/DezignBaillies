@@ -209,5 +209,6 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<IndexDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
         modelBuilder.Entity<UniqueConstraintDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
         modelBuilder.Entity<CheckConstraintDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<TriggerDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
     }
 }

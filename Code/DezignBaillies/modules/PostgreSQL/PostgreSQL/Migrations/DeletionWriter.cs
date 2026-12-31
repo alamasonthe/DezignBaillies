@@ -14,7 +14,7 @@ internal class DeletionWriter(MigrationPlan plan)
         .. GetRemoved(KindNames.Extension).Select(item => MigrationCommand.CreateInactive($"Delete the extension {SqlText.Quote(item.Name)}", $"DROP EXTENSION {SqlText.Quote(item.Name)};"))
     ];
 
-    private IEnumerable<ISpecificObject> GetRemoved(string kind) => plan.Changes.Where(change => change.Reference is null && change.Difference.Kind == kind).Select(change => (ISpecificObject)change.Compared!);
+    private IEnumerable<ISpecificObject> GetRemoved(string kind) => plan.Changes.Where(change => change.Reference is null && change.Difference.SpecificKind?.Name == kind).Select(change => (ISpecificObject)change.Compared!);
 
     // The foreign keys come first, because they need the keys of the other tables.
     private IEnumerable<MigrationCommand> GetParts()
@@ -33,9 +33,9 @@ internal class DeletionWriter(MigrationPlan plan)
         var users = MigrationPlan.GetViews(plan.Compared).Concat(MigrationPlan.GetRoutines(plan.Compared))
             .Where(module => module.Dependencies?.UsedColumns.TryGetValue(table, out var columns) == true && columns?.Contains(column) != false
                 && (!plan.IsChosen(module) || SqlText.MentionsColumn(plan.GetFinal(module).Definition, column.Name))).Select(module => SqlText.GetName(module.SchemaName, module.Name)).ToList();
-        return MigrationCommand.CreateInactive($"Delete the field {name}{(users.Count == 0 ? "" : $". First delete or change what uses it: {string.Join(", ", users)}")}",
+        return MigrationCommand.CreateInactive($"Delete the column {name}{(users.Count == 0 ? "" : $". First delete or change what uses it: {string.Join(", ", users)}")}",
             $"ALTER TABLE {SqlText.GetName(table)} DROP COLUMN {SqlText.Quote(column.Name)};",
-            column.IsComputed ? null : new MigrationWarning("All the values of this field are lost.", true),
+            column.IsComputed ? null : new MigrationWarning("All the values of this column are lost.", true),
             parts.Count == 0 ? null : new MigrationWarning($"These parts of the table use it, and PostgreSQL deletes some of them with it: {SqlText.Join(parts)}."));
     }
 
@@ -48,7 +48,7 @@ internal class DeletionWriter(MigrationPlan plan)
         }
         foreach (var columns in plan.GetRemoved<IColumn>().GroupBy(change => (ITable)change.Difference.ComparedOwner!, change => (IColumn)change.Compared!))
         {
-            // PostgreSQL refuses to delete a field that a view still uses.
+            // PostgreSQL refuses to delete a column that a view still uses.
             yield return new MigrationStep
             {
                 SchemaName = columns.Key.SchemaName,
@@ -103,6 +103,6 @@ internal class DeletionWriter(MigrationPlan plan)
         var columns = plan.Changes.Where(change => change is { Compared: IColumn { } present, Reference: IColumn final } && ColumnText.IsSerial(present)
             && SqlText.FindSequence(present.DefaultExpression) != SqlText.FindSequence(final.DefaultExpression)).Select(change => (IColumn)change.Compared!);
         return columns.Select(column => SqlText.FindSequence(column.DefaultExpression)!)
-            .Select(name => MigrationCommand.CreateInactive($"Delete the sequence {name}, which no longer gives numbers to its field", $"DROP SEQUENCE {name};"));
+            .Select(name => MigrationCommand.CreateInactive($"Delete the sequence {name}, which no longer gives numbers to its column", $"DROP SEQUENCE {name};"));
     }
 }

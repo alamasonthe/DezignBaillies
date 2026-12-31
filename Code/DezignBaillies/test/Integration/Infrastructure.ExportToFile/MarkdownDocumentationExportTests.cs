@@ -70,7 +70,7 @@ public sealed class MarkdownDocumentationExportTests : IDisposable
         table.PrimaryKey = Factory.CreatePrimaryKey("PK", [table.Columns[0]]);
         table.Columns[0].DefaultExpression = "`a`\n| *b* \\";
         Assert.StartsWith("# a \\# b\n", (await CreateAsync(table))[1].Text);
-        Assert.Contains("| Field | Type | Rules |\n| --- | --- | --- |\n| **x\\|y** | \\<b\\> | Primary key, default \\`a\\` \\| \\*b\\* \\\\ |\n", (await CreateAsync(table))[1].Text);
+        Assert.Contains("| Column | Type | Rules |\n| --- | --- | --- |\n| **x\\|y** | \\<b\\> | Primary key, default \\`a\\` \\| \\*b\\* \\\\ |\n", (await CreateAsync(table))[1].Text);
 
         var structure = Factory.CreateDatabaseStructure([]);
         structure.SpecificKinds.Add(Factory.CreateSpecificKind("Type", "Types", Factory.CreateStructureReading(ReadingStateEnum.Complete, null),

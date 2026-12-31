@@ -39,8 +39,8 @@ internal class MarkdownDocumentationExport(TimeProvider time) : IExport<IDatabas
             text.Append($"\n## {MarkdownText.Escape(chapter.Title)} ({chapter.Objects.Count})\n\n");
             foreach (var item in chapter.Objects)
             {
-                var fields = item.FieldCountText.Length == 0 ? "" : $", {MarkdownText.Escape(item.FieldCountText)}";
-                text.Append($"- {CreateLink(item.Name, item.Path)}{fields}\n");
+                var columns = item.ColumnCountText.Length == 0 ? "" : $", {MarkdownText.Escape(item.ColumnCountText)}";
+                text.Append($"- {CreateLink(item.Name, item.Path)}{columns}\n");
             }
         }
         if (index.AbsentText.Length > 0)
@@ -50,11 +50,11 @@ internal class MarkdownDocumentationExport(TimeProvider time) : IExport<IDatabas
 
     private static string WriteObject(MarkdownIndexDto index, MarkdownObjectDto item)
     {
-        var facts = item.FieldCountText.Length == 0 ? item.ObjectType : $"{item.ObjectType}, {item.FieldCountText}";
+        var facts = item.ColumnCountText.Length == 0 ? item.ObjectType : $"{item.ObjectType}, {item.ColumnCountText}";
         var text = new StringBuilder($"# {MarkdownText.Escape(item.Name)}\n\n");
         text.Append($"{MarkdownText.Escape(ObjectText.Capitalize(facts))} of {CreateLink(index.DatabaseName, $"../{IndexName}")}\n");
         AddNotices(text, item.Notices);
-        AddFields(text, item);
+        AddColumns(text, item);
         AddProperties(text, item);
         foreach (var list in item.LinkLists)
         {
@@ -80,17 +80,17 @@ internal class MarkdownDocumentationExport(TimeProvider time) : IExport<IDatabas
             text.Append($"\n> {MarkdownText.Escape(notice)}\n");
     }
 
-    private static void AddFields(StringBuilder text, MarkdownObjectDto item)
+    private static void AddColumns(StringBuilder text, MarkdownObjectDto item)
     {
-        if (item.Fields.Count == 0)
+        if (item.Columns.Count == 0)
             return;
 
-        var hasRules = item.Fields.Any(field => field.Rules.Length > 0);
-        text.Append(hasRules ? $"\n| {item.FieldTitle} | Type | Rules |\n| --- | --- | --- |\n" : $"\n| {item.FieldTitle} | Type |\n| --- | --- |\n");
-        foreach (var field in item.Fields)
+        var hasRules = item.Columns.Any(column => column.Rules.Length > 0);
+        text.Append(hasRules ? $"\n| {item.ColumnTitle} | Type | Rules |\n| --- | --- | --- |\n" : $"\n| {item.ColumnTitle} | Type |\n| --- | --- |\n");
+        foreach (var column in item.Columns)
         {
-            var name = field.IsKey ? $"**{MarkdownText.Escape(field.Name)}**" : MarkdownText.Escape(field.Name);
-            text.Append($"| {name} | {MarkdownText.Escape(field.DataType)} |{(hasRules ? $" {MarkdownText.Escape(field.Rules)} |" : "")}\n");
+            var name = column.IsKey ? $"**{MarkdownText.Escape(column.Name)}**" : MarkdownText.Escape(column.Name);
+            text.Append($"| {name} | {MarkdownText.Escape(column.DataType)} |{(hasRules ? $" {MarkdownText.Escape(column.Rules)} |" : "")}\n");
         }
     }
 

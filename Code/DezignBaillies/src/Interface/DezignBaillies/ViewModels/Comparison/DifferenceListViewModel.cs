@@ -83,12 +83,12 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
             ExpandTo(row, part);
     }
 
-    protected override bool CanBeFirstSelected(ComparisonRowViewModel row) => IsSearching ? row.Difference is not null : base.CanBeFirstSelected(row);
+    protected override bool CanBeFirstSelected(ComparisonRowViewModel row) => IsSearching ? row.Difference is not null || row.UnreadPart is not null : base.CanBeFirstSelected(row);
 
     protected override IList<ComparisonRowViewModel> CreateRows()
     {
         var rows = new List<ComparisonRowViewModel>();
-        bool IsFound(IDifference difference) => this.IsFound($"{DifferenceAdapter.GetOwnerName(difference)} {difference.Name} {difference.Kind}");
+        bool IsFound(IDifference difference) => this.IsFound($"{DifferenceAdapter.GetOwnerName(difference)} {DifferenceAdapter.GetName(difference)} {ObjectTypeAdapter.GetName(difference)}");
 
         var differences = _result?.Differences ?? [];
         var found = differences.Where(IsFound).ToList();
@@ -97,18 +97,18 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
                 DifferenceAdapter.GetShortStateText(filter.State, _referenceName, _comparedName), found.Count(difference => difference.State == filter.State),
                 differences.Any(difference => difference.State == filter.State));
 
-        // What was not read is not a difference: it is always shown, and never counted with them.
         var shown = found.Where(difference => Filters.First(filter => filter.State == difference.State).IsShown).ToList();
         _shownCount = shown.Count;
         _hiddenCount = found.Count - shown.Count;
-        var sections = shown.Concat(_result?.UnreadParts.Where(IsFound) ?? []).GroupBy(GetSectionName).ToList();
-        var openSection = GetOpenSection(sections.Select(section => section.Key).ToList());
+        var sections = shown.GroupBy(ObjectTypeAdapter.GetSectionTitle).ToList();
+
+        // What was not read is not a difference: it is always shown, and never counted with them.
+        var unreadParts = (_result?.UnreadParts ?? []).Where(part => this.IsFound($"{UnreadPartAdapter.GetName(part)} Analysis")).ToList();
+        var openSection = GetOpenSection([.. sections.Select(section => section.Key), .. unreadParts.Take(1).Select(_ => UnreadTitle)]);
         foreach (var section in sections)
         {
-            var isUnread = _result!.UnreadParts.Contains(section.First());
-            var count = section.Count();
-            var heading = DifferenceAdapter.CreateSection(section.Key, IsSearching ? IsExpanded(section.Key) : section.Key == openSection, count, !isUnread ? DifferenceAdapter.GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
-            heading.Differences = isUnread ? [] : section.ToList();
+            var heading = CreateSection(section.Key, openSection, section.Count(), DifferenceAdapter.GetCountText(section.Count()));
+            heading.Differences = section.ToList();
             rows.Add(heading);
             if (!heading.IsExpanded)
                 continue;
@@ -119,12 +119,19 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
                 var isExpanded = parts.Count > 0 && IsExpanded(DifferenceAdapter.GetObjectKey(item.First()));
                 var row = DifferenceAdapter.CreateObject(item.First(), item.FirstOrDefault(difference => difference.OwnerName is null), parts.Count, isExpanded,
                     _referenceName, _comparedName);
-                row.Differences = isUnread ? [] : item.ToList();
+                row.Differences = item.ToList();
                 row.Parts = parts.Select(part => DifferenceAdapter.CreatePart(part, _referenceName, _comparedName)).ToList();
                 rows.Add(row);
                 if (row.IsExpanded)
                     rows.AddRange(row.Parts);
             }
+        }
+        if (unreadParts.Count > 0)
+        {
+            var heading = CreateSection(UnreadTitle, openSection, unreadParts.Count, unreadParts.Count == 1 ? "1 part" : $"{unreadParts.Count} parts");
+            rows.Add(heading);
+            if (heading.IsExpanded)
+                rows.AddRange(unreadParts.Select(DifferenceAdapter.CreateUnreadPart));
         }
         foreach (var row in rows.Concat(rows.Where(row => !row.IsExpanded).SelectMany(row => row.Parts)))
         {
@@ -134,6 +141,8 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
         return rows;
     }
 
-    private string GetSectionName(IDifference difference) =>
-        _result!.UnreadParts.Contains(difference) ? "Not completely read" : difference.GroupName;
+    private static string UnreadTitle { get; set; } = "Not completely read";
+
+    private ComparisonRowViewModel CreateSection(string title, string? openSection, int count, string countText) =>
+        DifferenceAdapter.CreateSection(title, IsSearching ? IsExpanded(title) : title == openSection, count, countText);
 }

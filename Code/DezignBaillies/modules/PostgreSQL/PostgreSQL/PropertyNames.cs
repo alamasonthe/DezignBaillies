@@ -17,10 +17,11 @@ internal static class PropertyNames
     internal static string IsStored { get; set; } = "Calculation is stored";
     internal static string Collation { get; set; } = "Collation";
     internal static string CheckedLater { get; set; } = "Can be checked later";
-    internal static string IncludedFields { get; set; } = "Included fields";
+    internal static string IncludedColumns { get; set; } = "Included columns";
     internal static string EqualNulls { get; set; } = "NULL values are equal";
-    internal static string EndsWithPeriod { get; set; } = "The last field is a period";
-    internal static string DeleteActionFields { get; set; } = "Fields changed by ON DELETE";
+    internal static string EndsWithPeriod { get; set; } = "The last column is a period";
+    internal static string DeleteActionColumns { get; set; } = "Columns changed by ON DELETE";
+    internal static string OtherEvent { get; set; } = "Other event";
     internal static string Match { get; set; } = "MATCH";
     internal static string Enabled { get; set; } = "Enabled";
     internal static string AllRowsChecked { get; set; } = "All the rows were checked";
@@ -35,7 +36,7 @@ internal static class PropertyNames
     internal static string StartsAgain { get; set; } = "Starts again after the last number";
     internal static string Cache { get; set; } = "Cache";
     internal static string Values { get; set; } = "Values";
-    internal static string Fields { get; set; } = "Fields";
+    internal static string Attributes { get; set; } = "Attributes";
     internal static string BaseType { get; set; } = "Base type";
     internal static string AcceptsNull { get; set; } = "Accepts NULL";
     internal static string DefaultValue { get; set; } = "Default value";
@@ -52,6 +53,15 @@ internal static class PropertyNames
     internal static string Event { get; set; } = "Event";
     internal static string Function { get; set; } = "Function";
     internal static string OnlyFor { get; set; } = "Only for";
+
+    /// <summary>The names in the analyses that an older version saved, by present name.</summary>
+    internal static IDictionary<string, string> OldNames { get; set; } = new Dictionary<string, string>
+    {
+        [IncludedColumns] = "Included fields",
+        [EndsWithPeriod] = "The last field is a period",
+        [DeleteActionColumns] = "Fields changed by ON DELETE",
+        [Attributes] = "Fields"
+    };
 
     internal static string ForeignTable { get; set; } = "Foreign table";
     internal static string PartitionedTable { get; set; } = "Partitioned table";

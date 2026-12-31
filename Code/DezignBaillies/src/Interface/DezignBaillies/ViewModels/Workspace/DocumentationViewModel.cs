@@ -38,8 +38,8 @@ public sealed class DocumentationViewModel(IDatabase database, DocumentationServ
 
     public bool IsSheetShown => Sheet is not null;
 
-    /// <summary>What the sheet describes, for example "table, 12 fields".</summary>
-    public string SheetFacts => Sheet is null ? "" : string.Join(", ", new[] { Sheet.ObjectType, Sheet.FieldCountText }.Where(text => text.Length > 0));
+    /// <summary>What the sheet describes, for example "table, 12 columns".</summary>
+    public string SheetFacts => Sheet is null ? "" : string.Join(", ", new[] { Sheet.ObjectType, Sheet.ColumnCountText }.Where(text => text.Length > 0));
 
     public string TechnicalDetailsTitle => $"Technical details: {Sheet?.TechnicalDetailsText}";
 

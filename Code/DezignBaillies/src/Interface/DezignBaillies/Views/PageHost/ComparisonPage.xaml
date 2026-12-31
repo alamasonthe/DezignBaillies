@@ -176,7 +176,7 @@
                                                         <ColumnDefinition Width="36*" />
                                                         <ColumnDefinition Width="36*" />
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Style="{StaticResource Comparison.PartValue}"><Run Text="{Binding Kind, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock Style="{StaticResource Comparison.PartValue}"><Run Text="{Binding ObjectType, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
                                                     <TextBlock Grid.Column="1" Text="{Binding ReferenceSummary}" Style="{StaticResource Comparison.PartValue}" />
                                                     <TextBlock Grid.Column="2" Text="{Binding ComparedSummary}" Style="{StaticResource Comparison.PartValue}" />
                                                 </Grid>

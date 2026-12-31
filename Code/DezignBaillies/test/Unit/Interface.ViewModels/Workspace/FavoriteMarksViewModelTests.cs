@@ -245,7 +245,7 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
         workspace.Selection.Perspectives.Open(billing);
         Assert.Equal((all, "1.3*"), (workspace.Options.ColumnDisplay, GetBookmarks(viewer)));
 
-        // The field disappears and its table stays in place, also during an edition.
+        // The column disappears and its table stays in place, also during an edition.
         workspace.Selection.Perspectives.Edit(billing);
         viewer.ClickBookmark("table1.3");
         Assert.Equal(("table1", ""), (viewer.Shown[^1].TableId, GetBookmarks(viewer)));

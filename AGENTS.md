@@ -14,6 +14,13 @@ Lors de chaque installation d’un package NuGet, vérifier les versions disponi
 
 Tous les textes de l’application, y compris les libellés d’accessibilité, les messages et les messages d’erreur, doivent être rédigés strictement en anglais. Tous les identifiants du code, notamment les noms de variables, de classes et d’objets, doivent également être strictement en anglais.
 
+## Vocabulaire
+
+- Le mot standard des bases de données prévaut sur toute préférence, par exemple `Column` et non `Field`.
+- Ce qui n’existe que dans un seul produit, par exemple PostgreSQL, reste dans son module. Le domaine ne le connaît pas.
+- Ce qui est standard, par exemple `IsNullable`, est une propriété typée du domaine, pas un texte.
+- Le glossaire est dans `docs/Developpement/Architecture.md`.
+
 ## Architecture
 
 Les règles d’architecture sont les règles numérotées de `docs/Developpement/Architecture.md` et les tests de `test/Architecture`, avec leurs listes d’exceptions et de packages autorisés.

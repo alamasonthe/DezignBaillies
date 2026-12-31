@@ -12,5 +12,6 @@ public interface IDatabaseComparisonService
     Task<IDatabaseComparison?> CompareAsync(IDatabase reference, IDatabase compared);
 
     /// <summary>Puts the lines of two texts side by side. A line is null where the other text has one more.</summary>
-    IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(IPropertyDifference property);
+    /// <param name="state">What the comparison found for these two texts.</param>
+    IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(string? referenceText, string? comparedText, PropertyStateEnum state);
 }

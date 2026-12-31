@@ -20,7 +20,7 @@ internal static class TableCreationWriter
         foreach (var column in table.Columns.Where(column => column is { IsComputed: true, ComputedExpression: null }))
         {
             design.Columns.Remove(column);
-            omissions.Add($"Field {SqlText.Quote(column.Name)} of {name} is computed, but its calculation was not read.");
+            omissions.Add($"Column {SqlText.Quote(column.Name)} of {name} is computed, but its calculation was not read.");
         }
         foreach (var constraint in table.CheckConstraints.Where(constraint => constraint.Expression is null))
         {

@@ -37,7 +37,7 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
     }
 
     [Fact]
-    public async Task ShownFieldsStartWithTheSettingsAndStayAfterAnAnalysis()
+    public async Task ShownColumnsStartWithTheSettingsAndStayAfterAnAnalysis()
     {
         Defaults.DefaultColumns = ColumnDisplayEnum.None;
         Structures.Saved = SampleStructures.CreateStructure("Orders", "Customers");
@@ -62,7 +62,7 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
     }
 
     [Fact]
-    public async Task UsedFieldsNeedAViewAProcedureOrAFunction()
+    public async Task UsedColumnsNeedAViewAProcedureOrAFunction()
     {
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         using var workspace = await OpenAsync(1, true);
@@ -70,29 +70,29 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
         workspace.Options.ColumnDisplay = used;
         Assert.Equal((false, ColumnDisplayEnum.All), (used.IsAvailable, workspace.Options.ColumnDisplay.Display));
 
-        // An analysis of an older version did not search the fields.
+        // An analysis of an older version did not search the columns.
         var totals = workspace.Selection.Views.Items.Single(item => item.Name == "Totals");
         workspace.Selection.ShowTables(totals);
         workspace.Options.ColumnDisplay = used;
         Assert.Equal((true, used, ColumnDisplayEnum.KeysAndUsedColumns), (used.IsAvailable, workspace.Options.ColumnDisplay, Contents.RequestedColumns[^1]));
-        Assert.Contains("Select Analyze", workspace.Diagram.FieldsNotice);
+        Assert.Contains("Select Analyze", workspace.Diagram.ColumnsNotice);
 
         // Without source, only the keys stay. The choice comes back with the next source.
         workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
-        Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.Options.ColumnDisplay.Display, used.IsAvailable, workspace.Diagram.FieldsNotice));
+        Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.Options.ColumnDisplay.Display, used.IsAvailable, workspace.Diagram.ColumnsNotice));
         workspace.Selection.ShowTables(totals);
         Assert.Equal((used, true), (workspace.Options.ColumnDisplay, used.IsSelected));
 
-        // The new analysis knows the fields of one table.
+        // The new analysis knows the columns of one table.
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         var (tables, views) = (Structures.Saved.Schemas[0].Tables, Structures.Saved.Schemas[0].Views);
         views[0].Dependencies!.UsedColumns.Add(tables[0], []);
         views[1].Dependencies!.UsedColumns.Add(tables[3], null);
         Structure.SetResult(Structures.Saved);
         await workspace.AnalyzeAsync();
-        Assert.Equal("1 table shows all its fields, because the used ones are not all known.", workspace.Diagram.FieldsNotice);
+        Assert.Equal("1 table shows all its columns, because the used ones are not all known.", workspace.Diagram.ColumnsNotice);
         views[1].Dependencies!.UsedColumns[tables[3]] = [];
-        Assert.Equal((used, ""), (workspace.Options.ColumnDisplay, workspace.Diagram.FieldsNotice));
+        Assert.Equal((used, ""), (workspace.Options.ColumnDisplay, workspace.Diagram.ColumnsNotice));
         Assert.Empty(Errors);
     }
 

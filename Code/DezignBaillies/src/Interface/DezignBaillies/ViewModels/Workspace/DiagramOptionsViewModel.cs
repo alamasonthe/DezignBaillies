@@ -94,12 +94,12 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
 
     public IList<ColumnDisplayViewModel> AvailableColumnDisplays { get; set; } =
     [
-        new() { Display = ColumnDisplayEnum.All, Name = "All fields", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
+        new() { Display = ColumnDisplayEnum.All, Name = "All columns", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
         new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
         new() { Display = ColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
         new() { Display = ColumnDisplayEnum.KeysAndAllFavorites, Name = "Keys and all favorites", IconName = "ic_fluent_bookmark_multiple_20_regular" },
-        new() { Display = ColumnDisplayEnum.KeysAndUsedColumns, Name = "Keys and used fields", IconName = "ic_fluent_code_20_regular" },
-        new() { Display = ColumnDisplayEnum.None, Name = "No fields", IconName = "ic_fluent_slide_text_title_20_regular" }
+        new() { Display = ColumnDisplayEnum.KeysAndUsedColumns, Name = "Keys and used columns", IconName = "ic_fluent_code_20_regular" },
+        new() { Display = ColumnDisplayEnum.None, Name = "No columns", IconName = "ic_fluent_slide_text_title_20_regular" }
     ];
 
     /// <summary>
@@ -132,7 +132,7 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
     private ColumnDisplayViewModel Find(ColumnDisplayEnum display) => AvailableColumnDisplays.First(item => item.Display == display);
 
     /// <summary>The present choice, for the screen readers.</summary>
-    public string ColumnDisplayText => $"Fields: {ColumnDisplay.Name}";
+    public string ColumnDisplayText => $"Columns: {ColumnDisplay.Name}";
 
     private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks)
     {

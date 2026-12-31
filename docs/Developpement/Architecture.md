@@ -76,7 +76,7 @@ Les bases de données et leurs diagrammes sont répartis dans cinq dossiers, ave
 | `Databases` | Base enregistrée, son nom et sa connexion |
 | `Structure` | Tout ce que l’analyse lit : tables, colonnes, clés, vues, procédures, dépendances, objets spécifiques. `IObjectDependencyService` suit les liens entre ces objets |
 | `Diagrams` | Exploration de table en table (`IDatabaseExplorationService`), contenu d’un diagramme (`IDiagramContentService`), puis génération (`IDatabaseDiagramService`) |
-| `Display` | Ce que l’utilisateur prépare : perspectives, favoris, modèle et réglages d’affichage. `IDefaultDisplayService` lit dans les paramètres les champs montrés à l’ouverture d’une base et la limite des grandes bases |
+| `Display` | Ce que l’utilisateur prépare : perspectives, favoris, modèle et réglages d’affichage. `IDefaultDisplayService` lit dans les paramètres les colonnes montrées à l’ouverture d’une base et la limite des grandes bases |
 | `Documentation` | Ce que l’on sait d’une base entière (`IDatabaseDocumentation`) : sa structure et ce qu’elle implique. Aucun texte ni mise en forme. |
 | `Export` | Enregistrement de tout objet du domaine dans un fichier (`IExportService`), et liste des formats (`ExportFormatEnum`) |
 
@@ -129,7 +129,7 @@ Les objets de l’interface sont créés par l’injection de dépendances, déc
 - Trois contrats affichent un dialogue sans connaître de fenêtre : `IMessageDialog` informe ou demande une confirmation, `IFileDialog` fait choisir un fichier et `IConnectionDialog` montre la page de connexion d’un module. `MessageDialog`, `FileDialog` et `ConnectionDialog` les implémentent dans `Views/DialogHost`. Chaque classe reçoit seulement ceux qu’elle utilise.
 - `WorkspaceViewModel` ouvre la page d’une base, suit ses analyses et relie ses quatre parties. Aucune ne connaît la page : elles la préviennent par des événements. La vue se lie à la partie qui possède la valeur, par exemple `Options.Layout`.
   - `DiagramSelectionViewModel` contient les listes et ce que l’utilisateur y choisit : table, vue, procédure, fonction, perspective ou base entière.
-  - `DiagramOptionsViewModel` contient la présentation, les champs, les types et les marques à montrer. Il lit et enregistre ces réglages.
+  - `DiagramOptionsViewModel` contient la présentation, les colonnes, les types et les marques à montrer. Il lit et enregistre ces réglages.
   - `DiagramViewModel` reçoit une demande, `DiagramRequestViewModel`, et affiche la dernière dans son visualiseur. Après un échec, la page revient à la dernière demande réussie.
   - `FavoriteMarksViewModel` contient les colonnes favorites et leurs marques dans le diagramme.
 - `TableListViewModel` contient la liste des tables, sa recherche et « Used by ».
@@ -238,9 +238,22 @@ Un clic sur une base, dans la page d’accueil, ouvre `DatabasePage` : la barre 
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.
 
+## Vocabulaire
+
+Un mot désigne une seule notion, et une notion n’a qu’un mot, dans le code, à l’écran, dans les scripts et dans la documentation. Le glossaire est commencé, il n’est pas complet.
+
+| Mot | Définition |
+| --- | --- |
+| `Column` | Colonne d’une table ou d’une vue. Jamais « Field », qui reste le mot d’une zone de saisie. |
+| `ObjectType` | Ce qu’est un objet de la base : table, colonne, clé primaire, vue… Une valeur de `ObjectTypeEnum`. |
+| `OwnerType` | Le type de l’objet qui en contient un autre, par exemple la table d’une colonne. Vide pour une table. |
+
+- Le mot standard des bases de données prévaut sur toute préférence.
+- Un mot ou une notion d’un seul produit reste dans son module. Le reste de l’application l’affiche sans le connaître.
+
 ## Documentation d’une base
 
-`IDatabaseDocumentation` est un objet du domaine qui ne contient que des faits : le nom et le type de la base, la date de l’analyse, sa structure, et ce que cette structure implique (clés étrangères qui référencent chaque table, objets qui l’utilisent, champs uniques, objets dont les tables ne sont pas toutes connues). Il ne contient pas les réglages de connexion. `DatabaseDocumentationService` le crée. Il décrit toujours la base entière, jamais une perspective.
+`IDatabaseDocumentation` est un objet du domaine qui ne contient que des faits : le nom et le type de la base, la date de l’analyse, sa structure, et ce que cette structure implique (clés étrangères qui référencent chaque table, objets qui l’utilisent, colonnes uniques, objets dont les tables ne sont pas toutes connues). Il ne contient pas les réglages de connexion. `DatabaseDocumentationService` le crée. Il décrit toujours la base entière, jamais une perspective.
 
 Chaque côté a son adaptateur et ses DTO. Ils écrivent les textes, donc l’écran et les fichiers peuvent changer séparément.
 

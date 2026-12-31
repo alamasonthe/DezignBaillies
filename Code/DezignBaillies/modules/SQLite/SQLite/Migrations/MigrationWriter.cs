@@ -18,10 +18,11 @@ internal class MigrationWriter(IMigration migration)
         var objects = new ObjectWriter(plan, Script);
         CheckForeignKeys(plan);
 
-        Script.StartSection("THE TABLES TO CREATE AGAIN MUST BE LIKE THEIR ANALYSIS");
+        Script.StartSection("WHAT IS CREATED AGAIN MUST BE LIKE ITS ANALYSIS");
         tables.CheckAnalysis();
+        objects.CheckAnalysis();
 
-        Script.StartSection("FIELDS THAT WERE PERHAPS RENAMED");
+        Script.StartSection("COLUMNS THAT WERE PERHAPS RENAMED");
         tables.ProposeRenamings();
 
         Script.StartSection("REMOVED FOR A MOMENT, BECAUSE THEY CHANGE");
@@ -52,25 +53,25 @@ internal class MigrationWriter(IMigration migration)
         return Script.Write(GetIntroduction());
     }
 
-    // SQLite refuses to look for the broken foreign keys when one of them references fields without key.
+    // SQLite refuses to look for the broken foreign keys when one of them references columns without key.
     private void CheckForeignKeys(MigrationPlan plan)
     {
         var tables = MigrationPlan.GetTables(plan.Compared).Where(table => table.ForeignKeys.Any(key => !new TableDesign(key.ReferencedTable).HasKey(MigrationPlan.GetReferencedNames(key)))).ToList();
         Script.CanCheckForeignKeys = tables.Count == 0;
         if (tables.Count > 0)
-            Script.AddOmission($"The script does not look for rows that reference nothing, because these tables have a foreign key to fields without key: {SqlText.Join(tables.Select(table => table.Name))}.");
+            Script.AddOmission($"The script does not look for rows that reference nothing, because these tables have a foreign key to columns without key: {SqlText.Join(tables.Select(table => table.Name))}.");
     }
 
     private void WriteUnreadDifferences()
     {
         foreach (var difference in migration.Differences.Where(difference => difference.State == DifferenceEnum.NotComparable))
-            Script.AddOmission($"{GetName(difference)} cannot be compared. {difference.Reason}".TrimEnd());
+            Script.AddOmission($"{GetName(difference)} cannot be compared. {DifferenceText.GetObstacle(difference)}");
         foreach (var part in migration.Comparison.UnreadParts)
-            Script.AddOmission($"{part.Name}: {part.Reason}");
+            Script.AddOmission(DifferenceText.GetUnreadPart(part));
     }
 
     private static string GetName(IDifference difference) =>
-        $"{difference.Kind} {SqlText.Quote(difference.Name)}{(difference.OwnerName is null ? "" : $" of {SqlText.Quote(difference.OwnerName)}")}";
+        $"{DifferenceText.GetObjectType(difference)} {SqlText.Quote(DifferenceText.GetName(difference))}{(difference.OwnerName is null ? "" : $" of {SqlText.Quote(difference.OwnerName)}")}";
 
     private IList<string> GetIntroduction() =>
     [

@@ -53,21 +53,21 @@
                                 IsEnabled="{Binding Selection.HasStructure, Mode=OneWay}" ToolTip="Show all the tables of the database" Click="EntireDatabase_Click" />
                         <Border Style="{StaticResource Diagram.ToolbarSeparator}" />
                         <!-- What the diagram shows. -->
-                        <Button x:Name="FieldsButton" Style="{StaticResource Diagram.ToolbarButton}" IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}" Click="Fields_Click"
-                                ToolTip="Choose the fields to show" AutomationProperties.Name="{Binding Options.ColumnDisplayText, Mode=OneWay}">
+                        <Button x:Name="ColumnsButton" Style="{StaticResource Diagram.ToolbarButton}" IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}" Click="Columns_Click"
+                                ToolTip="Choose the columns to show" AutomationProperties.Name="{Binding Options.ColumnDisplayText, Mode=OneWay}">
                             <Button.ContextMenu>
-                                <ContextMenu x:Name="FieldsMenu" Placement="Bottom" Style="{StaticResource Diagram.FieldChoiceMenu}"
+                                <ContextMenu x:Name="ColumnsMenu" Placement="Bottom" Style="{StaticResource Diagram.ColumnChoiceMenu}"
                                              DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                                             ItemsSource="{Binding Options.AvailableColumnDisplays, Mode=OneWay}" MenuItem.Click="FieldsChoice_Click" />
+                                             ItemsSource="{Binding Options.AvailableColumnDisplays, Mode=OneWay}" MenuItem.Click="ColumnsChoice_Click" />
                             </Button.ContextMenu>
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="FieldsText" Text="{Binding Options.ColumnDisplayText, Mode=OneWay}" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ColumnsText" Text="{Binding Options.ColumnDisplayText, Mode=OneWay}" VerticalAlignment="Center" />
                                 <icons:FluentIcon IconName="ic_fluent_chevron_down_16_regular" Style="{StaticResource Icon.MenuArrow}" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
                         <ToggleButton x:Name="TypesButton" Style="{StaticResource Diagram.ToolbarOption}"
                                       IsChecked="{Binding Options.ShowTypes}" IsEnabled="{Binding Options.CanShowTypes, Mode=OneWay}"
-                                      ToolTip="Show the types of the fields" AutomationProperties.Name="Types">
+                                      ToolTip="Show the types of the columns" AutomationProperties.Name="Types">
                             <StackPanel Orientation="Horizontal">
                                 <icons:FluentIcon IconName="ic_fluent_text_number_format_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
                                 <TextBlock Text="Types" Style="{StaticResource Diagram.FirstHiddenLabel}" />
@@ -75,7 +75,7 @@
                         </ToggleButton>
                         <ToggleButton x:Name="FavoritesButton" Style="{StaticResource Diagram.ToolbarOption}"
                                       IsChecked="{Binding Options.ShowFavorites}" IsEnabled="{Binding Favorites.CanShowFavorites, Mode=OneWay}"
-                                      ToolTip="Show the stars that choose the favorite fields" AutomationProperties.Name="Favorite stars">
+                                      ToolTip="Show the stars that choose the favorite columns" AutomationProperties.Name="Favorite stars">
                             <StackPanel Orientation="Horizontal">
                                 <icons:FluentIcon IconName="ic_fluent_star_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
                                 <TextBlock Text="Favorites" Style="{StaticResource Diagram.FirstHiddenLabel}" />
@@ -83,7 +83,7 @@
                         </ToggleButton>
                         <ToggleButton x:Name="PerspectiveFavoritesButton" Style="{StaticResource Diagram.ToolbarOption}"
                                       IsChecked="{Binding Options.ShowPerspectiveFavorites}" IsEnabled="{Binding Favorites.CanShowPerspectiveFavorites, Mode=OneWay}"
-                                      ToolTip="Show the bookmarks that choose the favorite fields of the perspective" AutomationProperties.Name="Perspective bookmarks">
+                                      ToolTip="Show the bookmarks that choose the favorite columns of the perspective" AutomationProperties.Name="Perspective bookmarks">
                             <StackPanel Orientation="Horizontal">
                                 <icons:FluentIcon IconName="ic_fluent_bookmark_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
                                 <TextBlock Text="Perspective" Style="{StaticResource Diagram.FirstHiddenLabel}" />
@@ -145,7 +145,7 @@
                     <TextBlock x:Name="TableCount" Text="{Binding Diagram.TableCount, Mode=OneWay}" Style="{StaticResource Diagram.TextOverDiagram}"
                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" />
                     <!-- Above the zoom buttons of the diagram. -->
-                    <TextBlock x:Name="FieldsNotice" Text="{Binding Diagram.FieldsNotice, Mode=OneWay}" Style="{StaticResource Diagram.TextOverDiagram}"
+                    <TextBlock x:Name="ColumnsNotice" Text="{Binding Diagram.ColumnsNotice, Mode=OneWay}" Style="{StaticResource Diagram.TextOverDiagram}"
                                HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,8,8,52" TextWrapping="Wrap" MaxWidth="420" />
                 </Grid>
                 <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource Panel.Splitter}"

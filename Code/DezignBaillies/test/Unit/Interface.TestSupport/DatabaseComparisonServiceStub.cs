@@ -20,6 +20,6 @@ public class DatabaseComparisonServiceStub : IDatabaseComparisonService
         return Error is null ? Task.FromResult(Result) : throw Error;
     }
 
-    public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(IPropertyDifference property) =>
-        [(property.ReferenceValue, property.ComparedValue, true)];
+    public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(string? referenceText, string? comparedText, PropertyStateEnum state) =>
+        [(referenceText, comparedText, true)];
 }

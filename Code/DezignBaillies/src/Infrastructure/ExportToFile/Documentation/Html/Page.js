@@ -30,19 +30,19 @@
             item.open = item === group;
     }
 
-    // The names are read in the page itself. A field that matches is written under its table.
+    // The names are read in the page itself. A column that matches is written under its table.
     const entries = links.map(link => ({
         link,
         name: link.textContent,
-        fields: [...document.getElementById(link.hash.slice(1)).querySelectorAll("tbody th")].map(cell => cell.textContent)
+        columns: [...document.getElementById(link.hash.slice(1)).querySelectorAll("tbody th")].map(cell => cell.textContent)
     }));
 
     function find() {
         const words = search.value.toLowerCase().split(/\s+/).filter(word => word);
         const matches = text => words.every(word => text.toLowerCase().includes(word));
         let count = 0;
-        for (const { link, name, fields } of entries) {
-            const found = words.length ? fields.filter(matches) : [];
+        for (const { link, name, columns } of entries) {
+            const found = words.length ? columns.filter(matches) : [];
             link.hidden = words.length > 0 && !matches(name) && found.length === 0;
             link.style.display = link.hidden ? "none" : "";
             link.querySelector("small")?.remove();

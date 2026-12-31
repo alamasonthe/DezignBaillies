@@ -17,7 +17,7 @@ Select a database to open its diagram.
 - Up to 50 tables, the whole database is drawn. Above that, choose a table on the left.
 - When you start from a table, select another one in the diagram to add its neighbors. Select it again to remove them.
 - The icons on the left panel show the tables, the views, the procedures, the functions and the perspectives. An icon only appears when the database has such objects.
-- The buttons above the diagram choose the layout and the fields to show. The disk icon saves the diagram.
+- The buttons above the diagram choose the layout and the columns to show. The disk icon saves the diagram.
 
 ## 3. Compare two databases
 
@@ -29,7 +29,7 @@ On the home page, or in the menu at the top left, choose **Compare databases**.
 
 ![List of the differences](images/comparison.png)
 
-A row under a table is a part of it: a field, a key, an index. **Filter** hides the kinds of results that you do not need.
+A row under a table is a part of it: a column, a key, an index. **Filter** hides the kinds of results that you do not need.
 
 ## 4. Prepare a migration script (SQL Server)
 
@@ -56,7 +56,7 @@ The application never does it for you.
 
 ## What the script does not do
 
-- It does not recognize a renamed table. It sees a new table and an old one, and moves no data. For a field that may have been renamed, it proposes the command as a comment.
-- It adds new fields at the end of the table.
+- It does not recognize a renamed table. It sees a new table and an old one, and moves no data. For a column that may have been renamed, it proposes the command as a comment.
+- It adds new columns at the end of the table.
 - Permissions on an object that must be created again are lost. A warning says so.
-- It does not change the auto-increment of an existing field, table types or partitions. They are listed as not done.
+- It does not change the auto-increment of an existing column, table types or partitions. They are listed as not done.

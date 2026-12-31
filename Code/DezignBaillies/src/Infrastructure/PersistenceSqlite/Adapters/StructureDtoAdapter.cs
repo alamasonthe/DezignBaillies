@@ -268,7 +268,8 @@ internal class StructureDtoAdapter
             Timing = trigger.Timing,
             Events = trigger.Events.ToList(),
             IsEnabled = trigger.IsEnabled,
-            Definition = trigger.Definition
+            Definition = trigger.Definition,
+            SpecificProperties = ToSpecificProperties(trigger.SpecificProperties)
         };
     }
 

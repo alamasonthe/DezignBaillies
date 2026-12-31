@@ -137,7 +137,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         await ReadAsync(query, row =>
         {
             if (Tables.TryGetValue(row.GetInt32(0), out var table))
-                Add(table, PropertyNames.PeriodFields, $"{row.GetString(1)}, {row.GetString(2)}");
+                Add(table, PropertyNames.PeriodColumns, $"{row.GetString(1)}, {row.GetString(2)}");
         });
 
         query = """
@@ -260,7 +260,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             }
             catch (SqlException error) when (error.Number == PermissionDeniedError)
             {
-                logger.Log(LogLevelEnum.Warning, "The fields used by the views, the stored procedures and the functions cannot be read. The login needs the SELECT permission on sys.dm_sql_referenced_entities.");
+                logger.Log(LogLevelEnum.Warning, "The columns used by the views, the stored procedures and the functions cannot be read. The login needs the SELECT permission on sys.dm_sql_referenced_entities.");
                 return;
             }
             catch (SqlException) when (connection.State == ConnectionState.Open)
@@ -274,7 +274,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
         if (failureCount > 0)
             logger.Log(LogLevelEnum.Warning,
-                $"The fields used by some views, stored procedures or functions cannot be read ({failureCount}). They use something that does not exist.");
+                $"The columns used by some views, stored procedures or functions cannot be read ({failureCount}). They use something that does not exist.");
     }
 
     private async Task ReadUsedColumnsAsync(IList<int> group, IDictionary<int, IDependentObject> sources, ISet<(int SourceId, int TableId)> hiddenLinks)
@@ -423,8 +423,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 Columns.Add((id, row.GetInt32(1)), column);
                 column.IsAutoIncrement = row.GetBoolean(8);
                 column.IsComputed = row.GetBoolean(9);
-                column.ComputedExpression = GetText(row, 10);
-                column.DefaultExpression = GetText(row, 12);
+                column.ComputedExpression = ExpressionText.RemoveParentheses(GetText(row, 10));
+                column.DefaultExpression = ExpressionText.RemoveParentheses(GetText(row, 12));
                 AddColumnProperties(column, row);
                 if (column.IsComputed && column.ComputedExpression is null)
                     CountUnreadableText(StructureKindEnum.ComputedColumns);
@@ -444,7 +444,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         if (!row.IsDBNull(15))
             Add(column, PropertyNames.IsStored, GetText(row.GetBoolean(15)));
 
-        // Two databases can have different collations. Only a field that does not follow its database has its own.
+        // Two databases can have different collations. Only a column that does not follow its database has its own.
         if (GetText(row, 16) is { } collation && collation != GetText(row, 17))
             Add(column, PropertyNames.Collation, collation);
     }
@@ -559,7 +559,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             {
                 index = factory.CreateIndex(row.GetString(2), row.GetBoolean(3), []);
                 index.IsFiltered = row.GetBoolean(4);
-                index.FilterExpression = GetText(row, 5);
+                index.FilterExpression = ExpressionText.RemoveParentheses(GetText(row, 5));
                 if (index.IsFiltered && index.FilterExpression is null)
                     CountUnreadableText(StructureKindEnum.Indexes);
                 Add(index, PropertyNames.IndexKind, GetIndexKind(row.GetString(8)));
@@ -593,7 +593,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         foreach (var group in names.GroupBy(item => item.Index, item => item.Name))
         {
             if (indexes.TryGetValue(group.Key, out var index))
-                Add(index, PropertyNames.IncludedFields, string.Join(", ", group.Order(StringComparer.OrdinalIgnoreCase)));
+                Add(index, PropertyNames.IncludedColumns, string.Join(", ", group.Order(StringComparer.OrdinalIgnoreCase)));
         }
     }
 
@@ -637,7 +637,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (!Tables.TryGetValue(row.GetInt32(0), out var table))
                 return;
 
-            var constraint = factory.CreateCheckConstraint(row.GetString(1), GetText(row, 3));
+            var constraint = factory.CreateCheckConstraint(row.GetString(1), ExpressionText.RemoveParentheses(GetText(row, 3)));
             constraint.IsNameGenerated = row.GetBoolean(2);
             AddState(constraint, row, 4);
             if (constraint.Expression is null)

@@ -75,7 +75,7 @@ internal static class DatabasePageChecks
         CheckActionBar(window, page);
         types.IsChecked = false;
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
-        CheckFields(page, workspace, contents);
+        CheckColumns(page, workspace, contents);
         Assert.Equal("0 tables", Find<TextBlock>(page, "TableCount").Text);
         Assert.False(workspace.Selection.IsEntireDatabase);
         Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -132,14 +132,14 @@ internal static class DatabasePageChecks
         Assert.True(database.Diagram.IsVisible);
     }
 
-    private static void CheckFields(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
+    private static void CheckColumns(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
     {
-        var (button, text) = (Find<Button>(page, "FieldsButton"), Find<TextBlock>(page, "FieldsText"));
+        var (button, text) = (Find<Button>(page, "ColumnsButton"), Find<TextBlock>(page, "ColumnsText"));
         var types = Find<ToggleButton>(page, "TypesButton");
-        Assert.Equal((true, "Fields: All fields", true), (button.IsEnabled, text.Text, types.IsEnabled));
+        Assert.Equal((true, "Columns: All columns", true), (button.IsEnabled, text.Text, types.IsEnabled));
 
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[1];
-        Assert.Equal(("Fields: Keys only", "Fields: Keys only", true), (text.Text, AutomationProperties.GetName(button), types.IsEnabled));
+        Assert.Equal(("Columns: Keys only", "Columns: Keys only", true), (text.Text, AutomationProperties.GetName(button), types.IsEnabled));
         Assert.Equal(ColumnDisplayEnum.Keys, contents.RequestedColumns[^1]);
 
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[^1];
@@ -163,12 +163,12 @@ internal static class DatabasePageChecks
         {
             window.Width = width;
             window.UpdateLayout();
-            Assert.True(Find<TextBlock>(page, "FieldsText").IsVisible);
+            Assert.True(Find<TextBlock>(page, "ColumnsText").IsVisible);
             return string.Join(' ', Find<DockPanel>(page, "ActionBar").Children.OfType<FrameworkElement>().SelectMany(FindTexts).Where(text => text.IsVisible).Select(text => text.Text));
         }
-        Assert.Equal("Save Entire database Fields: All fields Types Favorites Perspective", GetLabels(1300));
-        Assert.Equal("Save Entire database Fields: All fields", GetLabels(830));
-        Assert.Equal("Entire database Fields: All fields", GetLabels(480));
+        Assert.Equal("Save Entire database Columns: All columns Types Favorites Perspective", GetLabels(1300));
+        Assert.Equal("Save Entire database Columns: All columns", GetLabels(830));
+        Assert.Equal("Entire database Columns: All columns", GetLabels(480));
         Assert.True(Find<Border>(page, "Toolbar").ActualHeight > 60);
         window.Width = 1300;
         window.UpdateLayout();
@@ -221,7 +221,7 @@ internal static class DatabasePageChecks
         workspace.Selection.Perspectives.Name = "Totals";
         page.UpdateLayout();
         var buttons = ClickChecks.CheckButtons((FrameworkElement)Window.GetWindow(page).Content);
-        Assert.All(new[] { "BackButton", "AnalyzeButton", "EntireDatabaseButton", "FieldsButton", "TypesButton", "HorizontalButton", "VerticalButton", "SaveButton", "SqlPanelButton",
+        Assert.All(new[] { "BackButton", "AnalyzeButton", "EntireDatabaseButton", "ColumnsButton", "TypesButton", "HorizontalButton", "VerticalButton", "SaveButton", "SqlPanelButton",
             "TablesPanelButton", "EnlargeButton", "WholeHeading", "SavePerspectiveButton", "CancelButton" }, name => Assert.Contains(name, buttons));
         workspace.Selection.Perspectives.Cancel();
 

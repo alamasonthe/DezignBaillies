@@ -7,7 +7,7 @@ L’application enregistre ses données dans un fichier SQLite, avec Entity Fram
 - `IDatabaseStructureStorage` lit et enregistre la structure de chaque base, avec la date de son analyse.
 - `IDisplayModelStorage` lit les modèles d’affichage, change celui d’une base et enregistre ses réglages.
 - `IPerspectiveStorage` lit et enregistre les perspectives du modèle utilisé par une base.
-- `IFavoriteStorage` lit et enregistre les champs favoris de ce modèle.
+- `IFavoriteStorage` lit et enregistre les colonnes favorites de ce modèle.
 
 Le chemin du fichier est le paramètre `DatabasePath`.
 
@@ -113,7 +113,7 @@ La colonne `Position` conserve l’ordre reçu du module. Supprimer une base sup
 
 Une base analysée avec une version sans vues ni procédures garde ses tables. Ses vues et ses procédures sont absentes jusqu’à une nouvelle analyse. De même, `AreDependenciesKnown` vaut faux pour les vues analysées avant l’ajout de `ViewDependencies` et les procédures analysées avant l’ajout de `StoredProcedureDependencies` : leurs tables sont inconnues jusqu’à une nouvelle analyse. Si l’analyse n’a pas pu lire ces tables, `DependenciesError` contient la raison.
 
-Dans ces trois tables de dépendances, `UsedColumns` contient les noms des champs utilisés dans la table référencée, en JSON. Il est vide (`NULL`) si la liste n’est pas complète. `AreColumnsSearched` vaut faux pour une analyse faite avant l’ajout de ces colonnes.
+Dans ces trois tables de dépendances, `UsedColumns` contient les noms des colonnes utilisées dans la table référencée, en JSON. Il est vide (`NULL`) si la liste n’est pas complète. `AreColumnsSearched` vaut faux pour une analyse faite avant l’ajout de ces colonnes.
 
 Une base analysée avant l’ajout de `Functions` n’a pas de fonctions. Une vue ou une procédure qui en utilise garde ses autres tables, mais il lui manque celles des fonctions jusqu’à une nouvelle analyse. L’application ne le signale pas.
 
@@ -149,7 +149,7 @@ Aucun texte SQL n’est lisible dans le fichier. `StructureTextProtection` conti
 | Chiffré | Lisible |
 |---|---|
 | Texte des vues, des procédures, des fonctions, des triggers, des index et des objets propres à un moteur | Noms, car ils sont recherchés et uniques |
-| Expressions des valeurs par défaut, des calculs, des contraintes `CHECK`, des filtres et des champs d’index | Types, positions et liens |
+| Expressions des valeurs par défaut, des calculs, des contraintes `CHECK`, des filtres et des colonnes d’index | Types, positions et liens |
 | Toutes les valeurs des propriétés propres à un moteur, car un module n’est pas obligé de dire lesquelles sont du SQL | Noms de ces propriétés |
 | `DependenciesError`, car le message du moteur peut citer le SQL | `Reason`, car les modules y mettent leurs propres phrases |
 
@@ -163,7 +163,7 @@ Aucun texte SQL n’est lisible dans le fichier. `StructureTextProtection` conti
 
 ## Modèles d’affichage
 
-La table `DisplayModels` contient les modèles, qui possèdent les perspectives et les favoris. À l’écran, un modèle s’appelle **Display settings**. La colonne `Settings` contient en JSON la disposition, les types, les marques et les champs montrés, ou rien tant que l’utilisateur ne les change pas. Une base a deux liens vers cette table :
+La table `DisplayModels` contient les modèles, qui possèdent les perspectives et les favoris. À l’écran, un modèle s’appelle **Display settings**. La colonne `Settings` contient en JSON la disposition, les types, les marques et les colonnes montrées, ou rien tant que l’utilisateur ne les change pas. Une base a deux liens vers cette table :
 
 - `OwnDisplayModelId` : son propre modèle, créé, renommé et retiré avec elle ;
 - `DisplayModelId` : celui qu’elle utilise, le sien ou celui d’une autre base.
@@ -176,13 +176,13 @@ La table `DisplayModels` contient les modèles, qui possèdent les perspectives 
 |---|---|---|
 | `Perspectives` | Les perspectives d’un modèle d’affichage. | Nom dans le modèle, sans tenir compte des majuscules |
 | `PerspectiveTables` | Les tables d’une perspective, dans l’ordre choisi. | Schéma et nom dans la perspective |
-| `PerspectiveFavoriteColumns` | Les champs favoris d’une perspective, même ceux d’une table qui l’a quittée. | Schéma, table et colonne dans la perspective |
+| `PerspectiveFavoriteColumns` | Les colonnes favorites d’une perspective, même celles d’une table qui l’a quittée. | Schéma, table et colonne dans la perspective |
 
 Une table est enregistrée par son schéma et son nom, sans lien vers `Tables`, car chaque analyse remplace la structure. Une table disparue reste donc dans la perspective et revient si elle existe de nouveau. Supprimer un modèle supprime ses perspectives, et supprimer une perspective supprime ses favoris.
 
 ## Favoris
 
-La table `FavoriteColumns` contient les champs favoris d’un modèle d’affichage, uniques par schéma, table et colonne. Ils sont enregistrés par leurs noms, pour la même raison que les tables des perspectives, et reviennent aussi avec leur colonne. Supprimer un modèle supprime ses favoris.
+La table `FavoriteColumns` contient les colonnes favorites d’un modèle d’affichage, uniques par schéma, table et colonne. Elles sont enregistrées par leurs noms, pour la même raison que les tables des perspectives, et reviennent aussi avec leur colonne. Supprimer un modèle supprime ses favoris.
 
 ## Modifier le modèle
 

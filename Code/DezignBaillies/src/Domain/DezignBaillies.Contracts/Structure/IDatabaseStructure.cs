@@ -10,6 +10,6 @@ public interface IDatabaseStructure
     /// <summary>The kinds of objects that the other types of databases may not have, in the order to show.</summary>
     IList<ISpecificKind> SpecificKinds { get; set; }
 
-    /// <summary>Why some saved SQL texts cannot be read, or null. The names, the fields and the links do not depend on them.</summary>
+    /// <summary>Why some saved SQL texts cannot be read, or null. The names, the columns and the links do not depend on them.</summary>
     string? TextsError { get; set; }
 }

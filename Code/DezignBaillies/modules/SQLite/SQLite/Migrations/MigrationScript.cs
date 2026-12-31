@@ -109,20 +109,24 @@ internal class MigrationScript
                 "Nothing was changed: a command failed. Look at the first error." INTEGER NOT NULL
             );
 
-            -- What the checks compare: for each field, its name, type, NOT NULL, place in the primary key, calculation and default.
-            DROP VIEW IF EXISTS temp.migration_fields;
+            -- What the checks compare: for each column, its name, type, NOT NULL, place in the primary key, calculation and default.
+            DROP VIEW IF EXISTS temp.migration_columns;
             DROP VIEW IF EXISTS temp.migration_parts;
-            CREATE TEMPORARY VIEW migration_fields AS SELECT m.name AS TableName,
+            DROP VIEW IF EXISTS temp.migration_texts;
+            CREATE TEMPORARY VIEW migration_columns AS SELECT m.name AS TableName,
                 (SELECT group_concat(name || ', ' || type || ', ' || ("notnull" OR pk > 0) || ', ' || pk || ', ' || hidden || ', ' || ifnull(dflt_value, ''), ' | ')
-                    FROM (SELECT * FROM pragma_table_xinfo(m.name) ORDER BY cid)) AS Fields
+                    FROM (SELECT * FROM pragma_table_xinfo(m.name) ORDER BY cid)) AS Columns
                 FROM main.sqlite_master m WHERE m.type = 'table';
             CREATE TEMPORARY VIEW migration_parts AS SELECT m.name AS TableName,
                 (SELECT count(DISTINCT id) FROM pragma_foreign_key_list(m.name)) || ' foreign keys, '
                 || (SELECT count(*) FROM pragma_index_list(m.name) l JOIN pragma_index_xinfo(l.name) x WHERE l.origin <> 'c' AND x.key = 1 AND x."desc" = 1) || ' descending, '
                 || (SELECT count(*) FROM pragma_index_list(m.name) l JOIN pragma_index_xinfo(l.name) x WHERE l.origin <> 'c' AND x.key = 1 AND x.coll <> 'BINARY' COLLATE NOCASE)
-                || ' collations, indexes and triggers: ' || ifnull((SELECT group_concat(name, ', ') FROM (SELECT name FROM main.sqlite_master
-                    WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND tbl_name = m.name COLLATE NOCASE ORDER BY name)), '') AS Parts
+                || ' collations' AS Parts
                 FROM main.sqlite_master m WHERE m.type = 'table';
+            CREATE TEMPORARY VIEW migration_texts AS SELECT m.name AS OwnerName,
+                ifnull((SELECT replace(group_concat(sql, char(10)), char(13), '') FROM (SELECT sql FROM main.sqlite_master
+                    WHERE type IN ('index', 'trigger') AND sql IS NOT NULL AND tbl_name = m.name COLLATE NOCASE ORDER BY name)), '') AS Texts
+                FROM main.sqlite_master m WHERE m.type IN ('table', 'view');
 
             -- This starts the transaction. Each command then has its own savepoint: some errors, for example a full disk, cancel the whole transaction,
             -- and the next command would otherwise be saved at once.

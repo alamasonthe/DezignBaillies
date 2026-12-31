@@ -21,17 +21,17 @@ public class DatabaseComparisonService(IDatabaseStructureStorage structures, ISq
         return new StructureComparer(first, second, new SqlTextNormalizer(syntaxes.GetSyntax(reference))).Compare();
     }
 
-    public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(IPropertyDifference property)
+    public IList<(string? ReferenceLine, string? ComparedLine, bool IsDifferent)> CompareLines(string? referenceText, string? comparedText, PropertyStateEnum state)
     {
-        var (first, second) = (GetLines(property.ReferenceValue), GetLines(property.ComparedValue));
+        var (first, second) = (GetLines(referenceText), GetLines(comparedText));
         var lines = LineComparer.Compare(first, second, line => string.Join(' ', line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
 
         // The same text cut into other lines is not a difference.
-        if (property.State == PropertyStateEnum.Same)
+        if (state == PropertyStateEnum.Same)
             return lines.Select(line => (line.Reference, line.Compared, false)).ToList();
 
         // The spacing inside a string is one, and it must be visible.
-        return property.State == PropertyStateEnum.Different && lines.All(line => !line.IsDifferent) ? LineComparer.Compare(first, second, line => line) : lines;
+        return state == PropertyStateEnum.Different && lines.All(line => !line.IsDifferent) ? LineComparer.Compare(first, second, line => line) : lines;
     }
 
     private static string[] GetLines(string? text) => text?.ReplaceLineEndings("\n").Split('\n') ?? [];

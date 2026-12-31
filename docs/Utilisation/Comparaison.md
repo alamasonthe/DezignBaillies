@@ -23,7 +23,7 @@ Une analyse ancienne est toujours comparée. Si elle date d’une version de l�
 
 1. une section par type d’objet : **Tables**, **Views**, etc., puis ce que toutes les bases n’ont pas, par exemple **Sequences** ou **Types** ;
 2. une ligne par objet, toujours alignée de la même façon ;
-3. sous une table, ce qui change dedans : champs, clés, index, contraintes et triggers.
+3. sous une table, ce qui change dedans : colonnes, clés, index, contraintes et triggers.
 
 Un décalage veut seulement dire « fait partie de ». Il ne dit rien sur la base. Le chevron replie ou déplie une section ou une table. Au clavier, les flèches gauche et droite font la même chose. Une seule section est ouverte à la fois, et les titres des autres restent visibles. Au départ, c’est la première, et les tables sont repliées. Une recherche ouvre tout ce qu’elle trouve.
 
@@ -37,7 +37,7 @@ Le résultat est écrit à droite de chaque ligne. Une table présente dans les 
 |---|---|
 | **Only in** suivi du nom d’une base | L’objet existe seulement dans cette base |
 | **Different** | L’objet existe dans les deux bases, mais il a changé |
-| **Different (minor)** | Un détail sans effet sur les données, par exemple l’ordre des champs |
+| **Different (minor)** | Un détail sans effet sur les données, par exemple l’ordre des colonnes |
 | **Cannot be compared** | Une des deux analyses n’a pas pu lire assez d’informations |
 
 Le bouton **Filter**, en haut de la liste, montre ou masque chaque résultat. Son menu reste ouvert pendant les choix. Le bouton dit combien de différences sont masquées, par exemple **Filter (3 hidden)**. Un résultat sans aucun objet n’est pas proposé. La recherche porte sur les noms et sur le type d’objet.
@@ -50,11 +50,11 @@ Ces détails sont avec les autres valeurs de l’objet choisi :
 
 | Objet | Détails comparés |
 |---|---|
-| Champ | **Auto-increment start** et **step**, **Collation** si ce n’est pas celle de la base, **Calculation is stored** |
+| Colonne | **Auto-increment start** et **step**, **Collation** si ce n’est pas celle de la base, **Calculation is stored** |
 | Clé primaire, contrainte d’unicité | **Index kind** : clustered ou non |
-| Index | **Index kind**, **Included fields**, **Enabled** |
+| Index | **Index kind**, **Included columns**, **Enabled** |
 | Clé étrangère, contrainte CHECK | **Enabled**, et **All the rows were checked** : « No » si des lignes ont pu être ajoutées sans contrôle |
-| Table temporelle | **History table** et **Period fields** |
+| Table temporelle | **History table** et **Period columns** |
 
 SQL Server choisit parfois le nom de la table d’historique. Ce nom ne compte pas comme une différence. Elle est alors reconnue par la table qu’elle complète.
 
@@ -65,18 +65,18 @@ Les séquences, les types, les extensions et les triggers d’événement ont le
 | Objet | Détails comparés |
 |---|---|
 | Table | **Partition key**, **Partition of** et **Rows of the partition**, **Inherits from**, **Row security**, **Storage options**. **Safe after a crash** vaut « No » pour une table `UNLOGGED` |
-| Champ | **Auto-increment kind**, **start** et **step**, **Collation** si ce n’est pas celle du type, **Calculation is stored** |
-| Clé et contrainte | **Can be checked later** (`DEFERRABLE`), **Included fields**, **NULL values are equal**, **MATCH**, **Enabled**, **All the rows were checked** |
-| Index | **Index kind**, **Included fields**, **Can be used** |
+| Colonne | **Auto-increment kind**, **start** et **step**, **Collation** si ce n’est pas celle du type, **Calculation is stored** |
+| Clé et contrainte | **Can be checked later** (`DEFERRABLE`), **Included columns**, **NULL values are equal**, **MATCH**, **Enabled**, **All the rows were checked** |
+| Index | **Index kind**, **Included columns**, **Can be used** |
 
-La séquence d’un champ auto-incrémenté est décrite avec ce champ.
+La séquence d’une colonne auto-incrémentée est décrite avec cette colonne.
 
 ## Détails propres à SQLite
 
 | Objet | Détails comparés |
 |---|---|
 | Table | **WITHOUT ROWID**, **STRICT**, **Virtual table** avec son module, **ON CONFLICT** de ses clés et contraintes, avec la règle concernée |
-| Champ | **Collation** si ce n’est pas `BINARY`, **Calculation is stored**, **ON CONFLICT** |
+| Colonne | **Collation** si ce n’est pas `BINARY`, **Calculation is stored**, **ON CONFLICT** |
 | Clé étrangère | **Can be checked later** |
 
 ## Préparer le script de migration
@@ -109,7 +109,7 @@ Si un choix ne peut pas marcher seul, le script le dit au lieu d’échouer. Par
 
 Tout est dans une transaction. À la première erreur, tout est annulé. D’autres messages d’erreur peuvent suivre : seul le premier compte.
 
-**Aucune suppression n’est faite par défaut.** Les suppressions de tables, de champs, de vues, etc., sont écrites en commentaire. Pour en faire une, retirez les `--` de ses lignes.
+**Aucune suppression n’est faite par défaut.** Les suppressions de tables, de colonnes, de vues, etc., sont écrites en commentaire. Pour en faire une, retirez les `--` de ses lignes.
 
 ### Exécuter le script pour SQLite
 
@@ -139,19 +139,19 @@ Tout est dans une transaction. À la première erreur, tout est annulé. Si votr
 
 Les tables modifiées sont bloquées jusqu’à la fin : les programmes qui les utilisent attendent.
 
-PostgreSQL ne modifie pas un champ qu’une vue utilise. Le script supprime donc ces vues ou ces fonctions, puis les recrée. Elles perdent leurs droits, leur propriétaire et leurs commentaires. Un avertissement les cite.
+PostgreSQL ne modifie pas une colonne qu’une vue utilise. Le script supprime donc ces vues ou ces fonctions, puis les recrée. Elles perdent leurs droits, leur propriétaire et leurs commentaires. Un avertissement les cite.
 
 Une nouvelle valeur d’une énumération ne peut pas être utilisée dans le même script. Le script le dit : exécutez-le, relisez la base, puis faites un deuxième script.
 
 ### Ce que le script ne sait pas
 
 - Le script connaît seulement les deux analyses. Si une base a changé depuis, relisez-la avant.
-- Un objet renommé est vu comme un nouvel objet et un ancien. Ses données ne sont pas déplacées. Pour un champ qui a peut-être été renommé, la commande est proposée en commentaire.
-- Un nouveau champ est ajouté à la fin de la table, sauf si SQLite doit recréer la table.
+- Un objet renommé est vu comme un nouvel objet et un ancien. Ses données ne sont pas déplacées. Pour une colonne qui a peut-être été renommée, la commande est proposée en commentaire.
+- Une nouvelle colonne est ajoutée à la fin de la table, sauf si SQLite doit recréer la table.
 - Pour SQL Server, un objet recréé perd les droits donnés dessus. Un avertissement le dit.
-- Pour SQL Server, l’auto-incrément d’un champ existant, les types de tables, les partitions et le début ou l’arrêt d’un historique ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
-- L’analyse de SQL Server ne lit pas la compression, les champs `SPARSE` ou masqués, l’ordre décroissant dans une clé primaire, les statistiques et les options `SET` d’une procédure. Le script ne peut donc pas en parler.
-- Pour PostgreSQL, le découpage d’une table, les tables dont elle hérite, l’ordre des champs, le type de base d’un domaine et la suppression d’une valeur d’énumération ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
+- Pour SQL Server, l’auto-incrément d’une colonne existante, les types de tables, les partitions et le début ou l’arrêt d’un historique ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
+- L’analyse de SQL Server ne lit pas la compression, les colonnes `SPARSE` ou masquées, l’ordre décroissant dans une clé primaire, les statistiques et les options `SET` d’une procédure. Le script ne peut donc pas en parler.
+- Pour PostgreSQL, le découpage d’une table, les tables dont elle hérite, l’ordre des colonnes, le type de base d’un domaine et la suppression d’une valeur d’énumération ne sont pas modifiés. Le script les cite dans ce qui n’est pas fait.
 - Pour PostgreSQL, une table distante et une fonction d’agrégation ne sont pas créées, car l’analyse ne lit pas tout leur texte.
 - L’analyse de PostgreSQL ne lit pas les droits, les propriétaires, les commentaires, les espaces de stockage, les publications, les options d’une clé comme `fillfactor`, ni les états `ALWAYS` et `REPLICA` d’un trigger. Le script ne peut donc pas en parler.
 
@@ -162,5 +162,5 @@ Une nouvelle valeur d’une énumération ne peut pas être utilisée dans le m�
 - Les lignes de données ne sont ni lues ni comparées.
 - Pour SQL Server, les séquences, les synonymes, les types, les triggers de la base et les partitions sont comparés, ainsi que les détails ci-dessus.
 - Une base PostgreSQL ou SQLite analysée avec une ancienne version n’a pas les détails ci-dessus. L’écran le signale : il faut l’analyser de nouveau.
-- La valeur actuelle d’une séquence et le dernier numéro d’un champ auto-incrémenté ne comptent pas, car ils changent à chaque utilisation.
+- La valeur actuelle d’une séquence et le dernier numéro d’une colonne auto-incrémentée ne comptent pas, car ils changent à chaque utilisation.
 - Les utilisateurs et les droits ne sont pas comparés.

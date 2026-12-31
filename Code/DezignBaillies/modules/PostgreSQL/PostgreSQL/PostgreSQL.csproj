@@ -7,6 +7,10 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Assembly name shared by the unit and integration test projects. -->
+    <InternalsVisibleTo Include="Modules.PostgreSQL" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../../../src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" Private="false" />
     <PackageReference Include="Npgsql" Version="11.0.0" />
   </ItemGroup>

@@ -7,9 +7,9 @@ internal class MarkdownObjectDto
     public required string Path { get; set; }
     public required string Name { get; set; }
     public required string ObjectType { get; set; }
-    public string FieldTitle { get; set; } = "";
-    public string FieldCountText { get; set; } = "";
-    public IList<(string Name, string DataType, string Rules, bool IsKey)> Fields { get; set; } = [];
+    public string ColumnTitle { get; set; } = "";
+    public string ColumnCountText { get; set; } = "";
+    public IList<(string Name, string DataType, string Rules, bool IsKey)> Columns { get; set; } = [];
     public IList<(string Name, string Value)> Properties { get; set; } = [];
     public IList<string> Notices { get; set; } = [];
     public IList<(string Title, IList<(string TargetPath, string TargetName, string Explanation)> Links)> LinkLists { get; set; } = [];

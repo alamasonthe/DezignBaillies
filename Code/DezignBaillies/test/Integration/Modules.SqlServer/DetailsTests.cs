@@ -17,22 +17,22 @@ public class DetailsTests(TemporaryServer server)
 
         Assert.Equal("""
             Actions
-              A: default ((1))
+              A: default 1
               foreign FK_A SetDefault NoAction
               foreign FK_B NoAction SetNull
             Children; key generated
-              ParentId: default ((1)+(1))
-              Quantity: default ((5))
+              ParentId: default (1)+(1)
+              Quantity: default 5
               Bound: default CREATE DEFAULT dbo.Zero AS 0
-              Twice: computed ([Quantity]*(2))
+              Twice: computed [Quantity]*(2)
               foreign generated Cascade NoAction
               foreign FK_Other NoAction NoAction
               unique generated (Label)
-              check generated ([Quantity]<(100) OR [Label] IS NULL)
-              check CK_Quantity ([Quantity]>(0))
+              check generated [Quantity]<(100) OR [Label] IS NULL
+              check CK_Quantity [Quantity]>(0)
               index IX_Columns ()
               index IX_Computed (Twice)
-              index IX_Filtered unique (Quantity desc, Label) where ([Quantity]>(1))
+              index IX_Filtered unique (Quantity desc, Label) where [Quantity]>(1)
               trigger TR_Both After Insert+Delete
               trigger TR_Off After Update off
             history of dbo.Prices
@@ -46,11 +46,11 @@ public class DetailsTests(TemporaryServer server)
             Prices; key PK_Prices
             Properties; key PK_Properties
               Id: auto default none
-              Twice: computed ([OtherId]*(2))
+              Twice: computed [OtherId]*(2)
               foreign FK_Disabled NoAction NoAction
               foreign FK_Untrusted NoAction NoAction
               unique UQ_Name (Name)
-              check CK_Disabled ([OtherId]>(0))
+              check CK_Disabled [OtherId]>(0)
             Rates; key PK_Rates
             view Totals
               index IX_Totals unique (ParentId)
@@ -73,7 +73,7 @@ public class DetailsTests(TemporaryServer server)
             Synonyms: dbo.Other | Target=[Shop].[sales].[Orders]
             Synonyms: dbo.Own | Target=[dbo].[Parents]
             Types: dbo.Code | Kind=Alias type | Base type=nvarchar(12) | Accepts NULL=No
-            Types: dbo.Lines | Kind=Table type | Field Id=int, required, auto-increment, position 1 | Field Code=Code, required, position 2 | Field Price=decimal(9,2), accepts NULL, default ((0)), position 3 | Field Twice=decimal(11,2), accepts NULL, computed ([Price]*(2)), position 4 | Index IX_Price=Price descending | Primary key=Id | Unique constraint=Code | Check constraint=([Id]>(0)); ([Price]>=(0))
+            Types: dbo.Lines | Kind=Table type | Column Id=int, required, auto-increment, position 1 | Column Code=Code, required, position 2 | Column Price=decimal(9,2), accepts NULL, default 0, position 3 | Column Twice=decimal(11,2), accepts NULL, computed [Price]*(2), position 4 | Index IX_Price=Price descending | Primary key=Id | Unique constraint=Code | Check constraint=[Id]>(0); [Price]>=(0)
             Database triggers: .TR_Database | Enabled=Yes | Events=CREATE_SCHEMA | CREATE TRIGGER TR_Database ON DATABASE FOR CREATE_SCHEMA AS SELECT 5
             Database triggers: .TR_Tables | Enabled=No | Events=CREATE_VIEW; DDL_TABLE_EVENTS | unknown
             Partition functions: .Years | Data type=date | A limit belongs to=The next partition (RIGHT) | Limits=2025-01-01; 2026-01-01
@@ -100,15 +100,15 @@ public class DetailsTests(TemporaryServer server)
             Children unique generated: Index kind=Nonclustered
             Children check generated: Enabled=Yes | All the rows were checked=Yes
             Children check CK_Quantity: Enabled=Yes | All the rows were checked=Yes
-            Children index IX_Columns: Index kind=Nonclustered columnstore | Enabled=Yes | Included fields=OtherId, Quantity
+            Children index IX_Columns: Index kind=Nonclustered columnstore | Enabled=Yes | Included columns=OtherId, Quantity
             Children index IX_Computed: Index kind=Nonclustered | Enabled=No
-            Children index IX_Filtered: Index kind=Nonclustered | Enabled=Yes | Included fields=OtherId
+            Children index IX_Filtered: Index kind=Nonclustered | Enabled=Yes | Included columns=OtherId
             history of dbo.Prices index ix_history of dbo.Prices: Index kind=Clustered | Enabled=Yes
             OldRates index ix_OldRates: Index kind=Clustered | Enabled=Yes
             Parents key: Index kind=Clustered
             Parents.Id: Auto-increment start=1 | Auto-increment step=1
             Parents unique UQ_Parents: Index kind=Nonclustered
-            Prices: Period fields=Started, Ended | History table=Chosen by the database
+            Prices: Period columns=Started, Ended | History table=Chosen by the database
             Prices key: Index kind=Clustered
             Properties key: Index kind=Nonclustered
             Properties.Id: Auto-increment start=1000 | Auto-increment step=-5
@@ -118,7 +118,7 @@ public class DetailsTests(TemporaryServer server)
             Properties foreign FK_Untrusted: Enabled=Yes | All the rows were checked=No
             Properties unique UQ_Name: Index kind=Clustered
             Properties check CK_Disabled: Enabled=No | All the rows were checked=No
-            Rates: Period fields=Started, Ended | History table=dbo.OldRates
+            Rates: Period columns=Started, Ended | History table=dbo.OldRates
             Rates key: Index kind=Clustered
             IX_Totals: Index kind=Clustered | Enabled=Yes
             """, string.Join("\n", structure.Schemas.SelectMany(schema => schema.Tables).SelectMany(DescribeProperties)

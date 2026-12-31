@@ -1,6 +1,6 @@
 namespace SQLite.Migrations;
 
-/// <summary>The rules of SQLite that give the kind of values of a field from the words of its type (datatype3, section 3.1).</summary>
+/// <summary>The rules of SQLite that give the kind of values of a column from the words of its type (datatype3, section 3.1).</summary>
 internal static class ColumnAffinity
 {
     private static string Get(string type)
@@ -13,7 +13,7 @@ internal static class ColumnAffinity
             : "NUMERIC";
     }
 
-    /// <summary>The values of the first type stay the same in a field of the second one.</summary>
+    /// <summary>The values of the first type stay the same in a column of the second one.</summary>
     internal static bool KeepsValues(string present, string next)
     {
         var (first, second) = (Get(present), Get(next));

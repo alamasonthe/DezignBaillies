@@ -960,6 +960,26 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<int?>("ViewId")
                         .HasColumnType("INTEGER");
 
+                    b.ComplexCollection(typeof(List<Dictionary<string, object>>), "SpecificProperties", "PersistenceSqlite.Dtos.TriggerDto.SpecificProperties#SpecificPropertyDto", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<bool>("IsMinor");
+
+                            b1.Property<bool>("IsReadable");
+
+                            b1.Property<bool>("IsSql");
+
+                            b1.Property<string>("Name")
+                                .IsRequired();
+
+                            b1.Property<string>("Value");
+
+                            b1
+                                .ToJson("SpecificProperties")
+                                .HasColumnType("TEXT");
+                        });
+
                     b.HasKey("Id");
 
                     b.HasIndex("TableId", "Name")

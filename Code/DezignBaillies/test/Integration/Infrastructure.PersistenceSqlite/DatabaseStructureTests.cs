@@ -363,7 +363,7 @@ public sealed class DatabaseStructureTests : IDisposable
     // A different value for each object, and one object of each sort without any.
     private void AddSpecificProperties(ITable table)
     {
-        ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], table.Indexes[0], table.UniqueConstraints[0], table.CheckConstraints[0]];
+        ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], table.Indexes[0], table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         foreach (var (position, owner) in owners.Index())
         {
             var hidden = Factory.CreateSpecificProperty("Hidden", null);
@@ -432,7 +432,7 @@ public sealed class DatabaseStructureTests : IDisposable
             + string.Concat(index.Columns.Select(item => $" {item.Column?.Name} {item.Expression} {item.IsDescending}"))));
 
     private static string DescribeTriggers(IList<ITrigger> triggers) => string.Concat(triggers.Select(trigger =>
-        $" trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}"));
+        $" trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}{DescribeProperties(trigger.SpecificProperties)}"));
 
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from schema in structure.Schemas
@@ -476,6 +476,34 @@ public sealed class DatabaseStructureTests : IDisposable
         // A new analysis then completes it.
         await SaveAsync(Assert.Single(await Storage.GetAllAsync()), CreateStructure());
         Assert.Equal(2, (await Structures.GetAsync(1))!.Readings.Count);
+    }
+
+    [Fact]
+    public async Task TriggerWithAnUnknownEventAsksForANewAnalysisOfItsDatabaseOnly()
+    {
+        await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options))
+        {
+            await context.Database.MigrateAsync("20261230192450_ProtectSqlTexts", TestContext.Current.CancellationToken);
+        }
+        foreach (var (id, events) in new[] { (1, """["Insert","Truncate"]"""), (2, """["Update","Insert"]""") })
+        {
+            Read($"INSERT INTO DisplayModels (Id, Name) VALUES ({id}, 'Model {id}'); INSERT INTO Databases (Id, Name, IsAnalyzed, OwnDisplayModelId, DisplayModelId) VALUES ({id}, 'Sales {id}', 1, {id}, {id})");
+            Read($"INSERT INTO Schemas (Id, DatabaseId, Position, Name) VALUES ({id}, {id}, 0, 'dbo')");
+            Read($"INSERT INTO Views (Id, SchemaId, Position, Name, AreDependenciesKnown) VALUES ({id}, {id}, 0, 'Totals', 0)");
+            Read($"INSERT INTO Triggers (ViewId, Position, Name, Timing, Events, IsEnabled) VALUES ({id}, 0, 'TR', 'After', '{events}', 1)");
+            Read($"INSERT INTO StructureReadings (DatabaseId, Kind, State) VALUES ({id}, 'SpecificProperties', 'Complete'), ({id}, 'Triggers', 'Complete')");
+        }
+
+        await PrepareAsync();
+
+        var (changed, same) = ((await Structures.GetAsync(1))!, (await Structures.GetAsync(2))!);
+        Assert.Equal([TriggerEventEnum.Insert], changed.Schemas[0].Views[0].Triggers[0].Events);
+        Assert.Equal([StructureKindEnum.Triggers], changed.Readings.Keys);
+        Assert.Equal([TriggerEventEnum.Update, TriggerEventEnum.Insert], same.Schemas[0].Views[0].Triggers[0].Events);
+        Assert.Equal(2, same.Readings.Count);
+        Assert.Empty(same.Schemas[0].Views[0].Triggers[0].SpecificProperties);
+        Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
 
     [Fact]

@@ -5,6 +5,13 @@ namespace SQLite.Migrations;
 /// <summary>Writes the indexes, the views and the triggers, always from the SQL text that SQLite keeps.</summary>
 internal class ObjectWriter(MigrationPlan plan, MigrationScript script)
 {
+    /// <summary>A view that is created again would lose the triggers that changed after its analysis.</summary>
+    internal void CheckAnalysis()
+    {
+        foreach (var (_, view) in plan.GetChanged<IView>().Where(IsTextChanged))
+            script.AddAnalysisCheck(MigrationCommand.CreateTextsCheck($"The triggers of {view.Name} are still the ones of the analysis", view.Name, view.Indexes, view.Triggers));
+    }
+
     internal void DeleteChanged()
     {
         var indexes = plan.GetChanged<IIndex>().Select(item => item.Compared.Name).ToList();
@@ -25,7 +32,7 @@ internal class ObjectWriter(MigrationPlan plan, MigrationScript script)
 
     internal static MigrationCommand GetCreation(string? definition) => new(SqlText.Terminate(definition ?? ""));
 
-    // The fields of a view can change with its tables, and its text stays the same.
+    // The columns of a view can change with its tables, and its text stays the same.
     private static bool IsTextChanged((IView Reference, IView Compared) item) => item.Reference.Definition != item.Compared.Definition;
 
     internal void CreateIndexes()
@@ -48,7 +55,7 @@ internal class ObjectWriter(MigrationPlan plan, MigrationScript script)
                 var isNew = !change.Present.Indexes.Contains(index);
                 if (isNew || change.IsRebuilt)
                     Create("Index", index.Name, index.Definition, change.After.Name,
-                        isNew && index.IsUnique ? new MigrationWarning("If two rows have the same values in these fields, nothing is changed.") : null);
+                        isNew && index.IsUnique ? new MigrationWarning("If two rows have the same values in these columns, nothing is changed.") : null);
             }
         }
     }
@@ -63,7 +70,7 @@ internal class ObjectWriter(MigrationPlan plan, MigrationScript script)
         foreach (var view in plan.GetNew<IView>().Concat(plan.GetChanged<IView>().Where(IsTextChanged).Select(item => item.Reference)))
             script.Add($"View {SqlText.Quote(view.Name)}", [GetCreation(view.Definition), MigrationCommand.CreateExistenceCheck($"The view {view.Name} exists", "view", view.Name, true)]);
         foreach (var (reference, _) in plan.GetChanged<IView>().Where(item => !IsTextChanged(item)))
-            script.AddOmission($"View {SqlText.Quote(reference.Name)}: nothing to do. Its text is the same, and its fields follow the ones of its tables.");
+            script.AddOmission($"View {SqlText.Quote(reference.Name)}: nothing to do. Its text is the same, and its columns follow the ones of its tables.");
     }
 
     internal void CreateTriggers()

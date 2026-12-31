@@ -170,9 +170,9 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
                 column.IsComputed = row.GetBoolean(5);
                 column.IsAutoIncrement = row.GetBoolean(7);
                 if (column.IsComputed)
-                    column.ComputedExpression = GetText(row, 6);
+                    column.ComputedExpression = ExpressionText.RemoveParentheses(GetText(row, 6));
                 else
-                    column.DefaultExpression = GetText(row, 6);
+                    column.DefaultExpression = ExpressionText.RemoveParentheses(GetText(row, 6));
 
                 // The last number given changes each time the table is used, so it is not read.
                 if (column.IsAutoIncrement)
@@ -204,10 +204,10 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
     {
         if (constraint is not ICheckConstraint)
             Add(constraint, PropertyNames.CheckedLater, row.GetString(index));
-        Add(constraint, PropertyNames.IncludedFields, GetText(row, index + 1));
+        Add(constraint, PropertyNames.IncludedColumns, GetText(row, index + 1));
         Add(constraint, PropertyNames.EqualNulls, GetText(row, index + 2));
         Add(constraint, PropertyNames.EndsWithPeriod, GetText(row, index + 5));
-        Add(constraint, PropertyNames.DeleteActionFields, GetText(row, index + 6));
+        Add(constraint, PropertyNames.DeleteActionColumns, GetText(row, index + 6));
         if (constraint is IForeignKey or ICheckConstraint)
         {
             Add(constraint, PropertyNames.Enabled, GetText(row.GetBoolean(index + 4)));
@@ -316,19 +316,19 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             if (!indexes.TryGetValue(GetId(row, 1), out var index))
             {
                 index = factory.CreateIndex(row.GetString(2), row.GetBoolean(3), []);
-                index.FilterExpression = GetText(row, 4);
+                index.FilterExpression = ExpressionText.RemoveParentheses(GetText(row, 4));
                 index.IsFiltered = index.FilterExpression is not null;
                 index.Definition = row.GetString(5);
                 Add(index, PropertyNames.IndexKind, row.GetString(9));
                 Add(index, PropertyNames.CanBeUsed, GetText(row.GetBoolean(10)));
-                Add(index, PropertyNames.IncludedFields, GetText(row, 11));
+                Add(index, PropertyNames.IncludedColumns, GetText(row, 11));
                 indexes.Add(GetId(row, 1), index);
                 owner.Add(index);
             }
 
             var columnId = (ownerId, row.GetInt16(6));
             var column = Columns.TryGetValue(columnId, out var found) || ViewColumns.TryGetValue(columnId, out found) ? found : null;
-            index.Columns.Add(factory.CreateIndexColumn(column, GetText(row, 7), row.GetBoolean(8)));
+            index.Columns.Add(factory.CreateIndexColumn(column, ExpressionText.RemoveParentheses(GetText(row, 7)), row.GetBoolean(8)));
         });
     }
 
@@ -372,7 +372,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             if (!Tables.TryGetValue(GetId(row, 0), out var table))
                 return;
 
-            var constraint = factory.CreateCheckConstraint(row.GetString(1), GetText(row, 2));
+            var constraint = factory.CreateCheckConstraint(row.GetString(1), ExpressionText.RemoveParentheses(GetText(row, 2)));
             Add(constraint, PropertyNames.Inherited, GetText(row, 3));
             AddConstraintProperties(constraint, row, 4);
             table.CheckConstraints.Add(constraint);
@@ -398,6 +398,8 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             var type = row.GetInt16(2);
             var trigger = factory.CreateTrigger(row.GetString(1), GetTiming(type), GetEvents(type), row.GetString(4));
             trigger.IsEnabled = row.GetBoolean(3);
+            if ((type & 32) != 0)
+                Add(trigger, PropertyNames.OtherEvent, "TRUNCATE");
             owner.Add(trigger);
         });
     }
@@ -408,7 +410,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
 
     private static IList<TriggerEventEnum> GetEvents(short type) => new (int Bit, TriggerEventEnum Event)[]
         {
-            (4, TriggerEventEnum.Insert), (16, TriggerEventEnum.Update), (8, TriggerEventEnum.Delete), (32, TriggerEventEnum.Truncate)
+            (4, TriggerEventEnum.Insert), (16, TriggerEventEnum.Update), (8, TriggerEventEnum.Delete)
         }
         .Where(item => (type & item.Bit) != 0)
         .Select(item => item.Event)

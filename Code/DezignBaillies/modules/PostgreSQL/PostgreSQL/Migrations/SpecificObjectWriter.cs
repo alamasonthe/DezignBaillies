@@ -11,7 +11,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
 
     /// <summary>The chosen objects of one kind, with the present ones. The removed ones are not there.</summary>
     private IEnumerable<(ISpecificObject Reference, ISpecificObject? Compared)> GetChanges(string kind) => plan.Changes
-        .Where(change => change.Difference.Kind == kind && change.Reference is ISpecificObject).Select(change => ((ISpecificObject)change.Reference!, change.Compared as ISpecificObject));
+        .Where(change => change.Difference.SpecificKind?.Name == kind && change.Reference is ISpecificObject).Select(change => ((ISpecificObject)change.Reference!, change.Compared as ISpecificObject));
 
     internal IEnumerable<MigrationStep> GetSteps() => GetChanges(KindNames.Type).Select(change => CreateStep(change.Reference, change.Compared is { } compared ? ChangeType(change.Reference, compared) : [CreateType(change.Reference)]))
         .Concat(GetChanges(KindNames.Sequence).Select(change => CreateStep(change.Reference, [WriteSequence(change.Reference, change.Compared)])));
@@ -42,7 +42,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
 
         return MigrationCommand.Create($"Type {name}", kind == PropertyNames.Enumeration ? $"CREATE TYPE {name} AS ENUM ({Get(type, PropertyNames.Values)});"
             : kind == PropertyNames.Range ? $"CREATE TYPE {name} AS RANGE (SUBTYPE = {Get(type, PropertyNames.LimitType)});"
-            : $"CREATE TYPE {name} AS ({Get(type, PropertyNames.Fields)});",
+            : $"CREATE TYPE {name} AS ({Get(type, PropertyNames.Attributes)});",
             kind == PropertyNames.Range ? new MigrationWarning("The analysis only reads the type of the limits. Check the other options of this range.") : null);
     }
 
@@ -75,20 +75,20 @@ internal class SpecificObjectWriter(MigrationPlan plan)
 
     private static IEnumerable<MigrationCommand> ChangeComposite(string name, ISpecificObject reference, ISpecificObject compared)
     {
-        var (wanted, present) = (SqlText.Split(Get(reference, PropertyNames.Fields)), SqlText.Split(Get(compared, PropertyNames.Fields)));
-        var presentNames = present.Select(GetFieldName).ToList();
-        foreach (var field in wanted.Where(field => !presentNames.Contains(GetFieldName(field))))
-            yield return MigrationCommand.Create($"New field of the type {name}: {field}", $"ALTER TYPE {name} ADD ATTRIBUTE {field};");
+        var (wanted, present) = (SqlText.Split(Get(reference, PropertyNames.Attributes)), SqlText.Split(Get(compared, PropertyNames.Attributes)));
+        var presentNames = present.Select(GetAttributeName).ToList();
+        foreach (var attribute in wanted.Where(attribute => !presentNames.Contains(GetAttributeName(attribute))))
+            yield return MigrationCommand.Create($"New attribute of the type {name}: {attribute}", $"ALTER TYPE {name} ADD ATTRIBUTE {attribute};");
 
         var others = present.Except(wanted).ToList();
         if (others.Count > 0)
-            yield return MigrationCommand.CreateOmission($"Type {name}: {string.Join(", ", others)} is not the same in the model ({Get(reference, PropertyNames.Fields)}). "
+            yield return MigrationCommand.CreateOmission($"Type {name}: {string.Join(", ", others)} is not the same in the model ({Get(reference, PropertyNames.Attributes)}). "
                 + "PostgreSQL refuses this change when a table uses the type, and the values would be lost or converted.");
         else if (!wanted.Where(present.Contains).Concat(wanted.Except(present)).SequenceEqual(wanted))
-            yield return MigrationCommand.CreateOmission($"Type {name}: PostgreSQL cannot change the order of the fields.");
+            yield return MigrationCommand.CreateOmission($"Type {name}: PostgreSQL cannot change the order of the attributes.");
     }
 
-    private static string GetFieldName(string field) => field[..SqlText.FindOutside(field, " ")];
+    private static string GetAttributeName(string attribute) => attribute[..SqlText.FindOutside(attribute, " ")];
 
     private static IEnumerable<MigrationCommand> ChangeDomain(string name, ISpecificObject reference, ISpecificObject compared)
     {

@@ -19,10 +19,10 @@ internal class TableDesign
     internal bool IsStrict { get; set; }
     internal bool IsWithoutRowId { get; set; }
 
-    // The rules ON CONFLICT of the keys. The ones of NOT NULL are with their field.
+    // The rules ON CONFLICT of the keys. The ones of NOT NULL are with their column.
     private string ConflictRules { get; set; } = "";
 
-    /// <summary>The key was written INTEGER PRIMARY KEY DESC. It is then an ordinary field, and not the number of the row.</summary>
+    /// <summary>The key was written INTEGER PRIMARY KEY DESC. It is then an ordinary column, and not the number of the row.</summary>
     internal bool IsKeyDescending { get; set; }
 
     internal TableDesign(ITable table)
@@ -75,7 +75,7 @@ internal class TableDesign
 
     private bool IsWrittenDescending => IsKeyDescending && HasIntegerKey && !IsWithoutRowId;
 
-    /// <summary>A foreign key can reference these fields.</summary>
+    /// <summary>A foreign key can reference these columns.</summary>
     internal bool HasKey(IEnumerable<string> names)
     {
         var wanted = names.ToList();
@@ -91,7 +91,7 @@ internal class TableDesign
     {
         var column = Columns.FirstOrDefault(column => column.IsAutoIncrement);
         return column is null || (HasRowIdKey && IsInKey(column)) ? null
-            : $"The field {SqlText.Quote(column.Name)} is auto-incremented. SQLite accepts it only for an INTEGER field that is the whole primary key, in a table with ROWID.";
+            : $"The column {SqlText.Quote(column.Name)} is auto-incremented. SQLite accepts it only for an INTEGER column that is the whole primary key, in a table with ROWID.";
     }
 
     internal string? FindOptionProblem()
@@ -99,7 +99,7 @@ internal class TableDesign
         if (IsWithoutRowId && PrimaryKey is null)
             return "A table WITHOUT ROWID needs a primary key.";
         var others = IsStrict ? Columns.Where(column => !StrictTypes.Any(type => SqlText.AreSame(type, column.DataType))).ToList() : [];
-        return others.Count == 0 ? null : $"A STRICT table does not accept the type of these fields: {SqlText.Join(others.Select(column => column.Name))}.";
+        return others.Count == 0 ? null : $"A STRICT table does not accept the type of these columns: {SqlText.Join(others.Select(column => column.Name))}.";
     }
 
     /// <summary>An old analysis gives ON CONFLICT without its rule. The rule can also belong to a constraint that this table does not have.</summary>
@@ -143,7 +143,7 @@ internal class TableDesign
             """;
     }
 
-    // SQLite accepts AUTOINCREMENT, and gives a meaning to DESC, only beside the field.
+    // SQLite accepts AUTOINCREMENT, and gives a meaning to DESC, only beside the column.
     private bool IsKeyInColumn => IsWrittenDescending || (HasRowIdKey && FindColumn(PrimaryKey!.Columns[0].Name)!.IsAutoIncrement);
 
     private string GetDefinition(IColumn column)
@@ -152,7 +152,7 @@ internal class TableDesign
         return GetDefinition(column, key, IsInKey(column) && HasRowIdKey);
     }
 
-    /// <summary>The field alone, as ALTER TABLE adds it.</summary>
+    /// <summary>The column alone, as ALTER TABLE adds it.</summary>
     internal static string GetDefinition(IColumn column, string key, bool isRowId)
     {
         var parts = new List<string> { SqlText.Quote(column.Name) };
@@ -197,7 +197,7 @@ internal class TableDesign
 
     private static string JoinNames(IEnumerable<IColumn> columns) => SqlText.Join(columns.Select(column => column.Name));
 
-    /// <summary>A name that SQLite accepts for the number of the row, or null when the fields use all of them.</summary>
+    /// <summary>A name that SQLite accepts for the number of the row, or null when the columns use all of them.</summary>
     internal string? GetRowIdName() => new[] { "rowid", "_rowid_", "oid" }.FirstOrDefault(name => FindColumn(name) is null);
 
     #endregion
@@ -205,21 +205,20 @@ internal class TableDesign
     #region Checks
 
     // The same text comes from the design and from the database, through the temporary views of the script. So one comparison is enough.
-    internal MigrationCommand CreateFieldsCheck(string description) => MigrationCommand.CreateCheck(description,
-        $"(SELECT Fields FROM temp.migration_fields WHERE TableName = {SqlText.GetText(Name)})",
+    internal MigrationCommand CreateColumnsCheck(string description) => MigrationCommand.CreateCheck(description,
+        $"(SELECT Columns FROM temp.migration_columns WHERE TableName = {SqlText.GetText(Name)})",
         SqlText.GetText(string.Join(" | ", Columns.Select(column =>
             $"{column.Name}, {column.DataType}, {(column.IsNullable && !IsInKey(column) ? 0 : 1)}, {GetKeyPosition(column)}, {GetHidden(column)}, {column.DefaultExpression}"))));
 
-    /// <summary>What the table has beside its fields, and what a new one would lose if the analysis did not know it.</summary>
+    /// <summary>What the table has beside its columns, and what a new one would lose if the analysis did not know it.</summary>
     internal MigrationCommand CreatePartsCheck(string description)
     {
         var keys = UniqueConstraints.Select(constraint => constraint.Columns).ToList();
         if (PrimaryKey is { } key && !HasRowIdKey)
             keys.Add(key.Columns);
         var collations = keys.SelectMany(columns => columns).Count(column => SqlText.GetProperty(column, PropertyNames.Collation) is not null);
-        var names = Indexes.Select(index => index.Name).Concat(Triggers.Select(trigger => trigger.Name)).Order(StringComparer.Ordinal);
         return MigrationCommand.CreateCheck(description, $"(SELECT Parts FROM temp.migration_parts WHERE TableName = {SqlText.GetText(Name)})",
-            SqlText.GetText($"{ForeignKeys.Count} foreign keys, {(IsWrittenDescending ? 1 : 0)} descending, {collations} collations, indexes and triggers: {string.Join(", ", names)}"));
+            SqlText.GetText($"{ForeignKeys.Count} foreign keys, {(IsWrittenDescending ? 1 : 0)} descending, {collations} collations"));
     }
 
     private int GetKeyPosition(IColumn column) =>

@@ -200,12 +200,12 @@ internal class MigrationPlan
         return isInherited ? "It comes from the table that this one completes or inherits from, and PostgreSQL changes it with that table." : null;
     }
 
-    // A partition or an inherited table receives the fields of its table as they are now.
+    // A partition or an inherited table receives the columns of its table as they are now.
     private string? GetParentReason(ITable table)
     {
         var names = GetParents(table, Reference).Where(parent => FindTable(parent) is not null && GetFinalColumns(parent) is var columns
             && parent.Columns.Any(column => columns.FirstOrDefault(item => item.Name == column.Name) is not { } present || HasOtherType(column, present))).Select(SqlText.GetName).ToList();
-        return names.Count == 0 ? null : $"It receives fields that are not like the ones of the model from {string.Join(", ", names)}. The changes of these fields must be chosen too, and be possible.";
+        return names.Count == 0 ? null : $"It receives columns that are not like the ones of the model from {string.Join(", ", names)}. The changes of these columns must be chosen too, and be possible.";
     }
 
     private ITable? FindReference(ITable compared) => GetTables(Reference).FirstOrDefault(item => item.SchemaName == compared.SchemaName && item.Name == compared.Name);
@@ -213,21 +213,21 @@ internal class MigrationPlan
     private string? GetColumnObstacle(IColumn reference, IColumn compared, ITable table)
     {
         if (reference.IsComputed && !compared.IsComputed)
-            return "It becomes a computed field. The present values would be lost, so the script does not replace it.";
+            return "It becomes a computed column. The present values would be lost, so the script does not replace it.";
         if (compared.IsComputed && !reference.IsComputed && SqlText.GetProperty(compared, PropertyNames.IsStored) == "No")
-            return "It is no longer computed, but its present values are not stored. The field must be created again, then filled.";
+            return "It is no longer computed, but its present values are not stored. The column must be created again, then filled.";
         if (reference.IsNullable && !compared.IsNullable && table.PrimaryKey is { } key && GetFinal(key).Columns.Any(column => column.Name == compared.Name))
             return "It must accept NULL, but the present primary key uses it. Delete this key first.";
         if (!HasOtherType(reference, compared))
             return null;
         if (SqlText.MentionsColumn(SqlText.GetProperty(table, PropertyNames.PartitionKey), compared.Name))
-            return "PostgreSQL cannot change the type of a field that is in the partition key.";
+            return "PostgreSQL cannot change the type of a column that is in the partition key.";
 
         var names = GetTables(Compared).SelectMany(item => item.ForeignKeys.Select(GetFinal).Select(final => (Table: item, Key: final)))
             .Where(item => item.Key.ColumnPairs.Any(pair => IsSame(item.Table, pair.SourceColumn) || IsSame(item.Key.ReferencedTable, pair.ReferencedColumn)) && HasOtherTypes(item.Table, item.Key))
             .Select(item => SqlText.Quote(item.Key.Name)).ToList();
         if (names.Count > 0)
-            return $"Its type changes from {compared.DataType} to {reference.DataType}, but a field that a foreign key links to it keeps a type that PostgreSQL cannot compare with it: {string.Join(", ", names)}.";
+            return $"Its type changes from {compared.DataType} to {reference.DataType}, but a column that a foreign key links to it keeps a type that PostgreSQL cannot compare with it: {string.Join(", ", names)}.";
         if (TypeComparer.AreComparable(reference.DataType, compared.DataType))
             return null;
 
@@ -265,16 +265,16 @@ internal class MigrationPlan
         if (part.Source is IForeignKey key && FindOwner(part.Source) is ITable table && FindTable(key.ReferencedTable) is not null)
         {
             if (HasOtherTypes(table, key))
-                return "PostgreSQL could not compare the types of the two fields that it links. Their changes must be chosen too, and be possible.";
+                return "PostgreSQL could not compare the types of the two columns that it links. Their changes must be chosen too, and be possible.";
             if (GetMissing(part).Count == 0 && !HasKey(key.ReferencedTable, key.ColumnPairs.Select(pair => pair.ReferencedColumn)))
-                return "The fields that it references need a primary key or a unique constraint, which is missing and was not chosen.";
+                return "The columns that it references need a primary key or a unique constraint, which is missing and was not chosen.";
         }
         if (change is { Compared: { } compared, Difference.ComparedOwner: ITable owner } && PartsBySource.TryGetValue(compared, out var old) && old.KeyColumns.Count > 0)
         {
             var broken = GetTables(Compared).SelectMany(item => item.ForeignKeys).Select(GetFinal).Where(item => FindTable(item.ReferencedTable) == owner
                 && old.KeyColumns.ToHashSet().SetEquals(item.ColumnPairs.Select(pair => pair.ReferencedColumn.Name)) && !HasKey(owner, item.ColumnPairs.Select(pair => pair.ReferencedColumn))).ToList();
             if (broken.Count > 0)
-                return $"These foreign keys need the present fields: {SqlText.Join(broken.Select(item => item.Name))}.";
+                return $"These foreign keys need the present columns: {SqlText.Join(broken.Select(item => item.Name))}.";
         }
         return GetMissingReason(GetMissing(part)) ?? GetNewValueReason(part.Creation);
     }

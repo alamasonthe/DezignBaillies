@@ -9,4 +9,5 @@ public class Trigger : ITrigger
     public IList<TriggerEventEnum> Events { get; set; } = [];
     public bool IsEnabled { get; set; } = true;
     public string? Definition { get; set; }
+    public IList<ISpecificProperty> SpecificProperties { get; set; } = [];
 }

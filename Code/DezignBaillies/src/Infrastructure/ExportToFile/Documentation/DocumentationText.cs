@@ -80,7 +80,7 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
 
     private static object? GetOwner(ISpecificObject item) => (object?)item.Table ?? item.View;
 
-    internal IList<(string Name, string DataType, string Rules, bool IsKey)> GetFields(object item) => item switch
+    internal IList<(string Name, string DataType, string Rules, bool IsKey)> GetColumns(object item) => item switch
     {
         ITable table => table.Columns.Select(column => (column.Name, column.DataType, ObjectText.GetRules(table, column, documentation.UniqueColumns.Contains(column)), ObjectText.IsKey(table, column))).ToList(),
         IView view => view.Columns.Select(column => (column.Name, column.DataType, "", false)).ToList(),

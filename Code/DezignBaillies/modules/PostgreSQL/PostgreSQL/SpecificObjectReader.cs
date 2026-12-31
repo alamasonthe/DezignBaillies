@@ -53,7 +53,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
 
     private Task<IList<ISpecificObject>> ReadSequencesAsync()
     {
-        // The last number changes each time one is taken, so it is not read. The sequence of an auto-increment field is described with this field.
+        // The last number changes each time one is taken, so it is not read. The sequence of an auto-increment column is described with this column.
         var query = $"""
             SELECT n.nspname::text, o.relname::text, format_type(s.seqtypid, NULL), s.seqstart, s.seqincrement, s.seqmin, s.seqmax, s.seqcycle, s.seqcache
             FROM pg_sequence s JOIN pg_class o ON o.oid = s.seqrelid JOIN pg_namespace n ON n.oid = o.relnamespace
@@ -97,7 +97,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
             WHERE o.typtype = 'c' AND c.relkind = 'c' AND {schemaCondition} AND {getExtensionCondition("pg_type")}
             ORDER BY n.nspname, o.typname
             """;
-        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty(PropertyNames.Kind, PropertyNames.CompositeType), CreateProperty(PropertyNames.Fields, GetText(row, 2))));
+        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateProperty(PropertyNames.Kind, PropertyNames.CompositeType), CreateProperty(PropertyNames.Attributes, GetText(row, 2))));
     }
 
     private Task<IList<ISpecificObject>> ReadDomainsAsync()

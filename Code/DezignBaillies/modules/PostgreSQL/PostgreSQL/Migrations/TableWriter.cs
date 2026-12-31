@@ -29,9 +29,9 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
                 Commands =
                 [
                     .. parts.AsEnumerable().Reverse().Select(Remove),
-                    .. computed.Select(column => MigrationCommand.Create($"Computed field {SqlText.Quote(column.Name)} of {name}, created again below", $"ALTER TABLE {name} DROP COLUMN {SqlText.Quote(column.Name)};",
-                        new MigrationWarning("The permissions and the comments of this field are lost."))),
-                    .. defaults.Select(column => MigrationCommand.Create($"Default of the field {SqlText.Quote(column.Name)} of {name}, removed because it prevents a change: {column.DefaultExpression}",
+                    .. computed.Select(column => MigrationCommand.Create($"Computed column {SqlText.Quote(column.Name)} of {name}, created again below", $"ALTER TABLE {name} DROP COLUMN {SqlText.Quote(column.Name)};",
+                        new MigrationWarning("The permissions and the comments of this column are lost."))),
+                    .. defaults.Select(column => MigrationCommand.Create($"Default of the column {SqlText.Quote(column.Name)} of {name}, removed because it prevents a change: {column.DefaultExpression}",
                         $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} DROP DEFAULT;"))
                 ]
             };
@@ -69,7 +69,7 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
     private static IEnumerable<string> GetUnreadParts(ITable table) => table.CheckConstraints.Where(item => item.Expression is null).Select(item => $"Check constraint {SqlText.Quote(item.Name ?? "")}")
         .Concat(table.Indexes.Where(item => item.Definition is null).Select(item => $"Index {SqlText.Quote(item.Name)}"))
         .Concat(table.Triggers.Where(item => item.Definition is null).Select(item => $"Trigger {SqlText.Quote(item.Name)}"))
-        .Concat(table.Columns.Where(item => item is { IsComputed: true, ComputedExpression: null }).Select(item => $"Calculation of the field {SqlText.Quote(item.Name)}"));
+        .Concat(table.Columns.Where(item => item is { IsComputed: true, ComputedExpression: null }).Select(item => $"Calculation of the column {SqlText.Quote(item.Name)}"));
 
     private MigrationStep Create(ITable table)
     {
@@ -95,9 +95,9 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
             References = plan.GetReferences(table),
             Commands =
             [
-                .. serials.Where(column => !plan.HasSequence(column)).Select(column => MigrationCommand.Create($"Sequence of the field {SqlText.Quote(column.Name)} of {name}", ColumnText.GetSequenceCreation(column))),
+                .. serials.Where(column => !plan.HasSequence(column)).Select(column => MigrationCommand.Create($"Sequence of the column {SqlText.Quote(column.Name)} of {name}", ColumnText.GetSequenceCreation(column))),
                 MigrationCommand.Create($"Table {name}", sql),
-                .. serials.Select(column => MigrationCommand.Create($"The sequence belongs to the field {SqlText.Quote(column.Name)} of {name}", ColumnText.GetSequenceOwner(column, name))),
+                .. serials.Select(column => MigrationCommand.Create($"The sequence belongs to the column {SqlText.Quote(column.Name)} of {name}", ColumnText.GetSequenceOwner(column, name))),
                 .. partitionOf is null ? [] : GetOwnRules(table, parents, name),
                 .. parts.Except(inside).SelectMany(part => GetCreation(part, false)),
                 .. GetRowSecurity(table) is { } security ? [MigrationCommand.Create($"Row security of {name}", $"ALTER TABLE {name} {security};")] : Array.Empty<MigrationCommand>()
@@ -114,10 +114,10 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
             if (parent is null)
                 continue;
             if (parent.DefaultExpression != column.DefaultExpression)
-                yield return MigrationCommand.Create($"Default of the field {SqlText.Quote(column.Name)} of {name}",
+                yield return MigrationCommand.Create($"Default of the column {SqlText.Quote(column.Name)} of {name}",
                     $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} {(column.DefaultExpression is null ? "DROP DEFAULT" : $"SET DEFAULT {column.DefaultExpression}")};");
             if (parent.IsNullable && !column.IsNullable)
-                yield return MigrationCommand.Create($"Field {SqlText.Quote(column.Name)} of {name} is required", $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} SET NOT NULL;");
+                yield return MigrationCommand.Create($"Column {SqlText.Quote(column.Name)} of {name} is required", $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} SET NOT NULL;");
         }
     }
 
@@ -153,34 +153,35 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
         var name = SqlText.GetName(table);
         foreach (var property in change.Difference.Properties.Where(property => property.State == PropertyStateEnum.Different))
         {
-            if (property.Name == PropertyNames.SafeAfterCrash)
-                yield return property.ReferenceValue is null ? MigrationCommand.Create($"The rows of {name} are safe after a crash", $"ALTER TABLE {name} SET LOGGED;")
+            var (propertyName, wanted, present) = DifferenceText.GetTableProperty(property, change.Difference);
+            if (propertyName == PropertyNames.SafeAfterCrash)
+                yield return wanted is null ? MigrationCommand.Create($"The rows of {name} are safe after a crash", $"ALTER TABLE {name} SET LOGGED;")
                     : MigrationCommand.Create($"The rows of {name} are no longer safe after a crash, as in the model", $"ALTER TABLE {name} SET UNLOGGED;",
                         new MigrationWarning("After a crash of the server, PostgreSQL empties this table.", true));
-            else if (property.Name == PropertyNames.RowSecurity)
-                yield return MigrationCommand.Create($"Row security of {name}: {property.ComparedValue ?? "disabled"} becomes {property.ReferenceValue ?? "disabled"}",
+            else if (propertyName == PropertyNames.RowSecurity)
+                yield return MigrationCommand.Create($"Row security of {name}: {present ?? "disabled"} becomes {wanted ?? "disabled"}",
                     $"ALTER TABLE {name} {GetRowSecurity(reference) switch
                     {
                         null => "DISABLE ROW LEVEL SECURITY, NO FORCE ROW LEVEL SECURITY",
                         "ENABLE ROW LEVEL SECURITY" => "ENABLE ROW LEVEL SECURITY, NO FORCE ROW LEVEL SECURITY",
                         var security => security
                     }};",
-                    new MigrationWarning(property.ReferenceValue is null ? "Everyone who can read this table will see all its rows. Check that you really want it."
+                    new MigrationWarning(wanted is null ? "Everyone who can read this table will see all its rows. Check that you really want it."
                         : "Without a policy that allows them, the users no longer see the rows. Check the policies of this table."));
-            else if (property.Name == PropertyNames.StorageOptions)
-                yield return ChangeOptions(name, property);
+            else if (propertyName == PropertyNames.StorageOptions)
+                yield return ChangeOptions(name, wanted, present);
             else
-                yield return MigrationCommand.CreateOmission($"Table {name}: {property.Name} ({property.ComparedValue ?? "none"} here, {property.ReferenceValue ?? "none"} in the model). "
-                    + (property.Name == "Field order" ? "PostgreSQL cannot move a field." : "It needs another table, or a decision about its rows that the script does not take."));
+                yield return MigrationCommand.CreateOmission($"Table {name}: {propertyName} ({present ?? "none"} here, {wanted ?? "none"} in the model). "
+                    + (property.Property == ComparedPropertyEnum.ColumnOrder ? "PostgreSQL cannot move a column." : "It needs another table, or a decision about its rows that the script does not take."));
         }
     }
 
-    private static MigrationCommand ChangeOptions(string name, IPropertyDifference property)
+    private static MigrationCommand ChangeOptions(string name, string? wantedOptions, string? presentOptions)
     {
-        var (wanted, present) = (GetOptionList(property.ReferenceValue), GetOptionList(property.ComparedValue));
+        var (wanted, present) = (GetOptionList(wantedOptions), GetOptionList(presentOptions));
         var removed = present.Select(option => option.Name).Except(wanted.Select(option => option.Name)).ToList();
-        var sql = (wanted.Count == 0 ? "" : $"ALTER TABLE {name} SET ({GetOptions(property.ReferenceValue!)});\n") + (removed.Count == 0 ? "" : $"ALTER TABLE {name} RESET ({string.Join(", ", removed)});");
-        return MigrationCommand.Create($"Storage options of {name}: {property.ComparedValue ?? "none"} becomes {property.ReferenceValue ?? "none"}", sql.TrimEnd());
+        var sql = (wanted.Count == 0 ? "" : $"ALTER TABLE {name} SET ({GetOptions(wantedOptions!)});\n") + (removed.Count == 0 ? "" : $"ALTER TABLE {name} RESET ({string.Join(", ", removed)});");
+        return MigrationCommand.Create($"Storage options of {name}: {presentOptions ?? "none"} becomes {wantedOptions ?? "none"}", sql.TrimEnd());
     }
 
     #endregion

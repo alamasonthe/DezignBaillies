@@ -222,7 +222,7 @@ Une valeur absente garde sa valeur par défaut. Une valeur invalide fait échoue
 | `ShowTypes` | Affiche ou masque le type des colonnes. |
 | `Marks` | Sortes de marques à montrer. Garde une place au bout de chaque ligne pour chacune. Le générateur ne dessine pas les marques. |
 
-Les champs à montrer ne sont pas une option du générateur. `IDiagramContentService.GetContent` les choisit avec `ColumnDisplayEnum`, et le générateur reçoit des tables qui ne contiennent que ces champs. Ce choix vaut donc pour tous les formats. Une clé étrangère garde ses colonnes même si elles ne sont pas montrées : le générateur dessine toujours son lien, alors accroché à la table. `DrawIOMsagl` sépare ces liens sur le côté de la table, qui grandit s’il y en a beaucoup.
+Les colonnes à montrer ne sont pas une option du générateur. `IDiagramContentService.GetContent` les choisit avec `ColumnDisplayEnum`, et le générateur reçoit des tables qui ne contiennent que ces colonnes. Ce choix vaut donc pour tous les formats. Une clé étrangère garde ses colonnes même si elles ne sont pas montrées : le générateur dessine toujours son lien, alors accroché à la table. `DrawIOMsagl` sépare ces liens sur le côté de la table, qui grandit s’il y en a beaucoup.
 
 `DatabaseDiagramService` donne leurs valeurs de départ, lues dans les paramètres de l’application.
 
@@ -240,14 +240,14 @@ Un visualiseur peut aussi implémenter `IExplorableViewer`. Cette partie est fac
 | `TableDragged` | Donne l’identifiant de la table que l’utilisateur commence à glisser. L’application continue le glisser-déposer. |
 | `Show` | Remplace le diagramme sans changer le zoom. La table donnée reste en place. Si elle est nouvelle ou retirée, une table au centre reste en place, et la vue ne bouge que pour montrer la nouvelle. |
 
-## Marques des champs
+## Marques des colonnes
 
-Le générateur écrit aussi l’identifiant de chaque champ, reçu dans `columnIds`. Un visualiseur peut alors implémenter `IMarkableViewer`. Cette partie est facultative et indépendante de `IExplorableViewer` : sans elle, les boutons des marques sont désactivés.
+Le générateur écrit aussi l’identifiant de chaque colonne, reçu dans `columnIds`. Un visualiseur peut alors implémenter `IMarkableViewer`. Cette partie est facultative et indépendante de `IExplorableViewer` : sans elle, les boutons des marques sont désactivés.
 
 | Membre | Rôle |
 |---|---|
-| `ColumnMarks` | Pour chaque sorte de marque à montrer, les champs qui en ont une, et si chacun est marqué. Vide quand les marques sont masquées. |
-| `MarkClicked` | Donne la sorte et le champ de la marque cliquée. L’application enregistre le choix, puis redonne `ColumnMarks`. |
+| `ColumnMarks` | Pour chaque sorte de marque à montrer, les colonnes qui en ont une, et si chacune est marquée. Vide quand les marques sont masquées. |
+| `MarkClicked` | Donne la sorte et la colonne de la marque cliquée. L’application enregistre le choix, puis redonne `ColumnMarks`. |
 
 `ColumnMarkEnum` contient `Favorite`, une étoile, et `PerspectiveFavorite`, un marque-page. Les marques se placent en partant du bout de la ligne, dans l’ordre reçu. Elles appartiennent au visualiseur : elles ne sont jamais dans le fichier écrit par **Save**.
 
@@ -342,6 +342,7 @@ Le module remplit aussi `Indexes`, `UniqueConstraints`, `CheckConstraints` et `T
 - **État de la lecture.** Le module ajoute une ligne à `IDatabaseStructure.Readings` pour chaque sorte d’objet. Si un texte est illisible ou caché, l’état est `Partial` ou `NotRead`, avec une raison en anglais. Une sorte oubliée par le module devient `NotRead`.
 - **Index d’une clé ou d’une contrainte.** Le module ne le met pas dans `Indexes`.
 - **Colonne ou expression.** `IIndexColumn.Column` vaut `null` pour une expression. `Expression` contient son texte, si le moteur le donne.
+- **Expression seule.** Une valeur par défaut, un calcul, une condition ou un filtre est donné sans les parenthèses qui entourent toute l’expression. Un moteur qui en ajoute les fait retirer par son module, à la lecture. Le module les remet dans son script. Le reste de l’application ne les connaît pas.
 - **Résultat.** La comparaison de deux bases montre ces objets. Après chaque analyse, le journal donne leur nombre et ce qui n’a pas été lu. La barre d’état compte les index et les triggers.
 
 ### Objets propres à un moteur
@@ -354,7 +355,7 @@ Ce qui n’existe pas dans les trois moteurs va dans `IDatabaseStructure.Specifi
 - **À ne pas mettre.** Ce qui change sans modifier la structure : valeur actuelle d’une séquence, identifiant interne, date, propriétaire.
 - **Lecture.** `Readings` contient aussi `SpecificObjects`. Un module qui ne lit pas encore ces objets répond `NotRead`.
 
-Un détail propre à un moteur sur un objet commun, par exemple les colonnes incluses d’un index, va dans `SpecificProperties` de cet objet (`ISpecificDetails`) : table, colonne, clé, contrainte ou index. Les règles des propriétés sont les mêmes. Un module qui ne les lit pas répond `NotRead` pour `SpecificProperties`.
+Un détail propre à un moteur sur un objet commun, par exemple les colonnes incluses d’un index, va dans `SpecificProperties` de cet objet (`ISpecificDetails`) : table, colonne, clé, contrainte, index ou trigger. Les règles des propriétés sont les mêmes. Un module qui ne les lit pas répond `NotRead` pour `SpecificProperties`.
 
 ### Index, contraintes et triggers SQLite
 
@@ -431,10 +432,10 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 - **Texte SQL illisible.** Il est chiffré, ou le compte n’a pas la permission `VIEW DEFINITION`. L’objet est conservé sans texte, et un seul avertissement donne le nombre d’objets concernés.
 - **Tables utilisées par une vue, une procédure ou une fonction.** Elles viennent de `sys.sql_expression_dependencies`. Un synonyme est remplacé par son objet s’il est dans la même base. Un objet disparu ou d’une autre base ou écrit en .NET est ignoré, avec un seul avertissement pour tous.
 - **Tables d’une procédure.** Les tables lues et modifiées sont comprises. SQL Server ne signale pas les tables temporaires, les variables de type table ni les objets système. Une table créée après la procédure est bien trouvée.
-- **Champs utilisés.** Ils viennent de [`sys.dm_sql_referenced_entities`](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-sql-referenced-entities-transact-sql), lus et modifiés, avec le détail de `SELECT *`. Les objets sont lus par groupes de 100. Un objet qui ne compile plus arrête toute la requête : son groupe est alors relu objet par objet.
-- **Champs utilisés incomplets.** La liste d’une table vaut `null` si SQL Server la signale incomplète (table temporaire dans la même instruction), pour un `INSERT` sans liste de colonnes, un `TRUNCATE`, un synonyme ou un objet qui ne compile plus.
+- **Colonnes utilisées.** Elles viennent de [`sys.dm_sql_referenced_entities`](https://learn.microsoft.com/sql/relational-databases/system-dynamic-management-views/sys-dm-sql-referenced-entities-transact-sql), lus et modifiés, avec le détail de `SELECT *`. Les objets sont lus par groupes de 100. Un objet qui ne compile plus arrête toute la requête : son groupe est alors relu objet par objet.
+- **Colonnes utilisées incomplètes.** La liste d’une table vaut `null` si SQL Server la signale incomplète (table temporaire dans la même instruction), pour un `INSERT` sans liste de colonnes, un `TRUNCATE`, un synonyme ou un objet qui ne compile plus.
 - **Procédure appelée sans son schéma.** SQL Server cherche dans le schéma par défaut de l’utilisateur, puis dans `dbo`. Le module prend celle de `dbo`, la seule qui ne dépend pas de l’utilisateur.
-- **SQL dynamique.** SQL Server ne connaît pas les tables ni les champs d’un texte SQL construit pendant l’exécution, et ne signale pas qu’il y en a un. Une procédure peut donc utiliser plus de tables que celles affichées.
+- **SQL dynamique.** SQL Server ne connaît pas les tables ni les colonnes d’un texte SQL construit pendant l’exécution, et ne signale pas qu’il y en a un. Une procédure peut donc utiliser plus de tables que celles affichées.
 - **Droits nécessaires pour ces tables.** `VIEW DEFINITION` sur la base et `SELECT` sur `sys.sql_expression_dependencies`. Sans eux, l’analyse continue, `Dependencies` vaut `null` et un avertissement l’explique.
 - **Fonctions.** Celles qui renvoient une valeur et celles qui renvoient une table sont lues. Leurs paramètres ne sont pas conservés. Les fonctions appelées par une contrainte, une colonne calculée ou un trigger sont dans la liste, mais ce lien n’est pas suivi.
 - **Procédures et fonctions .NET (CLR).** Elles sont conservées, avec leurs paramètres pour les procédures. Elles n’ont pas de texte SQL, donc leurs tables sont inconnues et `DependenciesError` le dit.
@@ -443,6 +444,7 @@ Le module lit seulement les vues du catalogue, avec une requête par type d’ob
 Pour les index, les contraintes et les triggers :
 
 - **Index.** Ceux des tables et des vues sont lus. Les colonnes incluses sont une propriété, dans l’ordre alphabétique, car leur ordre n’a pas d’effet. Un index columnstore n’a pas de colonne de clé : ses colonnes sont toutes incluses. S’il est clustered, il contient toute la table et elles ne sont pas répétées.
+- **Parenthèses.** SQL Server garde `((0))` pour `0`. `ExpressionText` retire ce qui entoure toute l’expression, avec l’analyseur de SQL Server (ScriptDom) : `(1)+(2)` ne change pas.
 - **Valeur par défaut.** Elle vient de sa contrainte. Un ancien objet lié avec `sp_bindefault` donne son texte `CREATE DEFAULT`.
 - **Triggers.** Ceux des tables et des vues sont lus. Ceux de la base elle-même sont avec les objets propres à SQL Server. Ceux du serveur ne sont pas lus. Un trigger chiffré ou .NET est conservé sans texte, et l’état est `Partial`.
 - **Droits.** Sans `VIEW DEFINITION` sur la base, toutes les lectures sont `Partial`.
@@ -504,15 +506,16 @@ Le module lit seulement les catalogues, dans une transaction en lecture seule qu
 - **Schémas.** Chaque nom est écrit avec son schéma dans les textes SQL et les types, quels que soient les réglages de l’utilisateur.
 - **Paramètres sans nom.** Ils prennent leur position, `$1` ou `$2`, comme dans PostgreSQL.
 - **Index.** Ceux des tables et des vues matérialisées sont lus, avec leurs expressions et leur filtre. Le texte complet, avec la méthode et les colonnes incluses, est dans `Definition`.
+- **Parenthèses.** PostgreSQL donne `(price * 2)` pour `price * 2`. `ExpressionText` les retire. Il ne touche pas aux propriétés propres à PostgreSQL, par exemple la condition d’une politique d’accès.
 - **Partitions.** PostgreSQL y copie les index, les contraintes et les triggers de la table. Seuls les originaux sont gardés, avec ceux créés sur la partition elle-même.
-- **Triggers.** Le texte est celui du trigger. Son code est dans la fonction qu’il appelle, lue avec les autres fonctions. Les triggers internes des clés étrangères sont ignorés.
+- **Triggers.** Le texte est celui du trigger. Son code est dans la fonction qu’il appelle, lue avec les autres fonctions. L’événement `TRUNCATE` n’existe que dans PostgreSQL : le module le donne dans `SpecificProperties`, sous le nom **Other event**. Les triggers internes des clés étrangères sont ignorés.
 - **Numérotation automatique.** Elle comprend `GENERATED AS IDENTITY` et `serial`. Une séquence partagée entre plusieurs colonnes est seulement une valeur par défaut.
 - **Fonctions d’un type.** PostgreSQL crée des fonctions avec chaque type `RANGE`. Elles appartiennent au type et ne sont pas dans la liste.
 - **Versions.** Une colonne du catalogue ajoutée par PostgreSQL 15 ou 18 est lue avec `to_jsonb` : elle est vide dans une version plus ancienne, sans erreur.
 
 `SpecificObjectReader` lit les objets propres à PostgreSQL : séquences, types, contraintes `EXCLUDE`, règles, politiques d’accès aux lignes, extensions et triggers d’événement. La valeur actuelle d’une séquence n’est jamais lue. Les options d’une table distante ne le sont pas non plus, car elles peuvent contenir un secret.
 
-`KindNames` et `PropertyNames` contiennent les noms des sortes d’objets et des détails. Les lecteurs et le script de migration utilisent les mêmes. Pour une clé, l’analyse lit aussi `WITHOUT OVERLAPS` ou `PERIOD`, et les champs de `ON DELETE SET NULL (…)`.
+`KindNames` et `PropertyNames` contiennent les noms des sortes d’objets et des détails. Les lecteurs et le script de migration utilisent les mêmes. Pour une clé, l’analyse lit aussi `WITHOUT OVERLAPS` ou `PERIOD`, et les colonnes de `ON DELETE SET NULL (…)`.
 
 ### Objets utilisés dans PostgreSQL
 
@@ -527,4 +530,4 @@ Les liens viennent de [`pg_depend`](https://www.postgresql.org/docs/19/catalog-p
 
 La dernière ligne concerne la plupart des fonctions. La [documentation](https://www.postgresql.org/docs/19/ddl-depend.html) l’explique : PostgreSQL lit ce corps seulement à l’exécution. `DependenciesError` donne cette raison et le texte SQL reste lisible. L’extension `plpgsql_check` sait analyser ce code, mais elle doit être installée sur le serveur. Le module ne l’utilise pas.
 
-Les champs utilisés viennent du numéro de colonne dans `pg_depend`. Une ligne utilisée en entier, comme `to_jsonb(p)`, n’y est pas visible : le module la trouve dans le texte analysé par PostgreSQL, et la liste des champs vaut alors `null` pour les tables de cet objet.
+Les colonnes utilisées viennent du numéro de colonne dans `pg_depend`. Une ligne utilisée en entier, comme `to_jsonb(p)`, n’y est pas visible : le module la trouve dans le texte analysé par PostgreSQL, et la liste des colonnes vaut alors `null` pour les tables de cet objet.

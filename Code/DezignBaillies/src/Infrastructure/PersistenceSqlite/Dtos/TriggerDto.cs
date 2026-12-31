@@ -17,4 +17,5 @@ public class TriggerDto
     public IList<TriggerEventEnum> Events { get; set; } = [];
     public bool IsEnabled { get; set; }
     public string? Definition { get; set; }
+    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
 }

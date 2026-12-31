@@ -43,7 +43,11 @@ internal static class SqlText
         return null;
     }
 
-    internal static string? GetProperty(ISpecificDetails source, string name) => source.SpecificProperties.FirstOrDefault(property => property.Name == name)?.Value;
+    internal static string? GetProperty(ISpecificDetails source, string name) => GetValue(source.SpecificProperties, name);
 
-    internal static string? GetProperty(ISpecificObject source, string name) => source.Properties.FirstOrDefault(property => property.Name == name)?.Value;
+    internal static string? GetProperty(ISpecificObject source, string name) => GetValue(source.Properties, name);
+
+    // An analysis saved before a name changed still has the old one. Without it, the script would forget the property.
+    private static string? GetValue(IList<ISpecificProperty> properties, string name) => (properties.FirstOrDefault(property => property.Name == name)
+        ?? properties.FirstOrDefault(property => PropertyNames.OldNames.TryGetValue(name, out var oldName) && property.Name == oldName))?.Value;
 }

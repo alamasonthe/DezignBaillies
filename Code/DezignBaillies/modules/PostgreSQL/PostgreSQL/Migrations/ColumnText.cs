@@ -21,7 +21,7 @@ internal static class ColumnText
     {
         var value = column.IsComputed ? $" GENERATED ALWAYS AS ({column.ComputedExpression}) {(SqlText.GetProperty(column, PropertyNames.IsStored) == "No" ? "VIRTUAL" : "STORED")}"
             : IsIdentity(column) ? $" {GetIdentity(column)}"
-            : column.DefaultExpression is { } expression ? $" DEFAULT {expression}" : "";
+            : column.DefaultExpression is { } expression ? $" DEFAULT ({expression})" : "";
         return $"{SqlText.Quote(column.Name)} {GetType(column)}{value}{(column.IsNullable ? "" : " NOT NULL")}";
     }
 

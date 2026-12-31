@@ -24,11 +24,11 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 | 14. Colorer le SQL | À tester |
 | 15. Explorer une base PostgreSQL | À tester |
 | 16. Alléger la barre d’action | Fait |
-| 17. Masquer tous les champs | Fait |
+| 17. Masquer toutes les colonnes | Fait |
 | 18. Montrer seulement les clés | Fait |
-| 19. Champs favoris | Fait |
-| 20. Champs favoris d’une perspective | Fait |
-| 21. Montrer les champs utilisés | Fait |
+| 19. Colonnes favorites | Fait |
+| 20. Colonnes favorites d’une perspective | Fait |
+| 21. Montrer les colonnes utilisées | Fait |
 | 22. Partager les réglages d’affichage entre plusieurs bases | Fait |
 
 ## Interaction : explorer et composer
@@ -75,7 +75,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 |---|---|---|---|
 | `DiagramLayout` | `"Horizontal"` | Disposition d’une base dont l’affichage n’a jamais été changé : `Horizontal` ou `Vertical`. La barre d’action enregistre ensuite celle de la base | 2 |
 | `ShowTypes` | `"true"` | Affiche le type des colonnes à l’ouverture d’une base. La barre d’action le change ensuite pour cette base | 2 |
-| `ColumnDisplay` | `"All"` | Champs montrés à l’ouverture d’une base : `All`, `Keys`, `KeysAndFavorites`, `KeysAndAllFavorites`, `KeysAndUsedColumns` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
+| `ColumnDisplay` | `"All"` | Colonnes montrées à l’ouverture d’une base : `All`, `Keys`, `KeysAndFavorites`, `KeysAndAllFavorites`, `KeysAndUsedColumns` ou `None`. La barre d’action les change ensuite pour cette base | 17 |
 | `FullDiagramTableLimit` | `"50"` | Nombre de tables au-delà duquel la page s’ouvre sur l’exploration | 3 |
 
 ## Les incréments
@@ -194,31 +194,31 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 - Pour ajouter une option : un `ToggleButton` avec le style `Button.ToolbarOption` dans `DisplayOptions`, et sa propriété dans `DiagramOptionsViewModel`.
 - **À tester :** chaque icône et son infobulle, un long nom de base, une fenêtre étroite et les trois thèmes.
 
-### 17. Masquer tous les champs
-- Dans les options d’affichage, un bouton ouvre la liste des champs à montrer : **All fields** ou **No fields**. Son icône montre le choix actuel. Les prochains choix sont dans [la liste à faire](../todo.txt).
-- Avec **No fields**, chaque table est un rectangle avec son nom. Les tables sont replacées, et tous les liens restent, avec leur flèche.
+### 17. Masquer toutes les colonnes
+- Dans les options d’affichage, un bouton ouvre la liste des colonnes à montrer : **All columns** ou **No columns**. Son icône montre le choix actuel. Les prochains choix sont dans [la liste à faire](../todo.txt).
+- Avec **No columns**, chaque table est un rectangle avec son nom. Les tables sont replacées, et tous les liens restent, avec leur flèche.
 - Chaque clé étrangère garde sa propre flèche, même entre deux mêmes tables. Une table avec beaucoup de clés étrangères est donc plus haute.
-- **Types** est désactivé sans champ, et retrouve son état avec les champs.
-- **Save** enregistre le diagramme affiché, donc sans champ.
+- **Types** est désactivé sans colonne, et retrouve son état avec les colonnes.
+- **Save** enregistre le diagramme affiché, donc sans colonne.
 - **À tester :** passer d’un choix à l’autre sur une table, une vue, une perspective et la base entière, dans les deux dispositions.
 
 ### 18. Montrer seulement les clés
 - Le choix **Keys only** montre les colonnes de la clé primaire et des clés étrangères, dans l’ordre de la table.
-- Une clé étrangère vers une table absente du diagramme reste montrée, sans lien. Sa marque **FK** est présente, comme avec tous les champs.
+- Une clé étrangère vers une table absente du diagramme reste montrée, sans lien. Sa marque **FK** est présente, comme avec toutes les colonnes.
 - Un lien peut partir d’une colonne unique qui n’est pas une clé. Elle est montrée si ce lien est dessiné.
 - Une table sans clé est un rectangle avec son nom. **Types** reste utilisable.
 - **À tester :** les trois choix sur une table, une vue et une perspective.
 
-### 19. Champs favoris
-- Une étoile au bout de chaque champ dit s’il est favori : vide ou pleine. Un clic change ce choix et l’enregistre aussitôt, sans explorer la table. Les clés n’ont pas d’étoile, car elles sont toujours montrées.
+### 19. Colonnes favorites
+- Une étoile au bout de chaque colonne dit si elle est favorite : vide ou pleine. Un clic change ce choix et l’enregistre aussitôt, sans explorer la table. Les clés n’ont pas d’étoile, car elles sont toujours montrées.
 - Un bouton à côté de **Types** montre ou masque les étoiles.
-- Le choix **Keys and favorites** montre les clés et les favoris. Y retirer une étoile masque le champ, et la table reste en place.
+- Le choix **Keys and favorites** montre les clés et les favoris. Y retirer une étoile masque la colonne, et la table reste en place.
 - Les favoris valent pour tous les diagrammes de la base. Ils sont dans la table `FavoriteColumns`, par noms de schéma, de table et de colonne, car **Analyze** recrée les colonnes. Le favori d’une colonne disparue est gardé sans message, et retrouvé si elle revient.
 - En dessous de 30 % de zoom, les étoiles sont masquées, car elles sont trop petites pour être cliquées.
 - Les étoiles ne peuvent pas être changées au clavier.
-- **À tester :** choisir des favoris avec **All fields**, passer à **Keys and favorites**, retirer une étoile, relancer **Analyze**, puis enregistrer avec **Save**.
+- **À tester :** choisir des favoris avec **All columns**, passer à **Keys and favorites**, retirer une étoile, relancer **Analyze**, puis enregistrer avec **Save**.
 
-### 20. Champs favoris d’une perspective
+### 20. Colonnes favorites d’une perspective
 - Un marque-page, à gauche de l’étoile, choisit les favoris de la perspective. Chaque marque a son bouton. Celui du marque-page est désactivé sans perspective, et son choix est gardé.
 - Seules les tables de la liste de la perspective ont des marque-pages, même quand le diagramme montre d’autres tables.
 - Le choix **Keys and all favorites** montre les clés, les favoris de la base et ceux de la perspective. Sans perspective, le diagramme montre **Keys and favorites**, et ce choix revient avec la prochaine perspective.
@@ -226,25 +226,25 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 - Ils sont dans la table `PerspectiveFavoriteColumns`, par noms. Une table retirée de la perspective garde ses favoris pour son retour.
 - **À tester :** ouvrir une perspective, choisir des marque-pages, explorer une voisine, choisir **Keys and all favorites**, revenir à la base entière, puis modifier la perspective.
 
-### 21. Montrer les champs utilisés
-- Le choix **Keys and used fields** montre les clés et les champs que le SQL de la vue, de la procédure ou de la fonction utilise, même dans un calcul, une condition ou un tri. `SELECT *` les donne tous.
-- Les champs sont suivis à travers les autres vues, procédures et fonctions. Tous les champs utilisés par une vue comptent, même si une seule de ses colonnes est lue.
+### 21. Montrer les colonnes utilisées
+- Le choix **Keys and used columns** montre les clés et les colonnes que le SQL de la vue, de la procédure ou de la fonction utilise, même dans un calcul, une condition ou un tri. `SELECT *` les donne tous.
+- Les colonnes sont suivies à travers les autres vues, procédures et fonctions. Toutes les colonnes utilisées par une vue comptent, même si une seule de ses colonnes est lue.
 - Ce choix demande une vue, une procédure ou une fonction. Sinon, le diagramme montre **Keys only**, et ce choix revient avec la prochaine. Une table voisine ajoutée par un clic montre seulement ses clés.
-- Un champ utilisé ne doit jamais être masqué en silence. Une table dont la liste n’est pas complète montre donc tous ses champs, et un message en bas du diagramme donne le nombre de ces tables.
-- Une analyse faite avant cet incrément ne connaît pas les champs. Tout est montré, et le message invite à choisir **Analyze**.
-- Limite : du SQL dynamique est un texte que le moteur ne lit pas, et rien ne le signale. Un champ utilisé seulement là est masqué.
+- Une colonne utilisée ne doit jamais être masquée en silence. Une table dont la liste n’est pas complète montre donc toutes ses colonnes, et un message en bas du diagramme donne le nombre de ces tables.
+- Une analyse faite avant cet incrément ne connaît pas les colonnes. Tout est montré, et le message invite à choisir **Analyze**.
+- Limite : du SQL dynamique est un texte que le moteur ne lit pas, et rien ne le signale. Une colonne utilisée seulement là est masquée.
 - Ce que chaque moteur sait est décrit dans [les modules](Modules.md).
 - **À tester :** choisir **Analyze**, ouvrir une vue, une procédure et une fonction avec ce choix, explorer une voisine, revenir à une table, puis comparer avec le SQL affiché à droite.
 
 ### 22. Partager les réglages d’affichage entre plusieurs bases
-- Les réglages d’affichage d’une base contiennent ses perspectives, ses champs favoris, la disposition, l’affichage des types, les marques et les champs montrés. Chaque base a les siens.
-- La disposition, les types, les marques et les champs montrés sont enregistrés à chaque changement, dès que le diagramme est dessiné. Un choix qui ne peut pas être dessiné n’est donc pas gardé. Tant que rien n’est changé, la base suit `settings.json`. Le thème et la largeur des panneaux restent communs à toutes les bases.
-- Ces choix valent pour toute la base, pas pour une perspective ou une exploration. Comme avant, **Keys and all favorites** et **Keys and used fields** sont remplacés à l’écran quand ils n’ont pas de sens, et reviennent ensuite.
+- Les réglages d’affichage d’une base contiennent ses perspectives, ses colonnes favorites, la disposition, l’affichage des types, les marques et les colonnes montrées. Chaque base a les siens.
+- La disposition, les types, les marques et les colonnes montrées sont enregistrés à chaque changement, dès que le diagramme est dessiné. Un choix qui ne peut pas être dessiné n’est donc pas gardé. Tant que rien n’est changé, la base suit `settings.json`. Le thème et la largeur des panneaux restent communs à toutes les bases.
+- Ces choix valent pour toute la base, pas pour une perspective ou une exploration. Comme avant, **Keys and all favorites** et **Keys and used columns** sont remplacés à l’écran quand ils n’ont pas de sens, et reviennent ensuite.
 - En bas de la fenêtre de connexion, **Display settings** propose **Its own** ou **Same as** une autre base du même type. La ligne est absente s’il n’y en a pas. Le choix s’applique seulement quand la fenêtre est validée. L’application ajoute cette ligne sous la page du module, qui ne la connaît pas.
 - Seuls des réglages réellement utilisés sont proposés. Une base qui utilise ceux d’une autre n’apparaît donc pas : il suffit de choisir cette autre base.
 - Dans la liste des bases, la ligne de détail se termine par **Display of** et le nom de l’autre base.
 - Le partage n’est pas une copie : un changement depuis une base vaut pour toutes. La confirmation de suppression d’une perspective nomme les autres bases concernées.
-- Une table ou un champ absent d’une des bases reste enregistré. En modification, la table porte la mention « missing ». Seul l’utilisateur la retire, et elle disparaît alors pour toutes les bases.
+- Une table ou une colonne absente d’une des bases reste enregistrée. En modification, la table porte la mention « missing ». Seul l’utilisateur la retire, et elle disparaît alors pour toutes les bases.
 - Les réglages propres de la base sont mis de côté, sans changement, et reviennent avec **Its own**.
 - Si la base est ouverte, sa page se met à jour. Une perspective non enregistrée demande d’abord une confirmation. En cas de refus, seule la connexion est enregistrée.
 - Quand une base est retirée, ses réglages restent si une autre les utilise, avec la mention « removed ». Ils sont supprimés quand la dernière base les quitte, après une confirmation.

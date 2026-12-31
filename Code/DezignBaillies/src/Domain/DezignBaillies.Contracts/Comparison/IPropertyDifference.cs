@@ -1,20 +1,16 @@
 namespace DezignBaillies.Contracts.Comparison;
 
-/// <summary>One property of an object, in both databases.</summary>
+/// <summary>One property of an object, in both databases. The objects of the difference give the values.</summary>
 public interface IPropertyDifference
 {
-    string Name { get; set; }
+    ComparedPropertyEnum Property { get; set; }
 
-    /// <summary>Null when there is no value, or when it was not read.</summary>
-    string? ReferenceValue { get; set; }
+    /// <summary>The IColumn, the IProcedureParameter or the ISpecificProperty that this property is about. Null when the object itself has the value, or when it is not there.</summary>
+    object? ReferenceItem { get; set; }
 
-    /// <summary>Null when there is no value, or when it was not read.</summary>
-    string? ComparedValue { get; set; }
+    object? ComparedItem { get; set; }
 
     bool IsReferenceRead { get; set; }
     bool IsComparedRead { get; set; }
     PropertyStateEnum State { get; set; }
-
-    /// <summary>A long SQL text, to show line by line.</summary>
-    bool IsText { get; set; }
 }

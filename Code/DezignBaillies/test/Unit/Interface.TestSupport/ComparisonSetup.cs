@@ -1,4 +1,5 @@
 using System.Text;
+using DezignBaillies.Application;
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Comparison;
 using DezignBaillies.Application.Structure;
@@ -41,29 +42,52 @@ public class ComparisonSetup
     {
         Add("Dev", "one", true);
         Add("Prod", "one", true);
+        var factory = new EntityFactory();
+        var areas = CreateDifference(ObjectTypeEnum.Table, "Areas", DifferenceEnum.OnlyInReference);
+        areas.Parts.Add(CreateDifference(ObjectTypeEnum.Column, "Id", DifferenceEnum.OnlyInReference, "Areas", factory.CreateColumn("Id", "int", false)));
         Service.Result = new DatabaseComparison
         {
             Reference = new DatabaseStructure(),
             Compared = new DatabaseStructure(),
             Differences =
             [
-                CreateDifference("Table", "Areas", DifferenceEnum.OnlyInReference, null, new PropertyDifference { Name = "Field Id", ReferenceValue = "int", State = PropertyStateEnum.Different }),
-                CreateDifference("Field", "Id", DifferenceEnum.Different, "Orders",
-                    new PropertyDifference { Name = "Type", ReferenceValue = "int", ComparedValue = "bigint", State = PropertyStateEnum.Different },
-                    new PropertyDifference { Name = "Default value", IsComparedRead = false, State = PropertyStateEnum.Unknown }),
-                CreateDifference("Index", "IX_Orders", DifferenceEnum.OnlyInCompared, "Orders"),
-                CreateDifference("View", "OrderList", DifferenceEnum.Different, null,
-                    new PropertyDifference { Name = "SQL text", ReferenceValue = "SELECT 1", ComparedValue = "SELECT 2", State = PropertyStateEnum.Different, IsText = true })
+                areas,
+                CreateDifference(ObjectTypeEnum.Column, "Id", DifferenceEnum.Different, "Orders",
+                    factory.CreateColumn("Id", "int", false), factory.CreateColumn("Id", "bigint", false),
+                    new PropertyDifference { Property = ComparedPropertyEnum.DataType, State = PropertyStateEnum.Different },
+                    new PropertyDifference { Property = ComparedPropertyEnum.DefaultExpression, IsComparedRead = false, State = PropertyStateEnum.Unknown }),
+                CreateDifference(ObjectTypeEnum.Index, "IX_Orders", DifferenceEnum.OnlyInCompared, "Orders"),
+                CreateDifference(ObjectTypeEnum.View, "OrderList", DifferenceEnum.Different, null,
+                    factory.CreateView("dbo", "OrderList", [], "SELECT 1"), factory.CreateView("dbo", "OrderList", [], "SELECT 2"),
+                    new PropertyDifference { Property = ComparedPropertyEnum.Definition, State = PropertyStateEnum.Different })
             ],
-            UnreadParts = [new Difference { Kind = "Analysis", Name = "Triggers", State = DifferenceEnum.NotComparable, Reason = "Not read." }]
+            UnreadParts =
+            [
+                new UnreadPart
+                {
+                    Part = StructureKindEnum.Triggers,
+                    Reference = factory.CreateStructureReading(ReadingStateEnum.Complete, null),
+                    Compared = factory.CreateStructureReading(ReadingStateEnum.NotRead, "No right.")
+                }
+            ]
         };
         var comparison = Create();
         await comparison.RefreshAsync(1);
         return comparison;
     }
 
-    private static Difference CreateDifference(string kind, string name, DifferenceEnum state, string? table, params IPropertyDifference[] properties) =>
-        new() { Kind = kind, GroupName = table is null ? $"{kind}s" : "Tables", SchemaName = "dbo", Name = name, State = state, OwnerKind = table is null ? null : "Table", OwnerName = table, Properties = properties };
+    private static Difference CreateDifference(ObjectTypeEnum type, string name, DifferenceEnum state, string? table = null, object? reference = null, object? compared = null, params IPropertyDifference[] properties) => new()
+    {
+        ObjectType = type,
+        SchemaName = "dbo",
+        Name = name,
+        State = state,
+        OwnerType = table is null ? null : ObjectTypeEnum.Table,
+        OwnerName = table,
+        ReferenceObject = reference,
+        ComparedObject = compared,
+        Properties = properties
+    };
 
     private class SyntaxServiceStub : ISqlSyntaxService
     {

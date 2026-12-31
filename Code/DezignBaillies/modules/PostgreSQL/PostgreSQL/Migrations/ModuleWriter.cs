@@ -22,7 +22,7 @@ internal class ModuleWriter(MigrationPlan plan, RebuiltObjects rebuilt, TableWri
         Commands =
         [
             MigrationCommand.Create($"{GetDescription(module)}, created again below, because PostgreSQL cannot change it or what it uses", GetDeletion(module),
-                new MigrationWarning($"The permissions, the owner and the comments of this object{(module is IView ? ", and the default values of its fields," : "")} are lost. Give them again after the script."))
+                new MigrationWarning($"The permissions, the owner and the comments of this object{(module is IView ? ", and the default values of its columns," : "")} are lost. Give them again after the script."))
         ]
     });
 
@@ -46,7 +46,7 @@ internal class ModuleWriter(MigrationPlan plan, RebuiltObjects rebuilt, TableWri
     {
         var name = GetDescription(present);
         if (final.Definition == present.Definition)
-            return [MigrationCommand.CreateOmission($"{name}: its SQL text is the same. Its fields follow the objects that it uses.")];
+            return [MigrationCommand.CreateOmission($"{name}: its SQL text is the same. Its columns follow the objects that it uses.")];
 
         var command = MigrationCommand.Create(name, final is IView ? SqlText.End($"CREATE OR REPLACE {final.Definition!["CREATE ".Length..]}") : new RoutineText(final).GetCreation(true));
         return final.Name == present.Name ? [command]

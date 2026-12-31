@@ -108,13 +108,13 @@ public sealed partial class DiagramPage : UserControl, IDisposable
     private void ShowDiagramError(string message) =>
         _messages.ShowError("Diagram", message);
 
-    private void Fields_Click(object sender, RoutedEventArgs e)
+    private void Columns_Click(object sender, RoutedEventArgs e)
     {
-        FieldsMenu.PlacementTarget = FieldsButton;
-        FieldsMenu.IsOpen = true;
+        ColumnsMenu.PlacementTarget = ColumnsButton;
+        ColumnsMenu.IsOpen = true;
     }
 
-    private void FieldsChoice_Click(object sender, RoutedEventArgs e) =>
+    private void ColumnsChoice_Click(object sender, RoutedEventArgs e) =>
         _workspace.Options.ColumnDisplay = (ColumnDisplayViewModel)((FrameworkElement)e.OriginalSource).DataContext;
 
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Show(null);

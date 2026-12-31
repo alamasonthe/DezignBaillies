@@ -32,7 +32,7 @@ internal class TableText(IList<ISpecificObject> types)
         if (column.IsComputed)
         {
             var isStored = SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes";
-            return $"{SqlText.Quote(column.Name)} AS {column.ComputedExpression}{(isStored ? " PERSISTED" : "")}{(isStored && !column.IsNullable ? " NOT NULL" : "")}";
+            return $"{SqlText.Quote(column.Name)} AS ({column.ComputedExpression}){(isStored ? " PERSISTED" : "")}{(isStored && !column.IsNullable ? " NOT NULL" : "")}";
         }
 
         var collation = SqlText.GetProperty(column, PropertyNames.Collation);
@@ -44,7 +44,7 @@ internal class TableText(IList<ISpecificObject> types)
             column.IsAutoIncrement ? GetAutoIncrement(column) : null,
             period is null ? null : $"GENERATED ALWAYS AS ROW {period}",
             column.IsNullable ? "NULL" : "NOT NULL",
-            HasOwnDefault(column) ? $"DEFAULT {column.DefaultExpression}" : null
+            HasOwnDefault(column) ? $"DEFAULT ({column.DefaultExpression})" : null
         };
         return string.Join(' ', parts.OfType<string>());
     }
@@ -95,7 +95,7 @@ internal class TableText(IList<ISpecificObject> types)
 
     /// <summary>The columns of an index that are not in its key, or null when their names are not found.</summary>
     internal static IList<IColumn>? GetIncludedColumns(IIndex index, IList<IColumn> columns) =>
-        SqlText.FindColumns(SqlText.GetProperty(index, PropertyNames.IncludedFields) ?? "", columns);
+        SqlText.FindColumns(SqlText.GetProperty(index, PropertyNames.IncludedColumns) ?? "", columns);
 
     /// <summary>For example, an XML or a spatial index has other properties that the analysis does not read.</summary>
     internal static bool CanWrite(IIndex index) => GetKind(index) is "CLUSTERED" or "NONCLUSTERED" or "CLUSTERED COLUMNSTORE" or "NONCLUSTERED COLUMNSTORE"
@@ -108,7 +108,7 @@ internal class TableText(IList<ISpecificObject> types)
             return null;
 
         var start = $"{SqlText.Quote(index.Name)} ON {ownerName}";
-        var filter = index.IsFiltered ? $" WHERE {index.FilterExpression}" : "";
+        var filter = index.IsFiltered ? $" WHERE ({index.FilterExpression})" : "";
         var keys = string.Join(", ", index.Columns.Select(item => $"{SqlText.Quote(item.Column?.Name ?? "")}{(item.IsDescending ? " DESC" : "")}"));
         return GetKind(index) switch
         {

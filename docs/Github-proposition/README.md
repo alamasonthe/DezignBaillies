@@ -20,7 +20,7 @@ Production is behind development, and nobody kept the SQL of the changes. Choose
 - Diagrams of the tables and of the foreign keys that really exist. Nothing is guessed.
 - For a large database, start from one table and click your way through its neighbors.
 - Perspectives: save a set of tables about one subject, and open it again later.
-- Choose the fields to show, mark your favorites, and save the diagram as a `.drawio` file.
+- Choose the columns to show, mark your favorites, and save the diagram as a `.drawio` file.
 
 ![Diagram of a small shop database](images/diagram.png)
 
@@ -32,7 +32,7 @@ Select one to see its SQL and the tables that it uses. From a table, find what u
 
 ### Compare two databases
 
-- Tables, fields, keys, indexes, constraints, triggers, views, procedures and functions, and what is specific to each engine.
+- Tables, columns, keys, indexes, constraints, triggers, views, procedures and functions, and what is specific to each engine.
 - SQL texts are shown side by side, line by line.
 - When something could not be read, the screen says so. It never reports it as identical or missing.
 

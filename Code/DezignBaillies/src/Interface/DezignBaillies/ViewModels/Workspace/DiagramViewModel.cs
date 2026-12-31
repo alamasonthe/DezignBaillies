@@ -81,8 +81,8 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
         }
     }
 
-    /// <summary>Why some tables show more than the used fields, or an empty text.</summary>
-    public string FieldsNotice
+    /// <summary>Why some tables show more than the used columns, or an empty text.</summary>
+    public string ColumnsNotice
     {
         get
         {
@@ -91,13 +91,13 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
 
             var columns = dependencies.FindUsedColumns(item.Source);
             if (item.Tables?.Any(table => !columns.ContainsKey(table.Table)) == true)
-                return "The used fields are not known yet, so all the fields are shown. Select Analyze to read them.";
+                return "The used columns are not known yet, so all the columns are shown. Select Analyze to read them.";
 
             return columns.Values.Count(list => list is null) switch
             {
                 0 => "",
-                1 => "1 table shows all its fields, because the used ones are not all known.",
-                var count => $"{count} tables show all their fields, because the used ones are not all known."
+                1 => "1 table shows all its columns, because the used ones are not all known.",
+                var count => $"{count} tables show all their columns, because the used ones are not all known."
             };
         }
     }

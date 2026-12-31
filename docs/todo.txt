@@ -43,6 +43,10 @@ Liste du 31 décembre 2026.
        INT-013, l'interface n'accède ni au disque,
        ni au réseau, ni à une base de données.
     4. Corriger les autres sujets, un par un.
+       La comparaison (FAIT) : des faits et des types
+       dans le domaine, les textes dans des adapters
+       et un DTO de l'interface. Les scripts ne relisent
+       plus un titre commun.
     Les tests d'architecture vérifient la règle
     quand c'est possible.
 
@@ -56,9 +60,21 @@ Liste du 31 décembre 2026.
        pas du code actuel.
        Il est validé avant tout renommage.
     2. Renommer dans le code.
-    Points de départ : « Kind », qui désigne
-    plusieurs notions ; « Column » dans le code
-    mais « Field » à l'écran.
+    Règles : le mot standard des bases prévaut ;
+    un mot d'un seul produit reste dans son module.
+    Glossaire commencé dans Architecture.md :
+    Column, ObjectType, OwnerType.
+    Fait : « Column » partout, plus de « Field » ;
+    ObjectType et OwnerType dans la comparaison ;
+    TRUNCATE (PostgreSQL) hors du domaine ;
+    les parenthèses ajoutées par SQL Server et par
+    PostgreSQL sont retirées dans leur module.
+    À définir : « Kind » (StructureKindEnum,
+    ISpecificKind, ISqlSpan.Kind, le « Kind »
+    des types de PostgreSQL) ; Model et DisplayModel ;
+    Schema ; Definition et « SQL text » ;
+    SpecificProperty et TechnicalDetail ;
+    StoredProcedure et procedure.
     Les tables et colonnes de la base de l'application
     suivent dans le 25, avec le même glossaire.
     Terminé quand chaque nom public du domaine

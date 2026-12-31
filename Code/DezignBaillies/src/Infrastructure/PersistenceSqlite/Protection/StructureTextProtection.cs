@@ -113,7 +113,10 @@ internal class StructureTextProtection
     private void ChangeTriggers(IList<TriggerDto> triggers)
     {
         foreach (var trigger in triggers)
+        {
             trigger.Definition = Change(trigger.Definition, StructureKindEnum.Triggers);
+            ChangeProperties(trigger.SpecificProperties);
+        }
     }
 
     private void ChangeSpecificKind(SpecificKindDto kind)

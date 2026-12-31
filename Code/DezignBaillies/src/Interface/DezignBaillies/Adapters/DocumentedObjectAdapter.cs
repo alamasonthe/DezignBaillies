@@ -22,58 +22,33 @@ internal static class DocumentedObjectAdapter
         _ => "procedure"
     };
 
-    /// <summary>An expression often comes on several lines, and SQL Server adds parentheses around it.</summary>
-    private static string GetExpression(string sql)
-    {
-        var text = string.Join(' ', sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        while (IsInParentheses(text))
-            text = text[1..^1].Trim();
-        return text;
-    }
-
-    // In "(a) + (b)", the first parenthesis does not close at the end. A parenthesis between quotes is only a text.
-    private static bool IsInParentheses(string text)
-    {
-        if (text.Length < 3 || text[0] != '(' || text[^1] != ')')
-            return false;
-
-        var (depth, isQuoted) = (0, false);
-        foreach (var (index, character) in text.Index())
-        {
-            if (character == '\'')
-                isQuoted = !isQuoted;
-            else if (!isQuoted && character is '(' or ')')
-                depth += character == '(' ? 1 : -1;
-            if (depth == 0)
-                return index == text.Length - 1;
-        }
-        return false;
-    }
+    /// <summary>An expression often comes on several lines.</summary>
+    private static string GetExpression(string sql) => string.Join(' ', sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     #endregion
 
-    #region Fields
+    #region Columns
 
-    /// <summary>Only the objects that have fields or parameters receive some.</summary>
-    internal static void TakeFields(DocumentedObjectDto sheet, object item, ISet<IColumn> uniqueColumns)
+    /// <summary>Only the objects that have columns or parameters receive some.</summary>
+    internal static void TakeColumns(DocumentedObjectDto sheet, object item, ISet<IColumn> uniqueColumns)
     {
-        sheet.FieldTitle = item is IStoredProcedure ? "Parameter" : "Field";
-        sheet.Fields = item switch
+        sheet.ColumnTitle = item is IStoredProcedure ? "Parameter" : "Column";
+        sheet.Columns = item switch
         {
-            ITable table => table.Columns.Select(column => CreateField(table, column, uniqueColumns.Contains(column))).ToList(),
-            IView view => view.Columns.Select(column => new DocumentedFieldDto { Name = column.Name, DataType = column.DataType }).ToList(),
-            IStoredProcedure procedure => procedure.Parameters.Select(CreateField).ToList(),
+            ITable table => table.Columns.Select(column => CreateColumn(table, column, uniqueColumns.Contains(column))).ToList(),
+            IView view => view.Columns.Select(column => new DocumentedColumnDto { Name = column.Name, DataType = column.DataType }).ToList(),
+            IStoredProcedure procedure => procedure.Parameters.Select(CreateColumn).ToList(),
             _ => []
         };
-        sheet.HasRules = sheet.Fields.Any(field => field.Rules.Length > 0);
-        sheet.FieldCountText = sheet.Fields.Count == 0 ? "" : Count(sheet.Fields.Count, sheet.FieldTitle.ToLowerInvariant());
+        sheet.HasRules = sheet.Columns.Any(column => column.Rules.Length > 0);
+        sheet.ColumnCountText = sheet.Columns.Count == 0 ? "" : Count(sheet.Columns.Count, sheet.ColumnTitle.ToLowerInvariant());
     }
 
     private static bool IsInPrimaryKey(ITable table, IColumn column) => table.PrimaryKey?.Columns.Contains(column) == true;
 
     private static bool IsLink(ITable table, IColumn column) => table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column));
 
-    private static DocumentedFieldDto CreateField(ITable table, IColumn column, bool isUnique)
+    private static DocumentedColumnDto CreateColumn(ITable table, IColumn column, bool isUnique)
     {
         var isInPrimaryKey = IsInPrimaryKey(table, column);
         var isLink = IsLink(table, column);
@@ -92,10 +67,10 @@ internal static class DocumentedObjectAdapter
             rules.Add("automatic number");
         else if (column.DefaultExpression is { } value)
             rules.Add($"default {GetExpression(value)}");
-        return new DocumentedFieldDto { Name = column.Name, DataType = column.DataType, Rules = Capitalize(string.Join(", ", rules)), IsKey = isInPrimaryKey || isLink };
+        return new DocumentedColumnDto { Name = column.Name, DataType = column.DataType, Rules = Capitalize(string.Join(", ", rules)), IsKey = isInPrimaryKey || isLink };
     }
 
-    private static DocumentedFieldDto CreateField(IProcedureParameter parameter) => new()
+    private static DocumentedColumnDto CreateColumn(IProcedureParameter parameter) => new()
     {
         Name = parameter.Name,
         DataType = parameter.DataType,
@@ -152,7 +127,7 @@ internal static class DocumentedObjectAdapter
             .Select(category => Count(category.Count(), category.Key.ToLowerInvariant())));
     }
 
-    // The fields already say which ones are in a key. Only the characteristics that depend on the type of database are missing.
+    // The columns already say which ones are in a key. Only the characteristics that depend on the type of database are missing.
     private static IList<TechnicalDetailDto> CreateDetails(ITable table, Func<object, string> getName) =>
     [
         .. table.SpecificProperties.Select(property => CreateDetail("Table detail", property.Name, GetValue(property))),
@@ -162,7 +137,7 @@ internal static class DocumentedObjectAdapter
         .. table.UniqueConstraints.Select(constraint => CreateDetail("Unique constraint", constraint.Name, AddProperties($"on {string.Join(", ", constraint.Columns.Select(column => column.Name))}", constraint))),
         .. table.CheckConstraints.Select(constraint => CreateDetail("Check", constraint.Name, AddProperties(constraint.Expression is { } expression ? GetExpression(expression) : "", constraint))),
         .. table.Triggers.Select(CreateDetail),
-        .. table.Columns.Where(column => column.SpecificProperties.Count > 0).Select(column => CreateDetail("Field detail", column.Name, AddProperties("", column)))
+        .. table.Columns.Where(column => column.SpecificProperties.Count > 0).Select(column => CreateDetail("Column detail", column.Name, AddProperties("", column)))
     ];
 
     private static TechnicalDetailDto CreateDetail(string category, string? name, string explanation) => new() { Category = category, Name = name ?? "", Explanation = explanation };
@@ -191,8 +166,8 @@ internal static class DocumentedObjectAdapter
             TriggerTimingEnum.InsteadOf => "instead of ",
             _ => ""
         };
-        var start = trigger.Events.Count == 0 ? "" : $"{timing}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}";
-        return CreateDetail("Trigger", trigger.Name, string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)));
+        var start = $"{timing}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}".TrimEnd();
+        return CreateDetail("Trigger", trigger.Name, AddProperties(string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)), trigger));
     }
 
     private static string GetValue(ISpecificProperty property) => property.IsReadable ? property.Value ?? "" : "not given by the database";

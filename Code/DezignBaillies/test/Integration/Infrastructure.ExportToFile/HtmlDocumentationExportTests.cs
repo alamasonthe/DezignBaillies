@@ -42,7 +42,7 @@ public sealed class HtmlDocumentationExportTests : IDisposable
         Assert.DoesNotContain("onerror=\"", page);
         Assert.Single(Regex.Matches(page, "</script>"));
 
-        // Each text is complete: the database 3 times, its notice, the table 4 times, its field 3 times, its check twice, the property twice and the SQL text.
+        // Each text is complete: the database 3 times, its notice, the table 4 times, its column 3 times, its check twice, the property twice and the SQL text.
         Assert.Equal(3 + 1 + 4 + 3 + 2 + 2 + 1, Regex.Matches(page, Regex.Escape(WebUtility.HtmlEncode(Trap))).Count);
         Assert.Contains("<pre>\n\n  SELECT 1\n", page);
 

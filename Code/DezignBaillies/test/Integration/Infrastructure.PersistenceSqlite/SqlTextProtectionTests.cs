@@ -47,7 +47,7 @@ public sealed class SqlTextProtectionTests : IDisposable
     {
         var structure = CreateStructure();
         var texts = GetTexts(structure);
-        Assert.Equal(21, texts.Count(text => text?.Contains("Secret") == true));
+        Assert.Equal(22, texts.Count(text => text?.Contains("Secret") == true));
 
         var database = await SaveAsync(structure);
 
@@ -205,7 +205,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         var index = Factory.CreateIndex("IX", false, [Factory.CreateIndexColumn(null, "Secret expression", false)]);
         (index.IsFiltered, index.FilterExpression, index.Definition) = (true, "Secret filter", "Secret index");
         table.Indexes = [index];
-        ISpecificDetails[] owners = [table, table.PrimaryKey!, columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0]];
+        ISpecificDetails[] owners = [table, table.PrimaryKey!, columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         foreach (var (position, owner) in owners.Index())
             owner.SpecificProperties = [Factory.CreateSpecificProperty("Detail", $"Secret property {position}")];
 
@@ -226,7 +226,7 @@ public sealed class SqlTextProtectionTests : IDisposable
     {
         var (table, view) = (structure.Schemas[0].Tables[0], structure.Schemas[0].Views[0]);
         var index = table.Indexes[0];
-        ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0]];
+        ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         var rule = structure.SpecificKinds[0].Objects[0];
         return
         [

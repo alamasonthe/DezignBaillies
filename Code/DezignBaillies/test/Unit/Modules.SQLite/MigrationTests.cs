@@ -38,13 +38,13 @@ public class MigrationTests : IDisposable
         Assert.Empty(Run(target, Write(await CompareAsync(model, target)), isContinuing));
 
         Assert.Equal("""
-            Field Customers.OldName: OnlyInCompared
+            Column Customers.OldName: OnlyInCompared
             Index Customers.IX_Balance: OnlyInCompared
             Index Customers.IX_OldName: OnlyInCompared
-            Check constraint Customers.Old: OnlyInCompared
+            CheckConstraint Customers.Old: OnlyInCompared
             Trigger Customers.TR_Old: OnlyInCompared
             Table Obsolete: OnlyInCompared
-            Table Plain: Field order
+            Table Plain: ColumnOrder
             View Gone: OnlyInCompared
             """, string.Join('\n', (await CompareAsync(model, target)).Differences.Select(Describe)), ignoreLineEndingDifferences: true);
         CheckRows(target);
@@ -73,7 +73,7 @@ public class MigrationTests : IDisposable
 
         Assert.Empty(Run(target, script[..start] + Activate(script[start..end]) + script[end..], false));
 
-        Assert.Equal(["Table Plain: Field order"], (await CompareAsync(model, target)).Differences.Select(Describe));
+        Assert.Equal(["Table Plain: ColumnOrder"], (await CompareAsync(model, target)).Differences.Select(Describe));
         CheckRows(target);
     }
 
@@ -269,6 +269,50 @@ public class MigrationTests : IDisposable
         Assert.Equal(before, Dump(target));
     }
 
+    // The triggers disappear with their table or their view, so they have the same risk as the indexes.
+    [Theory]
+    [InlineData("CREATE TRIGGER X AFTER INSERT ON T BEGIN SELECT 1; END;", "DROP TRIGGER X; CREATE TRIGGER X AFTER INSERT ON T BEGIN SELECT 2; END;")]
+    [InlineData("CREATE TRIGGER X INSTEAD OF INSERT ON V BEGIN SELECT 1; END;", "DROP TRIGGER X; CREATE TRIGGER X INSTEAD OF INSERT ON V BEGIN SELECT 2; END;")]
+    [InlineData("", "CREATE TRIGGER X INSTEAD OF INSERT ON V BEGIN SELECT 2; END;")]
+    public async Task TriggerChangedAfterItsAnalysisIsNotLost(string trigger, string change)
+    {
+        var target = CreateDatabase($"CREATE TABLE T (A INT); CREATE VIEW V AS SELECT A FROM T; {trigger}");
+        var model = CreateDatabase($"CREATE TABLE T (A INT CHECK (A > 0)); CREATE VIEW V AS SELECT A + 1 AS A FROM T; {trigger}");
+        var script = Write(await CompareAsync(model, target));
+        Read(target, change);
+        var before = Dump(target);
+
+        Assert.Contains(Run(target, script, true), error => error.Contains("Analyze it again"));
+        Assert.Equal(before, Dump(target));
+    }
+
+    // An editor can change the ends of the lines, in the script or in the texts of the database.
+    [Theory]
+    [InlineData("\n", "\r\n")]
+    [InlineData("\r\n", "\n")]
+    public async Task EndsOfTheLinesDoNotStopTheScript(string present, string saved)
+    {
+        var trigger = $"CREATE TRIGGER X AFTER INSERT ON T BEGIN{present}SELECT 1;{present}END;";
+        var (model, target) = (CreateDatabase($"CREATE TABLE T (A INT CHECK (A > 0)); {trigger}"), CreateDatabase($"CREATE TABLE T (A INT); {trigger}"));
+
+        Assert.Empty(Run(target, Write(await CompareAsync(model, target)).ReplaceLineEndings(saved), false));
+    }
+
+    [Fact]
+    public async Task RebuildPreservesAnIndexRedefinedUnderTheSameNameAfterAnalysis()
+    {
+        var target = CreateDatabase("CREATE TABLE T (A INT, B INT); CREATE INDEX IX_T ON T (A);");
+        var model = CreateDatabase("CREATE TABLE T (A INT, B INT CHECK (B > 0)); CREATE INDEX IX_T ON T (A);");
+        var script = Write(await CompareAsync(model, target));
+
+        Read(target, "DROP INDEX IX_T; CREATE UNIQUE INDEX IX_T ON T (B);");
+        var before = Dump(target);
+        var errors = Run(target, script, true);
+
+        Assert.Equal(before, Dump(target));
+        Assert.Contains(errors, error => error.Contains("Analyze it again"));
+    }
+
     [Theory]
     [InlineData("INSERT INTO Customers (Name) VALUES (NULL)")]
     [InlineData("INSERT INTO Customers (Name, Balance) VALUES ('Poor', -1)")]
@@ -436,7 +480,7 @@ public class MigrationTests : IDisposable
             }
         }
 
-        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.Kind != "View").Select(Describe);
+        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.ObjectType != ObjectTypeEnum.View).Select(Describe);
         Assert.All(remaining, text => Assert.StartsWith("Trigger ", text));
     }
 
@@ -465,8 +509,9 @@ public class MigrationTests : IDisposable
     private static string Describe(IDifference difference)
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
-        var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different).Select(property => property.Name);
-        return $"{difference.Kind} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+        var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
+            .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
+        return $"{difference.SpecificKind?.Name ?? difference.ObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     /// <summary>The comparison only reads the structures. The identifier of a database is its position.</summary>

@@ -12,13 +12,13 @@ internal class SpecificObjectWriter(MigrationPlan plan, MigrationScript script)
     {
         foreach (var kind in WrittenKinds)
         {
-            foreach (var difference in GetDifferences().Where(difference => difference.Kind == kind && difference.ReferenceObject is not null))
+            foreach (var difference in GetDifferences().Where(difference => difference.SpecificKind?.Name == kind && difference.ReferenceObject is not null))
                 Write(difference, (ISpecificObject)difference.ReferenceObject!, difference.ComparedObject as ISpecificObject);
         }
 
         // The triggers of the database are written with the other ones.
-        foreach (var difference in GetDifferences().Where(difference => !WrittenKinds.Contains(difference.Kind) && difference.Kind != KindNames.DatabaseTrigger))
-            script.AddOmission($"{difference.Kind} {GetName(difference)} is {(difference.State == DifferenceEnum.Different ? "different"
+        foreach (var difference in GetDifferences().Where(difference => !WrittenKinds.Contains(difference.SpecificKind!.Name) && difference.SpecificKind?.Name != KindNames.DatabaseTrigger))
+            script.AddOmission($"{DifferenceText.GetObjectType(difference)} {GetName(difference)} is {(difference.State == DifferenceEnum.Different ? "different"
                 : difference.State == DifferenceEnum.OnlyInReference ? "missing" : "only in this database")}. The script does not handle this kind of object.");
     }
 
@@ -30,14 +30,14 @@ internal class SpecificObjectWriter(MigrationPlan plan, MigrationScript script)
     private void Write(IDifference difference, ISpecificObject reference, ISpecificObject? compared)
     {
         var name = GetName(difference);
-        if (difference.Kind == KindNames.Synonym)
+        if (difference.SpecificKind?.Name == KindNames.Synonym)
             script.Add($"Synonym {name}", $"{(compared is null ? "" : $"DROP SYNONYM {name};{Environment.NewLine}")}CREATE SYNONYM {name} FOR {SqlText.GetProperty(reference, PropertyNames.Target)};");
-        else if (difference.Kind == KindNames.Sequence)
+        else if (difference.SpecificKind?.Name == KindNames.Sequence)
             WriteSequence(name, reference, compared);
         else if (SqlText.GetProperty(reference, PropertyNames.Kind) != PropertyNames.AliasType)
             script.AddOmission($"Type {name} is a table type. The script does not handle this kind of type.");
         else if (compared is not null)
-            script.AddOmission($"Type {name} is different. SQL Server cannot change a type: another one must replace it in all the fields and parameters that use it.");
+            script.AddOmission($"Type {name} is different. SQL Server cannot change a type: another one must replace it in all the columns and parameters that use it.");
         else
             script.Add($"Type {name}", $"CREATE TYPE {name} FROM {SqlText.GetProperty(reference, PropertyNames.BaseType)} {(SqlText.GetProperty(reference, PropertyNames.AcceptsNull) == "No" ? "NOT NULL" : "NULL")};");
     }
@@ -61,10 +61,10 @@ internal class SpecificObjectWriter(MigrationPlan plan, MigrationScript script)
 
     internal void WriteDeletions()
     {
-        foreach (var difference in GetDifferences().Where(difference => difference.State == DifferenceEnum.OnlyInCompared && WrittenKinds.Contains(difference.Kind)))
+        foreach (var difference in GetDifferences().Where(difference => difference.State == DifferenceEnum.OnlyInCompared && WrittenKinds.Contains(difference.SpecificKind!.Name)))
         {
-            script.AddInactive($"Delete the {difference.Kind.ToLowerInvariant()} {GetName(difference)}", $"DROP {difference.Kind.ToUpperInvariant()} {GetName(difference)};",
-                difference.Kind == KindNames.Sequence ? new MigrationWarning("The number that the sequence reached is lost.", true) : null);
+            script.AddInactive($"Delete the {DifferenceText.GetObjectType(difference).ToLowerInvariant()} {GetName(difference)}", $"DROP {DifferenceText.GetObjectType(difference).ToUpperInvariant()} {GetName(difference)};",
+                difference.SpecificKind?.Name == KindNames.Sequence ? new MigrationWarning("The number that the sequence reached is lost.", true) : null);
         }
     }
 }

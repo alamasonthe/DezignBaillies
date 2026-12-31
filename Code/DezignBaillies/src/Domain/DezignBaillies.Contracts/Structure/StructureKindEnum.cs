@@ -19,6 +19,6 @@ public enum StructureKindEnum
     /// <summary>The list of the specific kinds. Each of these kinds then has its own reading.</summary>
     SpecificObjects,
 
-    /// <summary>The characteristics of the tables, of their fields, keys, constraints and indexes that the other types of databases may not have.</summary>
+    /// <summary>The characteristics of the tables, of their columns, keys, constraints and indexes that the other types of databases may not have.</summary>
     SpecificProperties
 }

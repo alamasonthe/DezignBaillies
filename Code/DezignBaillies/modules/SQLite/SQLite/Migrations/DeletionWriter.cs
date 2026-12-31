@@ -13,7 +13,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
         foreach (var group in parts.GroupBy(difference => (ITable)difference.ComparedOwner!))
             DeleteParts(group.Key, group.ToList());
 
-        // They can already be deleted with a field.
+        // They can already be deleted with a column.
         foreach (var difference in plan.GetRemoved<IIndex>())
             Delete("Index", difference.Name, $" of {SqlText.Quote(difference.OwnerName ?? "")}", "IF EXISTS ");
         foreach (var difference in plan.GetRemoved<ITrigger>())
@@ -42,7 +42,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
                 .Select(plan.GetFinal).Where(trigger => names.All(name => SqlText.Uses(trigger.Definition, name))).Select(trigger => trigger.Name));
     }
 
-    #region Fields, keys and constraints
+    #region Columns, keys and constraints
 
     // SQLite deletes almost none of them alone, so the table is created again once, without all of them.
     private void DeleteParts(ITable table, IList<IDifference> differences)
@@ -74,18 +74,19 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
         var commands = tables.GetRebuild(before, after);
         foreach (var definition in after.Indexes.Select(index => index.Definition).Concat(after.Triggers.Select(trigger => trigger.Definition)))
             commands.Add(ObjectWriter.GetCreation(definition));
-        commands.Add(after.CreatePartsCheck($"The indexes and the triggers of {after.Name} are there"));
+        commands.Add(after.CreatePartsCheck($"The keys of {after.Name} are there"));
+        commands.Add(MigrationCommand.CreateTextsCheck($"The indexes and the triggers of {after.Name} are there", after.Name, after.Indexes, after.Triggers));
 
         var columns = deleted.Select(difference => difference.ComparedObject).OfType<IColumn>().ToList();
         var lostIndexes = before.Indexes.Except(after.Indexes).Select(index => index.Name).ToList();
-        script.AddInactive($"Delete from {SqlText.Quote(table.Name)}: {string.Join(", ", deleted.Select(difference => $"{difference.Kind.ToLowerInvariant()} {GetName(difference)}"))}"
-            + $"{(lostIndexes.Count == 0 ? "" : $", with the indexes that use these fields: {SqlText.Join(lostIndexes)}")}. To delete only a part, choose only this part in the list of the differences", commands,
-            columns.Any(column => !column.IsComputed) ? new MigrationWarning($"All the values of these fields are lost: {SqlText.Join(columns.Where(column => !column.IsComputed).Select(column => column.Name))}.", true) : null,
+        script.AddInactive($"Delete from {SqlText.Quote(table.Name)}: {string.Join(", ", deleted.Select(difference => $"{DifferenceText.GetObjectType(difference).ToLowerInvariant()} {GetName(difference)}"))}"
+            + $"{(lostIndexes.Count == 0 ? "" : $", with the indexes that use these columns: {SqlText.Join(lostIndexes)}")}. To delete only a part, choose only this part in the list of the differences", commands,
+            columns.Any(column => !column.IsComputed) ? new MigrationWarning($"All the values of these columns are lost: {SqlText.Join(columns.Where(column => !column.IsComputed).Select(column => column.Name))}.", true) : null,
             GetUseWarning(columns.SelectMany(column => FindUsers([table.Name, column.Name]))));
     }
 
     private void Omit(IDifference difference, string reason) =>
-        script.AddOmission($"Delete the {difference.Kind.ToLowerInvariant()} {GetName(difference)} of {SqlText.Quote(difference.OwnerName ?? "")}: {reason}");
+        script.AddOmission($"Delete the {DifferenceText.GetObjectType(difference).ToLowerInvariant()} {GetName(difference)} of {SqlText.Quote(difference.OwnerName ?? "")}: {reason}");
 
     // SQLite does not give the name of all the constraints. The comparison then describes their content.
     private static string GetName(IDifference difference) => difference.ComparedObject switch
@@ -93,7 +94,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
         IColumn or ICheckConstraint { Name: not null } => SqlText.Quote(difference.Name),
         IPrimaryKey key => $"({SqlText.Join(key.Columns.Select(column => column.Name))})",
         IForeignKey key => $"({SqlText.Join(key.ColumnPairs.Select(pair => pair.SourceColumn.Name))}) to {SqlText.Quote(key.ReferencedTable.Name)}",
-        _ => difference.Name
+        _ => DifferenceText.GetName(difference)
     };
 
     /// <returns>Why it cannot be deleted, or null.</returns>
@@ -131,7 +132,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
     {
         table.Columns.Remove(column);
         if (table.Columns.All(item => item.IsComputed))
-            return "A table needs at least one ordinary field.";
+            return "A table needs at least one ordinary column.";
 
         var removedIndexes = plan.GetRemoved<IIndex>().Select(difference => difference.ComparedObject).ToHashSet();
         var indexes = table.Indexes.Where(index => index.Columns.Any(item => item.Column is { } used && SqlText.AreSame(used.Name, column.Name)) || SqlText.Uses(GetContent(index), column.Name)).ToList();
@@ -140,7 +141,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
             .Concat(table.UniqueConstraints.Where(constraint => constraint.Columns.Any(item => SqlText.AreSame(item.Name, column.Name))).Select(_ => "a unique constraint"))
             .Concat(table.CheckConstraints.Where(constraint => SqlText.Uses(constraint.Expression, column.Name)).Select(_ => "a check constraint"))
             .Concat(table.ForeignKeys.Where(key => key.ColumnPairs.Any(pair => SqlText.AreSame(pair.SourceColumn.Name, column.Name))).Select(_ => "a foreign key"))
-            .Concat(table.Columns.Where(item => SqlText.Uses(item.ComputedExpression, column.Name)).Select(item => $"field {SqlText.Quote(item.Name)}")).Distinct().ToList();
+            .Concat(table.Columns.Where(item => SqlText.Uses(item.ComputedExpression, column.Name)).Select(item => $"column {SqlText.Quote(item.Name)}")).Distinct().ToList();
         table.Indexes = table.Indexes.Except(indexes).ToList();
         return users.Count == 0 ? null : $"Something that stays uses it: {string.Join(", ", users)}. Choose to delete it too.";
     }

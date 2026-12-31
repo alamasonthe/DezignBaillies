@@ -1,72 +1,272 @@
 using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Dtos;
 
 namespace DezignBaillies.Adapters;
 
-/// <summary>Converts the properties of a difference into the lines of a table.</summary>
+/// <summary>Converts the compared properties of an object into the lines of a table, with their texts.</summary>
 public static class PropertyDifferenceAdapter
 {
-    /// <param name="difference">The object that has this property.</param>
-    public static ComparisonPropertyDto Create(IPropertyDifference property, IDifference difference, string referenceName, string comparedName)
-    {
-        var reference = GetValueText(property.ReferenceValue, property.IsReferenceRead, difference.State == DifferenceEnum.OnlyInCompared);
-        var compared = GetValueText(property.ComparedValue, property.IsComparedRead, difference.State == DifferenceEnum.OnlyInReference);
+    #region Lines of the details
 
+    /// <summary>The properties of the object, then what it contains when it is in only one database. The different ones are first.</summary>
+    public static IList<ComparisonPropertyDto> CreateDtos(IDifference difference, string referenceName, string comparedName)
+    {
         // Everything is different in an object of only one database, so nothing stands out.
-        var isDifferent = property.State == PropertyStateEnum.Different && difference.State is not (DifferenceEnum.OnlyInReference or DifferenceEnum.OnlyInCompared);
-        return new ComparisonPropertyDto
-        {
-            Name = property.Name,
-            ReferenceText = reference,
-            ComparedText = compared,
-            IsDifferent = isDifferent,
-            Description = $"{property.Name}{(isDifferent ? ", different" : "")}. {referenceName}: {reference}. {comparedName}: {compared}."
-        };
+        var isInOne = difference.State is DifferenceEnum.OnlyInReference or DifferenceEnum.OnlyInCompared;
+        return difference.Properties.Where(property => !IsLongText(property, difference) || !HasLongText(difference))
+            .Select(property => CreateDto(GetName(property), GetText(property, difference, true), GetText(property, difference, false),
+                property.State == PropertyStateEnum.Different && !isInOne, referenceName, comparedName))
+            .Concat(difference.Parts.Select(part => CreateDto(GetPartName(part), GetPartText(part.ReferenceObject, part, true), GetPartText(part.ComparedObject, part, false),
+                !isInOne, referenceName, comparedName)))
+            .OrderByDescending(property => property.IsDifferent).ToList();
     }
+
+    // A table has only one primary key, so its type is enough when it has no name.
+    private static string GetPartName(IDifference part) => part.ObjectType == ObjectTypeEnum.PrimaryKey && part.Name.Length == 0
+        ? ObjectTypeAdapter.GetName(part) : $"{ObjectTypeAdapter.GetName(part)} {DifferenceAdapter.GetName(part)}";
+
+    private static ComparisonPropertyDto CreateDto(string name, string reference, string compared, bool isDifferent, string referenceName, string comparedName) => new()
+    {
+        Name = name,
+        ReferenceText = reference,
+        ComparedText = compared,
+        IsDifferent = isDifferent,
+        Description = $"{name}{(isDifferent ? ", different" : "")}. {referenceName}: {reference}. {comparedName}: {compared}."
+    };
+
+    private static string GetText(IPropertyDifference property, IDifference difference, bool isReference) =>
+        IsMissing(difference, isReference) ? ""
+        : !IsRead(property, isReference) ? "Not read"
+        : GetValue(property, difference, isReference) ?? "None";
+
+    private static string GetPartText(object? part, IDifference difference, bool isReference) => IsMissing(difference, isReference) ? "" : GetContent(part) ?? "None";
+
+    private static bool IsMissing(IDifference difference, bool isReference) => difference.State == (isReference ? DifferenceEnum.OnlyInCompared : DifferenceEnum.OnlyInReference);
+
+    private static bool IsRead(IPropertyDifference property, bool isReference) => isReference ? property.IsReferenceRead : property.IsComparedRead;
+
+    #endregion
+
+    #region SQL text
+
+    /// <summary>The SQL text of the object in both databases, to show line by line. Null when it is not in any of them.</summary>
+    public static (string? Reference, string? Compared, PropertyStateEnum State)? GetLongText(IDifference difference) =>
+        difference.Properties.FirstOrDefault(property => IsLongText(property, difference)) is { } property && HasLongText(difference)
+            ? (GetDefinition(difference.ReferenceObject), GetDefinition(difference.ComparedObject), property.State) : null;
+
+    // The definition of an index is short, so it is with the other properties.
+    private static bool IsLongText(IPropertyDifference property, IDifference difference) =>
+        property.Property == ComparedPropertyEnum.Definition && difference.ObjectType != ObjectTypeEnum.Index;
+
+    private static bool HasLongText(IDifference difference) => (GetDefinition(difference.ReferenceObject) ?? GetDefinition(difference.ComparedObject)) is not null;
+
+    private static string? GetDefinition(object? source) => source switch
+    {
+        IDependentObject code => code.Definition,
+        ITrigger trigger => trigger.Definition,
+        IIndex index => index.Definition,
+        ISpecificObject specific => specific.Definition,
+        _ => null
+    };
+
+    #endregion
+
+    #region Summary
 
     /// <summary>One side of a difference in a few words, for example "nvarchar(200), required".</summary>
     public static string GetSummary(IDifference difference, bool isReference)
     {
-        if (difference.State == (isReference ? DifferenceEnum.OnlyInCompared : DifferenceEnum.OnlyInReference))
+        if (IsMissing(difference, isReference))
             return "None";
 
         // What identifies the object is always told. The rest is told when it differs, or when it says something about a new object.
         var isInBoth = difference.State is DifferenceEnum.Different or DifferenceEnum.NotComparable;
         var texts = difference.Properties
-            .Where(property => property.Name is "Type" or "Accepts NULL" or "Fields" || (isInBoth ? property.State != PropertyStateEnum.Same : IsUsefulAlone(property)))
-            .Select(property => GetShortText(property, isReference)).ToList();
+            .Where(property => property.Property is ComparedPropertyEnum.DataType or ComparedPropertyEnum.IsNullable or ComparedPropertyEnum.Columns
+                || (isInBoth ? property.State != PropertyStateEnum.Same : IsUsefulAlone(property, difference)))
+            .Select(property => GetShortText(property, difference, isReference)).ToList();
         return texts.Count == 0 ? "Exists" : string.Join(", ", texts);
     }
 
-    private static bool IsUsefulAlone(IPropertyDifference property) => !property.IsText && property.Name is not ("Name" or "SQL text")
-        && (property.ReferenceValue ?? property.ComparedValue) is not (null or "No");
+    private static bool IsUsefulAlone(IPropertyDifference property, IDifference difference) =>
+        property.Property is not (ComparedPropertyEnum.Name or ComparedPropertyEnum.Definition) && (difference.ReferenceObject ?? difference.ComparedObject) switch
+        {
+            IColumn column when property.Property == ComparedPropertyEnum.IsAutoIncrement => column.IsAutoIncrement,
+            IColumn column when property.Property == ComparedPropertyEnum.IsComputed => column.IsComputed,
+            IIndex index when property.Property == ComparedPropertyEnum.IsUnique => index.IsUnique,
+            ITrigger trigger when property.Property == ComparedPropertyEnum.IsEnabled => trigger.IsEnabled,
+            _ => GetValue(property, difference, difference.ReferenceObject is not null) is not null
+        };
 
-    private static string GetShortText(IPropertyDifference property, bool isReference)
+    private static string GetShortText(IPropertyDifference property, IDifference difference, bool isReference)
     {
-        var value = isReference ? property.ReferenceValue : property.ComparedValue;
-        if (!(isReference ? property.IsReferenceRead : property.IsComparedRead))
-            return $"{property.Name}: Not read";
-        if (property.IsText || property.Name == "SQL text")
-            return value is null ? "No SQL text" : "Different SQL text";
+        var name = GetName(property);
+        if (!IsRead(property, isReference))
+            return $"{name}: Not read";
+
+        var source = isReference ? difference.ReferenceObject : difference.ComparedObject;
+        if (property.Property == ComparedPropertyEnum.Definition)
+            return GetDefinition(source) is null ? "No SQL text" : "Different SQL text";
+        if (property.Property == ComparedPropertyEnum.IsNullable && source is IColumn column)
+            return GetNullText(column);
+        if (property.Property == ComparedPropertyEnum.IsUnique && source is IIndex index)
+            return index.IsUnique ? "unique" : "not unique";
 
         // The lines and the end of a long expression are in the details.
-        var text = value is null ? "None" : string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var text = string.Join(' ', (GetValue(property, difference, isReference) ?? "None").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (text.Length > 80)
             text = $"{text[..79]}…";
-        return (property.Name, text) switch
+        return property.Property is ComparedPropertyEnum.DataType or ComparedPropertyEnum.Columns or ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.Expression or ComparedPropertyEnum.Events
+            ? text : $"{name}: {text}";
+    }
+
+    #endregion
+
+    #region Names
+
+    private static string GetName(IPropertyDifference property) => property.Property switch
+    {
+        ComparedPropertyEnum.DataType => "Type",
+        ComparedPropertyEnum.IsNullable => "Accepts NULL",
+        ComparedPropertyEnum.DefaultExpression => "Default value",
+        ComparedPropertyEnum.IsAutoIncrement => "Auto-increment",
+        ComparedPropertyEnum.IsComputed => "Computed",
+        ComparedPropertyEnum.ComputedExpression => "Calculation",
+        ComparedPropertyEnum.ColumnOrder => "Column order",
+        ComparedPropertyEnum.ReferencedColumns => "Referenced columns",
+        ComparedPropertyEnum.DeleteAction => "ON DELETE",
+        ComparedPropertyEnum.UpdateAction => "ON UPDATE",
+        ComparedPropertyEnum.IsUnique => "Unique",
+        ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.Expression => "Condition",
+        ComparedPropertyEnum.Events => "Moment",
+        ComparedPropertyEnum.IsEnabled => "Enabled",
+        ComparedPropertyEnum.Definition => "SQL text",
+        ComparedPropertyEnum.ViewColumn or ComparedPropertyEnum.Parameter or ComparedPropertyEnum.Specific => GetItemName(property.ReferenceItem ?? property.ComparedItem),
+        _ => property.Property.ToString()
+    };
+
+    private static string GetItemName(object? item) => item switch
+    {
+        IColumn column => $"Column {column.Name}",
+        IProcedureParameter parameter => $"Parameter {parameter.Name}",
+        ISpecificProperty property => property.Name,
+        _ => ""
+    };
+
+    #endregion
+
+    #region Values
+
+    /// <returns>Null when the object does not have this property.</returns>
+    private static string? GetValue(IPropertyDifference property, IDifference difference, bool isReference)
+    {
+        var source = isReference ? difference.ReferenceObject : difference.ComparedObject;
+        return (isReference ? property.ReferenceItem : property.ComparedItem) switch
         {
-            ("Accepts NULL", "Yes") => "accepts NULL",
-            ("Accepts NULL", "No") => "required",
-            ("Unique", "Yes") => "unique",
-            ("Unique", "No") => "not unique",
-            ("Type" or "Fields" or "Condition" or "Moment", _) => text,
-            _ => $"{property.Name}: {text}"
+            IColumn column => DescribeColumn(column),
+            IProcedureParameter parameter => $"{parameter.DataType}, {GetDirection(parameter)}, position {((IStoredProcedure)source!).Parameters.IndexOf(parameter) + 1}",
+            ISpecificProperty specific => specific.Value,
+            _ => GetValue(property.Property, source)
         };
     }
 
-    private static string GetValueText(string? value, bool isRead, bool isMissing) =>
-        isMissing ? "" : isRead ? value ?? "None" : "Not read";
+    private static string? GetValue(ComparedPropertyEnum property, object? source) => source switch
+    {
+        ITable table when property == ComparedPropertyEnum.ColumnOrder => GetNames(table.Columns),
+        IColumn column => GetValue(property, column),
+        IPrimaryKey key => property == ComparedPropertyEnum.Name ? GetConstraintName(key.Name, key.IsNameGenerated) : GetNames(key.Columns),
+        IForeignKey key => GetValue(property, key),
+        IUniqueConstraint constraint => property == ComparedPropertyEnum.Name ? GetConstraintName(constraint.Name, constraint.IsNameGenerated) : GetNames(constraint.Columns),
+        ICheckConstraint constraint => property == ComparedPropertyEnum.Name ? GetConstraintName(constraint.Name, constraint.IsNameGenerated) : constraint.Expression,
+        IIndex index => GetValue(property, index),
+        ITrigger trigger when property == ComparedPropertyEnum.Events => GetMoment(trigger),
+        ITrigger trigger when property == ComparedPropertyEnum.IsEnabled => GetText(trigger.IsEnabled),
+        IView view when property == ComparedPropertyEnum.Columns => view.Columns.Count.ToString(),
+        _ => property == ComparedPropertyEnum.Definition ? GetDefinition(source) : null
+    };
 
-    /// <summary>Without any text, "Not read" is enough.</summary>
-    public static bool HasText(IPropertyDifference property) => property.ReferenceValue is not null || property.ComparedValue is not null;
+    private static string? GetValue(ComparedPropertyEnum property, IColumn column) => property switch
+    {
+        ComparedPropertyEnum.DataType => column.DataType,
+        ComparedPropertyEnum.IsNullable => GetText(column.IsNullable),
+        ComparedPropertyEnum.DefaultExpression => column.DefaultExpression,
+        ComparedPropertyEnum.IsAutoIncrement => GetText(column.IsAutoIncrement),
+        ComparedPropertyEnum.IsComputed => GetText(column.IsComputed),
+        ComparedPropertyEnum.ComputedExpression => column.ComputedExpression,
+        _ => null
+    };
+
+    private static string? GetValue(ComparedPropertyEnum property, IForeignKey key) => property switch
+    {
+        ComparedPropertyEnum.Name => GetConstraintName(key.Name, key.IsNameGenerated),
+        ComparedPropertyEnum.Columns => GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn)),
+        ComparedPropertyEnum.ReferencedColumns => GetReferencedColumns(key),
+        ComparedPropertyEnum.DeleteAction => GetText(key.DeleteAction),
+        ComparedPropertyEnum.UpdateAction => GetText(key.UpdateAction),
+        _ => null
+    };
+
+    private static string? GetValue(ComparedPropertyEnum property, IIndex index) => property switch
+    {
+        ComparedPropertyEnum.Columns => GetColumns(index),
+        ComparedPropertyEnum.IsUnique => GetText(index.IsUnique),
+        ComparedPropertyEnum.FilterExpression => index.FilterExpression ?? (index.IsFiltered && index.Definition is not null ? "In the SQL text" : null),
+        ComparedPropertyEnum.Definition => index.Definition,
+        _ => null
+    };
+
+    /// <summary>An object in one line, inside the table or the view that contains it.</summary>
+    private static string? GetContent(object? source) => source switch
+    {
+        IColumn column => DescribeColumn(column),
+        IPrimaryKey key => GetNames(key.Columns),
+        IForeignKey key => $"{GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn))} to {GetReferencedColumns(key)}",
+        IUniqueConstraint constraint => GetNames(constraint.Columns),
+        ICheckConstraint constraint => constraint.Expression,
+        IIndex index => index.IsUnique ? $"{GetColumns(index)}, unique" : GetColumns(index),
+        ITrigger trigger => string.Join(", ", new[] { GetMoment(trigger), GetValues(trigger.SpecificProperties) }.Where(text => !string.IsNullOrEmpty(text))),
+        ISpecificObject specific => GetValues(specific.Properties),
+        _ => null
+    };
+
+    private static string GetValues(IList<ISpecificProperty> properties) =>
+        string.Join(", ", properties.Where(property => property.Value is not null).Select(property => $"{property.Name}: {property.Value}"));
+
+    private static string GetText(bool value) => value ? "Yes" : "No";
+
+    private static string? GetText(ReferentialActionEnum? action) => action switch
+    {
+        ReferentialActionEnum.NoAction => "No action",
+        ReferentialActionEnum.SetNull => "Set NULL",
+        ReferentialActionEnum.SetDefault => "Set default",
+        _ => action?.ToString()
+    };
+
+    private static string GetNullText(IColumn column) => column.IsNullable ? "accepts NULL" : "required";
+
+    private static string DescribeColumn(IColumn column) => $"{column.DataType}, {GetNullText(column)}";
+
+    private static string GetDirection(IProcedureParameter parameter) =>
+        parameter.Direction == ParameterDirectionEnum.InputOutput ? "input and output" : parameter.Direction.ToString().ToLowerInvariant();
+
+    private static string? GetConstraintName(string? name, bool? isGenerated) => isGenerated == true ? "Chosen by the database" : name;
+
+    private static string GetNames(IEnumerable<IColumn> columns) => string.Join(", ", columns.Select(column => column.Name));
+
+    private static string GetReferencedColumns(IForeignKey key)
+    {
+        var table = key.ReferencedTable;
+        return $"{(table.SchemaName.Length == 0 ? table.Name : $"{table.SchemaName}.{table.Name}")} ({GetNames(key.ColumnPairs.Select(pair => pair.ReferencedColumn))})";
+    }
+
+    private static string GetColumns(IIndex index) => string.Join(", ", index.Columns
+        .Select(item => $"{item.Column?.Name ?? item.Expression ?? "(expression)"}{(item.IsDescending ? " descending" : "")}"));
+
+    /// <summary>For example "After insert, update".</summary>
+    private static string? GetMoment(ITrigger trigger) => trigger.Timing is null
+        ? null
+        : $"{(trigger.Timing == TriggerTimingEnum.InsteadOf ? "Instead of" : trigger.Timing.ToString())} {string.Join(", ", trigger.Events.Order()).ToLowerInvariant()}".TrimEnd();
+
+    #endregion
 }

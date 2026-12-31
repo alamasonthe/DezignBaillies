@@ -54,9 +54,9 @@ internal class TablePartFactory(IDatabaseStructure structure)
 
     private static TablePart CreatePrimaryKey(IPrimaryKey key, ITable table)
     {
-        var part = CreateConstraint(key, "Primary key", key.Name ?? $"{table.Name}_pkey", SqlText.GetName(table), $"PRIMARY KEY {GetKeyFields(key, key.Columns, table)}{GetCheckTime(key)}");
+        var part = CreateConstraint(key, "Primary key", key.Name ?? $"{table.Name}_pkey", SqlText.GetName(table), $"PRIMARY KEY {GetKeyColumns(key, key.Columns, table)}{GetCheckTime(key)}");
         part.KeyColumns = key.Columns.Select(column => column.Name).ToList();
-        part.Risk = $"If a row has no value in these fields, or if two rows have the same values, {Refusal}";
+        part.Risk = $"If a row has no value in these columns, or if two rows have the same values, {Refusal}";
         return part;
     }
 
@@ -64,15 +64,15 @@ internal class TablePartFactory(IDatabaseStructure structure)
     {
         var nulls = SqlText.GetProperty(constraint, PropertyNames.EqualNulls) is null ? "" : "NULLS NOT DISTINCT ";
         var part = CreateConstraint(constraint, "Unique constraint", constraint.Name ?? "", SqlText.GetName(table),
-            $"UNIQUE {nulls}{GetKeyFields(constraint, constraint.Columns, table)}{GetCheckTime(constraint)}");
+            $"UNIQUE {nulls}{GetKeyColumns(constraint, constraint.Columns, table)}{GetCheckTime(constraint)}");
         part.KeyColumns = constraint.Columns.Select(column => column.Name).ToList();
-        part.Risk = $"If two rows have the same values in these fields, {Refusal}";
+        part.Risk = $"If two rows have the same values in these columns, {Refusal}";
         return part;
     }
 
-    private static string GetKeyFields(ISpecificDetails key, IList<IColumn> columns, ITable table)
+    private static string GetKeyColumns(ISpecificDetails key, IList<IColumn> columns, ITable table)
     {
-        var included = SqlText.FindColumns(SqlText.GetProperty(key, PropertyNames.IncludedFields), table.Columns) ?? [];
+        var included = SqlText.FindColumns(SqlText.GetProperty(key, PropertyNames.IncludedColumns), table.Columns) ?? [];
         return $"({SqlText.Join(columns)}{(SqlText.GetProperty(key, PropertyNames.EndsWithPeriod) is null ? "" : " WITHOUT OVERLAPS")})"
             + (included.Count == 0 ? "" : $" INCLUDE ({SqlText.Join(included)})");
     }
@@ -106,20 +106,20 @@ internal class TablePartFactory(IDatabaseStructure structure)
     private static TablePart CreateForeignKey(IForeignKey key, ITable table)
     {
         var period = SqlText.GetProperty(key, PropertyNames.EndsWithPeriod) is not null;
-        var deleteFields = SqlText.FindColumns(SqlText.GetProperty(key, PropertyNames.DeleteActionFields), table.Columns) ?? [];
+        var deleteColumns = SqlText.FindColumns(SqlText.GetProperty(key, PropertyNames.DeleteActionColumns), table.Columns) ?? [];
         var validity = GetValidity(key);
         var part = CreateConstraint(key, "Foreign key", key.Name, SqlText.GetName(table),
-            $"FOREIGN KEY ({GetFields(key.ColumnPairs.Select(pair => pair.SourceColumn).ToList(), period)}) "
-            + $"REFERENCES {SqlText.GetName(key.ReferencedTable)} ({GetFields(key.ColumnPairs.Select(pair => pair.ReferencedColumn).ToList(), period)})"
+            $"FOREIGN KEY ({GetColumns(key.ColumnPairs.Select(pair => pair.SourceColumn).ToList(), period)}) "
+            + $"REFERENCES {SqlText.GetName(key.ReferencedTable)} ({GetColumns(key.ColumnPairs.Select(pair => pair.ReferencedColumn).ToList(), period)})"
             + (SqlText.GetProperty(key, PropertyNames.Match) is null ? "" : " MATCH FULL")
-            + GetAction("DELETE", key.DeleteAction) + (deleteFields.Count == 0 ? "" : $" ({SqlText.Join(deleteFields)})")
+            + GetAction("DELETE", key.DeleteAction) + (deleteColumns.Count == 0 ? "" : $" ({SqlText.Join(deleteColumns)})")
             + GetAction("UPDATE", key.UpdateAction) + GetCheckTime(key) + validity);
         part.IsLate = true;
         part.Risk = validity.Length > 0 ? "As in the model, the existing rows are not checked." : $"If a row references nothing, {Refusal}";
         return part;
     }
 
-    private static string GetFields(IList<IColumn> columns, bool endsWithPeriod) =>
+    private static string GetColumns(IList<IColumn> columns, bool endsWithPeriod) =>
         endsWithPeriod ? $"{SqlText.Join(columns.SkipLast(1))}, PERIOD {SqlText.Quote(columns[^1].Name)}" : SqlText.Join(columns);
 
     private static string GetAction(string verb, ReferentialActionEnum? action) => action switch
@@ -148,7 +148,7 @@ internal class TablePartFactory(IDatabaseStructure structure)
             OwnerName = ownerName,
             Creation = SqlText.End(position < 0 ? definition : $"{definition[..position]} ON {definition[(position + " ON ONLY ".Length)..]}"),
             Deletion = $"DROP INDEX {SqlText.GetName(schemaName, index.Name)};",
-            Risk = index.IsUnique ? $"If two rows have the same values in these fields, {Refusal}" : null,
+            Risk = index.IsUnique ? $"If two rows have the same values in these columns, {Refusal}" : null,
             KeyColumns = index is { IsUnique: true, IsFiltered: false } && index.Columns.All(column => column.Column is not null) ? index.Columns.Select(column => column.Column!.Name).ToList() : []
         };
     }

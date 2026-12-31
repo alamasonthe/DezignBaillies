@@ -78,7 +78,7 @@
                         <TextBlock x:Name="SheetFacts" Text="{Binding SheetFacts, Mode=OneWay}" Style="{StaticResource Text.Detail}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
                     </WrapPanel>
                     <ItemsControl ItemsSource="{Binding Sheet.Notices, Mode=OneWay}" Style="{StaticResource Documentation.Notices}" />
-                    <ItemsControl x:Name="Fields" ItemsSource="{Binding Sheet.Fields, Mode=OneWay}" Tag="{Binding Sheet, Mode=OneWay}" Style="{StaticResource Documentation.Fields}" />
+                    <ItemsControl x:Name="Columns" ItemsSource="{Binding Sheet.Columns, Mode=OneWay}" Tag="{Binding Sheet, Mode=OneWay}" Style="{StaticResource Documentation.Columns}" />
                     <ItemsControl x:Name="Properties" ItemsSource="{Binding Sheet.Properties, Mode=OneWay}" Style="{StaticResource Documentation.Properties}" />
                     <ItemsControl x:Name="LinkLists" ItemsSource="{Binding Sheet.LinkLists, Mode=OneWay}" Style="{StaticResource Documentation.LinkLists}" ButtonBase.Click="Link_Click" />
                     <StackPanel Visibility="{Binding HasTechnicalDetails, Mode=OneWay, Converter={StaticResource Visibility}}">

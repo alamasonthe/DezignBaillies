@@ -8,16 +8,16 @@ public class DocumentedObjectDto
     /// <summary>For example "table".</summary>
     public required string ObjectType { get; set; }
 
-    /// <summary>"Field" or "Parameter".</summary>
-    public string FieldTitle { get; set; } = "Field";
+    /// <summary>"Column" or "Parameter".</summary>
+    public string ColumnTitle { get; set; } = "Column";
 
-    public IList<DocumentedFieldDto> Fields { get; set; } = [];
+    public IList<DocumentedColumnDto> Columns { get; set; } = [];
 
-    /// <summary>False for a view, whose fields only have a type.</summary>
+    /// <summary>False for a view, whose columns only have a type.</summary>
     public bool HasRules { get; set; }
 
-    /// <summary>For example "12 fields". Empty when there are none.</summary>
-    public string FieldCountText { get; set; } = "";
+    /// <summary>For example "12 columns". Empty when there are none.</summary>
+    public string ColumnCountText { get; set; } = "";
 
     /// <summary>The name of each characteristic, then its value.</summary>
     public IList<KeyValuePair<string, string>> Properties { get; set; } = [];

@@ -1,33 +1,41 @@
+using DezignBaillies.Contracts.Structure;
+
 namespace DezignBaillies.Contracts.Comparison;
 
 /// <summary>An object that is not the same in both databases, or that cannot be compared.</summary>
 public interface IDifference
 {
-    /// <summary>What the object is, for example "Table" or "Column". The kinds are texts, so a module could bring its own ones.</summary>
-    string Kind { get; set; }
+    ObjectTypeEnum ObjectType { get; set; }
 
-    /// <summary>Title of the group of objects that contains this one, for example "Tables" for a table and for its fields.</summary>
-    string GroupName { get; set; }
+    /// <summary>The kind of a specific object, with the names that its module gives. Null for the other objects.</summary>
+    ISpecificKind? SpecificKind { get; set; }
 
     string SchemaName { get; set; }
 
-    /// <summary>The table or the view that contains the object, or null.</summary>
+    /// <summary>The type of the table or of the view that contains the object, or null.</summary>
+    ObjectTypeEnum? OwnerType { get; set; }
+
     string? OwnerName { get; set; }
 
-    /// <summary>Kind of the owner, or null.</summary>
-    string? OwnerKind { get; set; }
-
+    /// <summary>Empty when the database does not give any name, which can happen for a constraint.</summary>
     string Name { get; set; }
+
     DifferenceEnum State { get; set; }
 
-    /// <summary>Only a detail without effect on the data, for example the order of the columns.</summary>
+    /// <summary>Only a detail without effect on the data, for example a name that the database chose.</summary>
     bool IsMinor { get; set; }
 
     /// <summary>Why the object cannot be compared, or null.</summary>
-    string? Reason { get; set; }
+    ObstacleEnum? Obstacle { get; set; }
+
+    /// <summary>What the analysis said about a partial reading, or null.</summary>
+    string? ReadingReason { get; set; }
 
     /// <summary>All the properties, even the identical ones. An object of only one database is described on its side.</summary>
     IList<IPropertyDifference> Properties { get; set; }
+
+    /// <summary>The columns, the keys and the other objects inside a table or a view that is in only one database. They have no other line in the result.</summary>
+    IList<IDifference> Parts { get; set; }
 
     /// <summary>The object in the structure of the reference, for example an ITable or an IColumn. Null when it is not there.</summary>
     object? ReferenceObject { get; set; }

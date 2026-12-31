@@ -31,7 +31,7 @@ internal class MigrationWriter(IMigration migration)
         Script.StartSection("NEW TABLES");
         tables.CreateTables();
 
-        Script.StartSection("FIELDS OF THE EXISTING TABLES");
+        Script.StartSection("COLUMNS OF THE EXISTING TABLES");
         tables.ChangeColumns();
 
         Script.StartSection("KEYS, CONSTRAINTS AND INDEXES");
@@ -72,15 +72,15 @@ internal class MigrationWriter(IMigration migration)
     {
         foreach (var difference in migration.Differences.Where(difference => difference.State == DifferenceEnum.NotComparable))
         {
-            Script.AddOmission($"{GetName(difference)} cannot be compared. {difference.Reason}".TrimEnd());
+            Script.AddOmission($"{GetName(difference)} cannot be compared. {DifferenceText.GetObstacle(difference)}");
         }
         foreach (var part in migration.Comparison.UnreadParts)
-            Script.AddOmission($"{part.Name}: {part.Reason}");
+            Script.AddOmission(DifferenceText.GetUnreadPart(part));
     }
 
     private static string GetName(IDifference difference) => difference.OwnerName is null
-        ? $"{difference.Kind} {SqlText.GetName(difference.SchemaName, difference.Name)}"
-        : $"{difference.Kind} {SqlText.Quote(difference.Name)} of {SqlText.GetName(difference.SchemaName, difference.OwnerName)}";
+        ? $"{DifferenceText.GetObjectType(difference)} {SqlText.GetName(difference.SchemaName, difference.Name)}"
+        : $"{DifferenceText.GetObjectType(difference)} {SqlText.Quote(difference.Name)} of {SqlText.GetName(difference.SchemaName, difference.OwnerName)}";
 
     private IList<string> GetIntroduction() =>
     [

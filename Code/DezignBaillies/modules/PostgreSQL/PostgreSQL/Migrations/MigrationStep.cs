@@ -1,6 +1,6 @@
 namespace PostgreSQL.Migrations;
 
-/// <summary>All that the script does at once for one object, for example a table with its fields and its keys.</summary>
+/// <summary>All that the script does at once for one object, for example a table with its columns and its keys.</summary>
 internal class MigrationStep
 {
     internal string SchemaName { get; set; } = "";

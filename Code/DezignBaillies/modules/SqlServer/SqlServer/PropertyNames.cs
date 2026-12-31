@@ -10,8 +10,8 @@ internal static class PropertyNames
     internal static string IndexKind { get; set; } = "Index kind";
     internal static string Enabled { get; set; } = "Enabled";
     internal static string AllRowsChecked { get; set; } = "All the rows were checked";
-    internal static string IncludedFields { get; set; } = "Included fields";
-    internal static string PeriodFields { get; set; } = "Period fields";
+    internal static string IncludedColumns { get; set; } = "Included columns";
+    internal static string PeriodColumns { get; set; } = "Period columns";
     internal static string HistoryTable { get; set; } = "History table";
     internal static string DataType { get; set; } = "Data type";
     internal static string Start { get; set; } = "Start";
@@ -24,6 +24,13 @@ internal static class PropertyNames
     internal static string Kind { get; set; } = "Kind";
     internal static string BaseType { get; set; } = "Base type";
     internal static string AcceptsNull { get; set; } = "Accepts NULL";
+
+    /// <summary>The names in the analyses that an older version saved, by present name.</summary>
+    internal static IDictionary<string, string> OldNames { get; set; } = new Dictionary<string, string>
+    {
+        [IncludedColumns] = "Included fields",
+        [PeriodColumns] = "Period fields"
+    };
 
     /// <summary>Shown instead of a name that is not the same in each database, and never means anything.</summary>
     internal static string GeneratedName { get; set; } = "Chosen by the database";

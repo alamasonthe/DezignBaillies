@@ -29,14 +29,16 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
     #region Whole script
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task WholeScriptLeavesOnlyWhatItAnnounces(bool isOpposite)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task WholeScriptLeavesOnlyWhatItAnnounces(bool isOpposite, bool isModelAnalysisOld)
     {
         var (model, target) = await CreateDatabasesAsync(isOpposite);
         var before = await ReadRowsAsync(target);
 
-        var script = Write(await CompareAsync(model, target));
+        var script = Write(await CompareAsync(model, target, isModelAnalysisOld));
         CheckSuccess(await server.RunSqlAsync(target, script, false));
 
         var remaining = (await CompareAsync(model, target)).Differences;
@@ -49,20 +51,20 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
 
     // "twice" has one version in the model and two here, so the analysis does not give it the same name.
     private static string Remaining { get; set; } = """
-        Table children: Field order
-        Table customers: Field order
-        Field customers.best_state: OnlyInReference
-        Table orders: Field order
+        Table children: ColumnOrder
+        Table customers: ColumnOrder
+        Column customers.best_state: OnlyInReference
+        Table orders: ColumnOrder
         Function twice: OnlyInReference
         Type mood: Values
         """;
 
     private static string RemainingOpposite { get; set; } = """
-        Table customers: Field order
-        Field customers.state: Type, Default value
-        Table orders: Field order
+        Table customers: ColumnOrder
+        Column customers.state: DataType, DefaultExpression
+        Table orders: ColumnOrder
         Type mood: Values
-        Type place: Fields
+        Type place: Attributes
         """;
 
     [Theory]
@@ -183,7 +185,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
             INSERT INTO sales.orders (customer_id) VALUES (1);
             """);
 
-        // The last number of the sequence was 41, and its step is now 10. The new field used four numbers: three present rows and the new one.
+        // The last number of the sequence was 41, and its step is now 10. The new column used four numbers: three present rows and the new one.
 
         Assert.Equal("91 / 8 61 71 / 8 / 91", await ReadAsync(target, """
             SELECT concat_ws(' / ', (SELECT max(id) FROM public.customers), (SELECT concat_ws(' ', max(id), max(other_id), max(third_id)) FROM public.plain_numbers),
@@ -211,7 +213,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         var output = await server.RunSqlAsync(target, string.Join('\n', lines.Where(line => !line.Contains(" FOREIGN KEY ")).Concat(lines.Where(line => line.Contains(" FOREIGN KEY ")))), false);
         Assert.Equal("", GetErrors(output));
 
-        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.Kind is not ("View" or "Function" or "Procedure")).Select(Describe);
+        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.ObjectType is not (ObjectTypeEnum.View or ObjectTypeEnum.Function or ObjectTypeEnum.StoredProcedure)).Select(Describe);
         Assert.All(remaining, text => Assert.Matches("^(Trigger|Rule|Row security policy) .*: OnlyInReference$", text));
     }
 
@@ -239,13 +241,31 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         return isOpposite ? (target, model) : (model, target);
     }
 
-    private async Task<IDatabaseComparison> CompareAsync(string reference, string compared)
+    // An analysis saved before still has the parentheses that PostgreSQL adds to the operations. The defaults of the model are values and functions, without any.
+    private static void AddParentheses(IDatabaseStructure structure)
+    {
+        foreach (var table in structure.Schemas.SelectMany(schema => schema.Tables))
+        {
+            foreach (var column in table.Columns)
+                column.ComputedExpression = Add(column.ComputedExpression);
+            foreach (var constraint in table.CheckConstraints)
+                constraint.Expression = Add(constraint.Expression);
+            foreach (var index in table.Indexes)
+                index.FilterExpression = Add(index.FilterExpression);
+        }
+
+        static string? Add(string? text) => text is null ? text : $"({text})";
+    }
+
+    private async Task<IDatabaseComparison> CompareAsync(string reference, string compared, bool isReferenceOld = false)
     {
         var factory = new EntityFactory();
         var analysis = new DatabaseAnalysis(factory, new TestLogger());
         var structures = new StructureStorageStub();
         foreach (var name in new[] { reference, compared })
             structures.Saved.Add(await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson()));
+        if (isReferenceOld)
+            AddParentheses(structures.Saved[0]);
         return (await new DatabaseComparisonService(structures, new SyntaxServiceStub()).CompareAsync(
             factory.CreateDatabase(0, reference, null, null, null), factory.CreateDatabase(1, compared, null, null, null)))!;
     }
@@ -261,8 +281,9 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
     private static string Describe(IDifference difference)
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
-        var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different).Select(property => property.Name);
-        return $"{difference.Kind} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+        var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
+            .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
+        return $"{difference.SpecificKind?.Name ?? difference.ObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     private async Task<string> ReadAsync(string database, string query)

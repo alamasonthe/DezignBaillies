@@ -193,7 +193,7 @@
                                           AutomationProperties.Name="{Binding Name, StringFormat='Put {0} in the script', Mode=OneWay}" />
                                 <TextBlock x:Name="SectionCount" DockPanel.Dock="Right" Text="{Binding Count, Mode=OneWay}" Style="{StaticResource Text.Detail}"
                                            VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
-                                <TextBlock x:Name="Name" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"><Run Text="{Binding Kind, Mode=OneWay}" Style="{StaticResource Comparison.Kind}" /><Run x:Name="Space" Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /><Run x:Name="ObjectCount" Text="{Binding CountText, Mode=OneWay}" /></TextBlock>
+                                <TextBlock x:Name="Name" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"><Run Text="{Binding ObjectType, Mode=OneWay}" Style="{StaticResource Comparison.Kind}" /><Run x:Name="Space" Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /><Run x:Name="ObjectCount" Text="{Binding CountText, Mode=OneWay}" /></TextBlock>
                             </DockPanel>
                             <DockPanel Grid.Column="1" Margin="8,0,0,0" IsHitTestVisible="False">
                                 <Border Style="{StaticResource Comparison.ResultMark}" />
@@ -203,7 +203,7 @@
                         <Border Style="{StaticResource ObjectList.RowFocus}" />
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <DataTrigger Binding="{Binding Kind}" Value="">
+                        <DataTrigger Binding="{Binding ObjectType}" Value="">
                             <Setter TargetName="Space" Property="Text" Value="" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Result}" Value="">

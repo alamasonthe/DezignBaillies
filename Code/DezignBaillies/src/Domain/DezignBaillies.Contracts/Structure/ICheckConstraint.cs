@@ -8,6 +8,6 @@ public interface ICheckConstraint : ISpecificDetails
     /// <summary>The database chose the name. Null when it does not tell.</summary>
     bool? IsNameGenerated { get; set; }
 
-    /// <summary>The condition, often rewritten by the database, or null when it cannot be read.</summary>
+    /// <summary>The condition alone, without the parentheses around it, or null when it cannot be read. The database often rewrites it.</summary>
     string? Expression { get; set; }
 }

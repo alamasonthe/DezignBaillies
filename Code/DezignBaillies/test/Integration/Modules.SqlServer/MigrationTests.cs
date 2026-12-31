@@ -19,29 +19,31 @@ public partial class MigrationTests(TemporaryServer server)
 {
     private static string CommitCommand { get; set; } = "COMMIT TRANSACTION;";
 
-    [Fact]
-    public async Task WholeScriptLeavesOnlyWhatItAnnounces()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WholeScriptLeavesOnlyWhatItAnnounces(bool isModelAnalysisOld)
     {
         var (model, target) = await CreateDatabasesAsync();
-        var script = Write(await CompareAsync(model, target), null);
+        var script = Write(await CompareAsync(model, target, isModelAnalysisOld), null);
         Assert.Empty(new SqlSyntax().Check(script)!);
 
         Assert.Empty(await RunAsync(target, script));
 
         var remaining = await CompareAsync(model, target);
         Assert.Equal("""
-            Field Customers.OldName: OnlyInCompared
+            Column Customers.OldName: OnlyInCompared
             Index Customers.IX_Gone: OnlyInCompared
-            Unique constraint Customers.UQ_Old_Email: OnlyInCompared
-            Check constraint Customers.CK_Old: OnlyInCompared
-            Field Details.Id: Auto-increment, Auto-increment start, Auto-increment step
+            UniqueConstraint Customers.UQ_Old_Email: OnlyInCompared
+            CheckConstraint Customers.CK_Old: OnlyInCompared
+            Column Details.Id: IsAutoIncrement, Auto-increment start, Auto-increment step
             Table Obsolete: OnlyInCompared
-            Table Orders: Field order
-            View CustomerNames: Fields, Field OldName
+            Table Orders: ColumnOrder
+            View CustomerNames: Columns, ViewColumn
             View Kept: OnlyInCompared
             View ObsoleteView: OnlyInCompared
-            Stored procedure Renamed: SQL text
-            Function IsValid: SQL text
+            StoredProcedure Renamed: Definition
+            Function IsValid: Definition
             Type Items: OnlyInReference
             Partition function Years: OnlyInReference
             """, string.Join(Environment.NewLine, remaining.Differences.Select(Describe)), ignoreLineEndingDifferences: true);
@@ -89,13 +91,34 @@ public partial class MigrationTests(TemporaryServer server)
     private async Task<(string Model, string Target)> CreateDatabasesAsync() =>
         (await server.CreateDatabaseFromAsync("MigrationModel"), await server.CreateDatabaseFromAsync("MigrationTarget"));
 
-    private async Task<IDatabaseComparison> CompareAsync(string reference, string compared)
+    // An analysis saved before still has the parentheses that SQL Server adds.
+    private static void AddParentheses(IDatabaseStructure structure)
+    {
+        foreach (var table in structure.Schemas.SelectMany(schema => schema.Tables))
+        {
+            foreach (var column in table.Columns)
+            {
+                column.DefaultExpression = Add(column.DefaultExpression);
+                column.ComputedExpression = Add(column.ComputedExpression);
+            }
+            foreach (var constraint in table.CheckConstraints)
+                constraint.Expression = Add(constraint.Expression);
+            foreach (var index in table.Indexes)
+                index.FilterExpression = Add(index.FilterExpression);
+        }
+
+        static string? Add(string? text) => text is null || text.StartsWith("CREATE", StringComparison.Ordinal) ? text : $"({text})";
+    }
+
+    private async Task<IDatabaseComparison> CompareAsync(string reference, string compared, bool isReferenceOld = false)
     {
         var factory = new EntityFactory();
         var analysis = new DatabaseAnalysis(factory, new TestLogger());
         var structures = new StructureStorageStub();
         foreach (var name in new[] { reference, compared })
             structures.Saved.Add(await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson()));
+        if (isReferenceOld)
+            AddParentheses(structures.Saved[0]);
         return (await new DatabaseComparisonService(structures, new SyntaxServiceStub()).CompareAsync(
             factory.CreateDatabase(0, reference, null, null, null), factory.CreateDatabase(1, compared, null, null, null)))!;
     }
@@ -147,8 +170,9 @@ public partial class MigrationTests(TemporaryServer server)
     private static string Describe(IDifference difference)
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
-        var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different).Select(property => property.Name);
-        return $"{difference.Kind} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+        var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
+            .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
+        return $"{difference.SpecificKind?.Name ?? difference.ObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     private async Task<IList<string>> RunAsync(string database, string script)

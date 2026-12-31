@@ -150,7 +150,7 @@ internal class MigrationPlan
         {
             if (!HasOtherTypes((ITable)difference.ReferenceOwner!, (IForeignKey)difference.ReferenceObject!))
                 continue;
-            Refused.Add((difference, "The two fields that it links would not have the same type. Their changes must be chosen too, and be possible."));
+            Refused.Add((difference, "The two columns that it links would not have the same type. Their changes must be chosen too, and be possible."));
             Differences.Remove(difference);
             if (difference.ComparedObject is { } compared)
                 Replacements.Remove(compared);

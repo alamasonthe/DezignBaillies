@@ -1,4 +1,5 @@
 using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Structure;
 using DezignBaillies.ViewModels.Comparison;
 
 namespace DezignBaillies.Adapters;
@@ -48,8 +49,8 @@ public static class DifferenceAdapter
         Difference = difference,
         Differences = [difference],
         Key = GetTitle(difference),
-        Kind = difference.Kind,
-        Name = difference.Name,
+        ObjectType = ObjectTypeAdapter.GetName(difference),
+        Name = GetName(difference),
         Level = 2,
         Result = GetResultText(difference, GetShortStateText(difference.State, reference, compared)),
         State = difference.State,
@@ -58,12 +59,28 @@ public static class DifferenceAdapter
         Description = $"{GetTitle(difference)}, {GetResultText(difference, GetStateText(difference.State, reference, compared))}"
     };
 
+    public static ComparisonRowViewModel CreateUnreadPart(IUnreadPart part)
+    {
+        var name = UnreadPartAdapter.GetName(part);
+        var result = GetStateText(DifferenceEnum.NotComparable, null, null);
+        return new ComparisonRowViewModel
+        {
+            UnreadPart = part,
+            Key = $"Analysis {name}",
+            Name = name,
+            Level = 1,
+            Result = result,
+            State = DifferenceEnum.NotComparable,
+            Description = $"Analysis {name}, {result}"
+        };
+    }
+
     #endregion
 
     #region Texts
 
     /// <summary>Finds the row of an object again, from the object itself or from one of its parts.</summary>
-    public static string GetObjectKey(IDifference any) => $"{any.OwnerKind ?? any.Kind} {GetOwnerName(any)}";
+    public static string GetObjectKey(IDifference any) => $"{ObjectTypeAdapter.GetOwnerName(any)} {GetOwnerName(any)}";
 
     private static string GetResultText(IDifference difference, string stateText) =>
         stateText + (difference.IsMinor ? " (minor)" : "");
@@ -71,13 +88,30 @@ public static class DifferenceAdapter
     /// <summary>Full name of the table, or of the object itself when nothing contains it.</summary>
     public static string GetOwnerName(IDifference difference)
     {
-        var name = difference.OwnerName ?? difference.Name;
+        var name = difference.OwnerName ?? GetName(difference);
         return difference.SchemaName.Length == 0 ? name : $"{difference.SchemaName}.{name}";
     }
 
     public static string GetTitle(IDifference difference) => difference.OwnerName is null
-        ? $"{difference.Kind} {GetOwnerName(difference)}"
-        : $"{difference.Kind} {difference.Name} of {GetOwnerName(difference)}";
+        ? $"{ObjectTypeAdapter.GetName(difference)} {GetOwnerName(difference)}"
+        : $"{ObjectTypeAdapter.GetName(difference)} {GetName(difference)} of {GetOwnerName(difference)}";
+
+    /// <summary>The content of a constraint replaces the name that the database does not give.</summary>
+    public static string GetName(IDifference difference) => difference.Name.Length > 0 ? difference.Name : (difference.ReferenceObject ?? difference.ComparedObject) switch
+    {
+        IUniqueConstraint constraint => $"({string.Join(", ", constraint.Columns.Select(column => column.Name))})",
+        ICheckConstraint constraint => constraint.Expression ?? "(no name)",
+        _ => ObjectTypeAdapter.GetName(difference)
+    };
+
+    /// <summary>Why the object cannot be compared.</summary>
+    public static string GetObstacleText(IDifference difference) => difference.Obstacle switch
+    {
+        ObstacleEnum.PartialReading => $"It was not found in the other database, but the analysis may have missed it there. {difference.ReadingReason}".TrimEnd(),
+        ObstacleEnum.OutdatedAnalysis => $"It was not found in the other database, but the analysis may have missed it there. {UnreadPartAdapter.GetOutdatedText()}",
+        ObstacleEnum.UnknownIdentity => "It has no name of its own and its content was not read, so it cannot be recognized in the other database.",
+        _ => "At least one database does not give all its content."
+    };
 
     public static string GetStateText(DifferenceEnum state, string? reference, string? compared) => state switch
     {

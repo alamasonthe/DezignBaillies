@@ -9,7 +9,7 @@ internal class TableChange(ITable present, TableDesign after)
     internal TableDesign Before { get; set; } = new(present);
     internal TableDesign After { get; set; } = after;
 
-    /// <summary>The fields that ALTER TABLE can add, each with the foreign key that it can bring.</summary>
+    /// <summary>The columns that ALTER TABLE can add, each with the foreign key that it can bring.</summary>
     internal IList<(IColumn Column, IForeignKey? Key)> AddedColumns { get; set; } = [];
 
     /// <summary>ALTER TABLE is not enough: another table takes the place of this one, with the same rows.</summary>

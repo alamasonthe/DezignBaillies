@@ -38,7 +38,7 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
             Notices = DocumentedObjectAdapter.GetNotices(item, objectType),
             SqlText = DocumentedObjectAdapter.GetSqlText(item)
         };
-        DocumentedObjectAdapter.TakeFields(sheet, item, documentation.UniqueColumns);
+        DocumentedObjectAdapter.TakeColumns(sheet, item, documentation.UniqueColumns);
         DocumentedObjectAdapter.TakeDetails(sheet, item, GetName);
         return sheet;
     }

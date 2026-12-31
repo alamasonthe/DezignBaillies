@@ -44,8 +44,8 @@ internal class MigrationWriter(IMigration migration)
     }
 
     private IEnumerable<MigrationCommand> GetUnreadDifferences() => migration.Differences.Where(difference => difference.State == DifferenceEnum.NotComparable)
-        .Select(difference => $"{new ObjectChange(difference).Name} cannot be compared. {difference.Reason}".TrimEnd())
-        .Concat(migration.Comparison.UnreadParts.Select(part => $"{part.Name}: {part.Reason}"))
+        .Select(difference => $"{new ObjectChange(difference).Name} cannot be compared. {DifferenceText.GetObstacle(difference)}")
+        .Concat(migration.Comparison.UnreadParts.Select(DifferenceText.GetUnreadPart))
         .Select(MigrationCommand.CreateOmission);
 
     private IList<string> GetIntroduction() =>

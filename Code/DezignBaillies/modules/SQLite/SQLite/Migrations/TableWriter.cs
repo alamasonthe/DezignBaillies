@@ -18,7 +18,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var table in plan.NewTables)
         {
             var name = SqlText.Quote(table.Name);
-            script.Add($"Table {name}", [new(table.GetCreation(table.Name)), CreateFieldsCheck(table)]);
+            script.Add($"Table {name}", [new(table.GetCreation(table.Name)), CreateColumnsCheck(table)]);
             foreach (var (_, key, reason) in plan.LeftForeignKeys.Where(item => item.Table == table))
                 script.AddOmission($"Foreign key of {name} to {SqlText.Quote(key.ReferencedTable.Name)}: {reason}");
             if (table.FindConflictProblem() is { } problem)
@@ -26,7 +26,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         }
     }
 
-    private static MigrationCommand CreateFieldsCheck(TableDesign table) => table.CreateFieldsCheck($"The fields of {table.Name} are the expected ones");
+    private static MigrationCommand CreateColumnsCheck(TableDesign table) => table.CreateColumnsCheck($"The columns of {table.Name} are the expected ones");
 
     #endregion
 
@@ -37,8 +37,10 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     {
         foreach (var change in plan.Tables.Where(change => change.IsRebuilt))
         {
-            script.AddAnalysisCheck(change.Before.CreateFieldsCheck($"The fields of {change.Before.Name} are still the ones of the analysis"));
-            script.AddAnalysisCheck(change.Before.CreatePartsCheck($"The keys, the indexes and the triggers of {change.Before.Name} are still the ones of the analysis"));
+            script.AddAnalysisCheck(change.Before.CreateColumnsCheck($"The columns of {change.Before.Name} are still the ones of the analysis"));
+            script.AddAnalysisCheck(change.Before.CreatePartsCheck($"The keys of {change.Before.Name} are still the ones of the analysis"));
+            script.AddAnalysisCheck(MigrationCommand.CreateTextsCheck($"The indexes and the triggers of {change.Before.Name} are still the ones of the analysis",
+                change.Before.Name, change.Before.Indexes, change.Before.Triggers));
         }
     }
 
@@ -50,7 +52,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             foreach (var column in plan.GetNew<IColumn>(change.Present).Where(column => !column.IsComputed))
             {
                 foreach (var old in removed.Where(old => !old.IsComputed && SqlText.AreSame(old.DataType, column.DataType)))
-                    script.AddInactive($"Perhaps the field {SqlText.Quote(old.Name)} of {SqlText.Quote(change.Present.Name)} was only renamed to {SqlText.Quote(column.Name)}. "
+                    script.AddInactive($"Perhaps the column {SqlText.Quote(old.Name)} of {SqlText.Quote(change.Present.Name)} was only renamed to {SqlText.Quote(column.Name)}. "
                         + "Then run this command alone, analyze the database again, and write a new script.",
                         [new($"ALTER TABLE {SqlText.Quote(change.Present.Name)} RENAME COLUMN {SqlText.Quote(old.Name)} TO {SqlText.Quote(column.Name)};")]);
             }
@@ -76,10 +78,10 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var (column, key) in change.AddedColumns)
         {
             var isMoved = model.Skip(model.IndexOf(column) + 1).Any(next => change.Before.FindColumn(next.Name) is not null);
-            script.Add($"New field {SqlText.Quote(column.Name)} of {name}{(isMoved ? ". SQLite adds it at the end, so the order of the fields is not the one of the model" : "")}",
+            script.Add($"New column {SqlText.Quote(column.Name)} of {name}{(isMoved ? ". SQLite adds it at the end, so the order of the columns is not the one of the model" : "")}",
                 [new($"ALTER TABLE {name} ADD COLUMN {TableDesign.GetDefinition(column, "", false)}{(key is null ? "" : $" {TableDesign.GetReference(key)}")};")]);
         }
-        script.Add($"The fields of {name} must now be these ones", [CreateFieldsCheck(change.After)]);
+        script.Add($"The columns of {name} must now be these ones", [CreateColumnsCheck(change.After)]);
     }
 
     /// <summary>
@@ -109,7 +111,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         commands.Add(new($"DROP TABLE {name};"));
         commands.Add(new($"ALTER TABLE {other} RENAME TO {name};"));
         commands.Add(MigrationCommand.CreateExistenceCheck($"The new table {after.Name} has its final name", "table", temporaryName, false));
-        commands.Add(CreateFieldsCheck(after));
+        commands.Add(CreateColumnsCheck(after));
         return commands;
     }
 
@@ -155,13 +157,14 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var (before, after) = (change.Before, change.After);
         if (plan.IsChosen(change.Present))
             {
-            foreach (var property in plan.Differences.Single(difference => difference.ComparedObject == change.Present).Properties.Where(property => property.State == PropertyStateEnum.Different))
-                yield return $"{property.Name}: {property.ComparedValue ?? "none"}, becomes {property.ReferenceValue ?? "none"}";
+            var difference = plan.Differences.Single(difference => difference.ComparedObject == change.Present);
+            foreach (var (name, wanted, present) in difference.Properties.Where(property => property.State == PropertyStateEnum.Different).Select(property => DifferenceText.GetTableProperty(property, difference)))
+                yield return $"{name}: {present ?? "none"}, becomes {wanted ?? "none"}";
         }
         foreach (var (reference, compared) in plan.GetChanged<IColumn>().Where(item => change.Present.Columns.Contains(item.Compared)))
-            yield return $"Field {SqlText.Quote(compared.Name)}, {Describe(compared)}, becomes {Describe(reference)}";
+            yield return $"Column {SqlText.Quote(compared.Name)}, {Describe(compared)}, becomes {Describe(reference)}";
         foreach (var column in after.Columns.Where(column => before.FindColumn(column.Name) is null))
-            yield return $"New field {SqlText.Quote(column.Name)}, {Describe(column)}";
+            yield return $"New column {SqlText.Quote(column.Name)}, {Describe(column)}";
         if (before.PrimaryKey != after.PrimaryKey)
             yield return "Other primary key";
         if (!before.UniqueConstraints.SequenceEqual(after.UniqueConstraints))
@@ -193,17 +196,17 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             if (before.FindColumn(column.Name) is not { } present)
             {
                 if (IsValueMissing(after, column))
-                    warnings.Add(new($"The new field {name} is required and has no default. If the table contains rows, replace NULL with your value in the command that copies them. Otherwise nothing is changed."));
+                    warnings.Add(new($"The new column {name} is required and has no default. If the table contains rows, replace NULL with your value in the command that copies them. Otherwise nothing is changed."));
                 continue;
             }
 
             if (!ColumnAffinity.KeepsValues(present.DataType, column.DataType))
                 warnings.Add(new($"The type of {name} changes from {present.DataType} to {column.DataType}. SQLite can convert its values, for example the text 007 into the number 7.", true));
             if (present.IsNullable && !column.IsNullable && !(before.HasRowIdKey && before.IsInKey(column)))
-                warnings.Add(new($"The field {name} becomes required. If a row contains NULL, nothing is changed. Before, fill these rows with your own value: "
+                warnings.Add(new($"The column {name} becomes required. If a row contains NULL, nothing is changed. Before, fill these rows with your own value: "
                     + $"UPDATE {SqlText.Quote(after.Name)} SET {name} = <your value> WHERE {name} IS NULL;"));
             if (present.IsComputed)
-                warnings.Add(new($"The field {name} is no longer computed. It keeps the present results as ordinary values."));
+                warnings.Add(new($"The column {name} is no longer computed. It keeps the present results as ordinary values."));
         }
 
         if (before.PrimaryKey != after.PrimaryKey || after.UniqueConstraints.Except(before.UniqueConstraints).Any())
@@ -213,7 +216,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         if (after.ForeignKeys.Except(before.ForeignKeys).Any())
             warnings.Add(new("If a row has a new foreign key that references nothing, nothing is changed."));
         if (after.IsStrict && !before.IsStrict)
-            warnings.Add(new("The table becomes STRICT. If a value does not have the type of its field, nothing is changed."));
+            warnings.Add(new("The table becomes STRICT. If a value does not have the type of its column, nothing is changed."));
         return warnings;
     }
 

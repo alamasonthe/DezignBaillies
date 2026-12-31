@@ -37,7 +37,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var table in plan.ComparedTables)
         {
             foreach (var column in table.Columns.Where(column => column.IsComputed && plan.TouchedColumns.Contains(column)))
-                script.Add($"Computed field {SqlText.Quote(column.Name)} of {SqlText.GetName(table)}, created again below", GetColumnDeletion(table, column));
+                script.Add($"Computed column {SqlText.Quote(column.Name)} of {SqlText.GetName(table)}, created again below", GetColumnDeletion(table, column));
         }
     }
 
@@ -93,7 +93,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     private void CreateTable(ITable table)
     {
         var name = SqlText.GetName(table);
-        var period = SqlText.GetProperty(table, PropertyNames.PeriodFields) is { } text ? SqlText.FindColumns(text, table.Columns) : null;
+        var period = SqlText.GetProperty(table, PropertyNames.PeriodColumns) is { } text ? SqlText.FindColumns(text, table.Columns) : null;
         var lines = new List<string>();
         foreach (var column in table.Columns.Where(column => IsReadable(table, column)))
             lines.Add(plan.Text.GetDefinition(column, period?.IndexOf(column) switch { 0 => "START", 1 => "END", _ => null }));
@@ -131,11 +131,11 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     {
         var fullName = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
         if (TableText.HasBoundDefault(column))
-            script.AddOmission($"Field {fullName}: its default is a separate object, a deprecated feature. The field is created without default.");
+            script.AddOmission($"Column {fullName}: its default is a separate object, a deprecated feature. The column is created without default.");
         if (!column.IsComputed || column.ComputedExpression is not null)
             return true;
 
-        script.AddOmission($"Field {fullName} is computed, but its calculation was not read.");
+        script.AddOmission($"Column {fullName} is computed, but its calculation was not read.");
         return false;
     }
 
@@ -163,8 +163,8 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var difference in plan.Differences.Where(difference => difference is { State: DifferenceEnum.Different, ComparedObject: ITable }))
         {
             var table = (ITable)difference.ComparedObject!;
-            foreach (var property in difference.Properties.Where(property => property.State == PropertyStateEnum.Different))
-                script.AddOmission($"Table {SqlText.GetName(table)}: {property.Name} ({property.ComparedValue ?? "none"} here, {property.ReferenceValue ?? "none"} in the model). "
+            foreach (var (name, wanted, present) in difference.Properties.Where(property => property.State == PropertyStateEnum.Different).Select(property => DifferenceText.GetTableProperty(property, difference)))
+                script.AddOmission($"Table {SqlText.GetName(table)}: {name} ({present ?? "none"} here, {wanted ?? "none"} in the model). "
                     + "SQL Server cannot change it without another table, or it needs a decision that the script does not take.");
         }
     }
@@ -175,8 +175,8 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var column in plan.GetNew<IColumn>(table).Where(column => !column.IsComputed))
         {
             foreach (var old in removed.Where(old => !old.IsComputed && TypeComparer.IsLossless(old.DataType, column.DataType)))
-                script.AddInactive($"Perhaps the field {SqlText.Quote(old.Name)} of {SqlText.GetName(table)} was only renamed to {SqlText.Quote(column.Name)}. "
-                    + "Then use this command, and delete the one that adds the field below.",
+                script.AddInactive($"Perhaps the column {SqlText.Quote(old.Name)} of {SqlText.GetName(table)} was only renamed to {SqlText.Quote(column.Name)}. "
+                    + "Then use this command, and delete the one that adds the column below.",
                     $"EXEC sys.sp_rename {SqlText.GetText($"{SqlText.GetName(table)}.{SqlText.Quote(old.Name)}")}, {SqlText.GetText(column.Name)}, 'COLUMN';");
         }
     }
@@ -186,7 +186,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var name = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
         if (MigrationPlan.IsHistory(table, plan.Compared))
         {
-            script.AddOmission($"Field {name}: SQL Server adds it with the one of the table whose history is here.");
+            script.AddOmission($"Column {name}: SQL Server adds it with the one of the table whose history is here.");
             return;
         }
         if (!IsReadable(table, column))
@@ -196,10 +196,10 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var isRefused = !column.IsNullable && !column.IsComputed && !column.IsAutoIncrement && !TableText.HasOwnDefault(column) && column.DataType is not ("timestamp" or "rowversion");
         var model = plan.GetReferenceColumns(table);
         var isMoved = model.Skip(model.IndexOf(column) + 1).Any(next => table.Columns.Any(item => SqlText.AreSame(item.Name, next.Name)));
-        script.Add($"New field {name}{(isMoved ? ". SQL Server adds it at the end, so the order of the fields is not the one of the model" : "")}", $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(column)};",
-            isRefused ? new MigrationWarning("This field is required and has no default. If the table contains rows, SQL Server refuses it and the script stops. Use the commands below instead.") : null);
+        script.Add($"New column {name}{(isMoved ? ". SQL Server adds it at the end, so the order of the columns is not the one of the model" : "")}", $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(column)};",
+            isRefused ? new MigrationWarning("This column is required and has no default. If the table contains rows, SQL Server refuses it and the script stops. Use the commands below instead.") : null);
         if (isRefused)
-            script.AddInactive($"To fill the existing rows of the field {name}, use this instead of the command above, with your own value",
+            script.AddInactive($"To fill the existing rows of the column {name}, use this instead of the command above, with your own value",
                 $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(column)} CONSTRAINT [DF_Temporary] DEFAULT (<your value>);\n"
                 + $"ALTER TABLE {SqlText.GetName(table)} DROP CONSTRAINT [DF_Temporary];");
     }
@@ -210,14 +210,14 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var change = plan.GetChange(reference, compared, table);
         if (change == ColumnChangeEnum.Impossible)
         {
-            script.AddOmission($"Field {name}: {GetImpossibleReason(table, reference, compared)}");
+            script.AddOmission($"Column {name}: {GetImpossibleReason(table, reference, compared)}");
             return;
         }
 
         if (GetAutoIncrementRule(reference) != GetAutoIncrementRule(compared))
-            script.AddOmission($"Field {name}: the start or the step of its auto-increment is different. SQL Server cannot change it without another field.");
+            script.AddOmission($"Column {name}: the start or the step of its auto-increment is different. SQL Server cannot change it without another column.");
         if (new[] { reference, compared }.Any(TableText.HasBoundDefault) && reference.DefaultExpression != compared.DefaultExpression)
-            script.AddOmission($"Field {name}: one of the defaults is a separate object, a deprecated feature. The script does not change it.");
+            script.AddOmission($"Column {name}: one of the defaults is a separate object, a deprecated feature. The script does not change it.");
 
         // A default prevents SQL Server from changing the type, but not the length.
         var isTypeChanged = change == ColumnChangeEnum.Alter && (TypeComparer.GetBaseName(plan.Text.GetDataType(reference)) != TypeComparer.GetBaseName(plan.Text.GetDataType(compared))
@@ -225,13 +225,13 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var hasOtherDefault = reference.DefaultExpression != compared.DefaultExpression;
         var isDefaultMoved = (hasOtherDefault || isTypeChanged) && !TableText.HasBoundDefault(reference) && !TableText.HasBoundDefault(compared);
         if (isDefaultMoved && compared.DefaultExpression is not null)
-            script.Add($"Remove the present default of the field {name}: {compared.DefaultExpression}", GetDefaultDeletion(table, compared),
-                reference.DefaultExpression is null ? new MigrationWarning("The model has no default for this field. A program that does not give this value can fail.") : null);
+            script.Add($"Remove the present default of the column {name}: {compared.DefaultExpression}", GetDefaultDeletion(table, compared),
+                reference.DefaultExpression is null ? new MigrationWarning("The model has no default for this column. A program that does not give this value can fail.") : null);
         if (change == ColumnChangeEnum.Alter)
             AlterColumn(table, reference, compared, name);
         if (isDefaultMoved && reference.DefaultExpression is not null)
-            script.Add($"Default of the field {name}. The existing rows keep their values.",
-                $"ALTER TABLE {SqlText.GetName(table)} ADD DEFAULT {reference.DefaultExpression} FOR {SqlText.Quote(compared.Name)};");
+            script.Add($"Default of the column {name}. The existing rows keep their values.",
+                $"ALTER TABLE {SqlText.GetName(table)} ADD DEFAULT ({reference.DefaultExpression}) FOR {SqlText.Quote(compared.Name)};");
     }
 
     private void AlterColumn(ITable table, IColumn reference, IColumn compared, string name)
@@ -243,11 +243,11 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             warnings.Add(new("The collation changes. Some characters can be replaced, and texts that were different can become equal.", true));
         var becomesRequired = compared.IsNullable && !reference.IsNullable;
         if (becomesRequired)
-            warnings.Add(new("The field becomes required. If a row contains NULL, SQL Server refuses it and the script stops. Fill these rows before."));
+            warnings.Add(new("The column becomes required. If a row contains NULL, SQL Server refuses it and the script stops. Fill these rows before."));
         if (becomesRequired)
-            script.AddInactive($"To fill the empty values of the field {name}, with your own value",
+            script.AddInactive($"To fill the empty values of the column {name}, with your own value",
                 $"UPDATE {SqlText.GetName(table)} SET {SqlText.Quote(compared.Name)} = <your value> WHERE {SqlText.Quote(compared.Name)} IS NULL;");
-        script.Add($"Field {name}: {compared.DataType}, {GetRule(compared)}, becomes {reference.DataType}, {GetRule(reference)}",
+        script.Add($"Column {name}: {compared.DataType}, {GetRule(compared)}, becomes {reference.DataType}, {GetRule(reference)}",
             $"ALTER TABLE {SqlText.GetName(table)} ALTER COLUMN {SqlText.Quote(compared.Name)} {plan.Text.GetTypeAndRule(reference)};", warnings);
     }
 
@@ -264,15 +264,15 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         {
             var keys = plan.GetForeignKeyNames(compared);
             return keys.Count == 0 ? "it is in an index that the script cannot create again."
-                : $"its type changes from {compared.DataType} to {reference.DataType}, but at least one field that a foreign key links to it cannot change: "
-                    + $"{string.Join(", ", keys.Select(SqlText.Quote))}. All these fields must change together.";
+                : $"its type changes from {compared.DataType} to {reference.DataType}, but at least one column that a foreign key links to it cannot change: "
+                    + $"{string.Join(", ", keys.Select(SqlText.Quote))}. All these columns must change together.";
         }
         if (reference.IsAutoIncrement != compared.IsAutoIncrement)
-            return $"it {(reference.IsAutoIncrement ? "becomes" : "is no longer")} an auto-increment field. SQL Server cannot change that: the table must be created again and its rows copied.";
+            return $"it {(reference.IsAutoIncrement ? "becomes" : "is no longer")} an auto-increment column. SQL Server cannot change that: the table must be created again and its rows copied.";
         if (reference.IsComputed != compared.IsComputed)
-            return reference.IsComputed ? "it becomes a computed field. The present values would be lost, so the script does not replace it."
-                : "it is no longer computed. The field must be created again, then filled.";
-        return reference.IsComputed ? "its new calculation was not read." : "SQL Server cannot change a row version field.";
+            return reference.IsComputed ? "it becomes a computed column. The present values would be lost, so the script does not replace it."
+                : "it is no longer computed. The column must be created again, then filled.";
+        return reference.IsComputed ? "its new calculation was not read." : "SQL Server cannot change a row version column.";
     }
 
     private void ChangeComputedColumn(ITable table, IColumn reference, IColumn compared)
@@ -281,14 +281,14 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var change = plan.GetChange(reference, compared, table);
         var isRebuilt = plan.TouchedColumns.Contains(compared);
 
-        // The field was deleted when another one that it uses changes, so it always comes back.
+        // The column was deleted when another one that it uses changes, so it always comes back.
         if (isRebuilt)
-            script.Add($"Computed field {name}. SQL Server puts it at the end of the table.",
+            script.Add($"Computed column {name}. SQL Server puts it at the end of the table.",
                 $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(change == ColumnChangeEnum.Impossible ? compared : reference)};");
         if (plan.IsChosen(compared) && change == ColumnChangeEnum.Impossible)
-            script.AddOmission($"Field {name}: {GetImpossibleReason(table, reference, compared)}");
+            script.AddOmission($"Column {name}: {GetImpossibleReason(table, reference, compared)}");
         else if (plan.IsChosen(compared) && !isRebuilt)
-            script.AddOmission($"Field {name}: its calculation is the same. Its type follows the fields that it uses.");
+            script.AddOmission($"Column {name}: its calculation is the same. Its type follows the columns that it uses.");
     }
 
     #endregion
@@ -352,7 +352,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     /// <param name="otherName">Another clustered index that takes the place of this one, or null.</param>
     private void CreateKey(ITable table, string kind, string? name, bool? isGenerated, string definition, bool isNew, string? otherName) =>
         script.Add(GetDescription(kind, name, isGenerated, table), $"ALTER TABLE {SqlText.GetName(table)} ADD {TableText.GetNamePart(name, isGenerated)}{definition};",
-            isNew ? new MigrationWarning("If two rows have the same values in these fields, SQL Server refuses it and the script stops.") : null, GetClusteredWarning(otherName));
+            isNew ? new MigrationWarning("If two rows have the same values in these columns, SQL Server refuses it and the script stops.") : null, GetClusteredWarning(otherName));
 
     private static string GetDescription(string kind, string? name, bool? isGenerated, ITable table) =>
         $"{kind} {(name is null || isGenerated == true ? "" : $"{SqlText.Quote(name)} ")}of {SqlText.GetName(table)}";
@@ -378,7 +378,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         }
 
         script.Add(description, sql, index.IsUnique && hasRows
-            ? new MigrationWarning("If two rows have the same values in these fields, SQL Server refuses it and the script stops.") : null, GetClusteredWarning(otherName));
+            ? new MigrationWarning("If two rows have the same values in these columns, SQL Server refuses it and the script stops.") : null, GetClusteredWarning(otherName));
         if (!TableText.IsEnabled(index))
             script.Add($"{description} is disabled in the model", $"ALTER INDEX {SqlText.Quote(index.Name)} ON {ownerName} DISABLE;");
     }
@@ -449,7 +449,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         if (plan.GetMissingColumns(table, key) is { Count: > 0 } missing)
             script.AddOmission($"{description}: It needs what is missing and was not chosen: {string.Join(", ", missing)}.");
         else if (plan.HasOtherTypes(table, key))
-            script.AddOmission($"{description}: the two fields that it links would not have the same type. Their changes must be chosen too, and be possible.");
+            script.AddOmission($"{description}: the two columns that it links would not have the same type. Their changes must be chosen too, and be possible.");
         else
             AddCheckedConstraint(description, table, key.Name, key.IsNameGenerated, TableText.GetForeignKey(key), key,
                 isNew ? "If a row references nothing, SQL Server refuses it and the script stops." : null);
@@ -480,21 +480,21 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     private static string GetOwnerName(IDifference difference) => SqlText.GetName(difference.SchemaName, difference.OwnerName ?? "");
 
     private void DeleteLater(IDifference difference, string? name) =>
-        script.AddInactive($"Delete the {difference.Kind.ToLowerInvariant()} {SqlText.Quote(name ?? "")} of {GetOwnerName(difference)}", GetConstraintDeletion((ITable)difference.ComparedOwner!, name));
+        script.AddInactive($"Delete the {DifferenceText.GetObjectType(difference).ToLowerInvariant()} {SqlText.Quote(name ?? "")} of {GetOwnerName(difference)}", GetConstraintDeletion((ITable)difference.ComparedOwner!, name));
 
     private void DeleteColumn(ITable table, IColumn column)
     {
         var name = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
         if (MigrationPlan.IsHistory(table, plan.Compared))
         {
-            script.AddOmission($"Field {name}: SQL Server deletes it with the one of the table whose history is here.");
+            script.AddOmission($"Column {name}: SQL Server deletes it with the one of the table whose history is here.");
             return;
         }
 
         var users = GetUsers(table, column);
-        script.AddInactive($"Delete the field {name}{(users.Count == 0 ? "" : $". First delete what uses it: {string.Join(", ", users)}")}",
+        script.AddInactive($"Delete the column {name}{(users.Count == 0 ? "" : $". First delete what uses it: {string.Join(", ", users)}")}",
             $"{(TableText.HasOwnDefault(column) ? $"{GetDefaultDeletion(table, column)}\n" : "")}{GetColumnDeletion(table, column)}",
-            column.IsComputed ? null : new MigrationWarning("All the values of this field are lost.", true));
+            column.IsComputed ? null : new MigrationWarning("All the values of this column are lost.", true));
     }
 
     private IList<string> GetUsers(ITable table, IColumn column)

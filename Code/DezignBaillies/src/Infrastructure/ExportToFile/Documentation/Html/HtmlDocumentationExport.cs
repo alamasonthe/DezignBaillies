@@ -56,7 +56,7 @@ internal class HtmlDocumentationExport(TimeProvider time) : IExport<IDatabaseDoc
         page.Append($"<nav aria-label=\"Contents\">\n<header><a href=\"#overview\">{Encode(content.DatabaseName)}</a>\n");
         if (content.AnalysisText is { } analysis)
             page.Append($"<p class=\"muted\">{Encode(analysis)}</p>\n");
-        page.Append("<input id=\"search\" type=\"search\" placeholder=\"Find an object or a field\" aria-label=\"Find an object or a field\"></header>\n<div id=\"contents\">\n");
+        page.Append("<input id=\"search\" type=\"search\" placeholder=\"Find an object or a column\" aria-label=\"Find an object or a column\"></header>\n<div id=\"contents\">\n");
         foreach (var chapter in content.Chapters)
         {
             page.Append($"<details open><summary>{Encode(chapter.Title)} <span class=\"muted\">{chapter.Objects.Count}</span></summary>\n");
@@ -76,7 +76,7 @@ internal class HtmlDocumentationExport(TimeProvider time) : IExport<IDatabaseDoc
         {
             page.Append($"<section><h3>{Encode(chapter.Title)}</h3>\n<table><tbody>\n");
             foreach (var item in chapter.Objects)
-                page.Append($"<tr><td><a href=\"#{item.Id}\">{Encode(item.Name)}</a></td><td class=\"muted\">{Encode(item.FieldCountText)}</td></tr>\n");
+                page.Append($"<tr><td><a href=\"#{item.Id}\">{Encode(item.Name)}</a></td><td class=\"muted\">{Encode(item.ColumnCountText)}</td></tr>\n");
             page.Append("</tbody></table></section>\n");
         }
         if (content.AbsentText.Length > 0)
@@ -86,11 +86,11 @@ internal class HtmlDocumentationExport(TimeProvider time) : IExport<IDatabaseDoc
 
     private static void AddObject(StringBuilder page, HtmlObjectDto item)
     {
-        var facts = item.FieldCountText.Length == 0 ? item.ObjectType : $"{item.ObjectType}, {item.FieldCountText}";
+        var facts = item.ColumnCountText.Length == 0 ? item.ObjectType : $"{item.ObjectType}, {item.ColumnCountText}";
         page.Append($"<article id=\"{item.Id}\">\n<div class=\"heading\"><h2>{Encode(item.Name)}</h2><span class=\"muted\">{Encode(facts)}</span></div>\n");
         foreach (var notice in item.Notices)
             page.Append($"<p class=\"notice\">{Encode(notice)}</p>\n");
-        AddFields(page, item);
+        AddColumns(page, item);
         AddProperties(page, item);
         AddLinks(page, item);
         if (item.Details.Count > 0)
@@ -106,22 +106,22 @@ internal class HtmlDocumentationExport(TimeProvider time) : IExport<IDatabaseDoc
         page.Append("</article>\n");
     }
 
-    private static void AddFields(StringBuilder page, HtmlObjectDto item)
+    private static void AddColumns(StringBuilder page, HtmlObjectDto item)
     {
-        if (item.Fields.Count == 0)
+        if (item.Columns.Count == 0)
             return;
 
-        var hasRules = item.Fields.Any(field => field.Rules.Length > 0);
-        page.Append($"<table><thead><tr><th scope=\"col\">{Encode(item.FieldTitle)}</th><th scope=\"col\">Type</th>{(hasRules ? "<th scope=\"col\">Rules</th>" : "")}</tr></thead>\n<tbody>\n");
-        foreach (var field in item.Fields)
+        var hasRules = item.Columns.Any(column => column.Rules.Length > 0);
+        page.Append($"<table><thead><tr><th scope=\"col\">{Encode(item.ColumnTitle)}</th><th scope=\"col\">Type</th>{(hasRules ? "<th scope=\"col\">Rules</th>" : "")}</tr></thead>\n<tbody>\n");
+        foreach (var column in item.Columns)
         {
-            page.Append($"<tr><th scope=\"row\"{(field.IsKey ? " class=\"key\"" : "")}>{Encode(field.Name)}</th><td class=\"muted\">{Encode(field.DataType)}</td>");
-            page.Append($"{(hasRules ? $"<td>{Encode(field.Rules)}</td>" : "")}</tr>\n");
+            page.Append($"<tr><th scope=\"row\"{(column.IsKey ? " class=\"key\"" : "")}>{Encode(column.Name)}</th><td class=\"muted\">{Encode(column.DataType)}</td>");
+            page.Append($"{(hasRules ? $"<td>{Encode(column.Rules)}</td>" : "")}</tr>\n");
         }
         page.Append("</tbody></table>\n");
     }
 
-    // The search only reads the names of the fields, which are headings. "Start" would find every sequence.
+    // The search only reads the names of the columns, which are headings. "Start" would find every sequence.
     private static void AddProperties(StringBuilder page, HtmlObjectDto item)
     {
         if (item.Properties.Count == 0)

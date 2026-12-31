@@ -215,6 +215,7 @@ internal class StructureAdapter(IEntityFactory factory)
     {
         var trigger = factory.CreateTrigger(dto.Name, dto.Timing, dto.Events, dto.Definition);
         trigger.IsEnabled = dto.IsEnabled;
+        trigger.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         return trigger;
     }
 

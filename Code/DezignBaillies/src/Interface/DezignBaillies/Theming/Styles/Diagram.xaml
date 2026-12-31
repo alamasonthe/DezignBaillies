@@ -192,8 +192,8 @@
         <Setter Property="Padding" Value="8,4" />
     </Style>
 
-    <!-- One choice of the shown fields: a check mark for the present one, an icon and a name. It follows a ListItemViewModel with an IconName. -->
-    <Style x:Key="Diagram.FieldChoice" TargetType="MenuItem" BasedOn="{StaticResource Menu.Item}">
+    <!-- One choice of the shown columns: a check mark for the present one, an icon and a name. It follows a ListItemViewModel with an IconName. -->
+    <Style x:Key="Diagram.ColumnChoice" TargetType="MenuItem" BasedOn="{StaticResource Menu.Item}">
         <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />
         <Setter Property="IsEnabled" Value="{Binding IsAvailable, Mode=OneWay}" />
         <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
@@ -222,9 +222,9 @@
         </Style.Triggers>
     </Style>
 
-    <Style x:Key="Diagram.FieldChoiceMenu" TargetType="ContextMenu" BasedOn="{StaticResource Menu.Frame}">
+    <Style x:Key="Diagram.ColumnChoiceMenu" TargetType="ContextMenu" BasedOn="{StaticResource Menu.Frame}">
         <Setter Property="MinWidth" Value="220" />
-        <Setter Property="ItemContainerStyle" Value="{StaticResource Diagram.FieldChoice}" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Diagram.ColumnChoice}" />
     </Style>
 
 </ResourceDictionary>

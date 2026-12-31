@@ -126,7 +126,7 @@ internal class MigrationPlan
 
     private IList<T> GetParts<T>(ITable table, IList<T> present) where T : class => present.Select(GetFinal).Concat(GetNew<T>(table)).ToList();
 
-    // The new fields take their place among the others. The present ones move only when the user chose their order.
+    // The new columns take their place among the others. The present ones move only when the user chose their order.
     private IList<IColumn> GetColumns(ITable table)
     {
         var present = table.Columns.Select(GetFinal).ToList();
@@ -146,7 +146,7 @@ internal class MigrationPlan
         (difference.State == DifferenceEnum.Different && difference.ComparedObject is IColumn)
         || (difference.State != DifferenceEnum.OnlyInCompared && difference.ReferenceObject is IPrimaryKey or IForeignKey or IUniqueConstraint or ICheckConstraint);
 
-    // ALTER TABLE ADD accepts only a constant default, and no stored calculation. A required field needs a value for the present rows.
+    // ALTER TABLE ADD accepts only a constant default, and no stored calculation. A required column needs a value for the present rows.
     private static bool CanAdd(IColumn column) => column.IsComputed
         ? column.IsNullable && SqlText.GetProperty(column, PropertyNames.IsStored) != "Yes"
         : column.DefaultExpression is null ? column.IsNullable
@@ -159,7 +159,7 @@ internal class MigrationPlan
             || (value.StartsWith('\'') && SqlWords.Read(value).Count() == 1);
     }
 
-    // ALTER TABLE can add a field with its own foreign key, when the present rows reference nothing.
+    // ALTER TABLE can add a column with its own foreign key, when the present rows reference nothing.
     private IForeignKey? GetOwnForeignKey(ITable table, IColumn column) => column.IsComputed || column.DefaultExpression is not null ? null
         : GetNew<IForeignKey>(table).FirstOrDefault(key => key.ColumnPairs.Count == 1 && key.ColumnPairs[0].SourceColumn == column);
 
@@ -283,7 +283,7 @@ internal class MigrationPlan
             if (reference.ComputedExpression is null)
                 return "Its calculation was not read.";
             if (compared is { IsComputed: false })
-                return "It becomes a computed field. The present values would be lost, so the script does not replace it.";
+                return "It becomes a computed column. The present values would be lost, so the script does not replace it.";
             if (SqlText.UsesAsOwner(reference.ComputedExpression, owner.Name))
                 return "Its calculation contains the name of the table, which must be created again under another name for a moment.";
             if (GetMissing(GetMissingColumns(change.Present, GetUsedColumns(reference.ComputedExpression, owner))) is { } missing)
@@ -306,7 +306,7 @@ internal class MigrationPlan
             return GetMissing([SqlText.Quote(key.ReferencedTable.Name)]);
         var missing = GetReferencedNames(key).Where(name => table.FindColumn(name) is null).Select(name => $"{SqlText.Quote(table.Name)}.{SqlText.Quote(name)}");
         return GetMissing(missing) ?? (table.HasKey(GetReferencedNames(key)) ? null
-            : $"The fields that it references in {SqlText.Quote(table.Name)} have no primary key and no unique rule. This rule must exist or be chosen too.");
+            : $"The columns that it references in {SqlText.Quote(table.Name)} have no primary key and no unique rule. This rule must exist or be chosen too.");
     }
 
     private static IEnumerable<IColumn> GetUsedColumns(string text, ITable owner) => owner.Columns.Where(column => SqlText.Uses(text, column.Name));
@@ -316,7 +316,7 @@ internal class MigrationPlan
     private static IEnumerable<string> GetMissingColumns(TableDesign table, IEnumerable<IColumn> columns) =>
         columns.Where(column => table.FindColumn(column.Name) is null).Select(column => $"{SqlText.Quote(table.Name)}.{SqlText.Quote(column.Name)}");
 
-    // SQLite tells which fields a view uses. It does not tell through which other views.
+    // SQLite tells which columns a view uses. It does not tell through which other views.
     private IEnumerable<string> GetMissingObjects(IView view)
     {
         if (view.Dependencies is not { } used)

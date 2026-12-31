@@ -28,15 +28,15 @@ internal static class MarkdownAdapter
 
     private static MarkdownObjectDto CreateObject(object item, string objectType, DocumentationText text, Dictionary<object, string> paths)
     {
-        var fields = text.GetFields(item);
+        var columns = text.GetColumns(item);
         return new MarkdownObjectDto
         {
             Path = paths[item],
             Name = text.GetName(item),
             ObjectType = objectType,
-            FieldTitle = ObjectText.GetFieldTitle(item),
-            FieldCountText = ObjectText.GetFieldCount(item, fields.Count),
-            Fields = fields,
+            ColumnTitle = ObjectText.GetColumnTitle(item),
+            ColumnCountText = ObjectText.GetColumnCount(item, columns.Count),
+            Columns = columns,
             Properties = ObjectText.GetProperties(item),
             Notices = ObjectText.GetNotices(item, objectType),
             LinkLists = text.GetLinks(item).Select(list => (list.Title,

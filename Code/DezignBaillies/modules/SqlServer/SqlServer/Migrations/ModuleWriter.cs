@@ -208,7 +208,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
                 WriteTrigger(plan.GetFinal(trigger), plan.RebuiltModules.Contains(owner) ? null : trigger, schemaName, SqlText.GetName(schemaName, name));
         }
 
-        foreach (var difference in plan.Differences.Where(difference => difference.Kind == KindNames.DatabaseTrigger && difference.ReferenceObject is ISpecificObject))
+        foreach (var difference in plan.Differences.Where(difference => difference.SpecificKind?.Name == KindNames.DatabaseTrigger && difference.ReferenceObject is ISpecificObject))
             WriteDatabaseTrigger((ISpecificObject)difference.ReferenceObject!, difference.ComparedObject as ISpecificObject);
     }
 
@@ -253,7 +253,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
     {
         foreach (var difference in plan.GetRemoved<ITrigger>())
             script.AddInactive($"Delete the trigger {SqlText.GetName(difference.SchemaName, difference.Name)}", $"DROP TRIGGER {SqlText.GetName(difference.SchemaName, difference.Name)};");
-        foreach (var difference in plan.Differences.Where(difference => difference.Kind == KindNames.DatabaseTrigger && difference.State == DifferenceEnum.OnlyInCompared))
+        foreach (var difference in plan.Differences.Where(difference => difference.SpecificKind?.Name == KindNames.DatabaseTrigger && difference.State == DifferenceEnum.OnlyInCompared))
             script.AddInactive($"Delete the database trigger {SqlText.Quote(difference.Name)}", $"DROP TRIGGER {SqlText.Quote(difference.Name)} ON DATABASE;");
 
         // The ones that use others are deleted first.

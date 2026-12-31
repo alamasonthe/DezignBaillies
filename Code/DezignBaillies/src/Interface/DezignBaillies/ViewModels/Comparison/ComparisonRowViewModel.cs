@@ -35,11 +35,14 @@ public class ComparisonRowViewModel : INotifyPropertyChanged, ISectionRowViewMod
     /// <summary>Null for a section, and for an object that is the same itself but has different parts.</summary>
     public IDifference? Difference { get; set; }
 
+    /// <summary>What an analysis did not read, or null for the other lines.</summary>
+    public IUnreadPart? UnreadPart { get; set; }
+
     /// <summary>Finds the same line again in a new list.</summary>
     public string Key { get; set; } = "";
 
     /// <summary>What the part is, in words. Empty for the other lines, because their section tells it.</summary>
-    public string Kind { get; set; } = "";
+    public string ObjectType { get; set; } = "";
 
     public required string Name { get; set; }
 

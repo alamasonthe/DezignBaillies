@@ -12,7 +12,7 @@ public interface IIndex : ISpecificDetails
     /// <summary>The index contains only the rows that meet a condition.</summary>
     bool IsFiltered { get; set; }
 
-    /// <summary>The condition, or null when the database gives it only in the SQL text.</summary>
+    /// <summary>The condition alone, without the parentheses around it, or null when the database gives it only in the SQL text.</summary>
     string? FilterExpression { get; set; }
 
     /// <summary>SQL text, or null when the database does not keep one.</summary>

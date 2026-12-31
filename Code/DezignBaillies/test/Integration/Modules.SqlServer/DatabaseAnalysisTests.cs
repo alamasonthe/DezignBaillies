@@ -141,7 +141,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             sales.Leaf: Customers(Id)
             sales.Names: Customers(Id)
             """, DescribeColumns(structure), ignoreLineEndingDifferences: true);
-        Assert.Contains(Logger.Messages, message => message.Contains("The fields used by some views, stored procedures or functions cannot be read (1)"));
+        Assert.Contains(Logger.Messages, message => message.Contains("The columns used by some views, stored procedures or functions cannot be read (1)"));
     }
 
     [Fact]

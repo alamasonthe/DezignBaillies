@@ -26,42 +26,17 @@ internal static class ObjectText
         _ => "procedure"
     };
 
-    /// <summary>An expression often comes on several lines, and SQL Server adds parentheses around it.</summary>
-    private static string GetExpression(string sql)
-    {
-        var text = string.Join(' ', sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        while (IsInParentheses(text))
-            text = text[1..^1].Trim();
-        return text;
-    }
-
-    // In "(a) + (b)", the first parenthesis does not close at the end. A parenthesis between quotes is only a text.
-    private static bool IsInParentheses(string text)
-    {
-        if (text.Length < 3 || text[0] != '(' || text[^1] != ')')
-            return false;
-
-        var (depth, isQuoted) = (0, false);
-        foreach (var (index, character) in text.Index())
-        {
-            if (character == '\'')
-                isQuoted = !isQuoted;
-            else if (!isQuoted && character is '(' or ')')
-                depth += character == '(' ? 1 : -1;
-            if (depth == 0)
-                return index == text.Length - 1;
-        }
-        return false;
-    }
+    /// <summary>An expression often comes on several lines.</summary>
+    private static string GetExpression(string sql) => string.Join(' ', sql.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     #endregion
 
-    #region Fields
+    #region Columns
 
-    internal static string GetFieldTitle(object item) => item is IStoredProcedure ? "Parameter" : "Field";
+    internal static string GetColumnTitle(object item) => item is IStoredProcedure ? "Parameter" : "Column";
 
-    /// <summary>For example "12 fields". Empty when there are none.</summary>
-    internal static string GetFieldCount(object item, int count) => count == 0 ? "" : Count(count, GetFieldTitle(item).ToLowerInvariant());
+    /// <summary>For example "12 columns". Empty when there are none.</summary>
+    internal static string GetColumnCount(object item, int count) => count == 0 ? "" : Count(count, GetColumnTitle(item).ToLowerInvariant());
 
     internal static bool IsKey(ITable table, IColumn column) => IsInPrimaryKey(table, column) || IsLink(table, column);
 
@@ -69,7 +44,7 @@ internal static class ObjectText
 
     private static bool IsLink(ITable table, IColumn column) => table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column));
 
-    /// <summary>What a field accepts, for example "Link, required".</summary>
+    /// <summary>What a column accepts, for example "Link, required".</summary>
     internal static string GetRules(ITable table, IColumn column, bool isUnique)
     {
         var isInPrimaryKey = IsInPrimaryKey(table, column);
@@ -135,7 +110,7 @@ internal static class ObjectText
     internal static string GetSummary(IList<(string Category, string Name, string Explanation)> details) =>
         string.Join(", ", details.GroupBy(detail => detail.Category).Select(category => Count(category.Count(), category.Key.ToLowerInvariant())));
 
-    // The fields already say which ones are in a key. Only the characteristics that depend on the type of database are missing.
+    // The columns already say which ones are in a key. Only the characteristics that depend on the type of database are missing.
     internal static IList<(string Category, string Name, string Explanation)> GetDetails(ITable table, Func<object, string> getName) =>
     [
         .. table.SpecificProperties.Select(property => ("Table detail", property.Name, GetValue(property))),
@@ -145,7 +120,7 @@ internal static class ObjectText
         .. table.UniqueConstraints.Select(constraint => ("Unique constraint", constraint.Name ?? "", AddProperties($"on {string.Join(", ", constraint.Columns.Select(column => column.Name))}", constraint))),
         .. table.CheckConstraints.Select(constraint => ("Check", constraint.Name ?? "", AddProperties(constraint.Expression is { } expression ? GetExpression(expression) : "", constraint))),
         .. table.Triggers.Select(GetDetail),
-        .. table.Columns.Where(column => column.SpecificProperties.Count > 0).Select(column => ("Field detail", column.Name, AddProperties("", column)))
+        .. table.Columns.Where(column => column.SpecificProperties.Count > 0).Select(column => ("Column detail", column.Name, AddProperties("", column)))
     ];
 
     internal static IList<(string Category, string Name, string Explanation)> GetDetails(IView view) => [.. view.Indexes.Select(GetDetail), .. view.Triggers.Select(GetDetail)];
@@ -174,8 +149,8 @@ internal static class ObjectText
             TriggerTimingEnum.InsteadOf => "instead of ",
             _ => ""
         };
-        var start = trigger.Events.Count == 0 ? "" : $"{timing}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}";
-        return ("Trigger", trigger.Name, string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)));
+        var start = $"{timing}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}".TrimEnd();
+        return ("Trigger", trigger.Name, AddProperties(string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)), trigger));
     }
 
     private static string GetValue(ISpecificProperty property) => property.IsReadable ? property.Value ?? "" : "not given by the database";

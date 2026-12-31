@@ -124,13 +124,13 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         var types = new Dictionary<int, ISpecificObject>();
         await ReadRowsAsync("SELECT type_table_object_id, SCHEMA_NAME(schema_id), name FROM sys.table_types WHERE is_user_defined = 1 ORDER BY SCHEMA_NAME(schema_id), name",
             row => types.Add(row.GetInt32(0), Create(row.GetString(1), row.GetString(2), CreateProperty(PropertyNames.Kind, PropertyNames.TableType))));
-        await ReadTableTypeFieldsAsync(types);
+        await ReadTableTypeColumnsAsync(types);
         await ReadTableTypeKeysAsync(types);
         await ReadTableTypeChecksAsync(types);
         return types.Values.ToList();
     }
 
-    private Task ReadTableTypeFieldsAsync(IDictionary<int, ISpecificObject> types)
+    private Task ReadTableTypeColumnsAsync(IDictionary<int, ISpecificObject> types)
     {
         var query = $"""
             SELECT c.object_id, c.name, {ColumnTypeText.GetColumns("c")}, c.is_nullable, c.is_identity, k.definition, d.definition
@@ -149,11 +149,11 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             if (row.GetBoolean(7))
                 details.Add("auto-increment");
             if (!row.IsDBNull(8))
-                details.Add($"computed {row.GetString(8)}");
+                details.Add($"computed {ExpressionText.RemoveParentheses(row.GetString(8))}");
             if (!row.IsDBNull(9))
-                details.Add($"default {row.GetString(9)}");
+                details.Add($"default {ExpressionText.RemoveParentheses(row.GetString(9))}");
             details.Add($"position {position}");
-            types[id].Properties.Add(CreateSql($"Field {row.GetString(1)}", string.Join(", ", details)));
+            types[id].Properties.Add(CreateSql($"Column {row.GetString(1)}", string.Join(", ", details)));
         });
     }
 
@@ -192,7 +192,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             JOIN sys.table_types t ON t.type_table_object_id = k.parent_object_id
             ORDER BY k.parent_object_id, k.definition
             """;
-        return ReadRowsAsync(query, row => AddOrComplete(types[row.GetInt32(0)], "Check constraint", row.IsDBNull(1) ? null : row.GetString(1)));
+        return ReadRowsAsync(query, row => AddOrComplete(types[row.GetInt32(0)], "Check constraint", row.IsDBNull(1) ? null : ExpressionText.RemoveParentheses(row.GetString(1))));
     }
 
     #endregion

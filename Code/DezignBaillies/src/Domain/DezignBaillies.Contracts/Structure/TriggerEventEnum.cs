@@ -1,11 +1,9 @@
 namespace DezignBaillies.Contracts.Structure;
 
+/// <summary>The events that all the types of databases have. Another one is a specific property of the trigger.</summary>
 public enum TriggerEventEnum
 {
     Insert,
     Update,
-    Delete,
-
-    /// <summary>Only PostgreSQL has it.</summary>
-    Truncate
+    Delete
 }

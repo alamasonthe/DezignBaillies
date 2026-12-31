@@ -27,7 +27,7 @@ internal static class SqlText
     /// <summary>The text contains this name, with or without quotes. It can be the name of something else.</summary>
     internal static bool Uses(string? text, string name) => text is not null && SqlWords.Read(text).Any(word => AreSame(SqlWords.GetName(word.Text), name));
 
-    /// <summary>The text writes this table before the name of a field.</summary>
+    /// <summary>The text writes this table before the name of a column.</summary>
     internal static bool UsesAsOwner(string? text, string name)
     {
         var words = SqlWords.Read(text ?? "").Select(word => word.Text).ToList();
