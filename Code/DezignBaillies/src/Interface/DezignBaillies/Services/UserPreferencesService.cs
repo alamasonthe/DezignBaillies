@@ -1,18 +1,20 @@
 using System.Globalization;
+using System.IO;
 using DesignSystem.Themes;
 using DezignBaillies.Contracts.CrossCutting;
+using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Dtos;
 using DezignBaillies.Theming.Services;
 
 namespace DezignBaillies.Services;
 
-public class UserPreferencesService(ISettingsStorage storage)
+public class UserPreferencesService(ISettingsStorage storage, IPathService paths)
 {
     private static string ThemeKey { get; set; } = "Theme";
     private static string DatabasePathKey { get; set; } = "DatabasePath";
 
     internal static bool IsStorageError(Exception error) =>
-        error is System.IO.IOException or UnauthorizedAccessException or System.Text.Json.JsonException;
+        error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException;
 
     public async Task<EditedPreferenceDto> LoadThemeAsync()
     {
@@ -25,6 +27,23 @@ public class UserPreferencesService(ISettingsStorage storage)
     {
         var path = (await storage.GetSetting(DatabasePathKey) ?? string.Empty).Trim();
         return new EditedPreferenceDto { Key = DatabasePathKey, InitialValue = path, Value = path };
+    }
+
+    /// <returns>The folder of the database of the application, or null when it does not exist.</returns>
+    public string? FindDatabaseFolder(string path)
+    {
+        var folder = Path.GetDirectoryName(Environment.ExpandEnvironmentVariables(path.Trim()));
+        return folder is not null && paths.FolderExists(folder) ? folder : null;
+    }
+
+    /// <summary>Whether it is the full path of a file, in a folder that exists.</summary>
+    public bool IsValidDatabasePath(string value)
+    {
+        var path = Environment.ExpandEnvironmentVariables(value);
+        var fileName = Path.GetFileName(path);
+        return Path.IsPathFullyQualified(path) && fileName.Length > 0 &&
+               fileName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+               !paths.FolderExists(path) && FindDatabaseFolder(path) is not null;
     }
 
     public Task<bool> SaveThemeAsync(string name) => storage.SaveSetting(ThemeKey, name);

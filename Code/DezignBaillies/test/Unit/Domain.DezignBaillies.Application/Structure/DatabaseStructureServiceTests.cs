@@ -69,7 +69,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         var previous = FixedTime.Now.AddDays(-1);
         database.LastAnalyzedAt = previous;
         Analysis.FailingSettings = "Sales";
-        await Assert.ThrowsAsync<InvalidDataException>(() => Service.AnalyzeAsync(database, () => { }, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service.AnalyzeAsync(database, () => { }, TestContext.Current.CancellationToken));
         Assert.Equal(previous, database.LastAnalyzedAt);
 
         Analysis.FailingSettings = null;
@@ -104,7 +104,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         var second = AnalyzeAsync("Second");
         Analysis.Release.Set();
 
-        Assert.Equal("Unreadable.", (await Assert.ThrowsAsync<InvalidDataException>(() => first)).Message);
+        Assert.Equal("Unreadable.", (await Assert.ThrowsAsync<InvalidOperationException>(() => first)).Message);
         var structure = await second;
         Assert.Same(structure, Storage.Saved["Second"]);
         Assert.Equal(["Second"], Storage.Saved.Keys);
@@ -170,7 +170,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
             Release.Wait();
             Interlocked.Decrement(ref _calls);
             if (settings.ConnectionSettingsJson == FailingSettings)
-                throw new InvalidDataException("Unreadable.");
+                throw new InvalidOperationException("Unreadable.");
 
             var factory = new EntityFactory();
             ITable CreateTable(string name) => factory.CreateTable("main", name, [], null, []);

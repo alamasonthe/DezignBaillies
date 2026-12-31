@@ -11,6 +11,7 @@ test
 ├── Architecture
 │   └── DezignBaillies.ArchitectureTests
 ├── Integration
+│   ├── Infrastructure.ExportToFile
 │   ├── Infrastructure.ModuleProvider
 │   ├── Infrastructure.PersistenceSqlite
 │   ├── Infrastructure.SettingsJson
@@ -20,8 +21,6 @@ test
 │   └── Modules.SqlServer
 └── Unit
     ├── Domain.DezignBaillies.Application
-    ├── Infrastructure.DocumentationHtml
-    ├── Infrastructure.DocumentationMarkdown
     ├── Infrastructure.SettingsJson
     ├── Infrastructure.TextProtectionDpapi
     ├── Interface.Services
@@ -119,6 +118,9 @@ Architecture
     ├── ModuleTests
     └── SolutionTests
 Integration
+├── Infrastructure.ExportToFile
+│   ├── HtmlDocumentationExportTests
+│   └── MarkdownDocumentationExportTests
 ├── Infrastructure.ModuleProvider
 │   └── FileModuleProviderTests
 ├── Infrastructure.PersistenceSqlite
@@ -127,6 +129,7 @@ Integration
 ├── Infrastructure.SettingsJson
 │   └── JsonSettingsStorageTests
 ├── Infrastructure.TextFiles
+│   ├── PathServiceTests
 │   └── TextFileStorageTests
 ├── Interface.Modules
 │   ├── ModuleLoadingTests
@@ -150,10 +153,6 @@ Unit
 │   ├── DiagramContentServiceTests
 │   ├── ModuleFeatureServicesTests
 │   └── ObjectDependencyServiceTests
-├── Infrastructure.DocumentationHtml
-│   └── HtmlDocumentationFormatTests
-├── Infrastructure.DocumentationMarkdown
-│   └── MarkdownDocumentationFormatTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
 ├── Infrastructure.TextProtectionDpapi
@@ -163,6 +162,7 @@ Unit
 │   ├── ConnectionsServiceTests
 │   ├── DiagramServiceTests
 │   ├── FilePathServiceTests
+│   ├── DocumentationAdapterTests
 │   ├── ModulesAdapterTests
 │   └── UserPreferencesServiceTests
 ├── Interface.Theming

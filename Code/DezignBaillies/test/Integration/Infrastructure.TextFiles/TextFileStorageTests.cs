@@ -44,18 +44,6 @@ public sealed class TextFileStorageTests : IDisposable
     }
 
     [Fact]
-    public async Task ExistingFolderKeepsItsFiles()
-    {
-        Assert.False(Storage.Exists(FilePath));
-        await Storage.SaveAsync(FilePath, "text", Utf8);
-        Storage.CreateFolder(Folder);
-        Storage.CreateFolder(Path.Combine(Folder, "a", "b"));
-        Assert.True(Storage.Exists(FilePath));
-        Assert.True(Directory.Exists(Path.Combine(Folder, "a", "b")));
-        Assert.False(Storage.Exists(Folder));
-    }
-
-    [Fact]
     public async Task MissingFolderIsAFailure()
     {
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => Storage.SaveAsync(Path.Combine(Folder, "missing", "a.drawio"), "text", Utf8));

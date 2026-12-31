@@ -59,7 +59,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
         {
             // The original error is left out, because it could show a part of the settings.
         }
-        throw new InvalidDataException("Invalid SQLite connection settings.");
+        throw new InvalidOperationException("Invalid SQLite connection settings.");
     }
 
     // In SQLite, each value has its own type, whatever the type of its field.

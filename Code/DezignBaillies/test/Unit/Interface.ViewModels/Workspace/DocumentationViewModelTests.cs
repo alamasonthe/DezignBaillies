@@ -1,5 +1,6 @@
 using System.IO;
 using DezignBaillies.Contracts.Documentation;
+using DezignBaillies.Contracts.Export;
 using DezignBaillies.ViewModels.Workspace;
 using TestSupport;
 using Xunit;
@@ -25,7 +26,7 @@ public class DocumentationViewModelTests : WorkspaceTestBase
         // A link to another kind of objects opens its chapter on the left. The overview stays as it was.
         page.Show(GetItem(page.Objects, "Table2").Sheet);
         (page.AreDetailsShown, page.IsSqlShown) = (true, true);
-        page.Show(page.Sheet!.LinkLists[^1].Links[1].Target);
+        page.Show(page.Sheet!.LinkLists[^1].Value[1].Target);
         Assert.Equal(("Refresh", "procedure", "Refresh"), (page.Sheet!.Name, page.SheetFacts, page.Objects.SelectedRow!.Name));
         Assert.Equal((false, false), (page.AreDetailsShown, page.IsSqlShown));
         Assert.Equal("Refresh", Assert.Single(page.Objects.Rows, row => row.Item?.IsSelected == true).Name);
@@ -57,38 +58,60 @@ public class DocumentationViewModelTests : WorkspaceTestBase
     }
 
     [Fact]
-    public async Task ExportWritesTheFilesOnlyWhenTheUserAccepts()
+    public async Task ExportWritesOnlyWhenTheUserAccepts()
     {
         Structures.Saved = SampleStructures.CreateStructure("Orders");
-        var folder = Path.GetFullPath("Shop documentation");
-        ExportedFiles.Files.Add(Path.Combine(folder, "index.md"), "old");
-        ExportedFiles.Files.Add(Path.Combine(folder, "mine.md"), "mine");
         var page = (await OpenAsync(1, true)).Documentation;
         page.Prepare();
+        Assert.Equal([("HTML", "html", false), ("Markdown", "md", true)], page.ExportFormats.Select(format => (format.Name, format.FileExtension, format.HasSeveralFiles)));
+        var (html, markdown) = (page.ExportFormats[0], page.ExportFormats[1]);
+        var questionCount = 0;
+        Func<bool> Answer(bool isAccepted) => () =>
+        {
+            questionCount++;
+            return isAccepted;
+        };
 
-        var (files, existingCount) = await page.CreateFilesAsync(new FormatStub(), folder);
-        Assert.Equal((2, 1, "old"), (files.Count, existingCount, ExportedFiles.Files[Path.Combine(folder, "index.md")]));
-        Assert.Null(await page.SaveAsync(files, folder));
-        Assert.Equal([folder, Path.Combine(folder, "tables")], ExportedFiles.Folders);
-        Assert.Equal(["Sales", "mine", "1"], ExportedFiles.Files.Values);
+        foreach (var (format, path) in new[] { (html, "Any name.html"), (markdown, "Shop documentation") })
+        {
+            questionCount = 0;
+            Paths.Folders["Shop documentation"] = false;
+            Exports.Exported.Clear();
 
-        // The path of an only file is the one that the user chose.
-        var file = Path.GetFullPath("Any name.txt");
-        Assert.Equal(file, (await page.CreateFilesAsync(new FormatStub { FileExtension = "txt" }, file)).Files[0].Path);
+            // Nothing is asked when nothing can be replaced.
+            Assert.Null(await page.ExportAsync(format, path, Answer(false)));
+            Assert.Equal((0, 1), (questionCount, Exports.Exported.Count));
+            Paths.Files.Add("Any name.html");
+            Paths.Folders["Shop documentation"] = true;
+            Assert.Null(await page.ExportAsync(format, path, Answer(false)));
+            Assert.Equal((1, 1), (questionCount, Exports.Exported.Count));
+            Assert.Null(await page.ExportAsync(format, path, Answer(true)));
+            Assert.Equal((2, 2), (questionCount, Exports.Exported.Count));
+            Assert.Equal((format.Format, path), (Exports.Exported[1].Format, Exports.Exported[1].Path));
+            Assert.Equal("Sales", Assert.IsAssignableFrom<IDatabaseDocumentation>(Exports.Exported[1].Source).DatabaseName);
+        }
+    }
 
-        ExportedFiles.Error = new IOException("The disk is full.");
-        Assert.Equal("The disk is full.", await page.SaveAsync(files, folder));
+    [Fact]
+    public async Task FailedExportGivesItsReason()
+    {
+        Structures.Saved = SampleStructures.CreateStructure("Orders");
+        var page = (await OpenAsync(1, true)).Documentation;
+        page.Prepare();
+        var statuses = new List<string>();
+        Status.Changed += statuses.Add;
+        Task<string?> ExportAsync() => page.ExportAsync(page.ExportFormats[0], "Any name.html", () => true);
+
+        Exports.Error = new IOException("The disk is full.");
+        Assert.Equal("The disk is full.", await ExportAsync());
+        Assert.Equal("The export of the documentation failed.", statuses[^1]);
+        Exports.Error = new UnauthorizedAccessException("Access to 'Any name.tmp' is denied.");
+        Assert.Equal("Access to this file or folder is denied.", await ExportAsync());
+        (Exports.Error, Exports.IsAvailable) = (null, false);
+        Assert.Equal("The HTML format is not available for the documentation.", await ExportAsync());
+        Assert.Equal("The export of the documentation failed.", statuses[^1]);
         Assert.True(page.CanExport);
     }
 
     private static DocumentedItemViewModel GetItem(DocumentedListViewModel list, string name) => (DocumentedItemViewModel)list.Rows.Single(row => row.Name == name).Item!;
-
-    private sealed class FormatStub : IDocumentationFormat
-    {
-        public string Name { get; set; } = "Text";
-        public string? FileExtension { get; set; }
-
-        public IList<(string RelativePath, string Text)> CreateFiles(IDatabaseDocumentation documentation) =>
-            [("index.md", documentation.DatabaseName), ("tables/Orders.md", $"{documentation.Chapters[0].Sheets.Count}")];
-    }
 }

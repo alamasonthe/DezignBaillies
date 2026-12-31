@@ -30,7 +30,7 @@
                     <Button.ContextMenu>
                         <ContextMenu x:Name="ExportMenu" Placement="Bottom" Style="{StaticResource Documentation.ExportMenu}"
                                      DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                                     ItemsSource="{Binding Documentation.Formats, Mode=OneWay}" MenuItem.Click="Format_Click" />
+                                     ItemsSource="{Binding Documentation.ExportFormats, Mode=OneWay}" MenuItem.Click="Format_Click" />
                     </Button.ContextMenu>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Export" VerticalAlignment="Center" />
@@ -65,7 +65,7 @@
                 <TextBlock x:Name="OverviewTitle" DockPanel.Dock="Top" Text="{Binding Documentation.DatabaseName, Mode=OneWay}" Style="{StaticResource Text.PageTitle}" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="OverviewSummary" DockPanel.Dock="Top" Text="{Binding Documentation.Summary, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="0,4,0,16" TextWrapping="Wrap" />
                 <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Documentation.Notices, Mode=OneWay}" Style="{StaticResource Documentation.Notices}" />
-                <TextBlock x:Name="AbsentKinds" DockPanel.Dock="Bottom" Text="{Binding Documentation.AbsentKindsText, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                <TextBlock x:Name="AbsentObjects" DockPanel.Dock="Bottom" Text="{Binding Documentation.AbsentText, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}" Margin="0,12,0,0" TextWrapping="Wrap" />
                 <controls:SectionList x:Name="ChapterRows" List="{Binding Chapters}" RowStyle="{StaticResource Documentation.OverviewRow}" RowOpened="Object_Opened"
                                       AutomationProperties.Name="Chapters of the documentation" />
             </DockPanel>

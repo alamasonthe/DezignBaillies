@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using DezignBaillies.Contracts.Documentation;
+using DezignBaillies.Dtos;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Sections;
 using DezignBaillies.ViewModels.Workspace;
@@ -61,7 +61,7 @@ public sealed partial class DocumentationPage : UserControl, IDisposable
 
     private void Link_Click(object sender, RoutedEventArgs e)
     {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is ISheetLink link)
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is DocumentedLinkDto link)
             _workspace.Documentation.Show(link.Target);
     }
 
@@ -78,32 +78,28 @@ public sealed partial class DocumentationPage : UserControl, IDisposable
     }
 
     private async void Format_Click(object sender, RoutedEventArgs e) =>
-        await ExportAsync((IDocumentationFormat)((FrameworkElement)e.OriginalSource).DataContext);
+        await ExportAsync((ExportFormatDto)((FrameworkElement)e.OriginalSource).DataContext);
 
-    private async Task ExportAsync(IDocumentationFormat format)
+    private async Task ExportAsync(ExportFormatDto format)
     {
         var title = $"Export documentation, {format.Name}";
         if (ChoosePath(format, title) is not { } path)
             return;
 
-        var documentation = _workspace.Documentation;
-        var (files, existingCount) = await documentation.CreateFilesAsync(format, path);
+        bool ConfirmReplacement() => _messages.Confirm(title, format.HasSeveralFiles
+            ? $"The folder \"{path}\" already contains files. The ones with the same names will be replaced. Its other files stay unchanged."
+            : $"The file \"{path}\" already exists. It will be replaced.", "Replace");
 
-        // For an only file, Windows has already asked.
-        if (format.FileExtension is null && existingCount > 0 && !_messages.Confirm(title,
-            $"The folder \"{path}\" already contains {existingCount} of the {files.Count} files to write. They will be replaced. Its other files stay unchanged.", "Replace"))
-            return;
-
-        if (await documentation.SaveAsync(files, path) is { } error)
+        if (await _workspace.Documentation.ExportAsync(format, path, ConfirmReplacement) is { } error)
             _messages.ShowError(title, $"The documentation could not be entirely exported to \"{path}\": {error}");
     }
 
     // A format with several files has its own folder, so it never mixes them with other ones.
-    private string? ChoosePath(IDocumentationFormat format, string title)
+    private string? ChoosePath(ExportFormatDto format, string title)
     {
         var name = $"{_workspace.Documentation.DatabaseName} documentation";
-        if (format.FileExtension is { } extension)
-            return _files.ChooseFileToSave(title, FilePathService.GetFilter($"{format.Name} document", extension), FilePathService.GetFileName(name, extension), extension);
+        if (!format.HasSeveralFiles)
+            return _files.ChooseFileToSave(title, FilePathService.GetFilter($"{format.Name} document", format.FileExtension), FilePathService.GetFileName(name, format.FileExtension), format.FileExtension, false);
 
         return _files.ChooseFolder($"Choose where to create the folder \"{FilePathService.GetFolderName(name)}\"") is { } folder
             ? Path.Combine(folder, FilePathService.GetFolderName(name))

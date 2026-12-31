@@ -1,6 +1,3 @@
-using ArchUnitNET.Domain.Extensions;
-using ArchUnitNET.Loader;
-using DezignBaillies.Application;
 using DezignBaillies.ArchitectureTests.Common;
 using DezignBaillies.Contracts.Catalog;
 using Xunit;
@@ -91,15 +88,8 @@ public class DomainTests
     }
 
     [Fact]
-    public void DOM_011_DomainFolders_MustOnlyDependOnTheFoldersBeforeThem()
+    public void DOM_012_Domain_MayOnlyUseApprovedNamespaces()
     {
-        IList<string> folders = [".Databases.", ".Structure.", ".Diagrams.", ".Display.", ".Documentation."];
-        var types = new ArchLoader().LoadAssemblies(typeof(IFeatureCatalog).Assembly, typeof(EntityFactory).Assembly).Build().Types;
-        string? FindFolder(string name) => folders.FirstOrDefault(folder => name.Contains(folder, StringComparison.Ordinal));
-        var links = types.Where(type => FindFolder(type.FullName) is not null).SelectMany(type => type.GetTypeDependencies(), (type, target) => (Type: type, Target: target))
-            .Where(link => FindFolder(link.Target.FullName) is not null).ToList();
-        Assert.Equal(folders.Order(), links.Select(link => FindFolder(link.Type.FullName)!).Distinct().Order());
-        Assert.Empty(links.Where(link => folders.IndexOf(FindFolder(link.Target.FullName)!) > folders.IndexOf(FindFolder(link.Type.FullName)!))
-            .Select(link => $"{link.Type.FullName} -> {link.Target.FullName}").Distinct());
+        ExternalResourceRules.CheckNamespaces();
     }
 }

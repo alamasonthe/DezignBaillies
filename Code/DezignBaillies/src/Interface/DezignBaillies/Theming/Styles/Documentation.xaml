@@ -21,7 +21,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- The formats of the export. Each item is an IDocumentationFormat. -->
+    <!-- The formats of the export. Each item is an ExportFormatDto. -->
     <Style x:Key="Documentation.ExportChoice" TargetType="MenuItem" BasedOn="{StaticResource Menu.Item}">
         <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
         <Setter Property="HeaderTemplate">
@@ -118,7 +118,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- The fields of a table or of a view, or the parameters of a procedure. Its Tag is their IObjectSheet. -->
+    <!-- The fields of a table or of a view, or the parameters of a procedure. Its Tag is their DocumentedObjectDto. -->
     <Style x:Key="Documentation.Fields" TargetType="ItemsControl">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
@@ -172,7 +172,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- The characteristics of an object that only some types of databases have. Each item is an ISheetProperty. -->
+    <!-- The characteristics of an object that only some types of databases have. Each item is a name and its value. -->
     <Style x:Key="Documentation.Properties" TargetType="ItemsControl">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="ItemTemplate">
@@ -184,8 +184,8 @@
                                 <ColumnDefinition Width="30*" />
                                 <ColumnDefinition Width="70*" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
-                            <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource Text.Body}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Key, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
                         </Grid>
                     </Border>
                 </DataTemplate>
@@ -193,7 +193,7 @@
         </Setter>
     </Style>
 
-    <!-- An object linked to the one of the sheet, then the reason of the link. It follows an ISheetLink. -->
+    <!-- An object linked to the one of the sheet, then the reason of the link. It follows a DocumentedLinkDto. -->
     <Style x:Key="Documentation.Link" TargetType="Button" BasedOn="{StaticResource Button.WholeRow}">
         <Setter Property="HorizontalAlignment" Value="Left" />
         <Setter Property="AutomationProperties.Name" Value="{Binding Target.Name, Mode=OneWay}" />
@@ -220,8 +220,8 @@
             <Setter.Value>
                 <DataTemplate>
                     <StackPanel Margin="0,0,24,0">
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,6" TextWrapping="Wrap" />
-                        <ItemsControl ItemsSource="{Binding Links}" Focusable="False">
+                        <TextBlock Text="{Binding Key, Mode=OneWay}" Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,6" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Value, Mode=OneWay}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <WrapPanel Margin="0,3">
@@ -278,7 +278,7 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Each item is an ISheetDetail. -->
+    <!-- Each item is a TechnicalDetailDto. -->
     <Style x:Key="Documentation.TechnicalDetails" TargetType="ItemsControl">
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Margin" Value="22,0,0,8" />
@@ -286,7 +286,7 @@
             <Setter.Value>
                 <DataTemplate>
                     <TextBlock Style="{StaticResource Text.Body}" Margin="0,3" TextWrapping="Wrap">
-                        <Run Text="{Binding Kind, Mode=OneWay}" />
+                        <Run Text="{Binding Category, Mode=OneWay}" />
                         <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
                         <Run Text="{Binding Explanation, Mode=OneWay}" />
                     </TextBlock>

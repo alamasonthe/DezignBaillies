@@ -141,6 +141,6 @@ public class ConnectionStringFactoryTests
     private static string GetError(ConnectionSettings settings, string server = "server")
     {
         settings.Server = server;
-        return Assert.Throws<InvalidDataException>(() => ConnectionStringFactory.Create(settings, "Sales")).Message;
+        return Assert.Throws<InvalidOperationException>(() => ConnectionStringFactory.Create(settings, "Sales")).Message;
     }
 }

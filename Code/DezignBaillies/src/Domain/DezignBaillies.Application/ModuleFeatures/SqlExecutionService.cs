@@ -34,7 +34,7 @@ public class SqlExecutionService(IFeatureCatalog catalog, ISqlSyntaxService synt
         {
             return (null, $"The data was not read, because the database needed more than {MaximumDuration.TotalSeconds:0} seconds.");
         }
-        catch (Exception error) when (error is InvalidOperationException or InvalidDataException)
+        catch (InvalidOperationException error)
         {
             logger.Log(LogLevelEnum.Error, $"The data of a table or a view of database '{database.Name}' could not be read: {error.Message} ({GetTypes(error)})");
             return (null, error.Message);

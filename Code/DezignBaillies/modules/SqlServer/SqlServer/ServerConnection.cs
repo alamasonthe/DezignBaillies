@@ -22,8 +22,7 @@ public static class ServerConnection
         return names;
     }
 
-    /// <exception cref="InvalidDataException">The settings are incomplete or not valid.</exception>
-    /// <exception cref="InvalidOperationException">The connection failed. The message is for the user.</exception>
+    /// <exception cref="InvalidOperationException">The settings are incomplete or not valid, or the connection failed. The message is for the user.</exception>
     internal static async Task<SqlConnection> OpenAsync(ConnectionSettings settings, string database, CancellationToken cancellationToken = default)
     {
         var connection = new SqlConnection(ConnectionStringFactory.Create(settings, database));

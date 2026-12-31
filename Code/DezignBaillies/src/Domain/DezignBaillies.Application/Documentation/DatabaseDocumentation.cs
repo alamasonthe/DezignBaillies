@@ -1,13 +1,17 @@
 using DezignBaillies.Contracts.Documentation;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Application.Documentation;
 
 public class DatabaseDocumentation : IDatabaseDocumentation
 {
     public required string DatabaseName { get; set; }
-    public required string Summary { get; set; }
-    public string? AnalysisText { get; set; }
-    public IList<string> Notices { get; set; } = [];
-    public IList<IDocumentationChapter> Chapters { get; set; } = [];
-    public string AbsentKindsText { get; set; } = "";
+    public string? DatabaseType { get; set; }
+    public DateTimeOffset? AnalyzedAt { get; set; }
+    public required IDatabaseStructure Structure { get; set; }
+    public bool HasSeveralSchemas { get; set; }
+    public IDictionary<ITable, IList<(ITable Source, IForeignKey ForeignKey)>> References { get; set; } = new Dictionary<ITable, IList<(ITable Source, IForeignKey ForeignKey)>>();
+    public IDictionary<ITable, IList<ITableUser>> Users { get; set; } = new Dictionary<ITable, IList<ITableUser>>();
+    public ISet<IColumn> UniqueColumns { get; set; } = new HashSet<IColumn>();
+    public IList<IDependentObject> ObjectsWithUnknownTables { get; set; } = [];
 }

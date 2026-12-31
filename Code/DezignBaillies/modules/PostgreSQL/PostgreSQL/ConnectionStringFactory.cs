@@ -4,7 +4,7 @@ namespace PostgreSQL;
 
 public static class ConnectionStringFactory
 {
-    /// <exception cref="InvalidDataException">The settings are incomplete or not valid. The message is for the user.</exception>
+    /// <exception cref="InvalidOperationException">The settings are incomplete or not valid. The message is for the user.</exception>
     public static string Create(ConnectionSettings settings, string database)
     {
         Check(settings);
@@ -31,27 +31,27 @@ public static class ConnectionStringFactory
         }
         catch (ArgumentException error)
         {
-            throw new InvalidDataException(error.Message, error);
+            throw new InvalidOperationException(error.Message, error);
         }
     }
 
     private static void Check(ConnectionSettings settings)
     {
         if (string.IsNullOrWhiteSpace(settings.Server))
-            throw new InvalidDataException("Enter the server.");
+            throw new InvalidOperationException("Enter the server.");
 
         if (settings.Port is < 1 or > 65535)
-            throw new InvalidDataException("The port must be between 1 and 65535.");
+            throw new InvalidOperationException("The port must be between 1 and 65535.");
 
         // Windows knows the name of its own user.
         if (settings.Authentication != AuthenticationEnum.Windows && string.IsNullOrWhiteSpace(settings.UserName))
-            throw new InvalidDataException("Enter the user name.");
+            throw new InvalidOperationException("Enter the user name.");
 
         if (settings.Authentication == AuthenticationEnum.Password && settings.Password.Length == 0)
-            throw new InvalidDataException("Enter the password.");
+            throw new InvalidOperationException("Enter the password.");
 
         if (settings.ConnectTimeout < 1 || settings.CommandTimeout < 1)
-            throw new InvalidDataException("The timeouts must be at least 1 second.");
+            throw new InvalidOperationException("The timeouts must be at least 1 second.");
     }
 
     private static void AddAdditionalProperties(NpgsqlConnectionStringBuilder builder, string properties)
@@ -61,7 +61,7 @@ public static class ConnectionStringFactory
         foreach (var name in additional.Keys)
         {
             if (PageProperties.Contains(name))
-                throw new InvalidDataException($"Remove '{name}' from the additional properties. It has its own field.");
+                throw new InvalidOperationException($"Remove '{name}' from the additional properties. It has its own field.");
 
             builder[name] = additional[name];
         }

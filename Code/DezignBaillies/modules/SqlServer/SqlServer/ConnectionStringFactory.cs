@@ -5,7 +5,7 @@ namespace SqlServer;
 public static class ConnectionStringFactory
 {
     /// <param name="database">Database to open, or an empty text for the default database of the login.</param>
-    /// <exception cref="InvalidDataException">The settings are incomplete or not valid. The message is for the user.</exception>
+    /// <exception cref="InvalidOperationException">The settings are incomplete or not valid. The message is for the user.</exception>
     public static string Create(ConnectionSettings settings, string database)
     {
         Check(settings);
@@ -33,24 +33,24 @@ public static class ConnectionStringFactory
         }
         catch (ArgumentException error)
         {
-            throw new InvalidDataException(error.Message, error);
+            throw new InvalidOperationException(error.Message, error);
         }
     }
 
     private static void Check(ConnectionSettings settings)
     {
         if (string.IsNullOrWhiteSpace(settings.Server))
-            throw new InvalidDataException("Enter the server.");
+            throw new InvalidOperationException("Enter the server.");
 
         var isServicePrincipal = settings.Authentication == AuthenticationEnum.EntraServicePrincipal;
         if (settings.Authentication.RequiresUserName() && string.IsNullOrWhiteSpace(settings.UserName))
-            throw new InvalidDataException(isServicePrincipal ? "Enter the client ID." : "Enter the user name.");
+            throw new InvalidOperationException(isServicePrincipal ? "Enter the client ID." : "Enter the user name.");
 
         if (settings.Authentication.UsesPassword() && settings.Password.Length == 0)
-            throw new InvalidDataException(isServicePrincipal ? "Enter the client secret." : "Enter the password.");
+            throw new InvalidOperationException(isServicePrincipal ? "Enter the client secret." : "Enter the password.");
 
         if (settings.ConnectTimeout < 1 || settings.CommandTimeout < 1)
-            throw new InvalidDataException("The timeouts must be at least 1 second.");
+            throw new InvalidOperationException("The timeouts must be at least 1 second.");
     }
 
     private static void AddAdditionalProperties(SqlConnectionStringBuilder builder, string properties)
@@ -59,7 +59,7 @@ public static class ConnectionStringFactory
         foreach (var name in additional.Keys.Cast<string>().Where(additional.ShouldSerialize))
         {
             if (PageProperties.Contains(name))
-                throw new InvalidDataException($"Remove '{name}' from the additional properties. It has its own field.");
+                throw new InvalidOperationException($"Remove '{name}' from the additional properties. It has its own field.");
 
             builder[name] = additional[name];
         }
@@ -90,7 +90,7 @@ public static class ConnectionStringFactory
             AuthenticationEnum.EntraManagedIdentity => SqlAuthenticationMethod.ActiveDirectoryManagedIdentity,
             AuthenticationEnum.EntraWorkloadIdentity => SqlAuthenticationMethod.ActiveDirectoryWorkloadIdentity,
             AuthenticationEnum.EntraDefault => SqlAuthenticationMethod.ActiveDirectoryDefault,
-            _ => throw new InvalidDataException("Select an authentication.")
+            _ => throw new InvalidOperationException("Select an authentication.")
         };
         if (!string.IsNullOrWhiteSpace(settings.UserName))
             builder.UserID = settings.UserName.Trim();

@@ -68,7 +68,7 @@ namespace SQLite
         {
             var settings = JsonSerializer.Deserialize<ConnectionSettings>(connectionSettingsJson);
             if (string.IsNullOrWhiteSpace(settings?.DatabaseFilePath))
-                throw new InvalidDataException("A SQLite database file path is required.");
+                throw new InvalidOperationException("A SQLite database file path is required.");
 
             using var connection = DatabaseFile.CreateConnection(settings);
             await connection.OpenAsync();

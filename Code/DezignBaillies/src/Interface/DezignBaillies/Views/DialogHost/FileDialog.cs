@@ -7,14 +7,15 @@ namespace DezignBaillies.Views.DialogHost;
 /// <summary>The file windows of Windows.</summary>
 public class FileDialog : IFileDialog
 {
-    public string? ChooseFileToSave(string title, string filter, string name, string extension)
+    public string? ChooseFileToSave(string title, string filter, string name, string extension, bool isReplacementAsked)
     {
         var picker = new SaveFileDialog
         {
             Title = title,
             Filter = filter,
             DefaultExt = extension,
-            FileName = name
+            FileName = name,
+            OverwritePrompt = isReplacementAsked
         };
         return picker.ShowDialog(DialogOwner.Find()) == true ? picker.FileName : null;
     }
@@ -25,10 +26,9 @@ public class FileDialog : IFileDialog
         return picker.ShowDialog(DialogOwner.Find()) == true ? picker.FolderName : null;
     }
 
-    public string? ChooseDatabaseFile(string path)
+    public string? ChooseDatabaseFile(string path, string? folder)
     {
         path = Environment.ExpandEnvironmentVariables(path.Trim());
-        var directory = Path.GetDirectoryName(path);
         var picker = new OpenFileDialog
         {
             Title = "Choose database location",
@@ -37,8 +37,8 @@ public class FileDialog : IFileDialog
             CheckFileExists = false,
             FileName = Path.GetFileName(path)
         };
-        if (Directory.Exists(directory))
-            picker.InitialDirectory = directory;
+        if (folder is not null)
+            picker.InitialDirectory = folder;
 
         return picker.ShowDialog(DialogOwner.Find()) == true ? picker.FileName : null;
     }

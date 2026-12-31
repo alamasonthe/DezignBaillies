@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "ask": [
+      "Edit(/Code/DezignBaillies/test/Architecture/**)",
+      "Edit(/.claude/settings.json)"
+    ]
+  }
+}

@@ -71,7 +71,7 @@ public class SqlExecutionTests : IDisposable
     public async Task ErrorsAreForTheUser()
     {
         Assert.Contains("analyze it again", (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadTableAsync("Missing"))).Message);
-        await Assert.ThrowsAsync<InvalidDataException>(() => new SqlExecution(new EntityFactory()).ReadAsync("wrong", "", 10, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new SqlExecution(new EntityFactory()).ReadAsync("wrong", "", 10, TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
         Directory.Delete(Folder, true);
         Assert.Contains("cannot be opened", (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadTableAsync("Long"))).Message);
         Directory.CreateDirectory(Folder);

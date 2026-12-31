@@ -13,8 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Domain\DezignBaillies.Application\DezignBaillies.Application.csproj" />
     <ProjectReference Include="..\Domain\DezignBaillies.Contracts\DezignBaillies.Contracts.csproj" />
-    <ProjectReference Include="..\Infrastructure\DocumentationHtml\DocumentationHtml.csproj" />
-    <ProjectReference Include="..\Infrastructure\DocumentationMarkdown\DocumentationMarkdown.csproj" />
+    <ProjectReference Include="..\Infrastructure\ExportToFile\ExportToFile.csproj" />
     <ProjectReference Include="..\Infrastructure\TextFiles\TextFiles.csproj" />
     <ProjectReference Include="..\Infrastructure\MiniFileLogger\MiniFileLogger.csproj" />
     <ProjectReference Include="..\Infrastructure\ModuleProvider\ModuleProvider.csproj" />

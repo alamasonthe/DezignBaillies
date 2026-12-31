@@ -28,7 +28,7 @@ public class ConnectionSettingsTests
     [InlineData("""{"Password":"secret" secret""")]
     public void InvalidJsonIsReportedWithoutItsContent(string json)
     {
-        var error = Assert.Throws<InvalidDataException>(() => json.ToConnectionSettings());
+        var error = Assert.Throws<InvalidOperationException>(() => json.ToConnectionSettings());
 
         Assert.DoesNotContain("secret", error.ToString());
     }

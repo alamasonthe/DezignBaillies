@@ -1,22 +1,32 @@
+using DezignBaillies.Contracts.Structure;
+
 namespace DezignBaillies.Contracts.Documentation;
 
-/// <summary>What the documentation of a database says, without any format. The screen and the exported files show the same one.</summary>
+/// <summary>What is known about a whole database: what its analysis read, and what this reading implies.</summary>
 public interface IDatabaseDocumentation
 {
     string DatabaseName { get; set; }
 
-    /// <summary>For example "SQL Server, 312 tables, 82 views".</summary>
-    string Summary { get; set; }
+    /// <summary>For example "SQL Server", or null when it is not known.</summary>
+    string? DatabaseType { get; set; }
 
     /// <summary>When the structure was read, or null when it is not known.</summary>
-    string? AnalysisText { get; set; }
+    DateTimeOffset? AnalyzedAt { get; set; }
 
-    /// <summary>What is perhaps missing in the documentation.</summary>
-    IList<string> Notices { get; set; }
+    IDatabaseStructure Structure { get; set; }
 
-    /// <summary>One chapter for each kind of objects that the database contains.</summary>
-    IList<IDocumentationChapter> Chapters { get; set; }
+    /// <summary>The objects belong to several schemas, so two of them can have the same name.</summary>
+    bool HasSeveralSchemas { get; set; }
 
-    /// <summary>The kinds without object, for example "None in this database: synonyms, types". Empty when there are none. A kind that was not entirely read is in the notices instead.</summary>
-    string AbsentKindsText { get; set; }
+    /// <summary>The foreign keys that reference each table, with the table that contains them. A table can reference itself.</summary>
+    IDictionary<ITable, IList<(ITable Source, IForeignKey ForeignKey)>> References { get; set; }
+
+    /// <summary>The views, the procedures and the functions that use each table, directly or through other objects.</summary>
+    IDictionary<ITable, IList<ITableUser>> Users { get; set; }
+
+    /// <summary>The columns that never have the same value twice by themselves. The primary keys are not listed.</summary>
+    ISet<IColumn> UniqueColumns { get; set; }
+
+    /// <summary>The views, the procedures and the functions whose tables are not all known.</summary>
+    IList<IDependentObject> ObjectsWithUnknownTables { get; set; }
 }

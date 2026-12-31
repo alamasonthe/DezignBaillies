@@ -1,46 +1,37 @@
 using System.IO;
-using System.Text;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Documentation;
+using DezignBaillies.Contracts.Export;
 using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Contracts.Structure;
+using DezignBaillies.Dtos;
 
 namespace DezignBaillies.Services;
 
-/// <summary>Writes the documentation of a database for the screen, and exports it in the formats of the infrastructure.</summary>
-public class DocumentationService(IDatabaseDocumentationService documentations, IEnumerable<IDocumentationFormat> formats, IFeatureCatalog catalog,
-    ITextFileStorage files, StatusService status)
+/// <summary>Gathers the documentation of a database, and exports it in the format that the user chooses.</summary>
+public class DocumentationService(IDatabaseDocumentationService documentations, IExportService exports, IPathService paths, IFeatureCatalog catalog, StatusService status)
 {
-    public IList<IDocumentationFormat> Formats { get; set; } = formats.ToList();
-
     public IDatabaseDocumentation Create(IDatabase database, IDatabaseStructure structure) => documentations.Create(database,
         database.ConnectionSettings is { } settings ? DatabaseAnalysisAdapter.GetLabel(catalog, settings.ContributionId) : null, structure);
 
-    /// <summary>Creates the texts without writing them, so the user can refuse to replace the files that exist.</summary>
-    /// <param name="path">The file to write, or the folder that will contain all of them.</param>
-    public Task<(IList<(string Path, string Text)> Files, int ExistingCount)> CreateFilesAsync(IDocumentationFormat format, IDatabaseDocumentation documentation, string path) =>
-        Task.Run(() =>
-        {
-            IList<(string Path, string Text)> created = format.CreateFiles(documentation)
-                .Select(file => (format.FileExtension is null ? Path.GetFullPath(Path.Combine(path, file.RelativePath)) : path, file.Text)).ToList();
-            return (created, created.Count(file => files.Exists(file.Path)));
-        });
-
-    /// <returns>The reason of the failure, or null when all the files are written.</returns>
-    public async Task<string?> SaveAsync(IList<(string Path, string Text)> documents, string path)
+    /// <param name="path">The file or the folder that the user chose.</param>
+    /// <param name="confirmReplacement">Asked when the file exists or when the folder already contains files. Nothing is written when it returns false.</param>
+    /// <returns>The reason of the failure, or null when all the files are written or when the user refuses.</returns>
+    public async Task<string?> ExportAsync(ExportFormatDto format, IDatabaseDocumentation documentation, string path, Func<bool> confirmReplacement)
     {
-        status.Show("Exporting the documentation...");
         try
         {
-            await Task.Run(async () =>
+            if ((paths.FileExists(path) || paths.FolderHasContent(path)) && !confirmReplacement())
+                return null;
+
+            status.Show("Exporting the documentation...");
+            if (!await Task.Run(() => exports.ExportAsync(documentation, format.Format, path)))
             {
-                foreach (var folder in documents.Select(file => Path.GetDirectoryName(file.Path)!).Distinct())
-                    files.CreateFolder(folder);
-                foreach (var file in documents)
-                    await files.SaveAsync(file.Path, file.Text, new UTF8Encoding(false));
-            });
+                status.Show("The export of the documentation failed.");
+                return $"The {format.Name} format is not available for the documentation.";
+            }
             status.Show($"Documentation exported to \"{Path.GetFileName(path)}\".");
             return null;
         }

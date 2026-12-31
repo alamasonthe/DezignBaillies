@@ -97,14 +97,14 @@ public partial class SettingsPage : UserControl
 
     private void BrowseForDatabaseFile_Click(object sender, RoutedEventArgs e)
     {
-        var path = _files.ChooseDatabaseFile(DatabaseLocation.Text);
+        var path = _files.ChooseDatabaseFile(DatabaseLocation.Text, _preferences.FindDatabaseFolder(DatabaseLocation.Text));
         if (path is not null)
             DatabaseLocation.Text = path;
     }
 
     private bool ValidateDatabasePath(string value)
     {
-        if (FilePathService.IsValidDatabase(value))
+        if (_preferences.IsValidDatabasePath(value))
             return true;
 
         _messages.ShowWarning("Database location", "Enter a full file path in an existing folder.");

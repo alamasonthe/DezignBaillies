@@ -23,13 +23,4 @@ public static class FilePathService
     }
 
     public static string GetDiagramFilter(IDatabaseDiagram diagram) => GetFilter($"{diagram.Format} diagram", diagram.FileExtension);
-
-    public static bool IsValidDatabase(string value)
-    {
-        var path = Environment.ExpandEnvironmentVariables(value);
-        var fileName = Path.GetFileName(path);
-        return Path.IsPathFullyQualified(path) && fileName.Length > 0 &&
-               fileName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
-               !Directory.Exists(path) && Directory.Exists(Path.GetDirectoryName(path));
-    }
 }

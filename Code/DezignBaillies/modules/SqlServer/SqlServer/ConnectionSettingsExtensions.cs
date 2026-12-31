@@ -26,12 +26,12 @@ public static class ConnectionSettingsExtensions
         try
         {
             return JsonSerializer.Deserialize<ConnectionSettings>(json, JsonOptions)
-                ?? throw new InvalidDataException("Invalid SQL Server connection settings.");
+                ?? throw new InvalidOperationException("Invalid SQL Server connection settings.");
         }
         catch (JsonException)
         {
             // The original error is left out, because it could show a part of the settings.
-            throw new InvalidDataException("Invalid SQL Server connection settings.");
+            throw new InvalidOperationException("Invalid SQL Server connection settings.");
         }
     }
 }

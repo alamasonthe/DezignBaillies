@@ -33,7 +33,7 @@ public class DatabaseAnalysis : IDatabaseAnalysis
             await using var connection = await ServerConnection.OpenAsync(settings, settings.Database);
             return (true, null);
         }
-        catch (Exception error) when (error is InvalidDataException or InvalidOperationException)
+        catch (InvalidOperationException error)
         {
             return (false, error.Message);
         }
@@ -51,6 +51,6 @@ public class DatabaseAnalysis : IDatabaseAnalysis
     internal static void CheckDatabase(ConnectionSettings settings)
     {
         if (string.IsNullOrWhiteSpace(settings.Database))
-            throw new InvalidDataException("Enter the database.");
+            throw new InvalidOperationException("Enter the database.");
     }
 }
