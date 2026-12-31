@@ -3,12 +3,14 @@ using DezignBaillies.Application.Comparison;
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Application.Display;
+using DezignBaillies.Application.Documentation;
 using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Documentation;
 using DezignBaillies.Contracts.Structure;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -32,5 +34,6 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IDisplayModelService, DisplayModelService>();
         services.AddSingleton<IDatabaseComparisonService, DatabaseComparisonService>();
         services.AddSingleton<IMigrationService, MigrationService>();
+        services.AddSingleton<IDatabaseDocumentationService, DatabaseDocumentationService>();
     }
 }

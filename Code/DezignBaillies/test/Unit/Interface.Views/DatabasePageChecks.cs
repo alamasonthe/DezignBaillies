@@ -90,11 +90,46 @@ internal static class DatabasePageChecks
         await CheckPerspectivesAsync(page, workspace);
         await CheckViewsProceduresAndFunctionsAsync(page, workspace, contents, structures);
         await FirstRowsChecks.CheckAsync();
+        await CheckDocumentationAsync(database, workspace);
         viewer.DisposeCount = 0;
         database.Dispose();
         database.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
         window.Close();
+    }
+
+    // The sheets replace the diagram, which is the same one again when the user returns to it.
+    private static async Task CheckDocumentationAsync(DatabasePage database, WorkspaceViewModel workspace)
+    {
+        var tools = Find<TabControl>(database, "Tools");
+        var viewer = workspace.Diagram.Viewer;
+        tools.SelectedItem = Find<TabItem>(database, "DocumentationTab");
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        var page = database.Documentation;
+        Assert.Equal(("", true, false), (Find<TextBlock>(page, "Message").Text, Find<DockPanel>(page, "Overview").IsVisible, Find<ScrollViewer>(page, "SheetScroll").IsVisible));
+        Assert.Contains("ExportButton", ClickChecks.CheckButtons(page));
+
+        var name = workspace.Documentation.Documentation!.Chapters[0].Sheets[0].Name;
+        Click(GetButton(Find<SectionList>(page, "ObjectRows"), name));
+        page.UpdateLayout();
+        Assert.Equal((name, false, true), (Find<TextBlock>(page, "SheetName").Text, Find<DockPanel>(page, "Overview").IsVisible, Find<ScrollViewer>(page, "SheetScroll").IsVisible));
+        ClickChecks.CheckButtons(page);
+
+        workspace.Documentation.Take(SampleStructures.CreateChain());
+        workspace.Documentation.Show(workspace.Documentation.Documentation.Chapters.SelectMany(chapter => chapter.Sheets).First(sheet => sheet.LinkLists.Count > 0));
+        page.UpdateLayout();
+        var link = FindAll<Button>(Find<ItemsControl>(page, "LinkLists")).First();
+        var target = AutomationProperties.GetName(link);
+        Click(link);
+        page.UpdateLayout();
+        Assert.Equal(target, Find<TextBlock>(page, "SheetName").Text);
+        Find<Button>(page, "OverviewButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(workspace.Documentation.IsOverviewShown);
+
+        tools.SelectedItem = Find<TabItem>(database, "DiagramTab");
+        await Dispatcher.Yield(DispatcherPriority.Background);
+        Assert.Same(viewer, workspace.Diagram.Viewer);
+        Assert.True(database.Diagram.IsVisible);
     }
 
     private static void CheckFields(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)

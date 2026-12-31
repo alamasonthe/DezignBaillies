@@ -1,0 +1,68 @@
+* { box-sizing: border-box; }
+html { scroll-behavior: auto; }
+body { margin: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr); height: 100vh; background: #fff; color: #101828; font: 14px/22px "Segoe UI", system-ui, sans-serif; }
+a { color: #01579B; text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 24px; line-height: 32px; font-weight: 600; overflow-wrap: anywhere; }
+h2 { font-size: 22px; line-height: 30px; font-weight: 600; overflow-wrap: anywhere; }
+h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+summary { cursor: pointer; }
+.muted { color: #475467; font-size: 13px; }
+
+nav { display: flex; flex-direction: column; min-height: 0; background: #F6F8FB; border-right: 1px solid #D6DCE5; }
+nav header { padding: 18px 16px 12px; }
+nav header a { font-size: 16px; font-weight: 600; color: inherit; overflow-wrap: anywhere; }
+nav input { width: 100%; margin-top: 12px; padding: 7px 10px; border: 1px solid #98A2B3; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+#contents { overflow: auto; flex: 1; padding: 0 8px 16px; }
+#contents summary { padding: 7px 8px; font-weight: 600; }
+#contents summary span { font-weight: 400; }
+#contents a { display: block; padding: 4px 8px 4px 24px; border-radius: 4px; color: inherit; overflow-wrap: anywhere; }
+#contents a:hover { background: #E7EDF5; text-decoration: none; }
+#contents a[aria-current] { background: #D7E8F7; font-weight: 600; }
+#contents a small { display: block; color: #475467; font-size: 12px; line-height: 16px; font-weight: 400; }
+
+main { overflow: auto; padding: 28px 40px 48px; }
+article, #overview { max-width: 1040px; }
+.heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 16px; }
+.notice { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #98A2B3; background: #F6F8FB; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid #D6DCE5; text-align: left; vertical-align: top; overflow-wrap: anywhere; font-weight: 400; }
+thead th { color: #475467; font-size: 13px; }
+tbody th.key { font-weight: 600; }
+.properties td:first-child { width: 30%; }
+.properties td:last-child { white-space: pre-wrap; }
+.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px 28px; margin-top: 24px; }
+.links ul, .details ul { list-style: none; margin: 0; padding: 0; }
+.links li { padding: 2px 0; overflow-wrap: anywhere; }
+.details { margin-top: 20px; border-top: 1px solid #D6DCE5; padding-top: 12px; }
+.details ul { padding: 8px 0 0 18px; }
+.details li { padding: 2px 0; overflow-wrap: anywhere; }
+pre { margin: 10px 0 0; padding: 12px 14px; background: #F6F8FB; border: 1px solid #D6DCE5; border-radius: 6px; font: 13px/19px Consolas, monospace; overflow: auto; }
+#overview section { margin-top: 20px; }
+.absent { margin-top: 20px; }
+#overview td:last-child { width: 130px; }
+
+/* With the script, one sheet is on the screen at a time. Without it, they follow each other. */
+.one main > * { display: none; }
+.one main > .shown { display: block; }
+article { padding-bottom: 32px; }
+
+@media (max-width: 760px) {
+    body { display: block; height: auto; }
+    nav { max-height: 45vh; border-right: 0; border-bottom: 1px solid #D6DCE5; }
+    main { padding: 20px 16px; }
+}
+
+/* The whole documentation is printed, and a sheet is only cut when it is longer than a page. */
+@media print {
+    @page { margin: 15mm; }
+    body { display: block; height: auto; font-size: 11px; line-height: 16px; }
+    nav { display: none; }
+    main { overflow: visible; padding: 0; }
+    .one main > * { display: block; }
+    article { break-inside: avoid; padding-bottom: 24px; }
+    h2 { font-size: 16px; line-height: 22px; break-after: avoid; }
+    tr { break-inside: avoid; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+}

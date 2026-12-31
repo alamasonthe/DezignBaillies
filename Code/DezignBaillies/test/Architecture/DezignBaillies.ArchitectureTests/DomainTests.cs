@@ -93,7 +93,7 @@ public class DomainTests
     [Fact]
     public void DOM_011_DomainFolders_MustOnlyDependOnTheFoldersBeforeThem()
     {
-        IList<string> folders = [".Databases.", ".Structure.", ".Diagrams.", ".Display."];
+        IList<string> folders = [".Databases.", ".Structure.", ".Diagrams.", ".Display.", ".Documentation."];
         var types = new ArchLoader().LoadAssemblies(typeof(IFeatureCatalog).Assembly, typeof(EntityFactory).Assembly).Build().Types;
         string? FindFolder(string name) => folders.FirstOrDefault(folder => name.Contains(folder, StringComparison.Ordinal));
         var links = types.Where(type => FindFolder(type.FullName) is not null).SelectMany(type => type.GetTypeDependencies(), (type, target) => (Type: type, Target: target))

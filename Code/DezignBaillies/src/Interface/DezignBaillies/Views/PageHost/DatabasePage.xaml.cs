@@ -19,9 +19,13 @@ public sealed partial class DatabasePage : UserControl, IDisposable
         DataContext = workspace;
         Diagram = new DiagramPage(workspace, messages, files);
         DiagramTab.Content = Diagram;
+        Documentation = new DocumentationPage(workspace, messages, files);
+        DocumentationTab.Content = Documentation;
     }
 
     public DiagramPage Diagram { get; set; }
+
+    public DocumentationPage Documentation { get; set; }
 
     /// <returns>False when the user wants to stay on the page to finish a perspective.</returns>
     public bool ConfirmClose() => Diagram.ConfirmClose();
@@ -29,6 +33,7 @@ public sealed partial class DatabasePage : UserControl, IDisposable
     public void Dispose()
     {
         Diagram.Dispose();
+        Documentation.Dispose();
         _workspace.Dispose();
     }
 

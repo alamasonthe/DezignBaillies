@@ -1,8 +1,11 @@
 using DezignBaillies.Application.Diagrams;
+using DezignBaillies.Application.Catalog;
+using DezignBaillies.Application.Documentation;
 using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Display;
+using DezignBaillies.Contracts.Documentation;
 using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels;
@@ -23,6 +26,8 @@ public class WorkspaceSetup
     public FavoriteServiceStub Favorites { get; set; } = new();
     public DisplayModelStorageStub Models { get; set; } = new();
     public SqlExecutionServiceStub Executions { get; set; } = new();
+    public TextFileStorageStub ExportedFiles { get; set; } = new();
+    public IList<IDocumentationFormat> Formats { get; set; } = [];
 
     public ViewModelFactory CreateFactory(AnalysisService analysis) => new(new ServiceCollection()
         .AddSingleton(analysis)
@@ -30,6 +35,7 @@ public class WorkspaceSetup
         .AddSingleton(TimeProvider.System)
         .AddSingleton(new DiagramService(Structures, Defaults, Diagrams, new TextFileStorageStub(), Favorites, Status))
         .AddSingleton(new ObjectContentService(new SyntaxServiceStub(), Executions, new LoggerStub()))
+        .AddSingleton(new DocumentationService(new DatabaseDocumentationService(new ObjectDependencyService(), TimeProvider.System), Formats, new FeatureCatalog(), ExportedFiles, Status))
         .AddSingleton<IDatabaseExplorationService>(new DatabaseExplorationService())
         .AddSingleton<IDiagramContentService>(Contents)
         .AddSingleton<IObjectDependencyService>(new ObjectDependencyService())

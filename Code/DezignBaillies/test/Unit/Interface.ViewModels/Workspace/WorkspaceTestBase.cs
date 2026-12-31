@@ -23,6 +23,7 @@ public abstract class WorkspaceTestBase : IDisposable
     protected PerspectiveStorageStub Perspectives { get; set; } = new();
     protected FavoriteServiceStub Favorites { get; set; } = new();
     protected SqlExecutionServiceStub Executions { get; set; } = new();
+    protected TextFileStorageStub ExportedFiles { get; set; } = new();
     protected IList<string> Errors { get; set; } = [];
 
     protected WorkspaceTestBase()
@@ -115,7 +116,8 @@ public abstract class WorkspaceTestBase : IDisposable
         Perspectives = Perspectives,
         Favorites = Favorites,
         Models = Models,
-        Executions = Executions
+        Executions = Executions,
+        ExportedFiles = ExportedFiles
     }.Create(CreateDatabase(id), isAnalyzed, Analysis);
 
     protected async Task<WorkspaceViewModel> OpenAsync(int id, bool isAnalyzed)

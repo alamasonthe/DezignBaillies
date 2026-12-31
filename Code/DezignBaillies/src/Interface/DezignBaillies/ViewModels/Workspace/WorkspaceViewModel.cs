@@ -8,7 +8,7 @@ namespace DezignBaillies.ViewModels.Workspace;
 
 /// <summary>
 /// The page of an opened database. It opens the database, follows its analyses, even one started from another page,
-/// and links the parts of the page: what the user chose, the options, the diagram and the favorites. These parts do not know the page.
+/// and links the parts of the page: what the user chose, the options, the diagram, the favorites and the documentation. These parts do not know the page.
 /// </summary>
 public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 {
@@ -30,7 +30,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     public WorkspaceViewModel(IDatabase database, bool isAnalyzed, AnalysisService analysis, DiagramService diagrams,
         DiagramSelectionViewModel selection, DiagramOptionsViewModel options, DiagramViewModel diagram, FavoriteMarksViewModel favorites,
-        ObjectContentViewModel content, TimeProvider time)
+        ObjectContentViewModel content, DocumentationViewModel documentation, TimeProvider time)
     {
         _database = database;
         _isAnalyzed = isAnalyzed;
@@ -62,6 +62,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Favorites.DiagramRequested += ShowMarkedTable;
         Favorites.Failed += Fail;
         Content = content;
+        Documentation = documentation;
     }
 
     public int? DatabaseId => _database.Id;
@@ -87,6 +88,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>The SQL text and the data of the object on the screen.</summary>
     public ObjectContentViewModel Content { get; set; }
+
+    /// <summary>The documentation of the entire database, whatever the diagram shows.</summary>
+    public DocumentationViewModel Documentation { get; set; }
 
     /// <summary>State of the panels around the diagram.</summary>
     public PanelsViewModel Panels { get; set; } = new();
@@ -119,6 +123,12 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>Text shown in place of the documentation.</summary>
+    public string DocumentationMessage => Selection.HasStructure ? ""
+        : !CanAnalyze ? "The database is being analyzed..."
+        : _isAnalyzed ? "The documentation could not be shown."
+        : "This database has not been analyzed yet. Select Analyze to read its structure.";
+
     #region Database
 
     /// <returns>The reason of the failure, or null when the database can be shown.</returns>
@@ -131,6 +141,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     {
         _database.Name = edited.Name;
         _database.ConnectionSettings = edited.ConnectionSettings;
+        Documentation.Take(null);
         NotifyChange();
     }
 
@@ -206,6 +217,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
         var lostSelection = Selection.GetLossText();
         Selection.Renew(structure, isLarge);
+        Documentation.Take(structure);
         if (Selection.Exploration is not null || Selection.Item is not null)
             lostSelection = null;
         if (!Selection.HasSelection)

@@ -34,6 +34,8 @@
     <Project Path="src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" Id="bffa3aa1-1a37-4906-9f88-6a77c6a48b4c" />
   </Folder>
   <Folder Name="/src/Infrastructure/">
+    <Project Path="src/Infrastructure/DocumentationHtml/DocumentationHtml.csproj" />
+    <Project Path="src/Infrastructure/DocumentationMarkdown/DocumentationMarkdown.csproj" />
     <Project Path="src/Infrastructure/MiniFileLogger/MiniFileLogger.csproj" />
     <Project Path="src/Infrastructure/ModuleProvider/ModuleProvider.csproj" />
     <Project Path="src/Infrastructure/PersistenceSqlite/PersistenceSqlite.csproj" />
@@ -56,6 +58,8 @@
     <Project Path="test/Unit/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Unit/Modules.SqlServer/Modules.SqlServer.csproj" />
     <Project Path="test/Unit/Domain.DezignBaillies.Application/Domain.DezignBaillies.Application.csproj" />
+    <Project Path="test/Unit/Infrastructure.DocumentationHtml/Infrastructure.DocumentationHtml.csproj" />
+    <Project Path="test/Unit/Infrastructure.DocumentationMarkdown/Infrastructure.DocumentationMarkdown.csproj" />
     <Project Path="test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
     <Project Path="test/Unit/Infrastructure.TextProtectionDpapi/Infrastructure.TextProtectionDpapi.csproj" />
     <Project Path="test/Unit/Interface.Services/Interface.Services.csproj" />

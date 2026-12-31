@@ -37,6 +37,9 @@
     <system:Double x:Key="Height.TextInFrame">30</system:Double>
     <system:Double x:Key="Height.Button">30</system:Double>
 
+    <!-- A longer line would be tiring to follow. -->
+    <system:Double x:Key="Width.ReadablePage">1100</system:Double>
+
     <Thickness x:Key="Spacing.Bar">12,0</Thickness>
     <Thickness x:Key="Spacing.PageHeading">24,20</Thickness>
     <Thickness x:Key="Spacing.LowPageHeading">24,10</Thickness>
@@ -49,6 +52,7 @@
     <Thickness x:Key="Spacing.BeforeToolbarLabel">6,0,0,0</Thickness>
     <Thickness x:Key="Spacing.NestedListRow">32,6,12,6</Thickness>
     <Thickness x:Key="Spacing.TableCell">12,9</Thickness>
+    <Thickness x:Key="Spacing.SheetCell">0,7,16,7</Thickness>
     <Thickness x:Key="Spacing.Card">16,14</Thickness>
     <Thickness x:Key="Spacing.BetweenCards">0,0,0,8</Thickness>
     <Thickness x:Key="Spacing.Menu">6</Thickness>

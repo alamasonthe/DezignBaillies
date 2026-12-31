@@ -67,9 +67,9 @@ flowchart TB
 - **DOM-003** — Contracts ne déclare aucune classe.
 - **DOM-004 à DOM-009** — Les projets de Domain n’accèdent ni aux fichiers, ni au réseau, ni aux bases de données, ni au système d’exploitation, ne démarrent aucun processus et ne chargent aucune DLL.
 - **DOM-010** — Les projets de Domain n’utilisent que les packages NuGet approuvés, actuellement `SonarAnalyzer.CSharp`.
-- **DOM-011** — Dans Domain, les dépendances entre les quatre dossiers ci-dessous vont dans un seul sens : `Display` → `Diagrams` → `Structure` → `Databases`. Un dossier peut utiliser tous ceux qui le suivent, jamais ceux qui le précèdent.
+- **DOM-011** — Dans Domain, les dépendances entre les cinq dossiers ci-dessous vont dans un seul sens : `Documentation` → `Display` → `Diagrams` → `Structure` → `Databases`. Un dossier peut utiliser tous ceux qui le suivent, jamais ceux qui le précèdent.
 
-Les bases de données et leurs diagrammes sont répartis dans quatre dossiers, avec les mêmes noms dans Contracts et dans Application :
+Les bases de données et leurs diagrammes sont répartis dans cinq dossiers, avec les mêmes noms dans Contracts et dans Application :
 
 | Dossier | Contenu |
 |---|---|
@@ -77,6 +77,7 @@ Les bases de données et leurs diagrammes sont répartis dans quatre dossiers, a
 | `Structure` | Tout ce que l’analyse lit : tables, colonnes, clés, vues, procédures, dépendances, objets spécifiques. `IObjectDependencyService` suit les liens entre ces objets |
 | `Diagrams` | Exploration de table en table (`IDatabaseExplorationService`), contenu d’un diagramme (`IDiagramContentService`), puis génération (`IDatabaseDiagramService`) |
 | `Display` | Ce que l’utilisateur prépare : perspectives, favoris, modèle et réglages d’affichage. `IDefaultDisplayService` lit dans les paramètres les champs montrés à l’ouverture d’une base et la limite des grandes bases |
+| `Documentation` | Fiches de la base entière (`IDatabaseDocumentationService`), sans aucune mise en forme, et contrat des formats d’export (`IDocumentationFormat`) |
 
 ### Interface
 
@@ -187,7 +188,7 @@ La page d’accueil affiche la base analysée le plus récemment en premier. Vie
 
 ## Affichage d’un diagramme
 
-Un clic sur une base, dans la page d’accueil, ouvre `DatabasePage` : la barre de la base, avec un onglet texte par outil, le retour, la date de lecture et **Analyze**. Chaque outil est une page dans son onglet, avec sa barre et ses panneaux. **Diagram** (`DiagramPage`) est le seul. Si la base est analysée, `WorkspaceViewModel` charge d’abord sa structure avec `IDatabaseStructureService`, puis appelle `IDatabaseDiagramService.OpenAsync` :
+Un clic sur une base, dans la page d’accueil, ouvre `DatabasePage` : la barre de la base, avec un onglet texte par outil, le retour, la date de lecture et **Analyze**. Chaque outil est une page dans son onglet, avec sa barre et ses panneaux. **Diagram** (`DiagramPage`) est le premier, [**Documentation**](#documentation-dune-base) (`DocumentationPage`) le second. Si la base est analysée, `WorkspaceViewModel` charge d’abord sa structure avec `IDatabaseStructureService`, puis appelle `IDatabaseDiagramService.OpenAsync` :
 
 - Si `IDefaultDisplayService.IsLargeAsync` répond oui, rien n’est généré avant que l’utilisateur choisisse une table ou la base entière.
 - Le service reçoit une structure et appelle le générateur en arrière-plan.
@@ -206,7 +207,16 @@ Un clic sur une base, dans la page d’accueil, ouvre `DatabasePage` : la barre 
 - Le bouton **Analyze** de la barre de la base relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceViewModel` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
 - Le service renvoie un `IDatabaseDiagram` : le texte du diagramme, son format, son extension de fichier et l’objet qui l’affiche.
 - Le bouton **Save** enregistre le texte du diagramme affiché, sans le générer de nouveau. Le nom proposé réunit le nom de la base, celui de la table choisie et l’extension déclarée par le module du générateur. L’application ne connaît donc aucun format.
-- `ITextFileStorage`, dans le projet `TextFiles`, écrit un texte dans un fichier, avec l’encodage demandé. Si l’écriture échoue, un fichier existant reste intact. `DiagramService` demande de l’UTF-8 sans BOM. Pour un script SQL, l’encodage vient du module (`ISqlSyntax.ScriptEncoding`).
+- `ITextFileStorage`, dans le projet `TextFiles`, écrit un texte dans un fichier, avec l’encodage demandé. Si l’écriture échoue, un fichier existant reste intact. Il ne crée un dossier que sur demande (`CreateFolder`). `DiagramService` et `DocumentationService` demandent de l’UTF-8 sans BOM. Pour un script SQL, l’encodage vient du module (`ISqlSyntax.ScriptEncoding`).
 - `DiagramService` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.
+
+## Documentation d’une base
+
+`DatabaseDocumentationService` transforme la structure lue par l’analyse en fiches (`IDatabaseDocumentation`) : un chapitre par type d’objet, une fiche par objet. L’écran et tous les exports utilisent ces mêmes fiches. Elles décrivent toujours la base entière, jamais une perspective. Les objets propres à un type de base (`ISpecificKind` : séquences, types, extensions…) ont chacun leur chapitre après les autres, avec le titre et les propriétés donnés par le module. Ce que l’analyse ne connaît pas est écrit dans la fiche, par exemple les paramètres des fonctions.
+
+- `DocumentationViewModel` ne crée les fiches qu’à la première ouverture de l’onglet, puis après chaque analyse. L’objet affiché est retrouvé par son type et son nom.
+- Chaque format d’export est un projet d’Infrastructure qui implémente `IDocumentationFormat` : `DocumentationHtml` (un seul fichier, sans aucun accès réseau) et `DocumentationMarkdown` (un index et un fichier par objet). Un format crée des textes et n’écrit aucun fichier. Il protège tous les textes de la base.
+- Pour ajouter un format, créer son projet et l’enregistrer dans `InfrastructureBootstrap`. Le menu **Export** le montre sans autre changement.
+- `DocumentationService` écrit les fichiers avec `ITextFileStorage`. Un format de plusieurs fichiers a son propre dossier. L’utilisateur confirme le remplacement des fichiers existants, et aucun autre fichier n’est modifié ni supprimé.

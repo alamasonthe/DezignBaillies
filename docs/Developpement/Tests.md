@@ -20,6 +20,8 @@ test
 │   └── Modules.SqlServer
 └── Unit
     ├── Domain.DezignBaillies.Application
+    ├── Infrastructure.DocumentationHtml
+    ├── Infrastructure.DocumentationMarkdown
     ├── Infrastructure.SettingsJson
     ├── Infrastructure.TextProtectionDpapi
     ├── Interface.Services
@@ -143,10 +145,15 @@ Unit
 │   ├── DatabaseNamingTests
 │   ├── DatabaseServiceTests
 │   ├── DatabaseStructureServiceTests
+│   ├── DatabaseDocumentationServiceTests
 │   ├── DefaultDisplayServiceTests
 │   ├── DiagramContentServiceTests
 │   ├── ModuleFeatureServicesTests
 │   └── ObjectDependencyServiceTests
+├── Infrastructure.DocumentationHtml
+│   └── HtmlDocumentationFormatTests
+├── Infrastructure.DocumentationMarkdown
+│   └── MarkdownDocumentationFormatTests
 ├── Infrastructure.SettingsJson
 │   └── SettingsJsonProcessorTests
 ├── Infrastructure.TextProtectionDpapi
@@ -168,6 +175,7 @@ Unit
 │   ├── DiagramSelectionViewModelTests
 │   ├── DiagramViewModelTests
 │   ├── DisplaySettingsViewModelTests
+│   ├── DocumentationViewModelTests
 │   ├── FavoriteMarksViewModelTests
 │   ├── PanelsViewModelTests
 │   ├── PerspectivesViewModelTests

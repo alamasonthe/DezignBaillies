@@ -1,5 +1,8 @@
 using DezignBaillies.Contracts.CrossCutting;
+using DezignBaillies.Contracts.Documentation;
 using DezignBaillies.Contracts.Persistence;
+using DocumentationHtml;
+using DocumentationMarkdown;
 using Microsoft.Extensions.DependencyInjection;
 using PersistenceSqlite;
 using TextFiles;
@@ -22,5 +25,9 @@ internal static class InfrastructureBootstrap
         services.AddSingleton<IFavoriteStorage, FavoriteStorage>();
         services.AddSingleton<IDisplayModelStorage, DisplayModelStorage>();
         services.AddSingleton<ITextFileStorage, TextFileStorage>();
+
+        // The screen proposes them in this order.
+        services.AddSingleton<IDocumentationFormat, HtmlDocumentationFormat>();
+        services.AddSingleton<IDocumentationFormat, MarkdownDocumentationFormat>();
     }
 }

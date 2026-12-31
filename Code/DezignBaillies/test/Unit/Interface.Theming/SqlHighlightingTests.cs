@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Windows;
 using System.Windows.Media;
 using DesignSystem.Themes;
+using DezignBaillies.Views.Controls;
+using ICSharpCode.AvalonEdit;
 using TestSupport;
 using Xunit;
 
@@ -31,6 +34,31 @@ public class SqlHighlightingTests
     {
         var syntax = new SqlSyntaxStub { Keywords = [], Types = [], Functions = [], Spans = [], VariablePrefixes = "", NameCharacters = "" };
         Assert.Equal(["1:Number"], SqlColorReader.GetColors("SELECT 'a' @b 1", syntax));
+    }
+
+    // A copy and a drag of the selected text both create this data. It has no clipboard and no window.
+    [Fact]
+    public void SelectedTextCanBeCopiedOrDragged()
+    {
+        (string? Text, string? Html) copied = default;
+        Exception? error = null;
+        var thread = new Thread(() => error = Record.Exception(() =>
+        {
+            var editor = new TextEditor { SyntaxHighlighting = new SqlHighlighting(new SqlSyntaxStub()), Text = "SELECT Name FROM t" };
+            editor.Select(0, 11);
+            var data = editor.TextArea.Selection.CreateDataObject(editor.TextArea);
+            copied = (data.GetData(DataFormats.UnicodeText) as string, data.GetData(DataFormats.Html) as string);
+        }));
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.True(error is null, $"{error}");
+        Assert.Equal("SELECT Name", copied.Text);
+
+        // The colors of a dark theme would be hard to read on the white page of another program.
+        Assert.Contains("SELECT", copied.Html);
+        Assert.DoesNotContain("color:", copied.Html);
     }
 
     [Fact]

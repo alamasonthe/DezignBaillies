@@ -16,6 +16,7 @@
         <ResourceDictionary Source="ObjectList.xaml" />
         <ResourceDictionary Source="Perspectives.xaml" />
         <ResourceDictionary Source="Diagram.xaml" />
+        <ResourceDictionary Source="Documentation.xaml" />
         <ResourceDictionary Source="Comparison.xaml" />
         <ResourceDictionary Source="DataTable.xaml" />
         <ResourceDictionary Source="DatabaseList.xaml" />

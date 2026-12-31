@@ -21,7 +21,8 @@ public class ViewModelFactory(IServiceProvider services, PanelsViewModel panels,
         var diagram = ActivatorUtilities.CreateInstance<DiagramViewModel>(services, database, perspectives);
         var favorites = ActivatorUtilities.CreateInstance<FavoriteMarksViewModel>(services, database, selection, options, diagram);
         var content = ActivatorUtilities.CreateInstance<ObjectContentViewModel>(services, database, panels);
-        var workspace = ActivatorUtilities.CreateInstance<WorkspaceViewModel>(services, database, isAnalyzed, selection, options, diagram, favorites, content);
+        var documentation = ActivatorUtilities.CreateInstance<DocumentationViewModel>(services, database);
+        var workspace = ActivatorUtilities.CreateInstance<WorkspaceViewModel>(services, database, isAnalyzed, selection, options, diagram, favorites, content, documentation);
         workspace.Panels = panels;
         workspace.SqlSyntax = syntaxes.GetSyntax(database);
         return workspace;

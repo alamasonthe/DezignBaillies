@@ -19,6 +19,12 @@ public class FileDialog : IFileDialog
         return picker.ShowDialog(DialogOwner.Find()) == true ? picker.FileName : null;
     }
 
+    public string? ChooseFolder(string title)
+    {
+        var picker = new OpenFolderDialog { Title = title };
+        return picker.ShowDialog(DialogOwner.Find()) == true ? picker.FolderName : null;
+    }
+
     public string? ChooseDatabaseFile(string path)
     {
         path = Environment.ExpandEnvironmentVariables(path.Trim());

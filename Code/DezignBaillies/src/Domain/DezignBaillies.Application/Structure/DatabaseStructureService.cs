@@ -85,7 +85,7 @@ public class DatabaseStructureService : IDatabaseStructureService
         return structure;
     }
 
-    // No page shows these objects yet, so the log tells what was read.
+    // The log tells what was read, to understand an analysis afterwards.
     private void LogDetails(IDatabase database, IDatabaseStructure structure)
     {
         var tables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();

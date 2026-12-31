@@ -24,7 +24,7 @@ public class ObjectRowViewModel : ISectionRowViewModel
     public string Description => CountText.Length == 0 ? Name : $"{Name}, {CountText}";
 
     /// <summary>The table, the view, the procedure or the function. Null for a heading.</summary>
-    public AddableItemViewModel? Item { get; set; }
+    public ListItemViewModel? Item { get; set; }
 
     /// <summary>Whether the object has rows to show.</summary>
     public bool HasData => Item is TableItemViewModel or DependentItemViewModel { HasData: true };

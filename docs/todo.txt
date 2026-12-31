@@ -10,6 +10,9 @@ Liste du 31 décembre 2026.
     Avec son entrée de menu.
     Avant : revoir la logique d'affichage
     (ce qui agit sur une base, ce qui est général).
+    Fait : onglet Documentation, fiches,
+    exports HTML et Markdown.
+    Reste : les descriptions.
 
 25. Base de l'application propre et lisible
     Travail de fond sur les tables et les colonnes.
