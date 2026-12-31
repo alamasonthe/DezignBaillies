@@ -4,6 +4,28 @@ Liste du 31 décembre 2026.
 
 À FAIRE EN PREMIER
 
+33. Export de la documentation
+    Un dictionnaire de la base
+    en HTML ou Markdown.
+    Avec son entrée de menu.
+    Avant : revoir la logique d'affichage
+    (ce qui agit sur une base, ce qui est général).
+
+25. Base de l'application propre et lisible
+    Travail de fond sur les tables et les colonnes.
+    Les utilisateurs analyseront cette base
+    avec l'application : elle donne notre image.
+    Remplacer les noms trop génériques.
+    Dans Databases : revoir ProtectedTextKey et
+    ProtectedConnectionSettings, retirer l'ancienne
+    colonne ConnectionSettingsJson, vidée au démarrage.
+
+26. Ouverture rapide d'une base (lié au 25)
+    Aujourd'hui, 2 ou 3 secondes d'attente sur l'accueil :
+    toute la structure est chargée d'un bloc.
+    Charger d'abord ce qu'il faut pour le diagramme,
+    puis le reste. Mesurer, puis revoir les index.
+
 1. Fonctions (FAIT)
    Suivre les tables lues dans les fonctions utilisées
    par les vues et les procédures.
@@ -20,18 +42,18 @@ Liste du 31 décembre 2026.
    un changement de mot de passe.
    Renommer et retirer une base.
 
+27. Nouvelle connexion
+    Montrer la progression de l'analyse,
+    sans surcharger l'écran.
+    Ouvrir ensuite le diagramme,
+    sans action supplémentaire.
+
 4. Documentation
    Mettre à jour le guide utilisateur :
    exploration, perspectives, vues, procédures.
    Ajouter un README.
    Un README et un guide court sont proposés
    dans docs/Github-proposition (à valider).
-
-21. Comparaison (fait)
-    Menu Tools > Compare databases.
-    Deux bases enregistrées du même type.
-    Lecture seule, à partir des analyses.
-    À voir ensuite : comparer une base avec une ancienne analyse.
 
 21 bis. Éléments communs aux trois moteurs (fait)
         Index, contraintes, triggers, valeurs par défaut,
@@ -60,14 +82,8 @@ Liste du 31 décembre 2026.
    Colorer le SQL, par module
    (fait, à essayer).
 
-4 ter. Module PostgreSQL (à tester)
-   Analyse et syntaxe, pour PostgreSQL 14 ou plus récent.
-
 
 EXPLORATION
-
-5. Voisines cachées
-   Afficher sur une table le nombre de voisines non dessinées.
 
 6. Triggers
    Les signaler sur leur table, avec les tables qu'ils modifient.
@@ -75,23 +91,11 @@ EXPLORATION
 
 DIAGRAMME
 
-7. Cardinalités
-   Distinguer un à un et un à plusieurs.
-   Lire d'abord les contraintes d'unicité.
-
 8. Réglages dans la barre d'action
    Ajouter l'espacement et le type de liens.
    Corriger le style Straight, qui traverse les tables.
 
-8 bis. Bouton Vertical / Horizontal
-   Sur un petit diagramme, un clic ne change souvent
-   rien au dessin : cela ressemble à un bug.
-   Laissé ainsi pour l'instant (30 décembre).
-
 9. Couleurs réglables
-
-10. Filtres et qualité du placement
-    À préciser.
 
 11. Export PNG et PDF
 
@@ -135,23 +139,13 @@ TECHNIQUE
 13. Textes SQL des vues et des procédures (FAIT)
     Les chiffrer dans la base de l'application.
 
-14. Connexions SQL Server
-    Essayer Entra ID, Azure SQL et un serveur distant.
-
-14 bis. Connexions PostgreSQL
-    Essayer un serveur distant et un domaine Windows.
-
-15. Démarrage
-    Utiliser un modèle EF compilé.
-
-16. Affichage
-    Vérifier une mise à l'échelle autre que 100 %.
-
 17. WebView2
     Vérifier le message sur un PC où le runtime est absent.
 
-18. Lecteurs d'écran
-    Corriger les noms qui perdent leur premier « _ ».
+34. Écran du journal
+    Voir le journal dans l'application (AvalonEdit),
+    avec un filtre sur la criticité.
+    Accès depuis le menu.
 
 
 GIT
@@ -167,6 +161,39 @@ OUTILS DE BASE DE DONNÉES
 Le SQL propre à chaque base viendra des modules,
 par des méthodes de leur contribution SqlSyntax.
 Aucune modification d'une vraie base sans accord explicite.
+
+28. Fenêtre de requêtes SQL
+    Écrire et exécuter du SQL sur une base enregistrée,
+    et voir le résultat dans un tableau.
+    À préciser : protections contre une modification
+    involontaire d'une vraie base.
+
+29. Menu (après le 28)
+    Revoir l'ordre des entrées.
+    Ajouter une fenêtre « À propos ».
+    Étoffer le menu : fonctions déjà présentes
+    dans l'application, et idées prises
+    dans DBeaver, DB Browser for SQLite et SSMS.
+
+30. Santé de la structure
+    Rapport à partir de l'analyse enregistrée :
+    tables sans clé primaire,
+    clés étrangères sans index, tables isolées,
+    contraintes désactivées.
+
+31. Analyse de performance (à préciser, après le 30)
+    Commencer par l'usage des index :
+    ceux qui coûtent (écritures, place)
+    sans jamais servir aux lectures.
+    Indiquer depuis quand le moteur compte.
+    Ensuite : index manquants, grosses tables,
+    requêtes lentes.
+    Lire les statistiques du moteur,
+    donc se connecter : propre à chaque module.
+
+32. Export des données
+    CSV et JSON, depuis le tableau des données
+    et la fenêtre de requêtes SQL.
 
 20. Création
     Créer une base, ou son script,
