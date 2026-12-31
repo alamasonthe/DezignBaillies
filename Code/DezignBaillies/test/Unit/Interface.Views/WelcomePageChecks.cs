@@ -51,6 +51,11 @@ internal static class WelcomePageChecks
         CheckList(page, "Archives", "Sales", "D", "C", "B");
         CheckDatabasesPanel((await page.SavedDatabases.GetDatabasesAsync()).Databases);
         await CheckAnalysisInPanelAsync(databases);
+        var window = new Window { Content = page, Width = 1000, Height = 700, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        Assert.NotEmpty(ClickChecks.CheckButtons(page));
+        window.Content = null;
+        window.Close();
 
         databases.StorageError = "The database is locked.";
         await page.LoadAsync(page.SavedDatabases.Databases.PrepareStorageAsync());

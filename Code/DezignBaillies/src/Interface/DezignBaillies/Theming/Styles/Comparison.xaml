@@ -10,16 +10,22 @@
         <ResourceDictionary Source="Fields.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
-    <!-- What is compared, above the result. -->
+    <!-- What is compared, above the result. Its Tag is "Low" when the window leaves little height for the result. -->
     <Style x:Key="Comparison.DatabaseBand" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource App.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Padding" Value="14,10,14,14" />
+        <Setter Property="Padding" Value="{StaticResource Spacing.PageHeading}" />
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="Low">
+                <Setter Property="Padding" Value="{StaticResource Spacing.LowPageHeading}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="Comparison.DatabaseChoice" TargetType="ComboBox" BasedOn="{StaticResource Field.FramedChoice}">
         <Setter Property="Background" Value="{DynamicResource App.Background}" />
+        <Setter Property="MinHeight" Value="{StaticResource Height.LargeField}" />
         <Setter Property="DisplayMemberPath" Value="Name" />
     </Style>
 
@@ -35,7 +41,7 @@
     <!-- Its content is the name of an icon. -->
     <Style x:Key="Comparison.SwapButton" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
         <Setter Property="Width" Value="38" />
-        <Setter Property="Height" Value="{StaticResource Height.Field}" />
+        <Setter Property="Height" Value="{StaticResource Height.LargeField}" />
         <Setter Property="BorderBrush" Value="{DynamicResource App.ControlBorder}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
@@ -44,7 +50,7 @@
     <Style x:Key="Comparison.AlertBand" TargetType="Border">
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="Padding" Value="24,8" />
     </Style>
 
     <Style x:Key="Comparison.AlertIcon" TargetType="icons:FluentIcon" BasedOn="{StaticResource Icon.BeforeText}">
@@ -69,13 +75,24 @@
         <Setter Property="Padding" Value="14,12" />
     </Style>
 
-    <!-- What to do with the content of the panel, or its state, at the end of it. -->
-    <Style x:Key="Comparison.PanelFooter" TargetType="Border">
+    <!-- The button that writes the script, or the number of its differences, at the end of the list. -->
+    <Style x:Key="Comparison.ListFooter" TargetType="Border">
+        <Setter Property="Padding" Value="12" />
+        <Setter Property="MinHeight" Value="54" />
+    </Style>
+
+    <!-- It stands out from the page, with the color of the bands. -->
+    <Style x:Key="Comparison.MigrationScriptButton" TargetType="Button" BasedOn="{StaticResource Button.Command}">
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+    </Style>
+
+    <!-- The state of the script, at the end of its panel. -->
+    <Style x:Key="Comparison.ScriptFooter" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource App.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
         <Setter Property="Padding" Value="12,9" />
-        <Setter Property="MinHeight" Value="51" />
+        <Setter Property="MinHeight" Value="54" />
     </Style>
 
     <!-- Lies on the line between two panels. -->

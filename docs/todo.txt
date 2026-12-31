@@ -147,6 +147,17 @@ TECHNIQUE
     avec un filtre sur la criticité.
     Accès depuis le menu.
 
+35. Noms des règles d'architecture
+    « INT » veut dire Interface, mais se lit
+    « test d'intégration ».
+    Renommer les préfixes dans les tests
+    et dans Architecture.md :
+    BST (Bootstrap), DOM (Domain),
+    INF (Infrastructure), INT (Interface),
+    SOL (solution).
+    Une seule écriture partout : aujourd'hui
+    INT-011 dans la doc, INT_011 dans le code.
+
 
 GIT
 

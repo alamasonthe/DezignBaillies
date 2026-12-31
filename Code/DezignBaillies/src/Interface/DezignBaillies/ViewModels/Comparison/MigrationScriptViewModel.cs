@@ -37,7 +37,7 @@ public sealed class MigrationScriptViewModel(ITextFileStorage files, StatusServi
     /// <summary>Name of the database on which this text must be run.</summary>
     public string Target { get; set; } = "";
 
-    public string Title => $"Script to run on {Target}";
+    public string Title => $"Migration script to run on {Target}";
 
     /// <summary>Name proposed for the file, without extension.</summary>
     public string FileName => $"Migration {Source} {Target} {DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}";

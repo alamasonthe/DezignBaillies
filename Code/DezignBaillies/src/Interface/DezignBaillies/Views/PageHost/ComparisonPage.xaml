@@ -3,14 +3,14 @@
              xmlns:controls="clr-namespace:DezignBaillies.Views.Controls"
              xmlns:icons="clr-namespace:DezignBaillies.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Name="Page">
+             x:Name="Page" SizeChanged="Page_SizeChanged">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Visibility" />
     </UserControl.Resources>
 
     <DockPanel>
         <!-- What is compared. Everything below this zone is the result. -->
-        <Border DockPanel.Dock="Top" Style="{StaticResource Comparison.DatabaseBand}">
+        <Border x:Name="DatabaseBand" DockPanel.Dock="Top" Style="{StaticResource Comparison.DatabaseBand}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -23,13 +23,13 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <DockPanel Grid.ColumnSpan="3" Height="32" Margin="0,0,0,10">
+                <DockPanel Grid.ColumnSpan="3" Height="32" Margin="0,0,0,16">
                     <Button x:Name="BackButton" Style="{StaticResource Button.Command}" Content="Back" Click="Back_Click" />
                     <Button x:Name="ReadAgainButton" DockPanel.Dock="Right" Style="{StaticResource Comparison.ReadAgainButton}" Margin="14,0,0,0" Content="{Binding ReadAgainText, Mode=OneWay}"
                             IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Read the two structures again" Click="ReadAgain_Click" />
                     <TextBlock Text="Compare databases" Style="{StaticResource Text.DialogTitle}" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
-                <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,6">
+                <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,8">
                     <TextBlock Text="Reference" Style="{StaticResource Text.Name}" Margin="0,0,10,0" />
                     <TextBlock x:Name="ReferenceDetails" Text="{Binding Reference.DetailsText, Mode=OneWay}" Style="{StaticResource Text.Detail}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Reference.DetailsText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
@@ -37,10 +37,10 @@
                 <ComboBox x:Name="ReferenceBox" Grid.Row="2" Grid.Column="0" Style="{StaticResource Comparison.DatabaseChoice}" ItemsSource="{Binding References, Mode=OneWay}"
                           SelectedItem="{Binding Reference}" ToolTip="The database used as the model" AutomationProperties.Name="Reference" />
                 <TextBlock x:Name="ReferenceError" Grid.Row="3" Grid.Column="0" Text="{Binding Reference.ErrorText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.Error}"
-                           Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
-                <Button x:Name="SwapButton" Grid.Row="2" Grid.Column="1" Style="{StaticResource Comparison.SwapButton}" Margin="12,0" Content="ic_fluent_arrow_swap_20_regular"
+                           Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="SwapButton" Grid.Row="2" Grid.Column="1" Style="{StaticResource Comparison.SwapButton}" Margin="16,0" Content="ic_fluent_arrow_swap_20_regular"
                         IsEnabled="{Binding CanSwap, Mode=OneWay}" ToolTip="Swap the two databases" AutomationProperties.Name="Swap the two databases" Click="Swap_Click" />
-                <DockPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,6">
+                <DockPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,8">
                     <TextBlock Text="Compared with" Style="{StaticResource Text.Name}" Margin="0,0,10,0" />
                     <TextBlock x:Name="ComparedDetails" Text="{Binding Compared.DetailsText, Mode=OneWay}" Style="{StaticResource Text.Detail}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Compared.DetailsText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
@@ -48,7 +48,7 @@
                 <ComboBox x:Name="ComparedBox" Grid.Row="2" Grid.Column="2" Style="{StaticResource Comparison.DatabaseChoice}" ItemsSource="{Binding ComparableDatabases, Mode=OneWay}"
                           SelectedItem="{Binding Compared}" ToolTip="The database compared with the reference" AutomationProperties.Name="Compared with" />
                 <TextBlock x:Name="ComparedError" Grid.Row="3" Grid.Column="2" Text="{Binding Compared.ErrorText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.Error}"
-                           Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
+                           Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
             </Grid>
         </Border>
 
@@ -107,13 +107,14 @@
                                TextTrimming="CharacterEllipsis" Margin="12,4,12,0" />
                     <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search the differences" Margin="12,10" Text="{Binding List.Search}" />
                     <!-- The script is made from this list, so the action and its choices are at the end of it. -->
-                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Comparison.PanelFooter}">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Comparison.ListFooter}">
                         <Grid>
-                            <Button x:Name="ScriptButton" Style="{StaticResource Button.Command}" Click="CreateScript_Click" ToolTip="{Binding Choices.CreateScriptDescription, Mode=OneWay}"
+                            <Button x:Name="ScriptButton" Style="{StaticResource Comparison.MigrationScriptButton}" Click="CreateScript_Click" ToolTip="{Binding Choices.CreateScriptDescription, Mode=OneWay}"
                                     AutomationProperties.Name="{Binding Choices.CreateScriptFullText, Mode=OneWay}" Visibility="{Binding Choices.CanCreateScript, Mode=OneWay, Converter={StaticResource Visibility}}">
-                                <TextBlock Text="{Binding Choices.CreateScriptText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Choices.CreateScriptText, Mode=OneWay}" TextWrapping="Wrap" TextAlignment="Center" />
                             </Button>
-                            <TextBlock x:Name="ChoiceText" Text="{Binding Choices.ChoiceText, Mode=OneWay}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                            <!-- Even without a text, it would take the clicks of the button under it. -->
+                            <TextBlock x:Name="ChoiceText" Visibility="{Binding Choices.CanChoose, Mode=OneWay, Converter={StaticResource Visibility}}" Text="{Binding Choices.ChoiceText, Mode=OneWay}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding Choices.ChoiceText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
                         </Grid>
                     </Border>
@@ -230,7 +231,7 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Comparison.PanelFooter}">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Comparison.ScriptFooter}">
                         <DockPanel>
                             <Button x:Name="ShowErrorButton" DockPanel.Dock="Right" Style="{StaticResource Button.PanelCommand}" Margin="8,0,0,0" Content="Show" Click="ShowError_Click"
                                     ToolTip="Go to the first syntax error" Visibility="{Binding HasErrors, Mode=OneWay, Converter={StaticResource Visibility}}" />

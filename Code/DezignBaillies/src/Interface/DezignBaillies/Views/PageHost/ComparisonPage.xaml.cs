@@ -72,6 +72,9 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         FilterButton.Focus();
     }
 
+    // The result needs the height more than the heading when there is little of it.
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => DatabaseBand.Tag = e.NewSize.Height < 550 ? "Low" : null;
+
     #region Widths
 
     private double _listWidth = 416;
@@ -207,8 +210,8 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         });
     }
 
-    // The headings only stay visible when they leave room for four rows. In a lower window, they scroll with the rows.
-    private bool HasRoomForHeadings => (_comparison.List.HeadingsAbove.Count + _comparison.List.HeadingsBelow.Count) * 34 + 4 * 31 <= Sections.ActualHeight;
+    // The headings only stay visible when they leave room for three rows. In a lower window, they scroll with the rows.
+    private bool HasRoomForHeadings => (_comparison.List.HeadingsAbove.Count + _comparison.List.HeadingsBelow.Count) * 34 + 3 * 31 <= Sections.ActualHeight;
 
     // The selected row is in one of the three lists, or in none of them when its section is closed.
     private void ShowRows()

@@ -81,7 +81,7 @@ La séquence d’un champ auto-incrémenté est décrite avec ce champ.
 
 ## Préparer le script de migration
 
-Le bouton **Create script for** *base comparée* est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
+Le bouton **Create migration script from** *référence* **to** *base comparée* est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
 
 ### Choisir les différences
 

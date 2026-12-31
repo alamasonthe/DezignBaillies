@@ -31,10 +31,13 @@
     <system:Double x:Key="Height.ListRow">31</system:Double>
     <system:Double x:Key="Height.StatusBar">30</system:Double>
     <system:Double x:Key="Height.Field">34</system:Double>
+    <system:Double x:Key="Height.LargeField">36</system:Double>
     <system:Double x:Key="Height.TextInFrame">30</system:Double>
     <system:Double x:Key="Height.Button">30</system:Double>
 
     <Thickness x:Key="Spacing.Bar">12,0</Thickness>
+    <Thickness x:Key="Spacing.PageHeading">24,20</Thickness>
+    <Thickness x:Key="Spacing.LowPageHeading">24,10</Thickness>
     <Thickness x:Key="Spacing.DialogActions">16,10</Thickness>
     <Thickness x:Key="Spacing.DatabaseTool">18,0</Thickness>
     <Thickness x:Key="Spacing.CommandButton">12,5</Thickness>

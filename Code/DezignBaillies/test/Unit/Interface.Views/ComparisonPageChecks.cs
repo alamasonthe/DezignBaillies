@@ -31,6 +31,8 @@ internal static class ComparisonPageChecks
         }
 
         await CheckSelectionAsync();
+        var buttons = ClickChecks.CheckButtons(page);
+        Assert.All(new[] { "BackButton", "ReadAgainFromAlertButton", "HideAlertButton", "SwapButton", "FilterButton", "ScriptButton", "WholeHeading" }, name => Assert.Contains(name, buttons));
         await comparison.SwapAsync();
         await CheckSelectionAsync();
         await comparison.RefreshAsync();
@@ -45,6 +47,8 @@ internal static class ComparisonPageChecks
         await comparison.Choices.OpenScriptAsync();
         await CheckSelectionAsync();
         var (details, panel, editor) = ((Grid)page.FindName("Details"), (Border)page.FindName("ScriptPanel"), (ScriptEditor)page.FindName("ScriptText"));
+        buttons = ClickChecks.CheckButtons(page);
+        Assert.All(new[] { "SaveScriptButton", "CopyScriptButton", "CloseScriptButton" }, name => Assert.Contains(name, buttons));
         window.Width = 480;
         window.UpdateLayout();
         Assert.True(details.ActualWidth > 80 && panel.ActualWidth > 160 && rows.ActualWidth > 130, $"{rows.ActualWidth}, {details.ActualWidth}, {panel.ActualWidth}");
