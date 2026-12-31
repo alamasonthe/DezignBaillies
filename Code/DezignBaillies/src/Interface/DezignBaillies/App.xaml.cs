@@ -16,10 +16,10 @@ namespace DezignBaillies
     {
         private IDisposable? _serviceProvider;
 
-        // Runs before any other code of the application needs a library.
+        // Runs before any other code of the application needs a library. Only Bootstrap is beside the application.
         static App()
         {
-            AssemblyResolverService.Register();
+            LibraryResolver.Register();
         }
 
         protected override async void OnStartup(StartupEventArgs e)
@@ -33,15 +33,14 @@ namespace DezignBaillies
             ServiceProvider serviceProvider = services.BuildServiceProvider();
             _serviceProvider = serviceProvider;
 
-            // The first use of Entity Framework is slow, so it does not wait for the modules and the window.
-            var preparation = serviceProvider.GetRequiredService<DatabasesService>().PrepareStorageAsync();
-            await serviceProvider.InitializeModulesAsync();
+            var (modules, storage) = serviceProvider.Start();
+            await modules;
 
             var mainWindow = serviceProvider.GetRequiredService<MainWindow>();
             await mainWindow.LoadThemeAsync();
             mainWindow.Show();
             await mainWindow.LoadPanelsAsync();
-            await mainWindow.LoadDatabasesAsync(preparation);
+            await mainWindow.LoadDatabasesAsync(storage);
         }
 
         /// <summary>Everything that the window needs, besides the domain.</summary>

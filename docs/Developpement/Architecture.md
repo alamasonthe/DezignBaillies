@@ -67,7 +67,7 @@ flowchart TB
 - **DOM-003** — Contracts ne déclare aucune classe.
 - **DOM-004 à DOM-009** — Les projets de Domain n’accèdent ni aux fichiers, ni au réseau, ni aux bases de données, ni au système d’exploitation, ne démarrent aucun processus et ne chargent aucune DLL.
 - **DOM-010** — Les projets de Domain n’utilisent que les packages NuGet approuvés, actuellement `SonarAnalyzer.CSharp`.
-- **DOM-011** — Dans Domain, les dépendances entre les cinq dossiers ci-dessous vont dans un seul sens : `Documentation` → `Display` → `Diagrams` → `Structure` → `Databases`. Un dossier peut utiliser tous ceux qui le suivent, jamais ceux qui le précèdent.
+- **DOM-012** — Les projets de Domain n’utilisent que les espaces de noms .NET approuvés : `System`, `System.Collections`, `System.Collections.Generic`, `System.Globalization`, `System.Linq`, `System.Text`, `System.Text.RegularExpressions`, `System.Threading` et `System.Threading.Tasks`, plus le type `System.Reflection.MemberInfo`. Chaque nom est exact : `System` n’autorise pas `System.IO`. Ce que le compilateur ajoute est ignoré.
 
 Les bases de données et leurs diagrammes sont répartis dans cinq dossiers, avec les mêmes noms dans Contracts et dans Application :
 
@@ -77,12 +77,15 @@ Les bases de données et leurs diagrammes sont répartis dans cinq dossiers, ave
 | `Structure` | Tout ce que l’analyse lit : tables, colonnes, clés, vues, procédures, dépendances, objets spécifiques. `IObjectDependencyService` suit les liens entre ces objets |
 | `Diagrams` | Exploration de table en table (`IDatabaseExplorationService`), contenu d’un diagramme (`IDiagramContentService`), puis génération (`IDatabaseDiagramService`) |
 | `Display` | Ce que l’utilisateur prépare : perspectives, favoris, modèle et réglages d’affichage. `IDefaultDisplayService` lit dans les paramètres les champs montrés à l’ouverture d’une base et la limite des grandes bases |
-| `Documentation` | Fiches de la base entière (`IDatabaseDocumentationService`), sans aucune mise en forme, et contrat des formats d’export (`IDocumentationFormat`) |
+| `Documentation` | Ce que l’on sait d’une base entière (`IDatabaseDocumentation`) : sa structure et ce qu’elle implique. Aucun texte ni mise en forme. |
+| `Export` | Enregistrement de tout objet du domaine dans un fichier (`IExportService`), et liste des formats (`ExportFormatEnum`) |
 
 ### Interface
 
 - **INT-001** — Un projet d’Interface peut uniquement référencer Bootstrap et Contracts. Seule l’application WPF `DezignBaillies` peut également référencer `DesignSystem` pour charger les thèmes et les icônes.
 - **INT-002** — Un projet d’Interface n’utilise ni Entity Framework ni SQLite.
+
+- **INT-013** — Un projet d’Interface n’accède ni au disque, ni au réseau, ni à une base de données. Le principe est celui de l’architecture hexagonale : ce sont des ressources extérieures, donc l’interface demande un contrat du domaine, réalisé par l’infrastructure. C’est aussi le D de SOLID : dépendre d’un contrat, pas d’un détail technique. `Path`, qui ne lit que du texte, les exceptions de fichier et les fenêtres de choix de Windows restent permis. Aucune exception.
 
 #### Dossiers de l’application WPF
 
@@ -145,6 +148,28 @@ Le nom d’un projet réunit le rôle de son contrat et la technologie utilisée
 - **BST-001** — Bootstrap peut référencer Contracts, les autres projets de Domain et les projets d’Infrastructure.
 - **BST-002** — Bootstrap ne peut référencer aucun projet d’Interface.
 
+Le démarrage de l’application appartient à Bootstrap. Le critère : si une autre interface, par exemple Blazor, devait recopier un code de l’interface WPF, ce code est mal placé. Une interface garde l’enregistrement de ses écrans, son thème et sa fenêtre.
+
+| Élément de Bootstrap | Rôle | Ce que fait l’interface |
+| --- | --- | --- |
+| `LibraryResolver.Register` | Indique à .NET les dossiers des DLL : `Managed/DezignBaillies`, `Managed/Nuget` et `Native` | L’appelle avant tout autre code |
+| `Initialize` | Enregistre les services | L’appelle, puis enregistre ses écrans |
+| `Start` | Prépare la base de l’application en arrière-plan et charge les modules | Attend les modules, puis affiche la fenêtre |
+| `Bootstrap.targets` | Range les DLL dans ces dossiers, à la compilation et à la publication, copie `settings.json` et publie les modules | L’importe dans son projet |
+| `settings.json` | Valeurs par défaut des paramètres | |
+
+`Bootstrap.dll` reste à côté de l’exécutable : .NET la trouve donc seul, sans chemin dans le code.
+
+### Publier l’application
+
+Depuis `Code/DezignBaillies` :
+
+```powershell
+dotnet publish src/Interface/DezignBaillies -c Release -o <dossier vide>
+```
+
+Le dossier obtenu est complet et rangé comme la compilation. `Bootstrap.targets` applique aux deux les mêmes règles, puis publie chaque projet de `modules` dans `Modules/<module>`. Compiler l’application seule ne compile pas les modules. Une publication ne supprime pas les anciens fichiers du dossier : partir d’un dossier vide.
+
 ### Modules
 
 - Un projet sous `modules/` peut uniquement référencer Contracts et les autres projets de son propre module.
@@ -172,7 +197,7 @@ ni instancier ni enregistrer les services de paramètres.
 
 Un contrat qui conserve des données se termine par `Storage`. Il ne dit pas où : base, fichier ou API.
 
-Bootstrap associe `IApplicationStorage`, `IDatabaseStorage` et `IDatabaseStructureStorage` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `ITextFileStorage` au projet `TextFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
+Bootstrap associe `IApplicationStorage`, `IDatabaseStorage` et `IDatabaseStructureStorage` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `ITextFileStorage` et `IPathService` au projet `TextFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
 ## Analyse d’une base
 
@@ -207,16 +232,22 @@ Un clic sur une base, dans la page d’accueil, ouvre `DatabasePage` : la barre 
 - Le bouton **Analyze** de la barre de la base relance l’analyse. Le diagramme affiché reste utilisable, puis `WorkspaceViewModel` le remplace. Un résultat qui arrive après la fermeture de la page est enregistré, mais pas affiché.
 - Le service renvoie un `IDatabaseDiagram` : le texte du diagramme, son format, son extension de fichier et l’objet qui l’affiche.
 - Le bouton **Save** enregistre le texte du diagramme affiché, sans le générer de nouveau. Le nom proposé réunit le nom de la base, celui de la table choisie et l’extension déclarée par le module du générateur. L’application ne connaît donc aucun format.
-- `ITextFileStorage`, dans le projet `TextFiles`, écrit un texte dans un fichier, avec l’encodage demandé. Si l’écriture échoue, un fichier existant reste intact. Il ne crée un dossier que sur demande (`CreateFolder`). `DiagramService` et `DocumentationService` demandent de l’UTF-8 sans BOM. Pour un script SQL, l’encodage vient du module (`ISqlSyntax.ScriptEncoding`).
+- `ITextFileStorage`, dans le projet `TextFiles`, écrit un texte dans un fichier, avec l’encodage demandé. Si l’écriture échoue, un fichier existant reste intact. Il ne crée aucun dossier. `DiagramService` demande de l’UTF-8 sans BOM. Pour un script SQL, l’encodage vient du module (`ISqlSyntax.ScriptEncoding`).
+- `IPathService`, dans le même projet, dit si un fichier ou un dossier existe, et si un dossier contient quelque chose. L’export et l’emplacement de la base de l’application dans **Settings** l’utilisent.
 - `DiagramService` affiche l’avancement dans la barre de statut. En cas d’échec, un message donne la raison.
 
 Bootstrap enregistre aussi le chargement des modules : `IModuleProvider`, `IFeatureCatalog`, `IModuleLoadReport` et `CatalogService`. Il fournit à `FileModuleProvider` la création des contributions par injection de dépendances. L’interface lit le catalogue et le compte rendu de chargement, sans connaître les modules concrets.
 
 ## Documentation d’une base
 
-`DatabaseDocumentationService` transforme la structure lue par l’analyse en fiches (`IDatabaseDocumentation`) : un chapitre par type d’objet, une fiche par objet. L’écran et tous les exports utilisent ces mêmes fiches. Elles décrivent toujours la base entière, jamais une perspective. Les objets propres à un type de base (`ISpecificKind` : séquences, types, extensions…) ont chacun leur chapitre après les autres, avec le titre et les propriétés donnés par le module. Ce que l’analyse ne connaît pas est écrit dans la fiche, par exemple les paramètres des fonctions.
+`IDatabaseDocumentation` est un objet du domaine qui ne contient que des faits : le nom et le type de la base, la date de l’analyse, sa structure, et ce que cette structure implique (clés étrangères qui référencent chaque table, objets qui l’utilisent, champs uniques, objets dont les tables ne sont pas toutes connues). Il ne contient pas les réglages de connexion. `DatabaseDocumentationService` le crée. Il décrit toujours la base entière, jamais une perspective.
 
-- `DocumentationViewModel` ne crée les fiches qu’à la première ouverture de l’onglet, puis après chaque analyse. L’objet affiché est retrouvé par son type et son nom.
-- Chaque format d’export est un projet d’Infrastructure qui implémente `IDocumentationFormat` : `DocumentationHtml` (un seul fichier, sans aucun accès réseau) et `DocumentationMarkdown` (un index et un fichier par objet). Un format crée des textes et n’écrit aucun fichier. Il protège tous les textes de la base.
-- Pour ajouter un format, créer son projet et l’enregistrer dans `InfrastructureBootstrap`. Le menu **Export** le montre sans autre changement.
-- `DocumentationService` écrit les fichiers avec `ITextFileStorage`. Un format de plusieurs fichiers a son propre dossier. L’utilisateur confirme le remplacement des fichiers existants, et aucun autre fichier n’est modifié ni supprimé.
+Chaque côté a son adaptateur et ses DTO. Ils écrivent les textes, donc l’écran et les fichiers peuvent changer séparément.
+
+- **Écran** : `DocumentationAdapter` crée `DocumentationDto`, avec une fiche (`DocumentedObjectDto`) par objet. `DocumentedObjectAdapter` écrit les textes d’une fiche. `DocumentationViewModel` ne les demande qu’à la première ouverture de l’onglet, puis après chaque analyse. L’objet affiché est retrouvé par son type et son nom.
+- **Export** : `IExportService.ExportAsync` reçoit un objet du domaine, un format et le chemin d’un fichier ou d’un dossier. Il rend `true` si l’objet est enregistré, et `false` si aucun export n’existe pour ce type d’objet dans ce format. Un échec d’écriture est une exception. Le contrat ne définit rien d’autre.
+- Le projet d’Infrastructure `ExportToFile` réalise ce contrat. `ExportService` cherche, parmi ses `IExport<T>` internes, celui du type d’objet et du format. Le dossier `Documentation` a un sous-dossier par format, avec l’adaptateur, les DTO et l’écriture du format. `Html` crée un seul fichier, sans aucun accès réseau. `Markdown` crée dans le dossier demandé un index et un fichier par objet. Les formats ne se connaissent pas. Ils partagent seulement les textes de `DocumentationText` et `ObjectText`, et protègent tous les textes de la base.
+- Chaque format met son contenu dans un `Stream`, donc un format binaire est possible. `FileWriter`, commun à tous les exports, enregistre ce `Stream` et crée le dossier s’il manque. Si l’écriture échoue, un fichier existant reste intact.
+- Les objets propres à un type de base (`ISpecificKind` : séquences, types, extensions…) ont chacun leur chapitre après les autres, avec le titre et les propriétés donnés par le module. Ce que l’analyse ne connaît pas est écrit, par exemple les paramètres des fonctions.
+- Pour exporter un autre objet du domaine, créer dans `ExportToFile` une classe `IExport<T>` par format et l’ajouter à la liste de `ExportService`. Un nouveau format demande aussi une valeur dans `ExportFormatEnum` et une ligne dans `ExportFormatAdapter`, qui donne à l’écran le libellé du menu et l’extension.
+- `DocumentationService` demande une confirmation si le fichier existe ou si le dossier n’est pas vide, lance l’export et affiche le résultat. La fenêtre de Windows ne pose pas la question pour cet export, pour ne pas la poser deux fois. Aucun autre fichier n’est modifié ni supprimé.

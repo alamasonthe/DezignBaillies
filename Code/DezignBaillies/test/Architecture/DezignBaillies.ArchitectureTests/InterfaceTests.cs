@@ -27,4 +27,18 @@ public class InterfaceTests
                 reference.Name.Contains("Sqlite", StringComparison.OrdinalIgnoreCase));
         Assert.Empty(violations);
     }
+
+    // The same types as DOM_004, DOM_005 and DOM_006.
+    [Fact]
+    public void INT_013_Interface_MustNotAccessFilesNetworkOrDatabases()
+    {
+        ExternalResourceRules.ForbidDependencies(new ArchitectureModel().Interface, "file system, network or database",
+            ["System.IO.MemoryMappedFiles", "System.IO.Enumeration",
+             "System.Net", "System.IO.Pipes",
+             "System.Data", "Microsoft.Data", "Microsoft.EntityFrameworkCore", "Dapper", "Npgsql",
+             "MySqlConnector", "MySql.Data", "Oracle.ManagedDataAccess", "MongoDB.Driver", "SQLite"],
+            typeof(File), typeof(Directory), typeof(FileInfo), typeof(DirectoryInfo),
+            typeof(FileSystemInfo), typeof(FileStream), typeof(FileSystemWatcher),
+            typeof(DriveInfo), typeof(RandomAccess), typeof(System.IO.Compression.ZipFile));
+    }
 }

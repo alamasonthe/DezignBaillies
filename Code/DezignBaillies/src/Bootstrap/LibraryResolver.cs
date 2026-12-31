@@ -1,13 +1,15 @@
-using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 
-namespace DezignBaillies.Services;
+namespace Bootstrap;
 
 /// <summary>Tells .NET in which folders of the application the libraries are.</summary>
-/// <remarks>This class must only use .NET itself: the other libraries cannot be found before <see cref="Register"/>.</remarks>
-internal static class AssemblyResolverService
+/// <remarks>
+/// An application calls <see cref="Register"/> before anything else. This class must only use .NET itself: the other libraries cannot be found before.
+/// Bootstrap.targets puts the libraries in these folders, and leaves this one beside the application.
+/// </remarks>
+public static class LibraryResolver
 {
     private static IList<string> ManagedFolders { get; set; } =
     [
@@ -17,7 +19,7 @@ internal static class AssemblyResolverService
 
     private static string NativeFolder { get; set; } = Path.Combine(AppContext.BaseDirectory, "Native");
 
-    internal static void Register()
+    public static void Register()
     {
         AssemblyLoadContext.Default.Resolving += FindManagedLibrary;
         AssemblyLoadContext.Default.ResolvingUnmanagedDll += FindNativeLibrary;

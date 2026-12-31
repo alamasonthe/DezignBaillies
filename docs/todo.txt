@@ -11,8 +11,86 @@ Liste du 31 décembre 2026.
     Avant : revoir la logique d'affichage
     (ce qui agit sur une base, ce qui est général).
     Fait : onglet Documentation, fiches,
-    exports HTML et Markdown.
+    exports HTML et Markdown, réécrits selon le 36.
     Reste : les descriptions.
+
+36. US 1 : architecture hexagonale dans toute l'application
+    Un objet du domaine contient des faits.
+    Il ne sait pas qui le reçoit.
+    Interface : adapters et DTO pour l'affichage.
+    Infrastructure : adapters et DTO
+    pour chaque sortie, fichier ou base.
+    Vaut pour l'analyse, les diagrammes, la comparaison,
+    les scripts de migration, la documentation
+    et tout ce qui suivra.
+    1. Relever les écarts dans tout le code.
+       La liste est validée avant toute correction.
+    2. Corriger la documentation, premier cas (FAIT,
+       reste à relire) :
+       des faits dans le domaine, un adapter
+       et des DTO pour l'écran, un seul projet d'export
+       avec un adapter et des DTO par format.
+       Un seul service d'export générique, IExportService :
+       un objet du domaine, un format,
+       le chemin d'un fichier ou d'un dossier.
+       Le projet ExportToFile le réalise. Il recevra
+       les exports des autres objets du domaine.
+       Les réglages et la fenêtre de choix de la base
+       ne regardent plus le disque : IPathService.
+    3. Règle d'architecture plus stricte (FAIT) :
+       DOM-012, le domaine n'utilise que les espaces
+       de noms .NET d'une liste approuvée le 31/12.
+       INT-013, l'interface n'accède ni au disque,
+       ni au réseau, ni à une base de données.
+    4. Corriger les autres sujets, un par un.
+    Les tests d'architecture vérifient la règle
+    quand c'est possible.
+
+37. US 2 : vocabulaire du code (après le 36)
+    Ubiquitous language du Domain-Driven Design :
+    un mot par notion, une notion par mot,
+    le même dans le code, à l'écran, dans les scripts
+    et dans nos échanges.
+    1. Écrire le glossaire : chaque mot et sa définition.
+       Il part des mots des utilisateurs et des bases,
+       pas du code actuel.
+       Il est validé avant tout renommage.
+    2. Renommer dans le code.
+    Points de départ : « Kind », qui désigne
+    plusieurs notions ; « Column » dans le code
+    mais « Field » à l'écran.
+    Les tables et colonnes de la base de l'application
+    suivent dans le 25, avec le même glossaire.
+    Terminé quand chaque nom public du domaine
+    est dans le glossaire.
+
+38. US 3 : ce qu'une autre interface devrait recopier
+    Critère : une interface Blazor doit-elle recopier
+    ce code de l'interface WPF ?
+    Si oui, il est mal placé.
+    1. Démarrage dans Bootstrap (FAIT) :
+       recherche et rangement des DLL,
+       ordre de démarrage, valeurs par défaut.
+       La publication est rangée comme la compilation
+       et contient les modules. Une compilation des modules
+       va dans le dossier de l'interface WPF : c'est voulu.
+       Règle INT-013 : l'interface n'accède ni au disque,
+       ni au réseau, ni à une base de données.
+    2. Règles à mettre dans Application :
+       une seule analyse à la fois par base
+       et sa dernière erreur ;
+       validité du chemin de la base de l'application ;
+       paramètres de connexion illisibles.
+    3. Détails à mettre dans l'infrastructure :
+       lectures synchrones de SQLite ;
+       erreurs de lecture des réglages (JSON) ;
+       encodage des fichiers enregistrés.
+    4. Messages d'erreur de fichier, écrits
+       à plusieurs endroits.
+    5. À décider : adapters, DTO et view models
+       qui n'utilisent pas WPF.
+    Les view models n'ont pas tous été relus :
+    la liste sera à compléter.
 
 25. Base de l'application propre et lisible
     Travail de fond sur les tables et les colonnes.

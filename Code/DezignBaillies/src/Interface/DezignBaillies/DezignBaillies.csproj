@@ -11,7 +11,6 @@
 
   <ItemGroup>
     <Resource Include="DezignBaillies.ico" />
-    <None Update="settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,17 +23,6 @@
     <ProjectReference Include="../DesignSystem/DesignSystem.csproj" />
   </ItemGroup>
 
-  <!-- Only the application stays at the root of the output. AssemblyResolverService finds the other libraries. -->
-  <Target Name="SortLibraries" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CopyFilesToOutputDirectory">
-    <ItemGroup>
-      <ReferenceCopyLocalPaths Condition="'%(ReferenceCopyLocalPaths.AssetType)' == 'native'"
-                               DestinationSubDirectory="Native/" />
-      <ReferenceCopyLocalPaths Condition="'%(ReferenceCopyLocalPaths.AssetType)' != 'native' and '%(ReferenceCopyLocalPaths.PathInPackage)' != ''"
-                               DestinationSubDirectory="Managed/Nuget/" />
-      <!-- The projects of the solution do not come from a package. -->
-      <ReferenceCopyLocalPaths Condition="'%(ReferenceCopyLocalPaths.PathInPackage)' == ''"
-                               DestinationSubDirectory="Managed/DezignBaillies/" />
-    </ItemGroup>
-  </Target>
+  <Import Project="..\..\Bootstrap\Bootstrap.targets" />
 
 </Project>

@@ -6,6 +6,11 @@
     <HostModuleDirectory>$(ModuleOutputDirectory)\$(ModuleName)</HostModuleDirectory>
   </PropertyGroup>
 
+  <!-- Bootstrap.targets gives this folder when the application is published. -->
+  <PropertyGroup Condition="'$(ModulePublishDirectory)' != ''">
+    <PublishDir>$(ModulePublishDirectory)$(ModuleName)\</PublishDir>
+  </PropertyGroup>
+
   <ItemGroup Condition="Exists('$(ModuleDirectory)/module.json')">
     <UpToDateCheckBuilt Include="$(HostModuleDirectory)\module.json" Original="$(ModuleDirectory)\module.json" />
     <UpToDateCheckBuilt Include="$(HostModuleDirectory)\$(TargetName)$(TargetExt)" Original="$(TargetPath)" />
@@ -20,5 +25,9 @@
           DestinationFolder="$(HostModuleDirectory)/%(RecursiveDir)" />
     <Copy SourceFiles="$(ModuleDirectory)/module.json" SkipUnchangedFiles="true"
           DestinationFolder="$(HostModuleDirectory)" />
+  </Target>
+
+  <Target Name="PublishModuleDescription" AfterTargets="Publish" Condition="'$(ModulePublishDirectory)' != ''">
+    <Copy SourceFiles="$(ModuleDirectory)/module.json" DestinationFolder="$(PublishDir)" />
   </Target>
 </Project>

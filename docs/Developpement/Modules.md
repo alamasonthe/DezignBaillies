@@ -208,7 +208,7 @@ Section `drawio` :
 | `RoundedCorners` | `true`, `false` | `true` | Arrondit les angles des liens. |
 | `LineJumps` | `Arc`, `Gap`, `Sharp`, `None` | `Arc` | Passage d’un lien au-dessus d’un autre. |
 
-Les valeurs par défaut se trouvent dans `src/Interface/DezignBaillies/settings.json`. Celles de l’utilisateur les remplacent une par une.
+Les valeurs par défaut se trouvent dans `src/Bootstrap/settings.json`. Celles de l’utilisateur les remplacent une par une.
 
 Une valeur absente garde sa valeur par défaut. Une valeur invalide fait échouer la génération, avec un message qui nomme le réglage.
 

@@ -1,0 +1,42 @@
+<Project>
+
+  <!-- Every application imports this file. It gives the default settings, and puts the libraries where LibraryResolver finds them. -->
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)settings.json" Link="settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Only the application and Bootstrap stay at the root of the output. -->
+  <Target Name="SortLibraries" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Condition="'%(ReferenceCopyLocalPaths.AssetType)' == 'native'"
+                               DestinationSubDirectory="Native/" />
+      <ReferenceCopyLocalPaths Condition="'%(ReferenceCopyLocalPaths.AssetType)' != 'native' and '%(ReferenceCopyLocalPaths.PathInPackage)' != ''"
+                               DestinationSubDirectory="Managed/Nuget/" />
+      <!-- The projects of the solution do not come from a package. -->
+      <ReferenceCopyLocalPaths Condition="'%(ReferenceCopyLocalPaths.PathInPackage)' == '' and '%(ReferenceCopyLocalPaths.Filename)' != 'Bootstrap'"
+                               DestinationSubDirectory="Managed/DezignBaillies/" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Publishing puts the same libraries in the same folders as the build. -->
+  <Target Name="SortPublishedLibraries" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ReferenceCopyLocalPaths)" />
+      <ResolvedFileToPublish Include="@(ReferenceCopyLocalPaths)" CopyToPublishDirectory="PreserveNewest"
+                             RelativePath="%(ReferenceCopyLocalPaths.DestinationSubDirectory)%(Filename)%(Extension)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- A build of the application does not build the modules, but a published application contains them all. -->
+  <Target Name="PublishModules" AfterTargets="Publish">
+    <ItemGroup>
+      <ModuleProject Include="$(MSBuildThisFileDirectory)..\..\modules\*\*\*.csproj" />
+    </ItemGroup>
+    <!-- The session id makes MSBuild read the projects again after their packages are restored. -->
+    <MSBuild Projects="@(ModuleProject)" Targets="Restore" RemoveProperties="PublishDir;PublishProfile"
+             Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Projects="@(ModuleProject)" Targets="Publish" RemoveProperties="PublishDir;PublishProfile"
+             Properties="Configuration=$(Configuration);ModulePublishDirectory=$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(PublishDir)', 'Modules'))" />
+  </Target>
+
+</Project>

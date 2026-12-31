@@ -54,7 +54,7 @@ public class ModulesAdapter(IModuleLoadReport report)
         if (!string.IsNullOrWhiteSpace(info.Name))
             return info.Name;
 
-        return Directory.GetParent(info.FilePath)?.Name ?? "Unknown module";
+        return Path.GetFileName(Path.GetDirectoryName(info.FilePath)) is { Length: > 0 } folder ? folder : "Unknown module";
     }
 
     private static string GetTypeName(ContributionTypeEnum? type)
