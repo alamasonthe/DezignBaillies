@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Databases;
 using DezignBaillies.Contracts.Display;
@@ -14,13 +15,13 @@ public static class DatabaseAdapter
         database.Id is { } id && tableCounts.ContainsKey(id);
 
     public static DatabaseItemViewModel CreateItem(IDatabase database, IDictionary<int, int> tableCounts, IDictionary<int, IDisplayModel> borrowedModels,
-        IFeatureCatalog catalog, TimeZoneInfo timeZone)
+        IFeatureCatalog catalog, TimeProvider time)
     {
         var isAnalyzed = IsAnalyzed(database, tableCounts);
         var details = new List<string> { GetSource(database.ConnectionSettings, catalog) };
         details.Add(isAnalyzed ? StructureAdapter.GetTableText(tableCounts[database.Id!.Value]) : "Not analyzed");
         if (database.LastAnalyzedAt is { } date)
-            details.Add($"Analyzed {GetLocalText(date, timeZone)}");
+            details.Add($"Analyzed {GetLocalText(date, time.LocalTimeZone)}");
         if (database.Id is { } id && borrowedModels.TryGetValue(id, out var model))
             details.Add($"Display of {DisplayModelAdapter.GetSourceName(model)}");
 
@@ -29,8 +30,22 @@ public static class DatabaseAdapter
             Database = database,
             Name = database.Name,
             Details = string.Join("  ·  ", details),
-            IsAnalyzed = isAnalyzed
+            IsAnalyzed = isAnalyzed,
+            ReadDateText = GetReadDateText(database.LastAnalyzedAt, time)
         };
+    }
+
+    // The regional format of Windows, without the year when it is the current one.
+    private static string GetReadDateText(DateTimeOffset? date, TimeProvider time)
+    {
+        if (date is null)
+            return "on an unknown date";
+
+        var local = TimeZoneInfo.ConvertTime(date.Value, time.LocalTimeZone);
+        var pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern;
+        if (local.Year == time.GetLocalNow().Year)
+            pattern = Regex.Replace(pattern, @"^y+[^dM]*|[^dM]*y.*$", "");
+        return $"on {local.ToString(pattern, CultureInfo.CurrentCulture)}";
     }
 
     // Short date and time, in the regional format of Windows.

@@ -4,18 +4,18 @@ L’écran répond à une question : qu’est-ce qui n’est pas pareil entre de
 
 ## Ouvrir l’écran
 
-Sur la page d’accueil, ou dans le menu en haut à gauche, choisissez **Compare databases**. L’écran prend la place de la page ouverte. La flèche **Back** ramène au diagramme, resté tel quel.
+Sur la page d’accueil, ou dans le menu en haut à gauche, choisissez **Compare databases**. L’écran prend la place de la page ouverte. Le bouton **Back** ramène au diagramme, resté tel quel.
 
 ## Choisir les deux bases
 
 - **Reference** est la base qui sert de modèle. La base ouverte est proposée.
 - **Compared with** est l’autre base. Seules les bases du même type sont proposées.
 - Les deux flèches échangent les bases.
-- La date de la dernière analyse est au-dessus de chaque base. Le bouton **Analyze**, à côté de la base, relit sa structure. Une erreur s’affiche sous la base, et l’ancienne analyse reste comparée.
+- La date de la dernière analyse est au-dessus de chaque base. Une erreur s’affiche sous la base, et l’ancienne analyse reste comparée.
 
-La comparaison utilise les analyses enregistrées. Si une base a changé depuis, il faut la relire. On peut aussi le faire sans ouvrir la base : dans la liste des bases de la barre de titre, chaque ligne a un bouton **Analyze**.
+La comparaison utilise les analyses enregistrées. À l’ouverture, et pour chaque nouvelle paire de bases, un message rappelle quand elles ont été lues. **Read both again** relit les deux bases, et **Hide** cache le message. Le bouton **Read both again** est ensuite en haut à droite. Pour relire une seule base, dans la liste des bases de la barre de titre, chaque ligne a un bouton **Analyze**.
 
-Une analyse ancienne est toujours comparée. Si elle date d’une version de l’application qui lisait moins de types d’objets, un message le dit au-dessus du résultat. **Analyze both** relit alors les deux bases, et la croix cache le message.
+Une analyse ancienne est toujours comparée. Si elle date d’une version de l’application qui lisait moins de types d’objets, le même message le dit.
 
 ## Lire le résultat
 
@@ -25,7 +25,7 @@ Une analyse ancienne est toujours comparée. Si elle date d’une version de l�
 2. une ligne par objet, toujours alignée de la même façon ;
 3. sous une table, ce qui change dedans : champs, clés, index, contraintes et triggers.
 
-Un décalage veut seulement dire « fait partie de ». Il ne dit rien sur la base. Le chevron replie ou déplie une section ou une table. Au clavier, les flèches gauche et droite font la même chose. Au départ, les sections sont ouvertes et les tables sont repliées. Une recherche ouvre tout ce qu’elle trouve.
+Un décalage veut seulement dire « fait partie de ». Il ne dit rien sur la base. Le chevron replie ou déplie une section ou une table. Au clavier, les flèches gauche et droite font la même chose. Une seule section est ouverte à la fois, et les titres des autres restent visibles. Au départ, c’est la première, et les tables sont repliées. Une recherche ouvre tout ce qu’elle trouve.
 
 Quand une table est choisie, ses différences sont aussi à droite. Un clic sur l’une d’elles l’ouvre.
 
@@ -81,11 +81,11 @@ La séquence d’un champ auto-incrémenté est décrite avec ce champ.
 
 ## Préparer le script de migration
 
-Le bouton **Create migration script from** *référence* **to** *base comparée* est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
+Le bouton **Create script for** *base comparée* est sous la liste. Il ouvre un panneau à droite des détails, avec le script qui donne à cette base la structure de la référence. Pour corriger l’autre base, échangez d’abord les deux bases.
 
 ### Choisir les différences
 
-Pendant que le script est ouvert, la liste a des cases à cocher. Tout est coché au départ. Une case agit aussi sur les lignes qu’elle contient. Une case remplie d’un carré veut dire « une partie seulement ». Au clavier, la touche Espace change la case de la ligne choisie.
+Pendant que le script est ouvert, la liste a des cases à cocher. Tout est coché au départ. Une case agit aussi sur les lignes qu’elle contient. Une case avec un trait veut dire « une partie seulement ». Au clavier, la touche Espace change la case de la ligne choisie.
 
 Le bas de la liste dit combien de différences sont dans le script. Ce nombre compte aussi celles que la recherche ou le filtre masque.
 
@@ -97,7 +97,7 @@ Si un choix ne peut pas marcher seul, le script le dit au lieu d’échouer. Par
 - Un script modifié à la main n’est jamais remplacé sans votre accord. Un message dit s’il ne suit plus les derniers choix, et **Write again** en écrit un nouveau.
 - Pour SQL Server, les erreurs de syntaxe sont soulignées. La souris montre le message, et **Show** va à la première erreur.
 - **« No syntax error found »** parle seulement de l’écriture du SQL. Seul un essai prouve que le script marche.
-- Les icônes du titre enregistrent le script dans un fichier (aussi avec Ctrl+S), le copient ou ferment le panneau. Le nom proposé contient la référence, la base comparée et le jour, par exemple `Migration Dev Prod 20261230.sql`.
+- **Save** enregistre le script dans un fichier (aussi avec Ctrl+S), **Copy** le copie et **Close** ferme le panneau. Le nom proposé contient la référence, la base comparée et le jour, par exemple `Migration Dev Prod 20261230.sql`.
 
 ### Exécuter le script pour SQL Server
 

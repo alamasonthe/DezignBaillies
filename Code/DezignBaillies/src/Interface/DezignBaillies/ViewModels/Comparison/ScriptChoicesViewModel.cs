@@ -52,14 +52,12 @@ public class ScriptChoicesViewModel : INotifyPropertyChanged
 
     public bool CanCreateScript => !Script.IsOpen && _result?.Differences.Count > 0;
 
-    public string CreateScriptText => GetCreateText(DifferenceAdapter.Shorten(_reference?.Name), DifferenceAdapter.Shorten(_compared?.Name));
+    public string CreateScriptText => $"Create script for {DifferenceAdapter.Shorten(_compared?.Name)}";
 
     /// <summary>The same text with the full names.</summary>
-    public string CreateScriptFullText => GetCreateText(_reference?.Name, _compared?.Name);
+    public string CreateScriptFullText => $"Create script for {_compared?.Name}";
 
     public string CreateScriptDescription => $"{CreateScriptFullText}\nThe script changes \"{_compared?.Name}\" to match \"{_reference?.Name}\". Nothing is run.";
-
-    private static string GetCreateText(string? source, string? target) => $"Create migration script from {source} to {target}";
 
     /// <summary>The choices are only useful for a script.</summary>
     public bool CanChoose => Script is { IsOpen: true, IsAvailable: true } && _result?.Differences.Count > 0;

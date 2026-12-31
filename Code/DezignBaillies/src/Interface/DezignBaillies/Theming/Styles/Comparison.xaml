@@ -4,6 +4,7 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Measures.xaml" />
+        <ResourceDictionary Source="Focus.xaml" />
         <ResourceDictionary Source="Texts.xaml" />
         <ResourceDictionary Source="Buttons.xaml" />
         <ResourceDictionary Source="Fields.xaml" />
@@ -14,55 +15,93 @@
         <Setter Property="Background" Value="{DynamicResource App.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="14,10,14,14" />
     </Style>
 
     <Style x:Key="Comparison.DatabaseChoice" TargetType="ComboBox" BasedOn="{StaticResource Field.FramedChoice}">
+        <Setter Property="Background" Value="{DynamicResource App.Background}" />
         <Setter Property="DisplayMemberPath" Value="Name" />
     </Style>
 
-    <!-- The same action and the same texts as in the list of the databases. A second click does nothing. -->
+    <!-- The alert has the same button while it is shown. -->
     <Style x:Key="Comparison.ReadAgainButton" TargetType="Button" BasedOn="{StaticResource Button.Command}">
-        <Setter Property="Padding" Value="6,0" />
-        <Setter Property="Margin" Value="6,0,0,0" />
-        <Setter Property="ToolTip" Value="{Binding AnalyzeText, Mode=OneWay}" />
-        <Setter Property="Content" Value="ic_fluent_arrow_sync_20_regular" />
-        <Setter Property="ContentTemplate">
-            <Setter.Value>
-                <DataTemplate>
-                    <icons:FluentIcon IconName="{Binding}" FontSize="{StaticResource FontSize.ButtonIcon}" IsHitTestVisible="False" />
-                </DataTemplate>
-            </Setter.Value>
-        </Setter>
         <Style.Triggers>
-            <DataTrigger Binding="{Binding}" Value="{x:Null}">
-                <Setter Property="IsEnabled" Value="False" />
-            </DataTrigger>
-            <DataTrigger Binding="{Binding IsAnalyzing}" Value="True">
-                <Setter Property="Opacity" Value="0.4" />
+            <DataTrigger Binding="{Binding IsAlertShown, Mode=OneWay}" Value="True">
+                <Setter Property="Visibility" Value="Collapsed" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
 
-    <!-- A message that asks to read a structure or to write a script again. The result stays under it. -->
-    <Style x:Key="Comparison.ReadAgainAlert" TargetType="Border">
-        <Setter Property="BorderBrush" Value="{DynamicResource App.StatusWarning}" />
-        <Setter Property="BorderThickness" Value="4,0,0,0" />
-        <Setter Property="Padding" Value="10,0,0,0" />
-    </Style>
-
-    <!-- The frame of the list, of the details or of the script. -->
-    <Style x:Key="Comparison.ResultFrame" TargetType="Border">
-        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+    <!-- Its content is the name of an icon. -->
+    <Style x:Key="Comparison.SwapButton" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
+        <Setter Property="Width" Value="38" />
+        <Setter Property="Height" Value="{StaticResource Height.Field}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.ControlBorder}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
 
-    <Style x:Key="Comparison.ScriptPanel" TargetType="Border" BasedOn="{StaticResource Comparison.ResultFrame}" />
-
-    <Style x:Key="Comparison.ResultHeading" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+    <!-- A message that offers to read the structures or to write the script again. The result stays under it. -->
+    <Style x:Key="Comparison.AlertBand" TargetType="Border">
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Padding" Value="12,8,12,4" />
+        <Setter Property="Padding" Value="14,7" />
+    </Style>
+
+    <Style x:Key="Comparison.AlertIcon" TargetType="icons:FluentIcon" BasedOn="{StaticResource Icon.BeforeText}">
+        <Setter Property="IconName" Value="ic_fluent_warning_20_regular" />
+        <Setter Property="Foreground" Value="{DynamicResource App.StatusWarning}" />
+    </Style>
+
+    <!-- The list on the left and the script on the right. The details are between them. -->
+    <Style x:Key="Comparison.DifferencePanel" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+
+    <Style x:Key="Comparison.ScriptPanel" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="1,0,0,0" />
+    </Style>
+
+    <Style x:Key="Comparison.ScriptHeading" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="14,12" />
+    </Style>
+
+    <!-- What to do with the content of the panel, or its state, at the end of it. -->
+    <Style x:Key="Comparison.PanelFooter" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="Padding" Value="12,9" />
+        <Setter Property="MinHeight" Value="51" />
+    </Style>
+
+    <!-- Lies on the line between two panels. -->
+    <Style x:Key="Comparison.Splitter" TargetType="GridSplitter">
+        <Setter Property="Width" Value="6" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeWE" />
+        <Setter Property="KeyboardIncrement" Value="10" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
+    </Style>
+
+    <!-- The click that closes the menu must not open it again. Its Tag tells whether the menu is open. -->
+    <Style x:Key="Comparison.FilterButton" TargetType="Button" BasedOn="{StaticResource Button.PanelCommand}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                <Setter Property="IsHitTestVisible" Value="False" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Comparison.FilterMenu" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.ControlBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Corner.Card}" />
+        <Setter Property="Padding" Value="{StaticResource Spacing.Menu}" />
     </Style>
 
     <!-- The same color for a result in the list and for the choice that shows or hides it. -->
@@ -89,14 +128,210 @@
         </Style.Triggers>
     </Style>
 
-    <!-- One value of an object. Both sides have the same width in the headings, the values and the texts. -->
-    <Style x:Key="Comparison.Value" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
-        <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="Margin" Value="10,4" />
+    <!-- What an object is, before its name. -->
+    <Style x:Key="Comparison.Kind" TargetType="Run">
+        <Setter Property="Foreground" Value="{DynamicResource App.TextMuted}" />
+    </Style>
+
+    <!-- In the script only while there is one. -->
+    <Style x:Key="Comparison.ScriptChoice" TargetType="CheckBox" BasedOn="{StaticResource Field.CheckBox}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.AfterIcon}" />
+        <Setter Property="ToolTip" Value="Put it in the script" />
+        <Setter Property="Visibility" Value="Collapsed" />
         <Style.Triggers>
-            <DataTrigger Binding="{Binding IsDifferent}" Value="True">
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding DataContext.Choices.CanChoose, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+                    <Condition Binding="{Binding CanChoose}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Visible" />
+            </MultiDataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A section, an object, or a part of the object above it. An indentation only means "belongs to". The page follows the clicks on the buttons. -->
+    <Style x:Key="Comparison.DifferenceRow" TargetType="ListBoxItem">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Height" Value="{StaticResource Height.ListRow}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
+        <Setter Property="ToolTip" Value="{Binding Description}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <!-- The list may keep the old width of its rows when the window becomes much smaller. -->
+                    <Grid Background="{TemplateBinding Background}" HorizontalAlignment="Left"
+                          Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                        <Button x:Name="WholeHeading" Style="{StaticResource Button.WholeRow}" Focusable="False" Visibility="Collapsed"
+                                AutomationProperties.Name="{Binding ExpanderName, Mode=OneWay}" />
+                        <Grid Margin="0,0,12,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="5*" />
+                                <ColumnDefinition Width="4*" MaxWidth="179" />
+                            </Grid.ColumnDefinitions>
+                            <DockPanel x:Name="NamePart" Margin="16,0,0,0">
+                                <Button x:Name="Expander" Style="{StaticResource Button.Icon}" Width="20" Height="20" Margin="0,0,4,0" Focusable="False"
+                                        FontSize="{StaticResource FontSize.MenuArrow}" Content="ic_fluent_chevron_right_16_regular"
+                                        AutomationProperties.Name="{Binding ExpanderName, Mode=OneWay}" />
+                                <CheckBox Style="{StaticResource Comparison.ScriptChoice}" IsChecked="{Binding IsChosen}"
+                                          AutomationProperties.Name="{Binding Name, StringFormat='Put {0} in the script', Mode=OneWay}" />
+                                <TextBlock x:Name="SectionCount" DockPanel.Dock="Right" Text="{Binding Count, Mode=OneWay}" Style="{StaticResource Text.Detail}"
+                                           VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
+                                <TextBlock x:Name="Name" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"><Run Text="{Binding Kind, Mode=OneWay}" Style="{StaticResource Comparison.Kind}" /><Run x:Name="Space" Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /><Run x:Name="ObjectCount" Text="{Binding CountText, Mode=OneWay}" /></TextBlock>
+                            </DockPanel>
+                            <DockPanel Grid.Column="1" Margin="8,0,0,0" IsHitTestVisible="False">
+                                <Border Style="{StaticResource Comparison.ResultMark}" />
+                                <TextBlock Text="{Binding Result}" FontSize="{StaticResource FontSize.Detail}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </Grid>
+                        <Border x:Name="Focus" BorderBrush="{DynamicResource App.Accent}" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Kind}" Value="">
+                            <Setter TargetName="Space" Property="Text" Value="" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Result}" Value="">
+                            <Setter TargetName="NamePart" Property="Grid.ColumnSpan" Value="2" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding HasParts}" Value="False">
+                            <Setter TargetName="Expander" Property="Visibility" Value="Hidden" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                            <Setter TargetName="Expander" Property="Content" Value="ic_fluent_chevron_down_16_regular" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Level}" Value="0">
+                            <Setter TargetName="WholeHeading" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="NamePart" Property="Margin" Value="8,0,0,0" />
+                            <Setter TargetName="Name" Property="FontWeight" Value="SemiBold" />
+                            <Setter TargetName="ObjectCount" Property="Text" Value="" />
+                            <Setter TargetName="SectionCount" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Level}" Value="2">
+                            <Setter TargetName="NamePart" Property="Margin" Value="36,0,0,0" />
+                        </DataTrigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Focus" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Level}" Value="0">
+                <Setter Property="Height" Value="{StaticResource Height.GroupHeader}" />
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Only the visible rows are created. -->
+    <Style x:Key="Comparison.DifferenceList" TargetType="ListBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Comparison.DifferenceRow}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer Focusable="False">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- What to do, or why the list is empty. It is under the search field when there is one. -->
+    <Style x:Key="Comparison.Message" TargetType="TextBlock" BasedOn="{StaticResource Text.OptionalDetail}">
+        <Setter Property="Grid.ColumnSpan" Value="3" />
+        <Setter Property="Margin" Value="24" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding List.HasResult, Mode=OneWay}" Value="True">
+                <Setter Property="Grid.ColumnSpan" Value="1" />
+                <Setter Property="Margin" Value="24,120,24,0" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Comparison.Explanation" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+        <Setter Property="Foreground" Value="{DynamicResource App.TextMuted}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- The values of the selected object. They take the whole height when it has no SQL text. -->
+    <Style x:Key="Comparison.ValueTable" TargetType="DockPanel">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Details.Lines, Mode=OneWay}" Value="{x:Null}">
+                <Setter Property="Grid.RowSpan" Value="2" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Comparison.ValueRow" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+
+    <Style x:Key="Comparison.ValueHeading" TargetType="TextBlock" BasedOn="{StaticResource Text.Name}">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Detail}" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.TableCell}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+    </Style>
+
+    <Style x:Key="Comparison.Value" TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.TableCell}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsDifferent, FallbackValue=False}" Value="True">
                 <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The two SQL texts side by side. -->
+    <Style x:Key="Comparison.SqlTexts" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Details.Lines, Mode=OneWay}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Comparison.TextSeparator" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource App.Border}" />
+    </Style>
+
+    <Style x:Key="Comparison.ScriptState" TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="MaxHeight" Value="54" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasErrors, Mode=OneWay}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>

@@ -15,6 +15,7 @@ public class DifferenceListViewModel : INotifyPropertyChanged
     private string _search = "";
     private int _shownCount;
     private int _hiddenCount;
+    private string? _openSection;
     private IDictionary<string, bool> _expansions = new Dictionary<string, bool>();
     private IDictionary<string, bool> _searchExpansions = new Dictionary<string, bool>();
 
@@ -34,7 +35,7 @@ public class DifferenceListViewModel : INotifyPropertyChanged
     {
         _result = null;
         _selectedRow = null;
-        Rows = [];
+        TakeRows([]);
         NotifyChange();
     }
 
@@ -82,6 +83,25 @@ public class DifferenceListViewModel : INotifyPropertyChanged
     /// <summary>The differences that match the search and the filters, under their headings.</summary>
     public IList<ComparisonRowViewModel> Rows { get; set; } = [];
 
+    /// <summary>The headings that stay visible above the rows of the open section, its own heading included. Empty during a search.</summary>
+    public IList<ComparisonRowViewModel> HeadingsAbove { get; set; } = [];
+
+    /// <summary>The rows of the open section. A search shows everything here, with the headings.</summary>
+    public IList<ComparisonRowViewModel> OpenRows { get; set; } = [];
+
+    /// <summary>The headings that stay visible below the rows of the open section.</summary>
+    public IList<ComparisonRowViewModel> HeadingsBelow { get; set; } = [];
+
+    private void TakeRows(IList<ComparisonRowViewModel> rows)
+    {
+        Rows = rows;
+        var above = IsSearching ? 0 : rows.TakeWhile(row => row.Level == 0).Count();
+        var below = IsSearching ? 0 : rows.Skip(above).SkipWhile(row => row.Level > 0).Count();
+        HeadingsAbove = rows.Take(above).ToList();
+        OpenRows = rows.Skip(above).Take(rows.Count - above - below).ToList();
+        HeadingsBelow = rows.Skip(rows.Count - below).ToList();
+    }
+
     public string Search
     {
         get => _search;
@@ -116,8 +136,12 @@ public class DifferenceListViewModel : INotifyPropertyChanged
     // A search opens its own lines, so the list is the same again after it.
     private IDictionary<string, bool> Expansions => IsSearching ? _searchExpansions : _expansions;
 
-    // At first, the sections show their objects, and the objects hide their parts. A search shows everything.
-    private bool IsExpanded(string key, int level) => Expansions.TryGetValue(key, out var isExpanded) ? isExpanded : level == 0 || IsSearching;
+    // At first, the objects hide their parts. A search shows everything.
+    private bool IsExpanded(string key) => Expansions.TryGetValue(key, out var isExpanded) ? isExpanded : IsSearching;
+
+    // One section is open at a time: at first, or when the open one has nothing more to show, it is the first one. An empty name means that the user closed it.
+    private string? GetOpenSection(IList<string> names) =>
+        _openSection is not null && (_openSection.Length == 0 || names.Contains(_openSection)) ? _openSection : names.FirstOrDefault();
 
     /// <summary>Shows or hides what is below a section or an object.</summary>
     public void Expand(ComparisonRowViewModel row, bool isExpanded)
@@ -125,8 +149,18 @@ public class DifferenceListViewModel : INotifyPropertyChanged
         if (!row.HasParts || row.IsExpanded == isExpanded)
             return;
 
-        Expansions[row.Key] = isExpanded;
+        // The first line of the section that opens is selected.
         _selectedRow = row;
+        if (row.Level == 0 && !IsSearching)
+        {
+            _openSection = isExpanded ? row.Key : "";
+            if (isExpanded)
+                _selectedRow = null;
+        }
+        else
+        {
+            Expansions[row.Key] = isExpanded;
+        }
         ShowRows();
     }
 
@@ -144,7 +178,7 @@ public class DifferenceListViewModel : INotifyPropertyChanged
     private void ShowRows()
     {
         var key = _selectedRow?.Key;
-        Rows = CreateRows();
+        TakeRows(CreateRows());
         NotifyChange(nameof(Rows));
 
         _selectedRow = Rows.FirstOrDefault(row => row.Key == key)
@@ -170,11 +204,13 @@ public class DifferenceListViewModel : INotifyPropertyChanged
         var shown = found.Where(difference => Filters.First(filter => filter.State == difference.State).IsShown).ToList();
         _shownCount = shown.Count;
         _hiddenCount = found.Count - shown.Count;
-        foreach (var section in shown.Concat(_result?.UnreadParts.Where(IsFound) ?? []).GroupBy(GetSectionName))
+        var sections = shown.Concat(_result?.UnreadParts.Where(IsFound) ?? []).GroupBy(GetSectionName).ToList();
+        var openSection = GetOpenSection(sections.Select(section => section.Key).ToList());
+        foreach (var section in sections)
         {
             var isUnread = _result!.UnreadParts.Contains(section.First());
             var count = section.Count();
-            var heading = DifferenceAdapter.CreateSection(section.Key, IsExpanded(section.Key, 0), count, !isUnread ? DifferenceAdapter.GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
+            var heading = DifferenceAdapter.CreateSection(section.Key, IsSearching ? IsExpanded(section.Key) : section.Key == openSection, count, !isUnread ? DifferenceAdapter.GetCountText(count) : count == 1 ? "1 part" : $"{count} parts");
             heading.Differences = isUnread ? [] : section.ToList();
             rows.Add(heading);
             if (!heading.IsExpanded)
@@ -183,7 +219,7 @@ public class DifferenceListViewModel : INotifyPropertyChanged
             foreach (var item in section.GroupBy(DifferenceAdapter.GetOwnerName))
             {
                 var parts = item.Where(difference => difference.OwnerName is not null).ToList();
-                var isExpanded = parts.Count > 0 && IsExpanded(DifferenceAdapter.GetObjectKey(item.First()), 1);
+                var isExpanded = parts.Count > 0 && IsExpanded(DifferenceAdapter.GetObjectKey(item.First()));
                 var row = DifferenceAdapter.CreateObject(item.First(), item.FirstOrDefault(difference => difference.OwnerName is null), parts.Count, isExpanded,
                     _referenceName, _comparedName);
                 row.Differences = isUnread ? [] : item.ToList();

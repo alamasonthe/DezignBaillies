@@ -11,7 +11,7 @@
         </Grid.ColumnDefinitions>
         <controls:TextViewer x:Name="ReferenceText" Syntax="{Binding Syntax, ElementName=Root}"
                              AutomationProperties.Name="{Binding ReferenceName, ElementName=Root, StringFormat=SQL text of {0}}" />
-        <Border Grid.Column="1" Background="{DynamicResource App.Border}" />
+        <Border Grid.Column="1" Style="{StaticResource Comparison.TextSeparator}" />
         <controls:TextViewer x:Name="ComparedText" Grid.Column="2" Syntax="{Binding Syntax, ElementName=Root}"
                              AutomationProperties.Name="{Binding ComparedName, ElementName=Root, StringFormat=SQL text of {0}}" />
     </Grid>

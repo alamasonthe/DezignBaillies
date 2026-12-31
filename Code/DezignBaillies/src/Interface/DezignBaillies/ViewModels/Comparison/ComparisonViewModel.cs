@@ -22,7 +22,8 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     private DatabaseItemViewModel? _compared;
     private IDatabaseComparison? _result;
     private string? _error;
-    private ISet<int?> _acceptedAnalyses = new HashSet<int?>();
+    private IList<int?> _alertDatabases = [];
+    private bool _isAlertHidden;
     private bool _isComparing;
     private bool _isAnalyzing;
     private bool _isClosed;
@@ -150,8 +151,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     private bool IsAnalyzing => _isAnalyzing || (_reference is not null && _analysis.IsRunning(_reference.Database)) || (_compared is not null && _analysis.IsRunning(_compared.Database));
 
-    /// <summary>Reads one of the two databases again.</summary>
-    public Task AnalyzeAsync(DatabaseItemViewModel item) => _analysis.AnalyzeAsync(item.Database);
+    public string ReadAgainText => IsAnalyzing ? "Reading..." : "Read both again";
 
     /// <summary>Reads the two databases again.</summary>
     public async Task AnalyzeAsync()
@@ -163,6 +163,10 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         NotifyChange();
         await Task.WhenAll(_analysis.AnalyzeAsync(_reference!.Database), _analysis.AnalyzeAsync(_compared!.Database));
         _isAnalyzing = false;
+
+        // A structure that could not be read is still the old one.
+        if (_analysis.GetError(_reference!.Database) is null && _analysis.GetError(_compared!.Database) is null)
+            _isAlertHidden = true;
         await RefreshAsync();
     }
 
@@ -190,20 +194,34 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
         get
         {
             var old = new[] { (Item: _reference, IsOld: _result?.IsReferenceOutdated == true), (Item: _compared, IsOld: _result?.IsComparedOutdated == true) }
-                .Where(side => side.IsOld && side.Item is not null && !_acceptedAnalyses.Contains(side.Item.Database.Id)).Select(side => $"\"{side.Item!.Name}\"").ToList();
+                .Where(side => side.IsOld && side.Item is not null).Select(side => $"\"{side.Item!.Name}\"").ToList();
             return old.Count == 0 ? ""
                 : $"{string.Join(" and ", old)} {(old.Count == 1 ? "was" : "were")} analyzed by an older version of the application, so some differences may be missing.";
         }
     }
 
-    public bool HasOldAnalysis => OldAnalysisText.Length > 0;
+    /// <summary>Every new pair of databases shows when they were read, until the user hides it or reads them again. They are compared all the same.</summary>
+    public bool IsAlertShown => !_isAlertHidden && _reference is { IsAnalyzed: true } && _compared is { IsAnalyzed: true };
 
-    /// <summary>The user knows it. The message does not come back for these two databases while the page is open.</summary>
-    public void AcceptOldAnalyses()
+    public string AlertText => IsAlertShown
+        ? $"{_reference!.Name} was read {_reference.ReadDateText}, {_compared!.Name} {_compared.ReadDateText}. Changes made since then are not shown. {OldAnalysisText}".TrimEnd()
+        : "";
+
+    public void HideAlert()
     {
-        _acceptedAnalyses.Add(_reference?.Database.Id);
-        _acceptedAnalyses.Add(_compared?.Database.Id);
+        _isAlertHidden = true;
         NotifyChange();
+    }
+
+    // The same two databases in the other direction are not a new pair.
+    private void FollowPair()
+    {
+        IList<int?> databases = new[] { _reference?.Database.Id, _compared?.Database.Id }.Order().ToList();
+        if (databases.SequenceEqual(_alertDatabases))
+            return;
+
+        _alertDatabases = databases;
+        _isAlertHidden = false;
     }
 
     #endregion
@@ -226,7 +244,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
             if (_compared is null)
                 return $"Choose the database to compare with \"{_reference.Name}\".";
             if (new[] { _reference, _compared }.Where(item => !item.IsAnalyzed).Select(item => $"\"{item.Name}\"").ToList() is { Count: > 0 } missing)
-                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select Analyze next to {(missing.Count == 1 ? "it" : "each of them")}.";
+                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select \"Read both again\".";
             if (_isComparing)
                 return "Comparing...";
             if (_result is null)
@@ -238,7 +256,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     }
 
     /// <summary>Tells that the comparison is not complete, or an empty text.</summary>
-    public string Notice => _result?.UnreadParts.Count > 0 && !HasOldAnalysis ? "Some parts could not be compared: see the end of the list." : "";
+    public string Notice => _result?.UnreadParts.Count > 0 && (!IsAlertShown || OldAnalysisText.Length == 0) ? "Some parts could not be compared: see the end of the list." : "";
 
     private string CountText => _result!.Differences.Count switch
     {
@@ -250,6 +268,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     private async Task CompareAsync()
     {
         var request = ++_lastRequest;
+        FollowPair();
         _result = null;
         _isComparing = _reference is { IsAnalyzed: true } && _compared is { IsAnalyzed: true };
         Choices.Take(_reference?.Database, _compared?.Database);

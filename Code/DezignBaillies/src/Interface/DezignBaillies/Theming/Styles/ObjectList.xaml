@@ -21,6 +21,22 @@
         </Style.Triggers>
     </Style>
 
+    <!-- What can be searched, while nothing is typed. Its Tag is the typed text. -->
+    <Style x:Key="ObjectList.SearchHint" TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Style.Triggers>
+            <Trigger Property="Tag" Value="">
+                <Setter Property="Visibility" Value="Visible" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="ObjectList.SearchIcon" TargetType="icons:FluentIcon" BasedOn="{StaticResource Icon.BeforeText}">
+        <Setter Property="Foreground" Value="{DynamicResource App.TextMuted}" />
+    </Style>
+
     <!-- Only the visible rows are created. -->
     <Style x:Key="ObjectList.Rows" TargetType="ItemsControl">
         <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />

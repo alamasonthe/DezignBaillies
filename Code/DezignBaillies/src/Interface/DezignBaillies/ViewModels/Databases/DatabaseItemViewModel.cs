@@ -16,6 +16,9 @@ public class DatabaseItemViewModel : INotifyPropertyChanged
     public required string Details { get; set; }
     public bool IsAnalyzed { get; set; }
 
+    /// <summary>When the structure was read, for example "on 31/12".</summary>
+    public string ReadDateText { get; set; } = "";
+
     /// <summary>The analysis is waiting or in progress.</summary>
     public bool IsAnalyzing { get; set; }
 
@@ -51,6 +54,7 @@ public class DatabaseItemViewModel : INotifyPropertyChanged
         Name = item.Name;
         Details = item.Details;
         IsAnalyzed = item.IsAnalyzed;
+        ReadDateText = item.ReadDateText;
         IsAnalyzing = item.IsAnalyzing;
         AnalysisError = item.AnalysisError;
         IsOpen = item.IsOpen;

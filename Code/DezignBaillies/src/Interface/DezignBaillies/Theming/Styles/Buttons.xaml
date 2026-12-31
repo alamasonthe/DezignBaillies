@@ -53,6 +53,16 @@
         <Setter Property="Padding" Value="{StaticResource Spacing.CommandButton}" />
     </Style>
 
+    <!-- An action less important than the ones beside it. -->
+    <Style x:Key="Button.DiscreetCommand" TargetType="Button" BasedOn="{StaticResource Button.Command}">
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
+    <!-- An action in the heading or at the end of a panel. -->
+    <Style x:Key="Button.PanelCommand" TargetType="Button" BasedOn="{StaticResource Button.Command}">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Detail}" />
+    </Style>
+
     <!-- The main action of a page or of a dialog. Its color stays while the mouse is over it, and its border shows it. -->
     <Style x:Key="Button.PrimaryCommand" TargetType="Button" BasedOn="{StaticResource Button.Command}">
         <Setter Property="Background" Value="{DynamicResource App.Accent}" />

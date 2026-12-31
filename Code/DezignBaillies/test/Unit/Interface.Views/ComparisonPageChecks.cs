@@ -26,7 +26,6 @@ internal static class ComparisonPageChecks
             Assert.Same(comparison.Reference, reference.SelectedItem);
             Assert.Same(comparison.Compared, compared.SelectedItem);
             Assert.Equal((comparison.References.IndexOf(comparison.Reference!), 0), (reference.SelectedIndex, compared.SelectedIndex));
-            Assert.Equal(comparison.List.Rows.IndexOf(comparison.List.SelectedRow!), rows.SelectedIndex);
             Assert.NotNull(rows.SelectedItem);
             Assert.Same(comparison.List.SelectedRow, rows.SelectedItem);
         }

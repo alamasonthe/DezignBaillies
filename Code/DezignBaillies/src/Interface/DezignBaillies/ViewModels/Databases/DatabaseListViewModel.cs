@@ -40,7 +40,7 @@ public class DatabaseListViewModel(IDatabaseService databases, IDatabaseStructur
             .OrderByDescending(database => database.LastOpenedAt ?? database.LastAnalyzedAt)
             .ThenByDescending(database => DatabaseAdapter.IsAnalyzed(database, tableCounts))
             .ThenByDescending(database => database.Id)
-            .Select(database => DatabaseAdapter.CreateItem(database, tableCounts, borrowedModels, catalog, time.LocalTimeZone))
+            .Select(database => DatabaseAdapter.CreateItem(database, tableCounts, borrowedModels, catalog, time))
             .ToList();
     }
 }

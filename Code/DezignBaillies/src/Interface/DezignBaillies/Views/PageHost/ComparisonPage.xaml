@@ -3,110 +3,15 @@
              xmlns:controls="clr-namespace:DezignBaillies.Views.Controls"
              xmlns:icons="clr-namespace:DezignBaillies.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Name="Page" Background="{DynamicResource App.Background}">
+             x:Name="Page">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Visibility" />
-
-        <!-- A section, an object, or a part of the object above it. An indentation only means "belongs to". -->
-        <Style x:Key="Row" TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ListBoxItem">
-                        <!-- The list may keep the old width of its rows when the window becomes much smaller. -->
-                        <Border x:Name="Border" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="4,4,8,4" ToolTip="{Binding Description}"
-                                HorizontalAlignment="Left" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="40" />
-                                    <ColumnDefinition Width="5*" />
-                                    <ColumnDefinition Width="4*" />
-                                </Grid.ColumnDefinitions>
-                                <Button x:Name="Expander" Style="{StaticResource Button.Icon}" Width="20" Height="18" Focusable="False" HorizontalAlignment="Left"
-                                        Click="Expander_Click" AutomationProperties.Name="{Binding ExpanderName, Mode=OneWay}"
-                                        Visibility="{Binding HasParts, Mode=OneWay, Converter={StaticResource Visibility}}">
-                                    <Button.ContentTemplate>
-                                        <DataTemplate>
-                                            <icons:FluentIcon IconName="{Binding}" FontSize="12" IsHitTestVisible="False" />
-                                        </DataTemplate>
-                                    </Button.ContentTemplate>
-                                </Button>
-                                <DockPanel x:Name="NamePart" Grid.Column="1">
-                                    <CheckBox x:Name="Choice" IsChecked="{Binding IsChosen}" Focusable="False" VerticalAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,6,0"
-                                              ToolTip="Put it in the script" AutomationProperties.Name="{Binding Name, StringFormat='Put {0} in the script', Mode=OneWay}">
-                                        <CheckBox.Style>
-                                            <Style TargetType="CheckBox" BasedOn="{StaticResource Field.CheckBox}">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                                <Style.Triggers>
-                                                    <MultiDataTrigger>
-                                                        <MultiDataTrigger.Conditions>
-                                                            <Condition Binding="{Binding DataContext.Choices.CanChoose, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
-                                                            <Condition Binding="{Binding CanChoose}" Value="True" />
-                                                        </MultiDataTrigger.Conditions>
-                                                        <Setter Property="Visibility" Value="Visible" />
-                                                    </MultiDataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </CheckBox.Style>
-                                    </CheckBox>
-                                    <TextBlock x:Name="Name" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"><Run x:Name="Kind" Text="{Binding Kind, Mode=OneWay}" Foreground="{DynamicResource App.TextMuted}" /><Run x:Name="Space" Text="  " /><Run Text="{Binding Name, Mode=OneWay}" /><Run Text="{Binding CountText, Mode=OneWay}" /></TextBlock>
-                                </DockPanel>
-                                <DockPanel x:Name="Result" Grid.Column="2" Margin="10,0,0,0">
-                                    <Border Style="{StaticResource Comparison.ResultMark}" />
-                                    <TextBlock Text="{Binding Result}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                </DockPanel>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <DataTrigger Binding="{Binding Kind}" Value="">
-                                <Setter TargetName="Space" Property="Text" Value="" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Result}" Value="">
-                                <Setter TargetName="NamePart" Property="Grid.ColumnSpan" Value="2" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Level}" Value="0">
-                                <Setter TargetName="NamePart" Property="Margin" Value="-16,0,0,0" />
-                                <Setter TargetName="Name" Property="FontSize" Value="13" />
-                                <Setter TargetName="Name" Property="FontWeight" Value="SemiBold" />
-                                <Setter TargetName="Border" Property="Padding" Value="4,10,8,4" />
-                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource App.Border}" />
-                                <Setter TargetName="Border" Property="BorderThickness" Value="0,0,0,1" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Level}" Value="1">
-                                <Setter TargetName="Expander" Property="Margin" Value="16,0,0,0" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding Level}" Value="2">
-                                <Setter TargetName="NamePart" Property="Margin" Value="20,0,0,0" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsExpanded}" Value="True">
-                                <Setter TargetName="Expander" Property="Content" Value="ic_fluent_chevron_down_16_regular" />
-                            </DataTrigger>
-                            <DataTrigger Binding="{Binding IsExpanded}" Value="False">
-                                <Setter TargetName="Expander" Property="Content" Value="ic_fluent_chevron_right_16_regular" />
-                            </DataTrigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource App.Border}" />
-                            </Trigger>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource App.Selection}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource App.Accent}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
     </UserControl.Resources>
 
     <DockPanel>
         <!-- What is compared. Everything below this zone is the result. -->
         <Border DockPanel.Dock="Top" Style="{StaticResource Comparison.DatabaseBand}">
-            <Grid Margin="12,8,12,12">
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -118,293 +23,220 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,10">
-                    <Button x:Name="BackButton" Style="{StaticResource Button.Command}" Padding="6,0" Margin="0,0,10,0"
-                            ToolTip="Back" AutomationProperties.Name="Back" Click="Back_Click">
-                        <icons:FluentIcon IconName="ic_fluent_arrow_left_20_regular" FontSize="16" IsHitTestVisible="False" />
-                    </Button>
-                    <TextBlock Text="Compare databases" Style="{StaticResource Text.Name}" />
+                <DockPanel Grid.ColumnSpan="3" Height="32" Margin="0,0,0,10">
+                    <Button x:Name="BackButton" Style="{StaticResource Button.Command}" Content="Back" Click="Back_Click" />
+                    <Button x:Name="ReadAgainButton" DockPanel.Dock="Right" Style="{StaticResource Comparison.ReadAgainButton}" Margin="14,0,0,0" Content="{Binding ReadAgainText, Mode=OneWay}"
+                            IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Read the two structures again" Click="ReadAgain_Click" />
+                    <TextBlock Text="Compare databases" Style="{StaticResource Text.DialogTitle}" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
-                <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,5">
-                    <TextBlock Text="Reference" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,0,10,0" />
+                <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,6">
+                    <TextBlock Text="Reference" Style="{StaticResource Text.Name}" Margin="0,0,10,0" />
                     <TextBlock x:Name="ReferenceDetails" Text="{Binding Reference.DetailsText, Mode=OneWay}" Style="{StaticResource Text.Detail}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Reference.DetailsText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
                 </DockPanel>
-                <DockPanel Grid.Row="2" Grid.Column="0">
-                    <Button x:Name="ReferenceAnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource Comparison.ReadAgainButton}" DataContext="{Binding Reference, Mode=OneWay}"
-                            AutomationProperties.Name="{Binding Name, StringFormat='Analyze {0}'}" Click="Analyze_Click" />
-                    <ComboBox x:Name="ReferenceBox" Style="{StaticResource Comparison.DatabaseChoice}" ItemsSource="{Binding References, Mode=OneWay}"
-                              SelectedItem="{Binding Reference}" ToolTip="The database used as the model" AutomationProperties.Name="Reference" />
-                </DockPanel>
-                <TextBlock x:Name="ReferenceError" Grid.Row="3" Grid.Column="0" Text="{Binding Reference.ErrorText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.OptionalDetail}"
-                           Foreground="{DynamicResource App.Danger}" TextWrapping="Wrap" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
-                <Button x:Name="SwapButton" Grid.Row="2" Grid.Column="1" Style="{StaticResource Button.Command}" Margin="12,0" Padding="6,0"
-                        IsEnabled="{Binding CanSwap, Mode=OneWay}" ToolTip="Swap the two databases" AutomationProperties.Name="Swap" Click="Swap_Click">
-                    <icons:FluentIcon IconName="ic_fluent_arrow_swap_20_regular" FontSize="16" IsHitTestVisible="False" />
-                </Button>
-                <DockPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,5">
-                    <TextBlock Text="Compared with" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="0,0,10,0" />
+                <ComboBox x:Name="ReferenceBox" Grid.Row="2" Grid.Column="0" Style="{StaticResource Comparison.DatabaseChoice}" ItemsSource="{Binding References, Mode=OneWay}"
+                          SelectedItem="{Binding Reference}" ToolTip="The database used as the model" AutomationProperties.Name="Reference" />
+                <TextBlock x:Name="ReferenceError" Grid.Row="3" Grid.Column="0" Text="{Binding Reference.ErrorText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.Error}"
+                           Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="SwapButton" Grid.Row="2" Grid.Column="1" Style="{StaticResource Comparison.SwapButton}" Margin="12,0" Content="ic_fluent_arrow_swap_20_regular"
+                        IsEnabled="{Binding CanSwap, Mode=OneWay}" ToolTip="Swap the two databases" AutomationProperties.Name="Swap the two databases" Click="Swap_Click" />
+                <DockPanel Grid.Row="1" Grid.Column="2" Margin="0,0,0,6">
+                    <TextBlock Text="Compared with" Style="{StaticResource Text.Name}" Margin="0,0,10,0" />
                     <TextBlock x:Name="ComparedDetails" Text="{Binding Compared.DetailsText, Mode=OneWay}" Style="{StaticResource Text.Detail}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Compared.DetailsText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
                 </DockPanel>
-                <DockPanel Grid.Row="2" Grid.Column="2">
-                    <Button x:Name="ComparedAnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource Comparison.ReadAgainButton}" DataContext="{Binding Compared, Mode=OneWay}"
-                            AutomationProperties.Name="{Binding Name, StringFormat='Analyze {0}'}" Click="Analyze_Click" />
-                    <ComboBox x:Name="ComparedBox" Style="{StaticResource Comparison.DatabaseChoice}" ItemsSource="{Binding ComparableDatabases, Mode=OneWay}"
-                              SelectedItem="{Binding Compared}" ToolTip="The database compared with the reference" AutomationProperties.Name="Compared with" />
-                </DockPanel>
-                <TextBlock x:Name="ComparedError" Grid.Row="3" Grid.Column="2" Text="{Binding Compared.ErrorText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.OptionalDetail}"
-                           Foreground="{DynamicResource App.Danger}" TextWrapping="Wrap" Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
+                <ComboBox x:Name="ComparedBox" Grid.Row="2" Grid.Column="2" Style="{StaticResource Comparison.DatabaseChoice}" ItemsSource="{Binding ComparableDatabases, Mode=OneWay}"
+                          SelectedItem="{Binding Compared}" ToolTip="The database compared with the reference" AutomationProperties.Name="Compared with" />
+                <TextBlock x:Name="ComparedError" Grid.Row="3" Grid.Column="2" Text="{Binding Compared.ErrorText, Mode=OneWay, FallbackValue=''}" Style="{StaticResource Text.Error}"
+                           Margin="0,5,0,0" AutomationProperties.LiveSetting="Polite" />
             </Grid>
         </Border>
 
         <!-- Only an information: the comparison is shown all the same. -->
-        <Border x:Name="OldAnalysisBand" DockPanel.Dock="Top" Style="{StaticResource Comparison.ReadAgainAlert}" Margin="12,10,12,0"
-                Visibility="{Binding HasOldAnalysis, Mode=OneWay, Converter={StaticResource Visibility}}">
+        <Border x:Name="AlertBand" DockPanel.Dock="Top" Style="{StaticResource Comparison.AlertBand}"
+                Visibility="{Binding IsAlertShown, Mode=OneWay, Converter={StaticResource Visibility}}">
             <DockPanel>
-                <Button x:Name="AcceptButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Margin="6,0,0,0" Padding="6,0"
-                        ToolTip="Hide this message" AutomationProperties.Name="Hide this message" Click="AcceptOldAnalyses_Click">
-                    <icons:FluentIcon IconName="ic_fluent_dismiss_20_regular" FontSize="14" IsHitTestVisible="False" />
-                </Button>
-                <Button x:Name="AnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Margin="12,0,0,0"
-                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Read the two structures again" AutomationProperties.Name="Analyze both" Click="AnalyzeBoth_Click">
-                    <StackPanel Orientation="Horizontal">
-                        <icons:FluentIcon IconName="ic_fluent_arrow_sync_20_regular" FontSize="16" VerticalAlignment="Center" IsHitTestVisible="False" />
-                        <TextBlock Text="Analyze both" Style="{StaticResource Text.Body}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                    </StackPanel>
-                </Button>
-                <TextBlock x:Name="OldAnalysisText" Text="{Binding OldAnalysisText, Mode=OneWay}" Style="{StaticResource Text.Body}" TextWrapping="Wrap"
+                <icons:FluentIcon Style="{StaticResource Comparison.AlertIcon}" />
+                <Button x:Name="HideAlertButton" DockPanel.Dock="Right" Style="{StaticResource Button.DiscreetCommand}" Margin="10,0,0,0" Content="Hide"
+                        ToolTip="Hide this message" Click="HideAlert_Click" />
+                <Button x:Name="ReadAgainFromAlertButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Margin="10,0,0,0" Content="{Binding ReadAgainText, Mode=OneWay}"
+                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Read the two structures again" Click="ReadAgain_Click" />
+                <TextBlock x:Name="AlertText" Text="{Binding AlertText, Mode=OneWay}" Style="{StaticResource Text.Body}" TextWrapping="Wrap"
                            VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
         </Border>
 
-        <Grid Margin="12,10,12,10">
+        <Grid x:Name="Panels" SizeChanged="Panels_SizeChanged">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ListColumn" Width="9*" MinWidth="230" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition x:Name="DetailsColumn" Width="11*" MinWidth="200" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="ListColumn" Width="416" MinWidth="130" />
+                <ColumnDefinition x:Name="DetailsColumn" Width="*" MinWidth="90" />
                 <ColumnDefinition x:Name="ScriptColumn" Width="0" />
             </Grid.ColumnDefinitions>
-            <!-- The number, the search and the choices are in the frame of the list, because they are about the list only. -->
-            <Border Style="{StaticResource Comparison.ResultFrame}" Visibility="{Binding List.HasResult, Mode=OneWay, Converter={StaticResource Visibility}}">
+            <Border x:Name="DifferencePanel" Style="{StaticResource Comparison.DifferencePanel}" Visibility="{Binding List.HasResult, Mode=OneWay, Converter={StaticResource Visibility}}">
                 <DockPanel>
-                    <Border DockPanel.Dock="Top" Style="{StaticResource Comparison.ResultHeading}">
-                        <StackPanel>
-                            <DockPanel>
-                                <Button x:Name="FilterButton" DockPanel.Dock="Right" Click="Filter_Click" AutomationProperties.Name="{Binding List.FilterText, Mode=OneWay}"
-                                        ToolTip="Choose the results to show in the list">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource Button.Command}">
-                                            <Style.Triggers>
-                                                <!-- The click that closes the menu must not open it again. -->
-                                                <DataTrigger Binding="{Binding IsOpen, ElementName=FilterPopup}" Value="True">
-                                                    <Setter Property="IsHitTestVisible" Value="False" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                    <StackPanel Orientation="Horizontal">
-                                        <icons:FluentIcon IconName="ic_fluent_filter_20_regular" FontSize="16" VerticalAlignment="Center" IsHitTestVisible="False" />
-                                        <TextBlock Text="{Binding List.FilterText, Mode=OneWay}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" Margin="8,0" />
-                                        <icons:FluentIcon IconName="ic_fluent_chevron_down_16_regular" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" />
-                                    </StackPanel>
-                                </Button>
-                                <Popup x:Name="FilterPopup" PlacementTarget="{Binding ElementName=FilterButton}" Placement="Bottom" VerticalOffset="3" StaysOpen="False"
-                                       AllowsTransparency="True" Opened="FilterPopup_Opened" PreviewKeyDown="FilterPopup_KeyDown">
-                                    <Border Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Border}" BorderThickness="1" CornerRadius="6" Padding="12,10,12,4">
-                                        <ItemsControl x:Name="FilterList" ItemsSource="{Binding List.Filters, Mode=OneWay}" Focusable="False">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <CheckBox Style="{StaticResource Field.CheckBox}" IsChecked="{Binding IsShown}" Margin="0,0,0,8" VerticalContentAlignment="Center"
-                                                              AutomationProperties.Name="{Binding Text, Mode=OneWay}"
-                                                              Visibility="{Binding IsUseful, Mode=OneWay, Converter={StaticResource Visibility}}">
-                                                        <StackPanel Orientation="Horizontal">
-                                                            <Border Style="{StaticResource Comparison.ResultMark}" Margin="3,0,7,0" />
-                                                            <TextBlock Text="{Binding Text, Mode=OneWay}" FontSize="12" />
-                                                        </StackPanel>
-                                                    </CheckBox>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </Border>
-                                </Popup>
-                                <TextBlock x:Name="SummaryText" Text="{Binding List.Summary, Mode=OneWay}" ToolTip="{Binding List.Summary, Mode=OneWay}" Style="{StaticResource Text.Name}"
-                                           TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
-                            </DockPanel>
-                            <TextBlock x:Name="NoticeText" Text="{Binding Notice, Mode=OneWay}" ToolTip="{Binding Notice, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
-                                       TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
-                            <controls:SearchField x:Name="SearchBox" Label="Search differences" Margin="0,8,0,4" Text="{Binding List.Search}" />
-                        </StackPanel>
-                    </Border>
+                    <DockPanel DockPanel.Dock="Top" Margin="12,10,12,0">
+                        <Button x:Name="FilterButton" DockPanel.Dock="Right" Style="{StaticResource Comparison.FilterButton}" Tag="{Binding IsOpen, ElementName=FilterPopup}" Click="Filter_Click"
+                                AutomationProperties.Name="{Binding List.FilterText, Mode=OneWay}" ToolTip="Choose the results to show in the list">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding List.FilterText, Mode=OneWay}" Margin="0,0,8,0" />
+                                <icons:FluentIcon IconName="ic_fluent_chevron_down_16_regular" Style="{StaticResource Icon.MenuArrow}" />
+                            </StackPanel>
+                        </Button>
+                        <Popup x:Name="FilterPopup" PlacementTarget="{Binding ElementName=FilterButton}" Placement="Custom" StaysOpen="False"
+                               AllowsTransparency="True" Opened="FilterPopup_Opened" PreviewKeyDown="FilterPopup_KeyDown">
+                            <Border Style="{StaticResource Comparison.FilterMenu}">
+                                <ItemsControl x:Name="FilterList" ItemsSource="{Binding List.Filters, Mode=OneWay}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <CheckBox Style="{StaticResource Field.CheckBox}" IsChecked="{Binding IsShown}" Margin="10,7" AutomationProperties.Name="{Binding Text, Mode=OneWay}"
+                                                      Visibility="{Binding IsUseful, Mode=OneWay, Converter={StaticResource Visibility}}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Style="{StaticResource Comparison.ResultMark}" />
+                                                    <TextBlock Text="{Binding Text, Mode=OneWay}" />
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+                        </Popup>
+                        <TextBlock x:Name="SummaryText" Text="{Binding List.Summary, Mode=OneWay}" ToolTip="{Binding List.Summary, Mode=OneWay}" Style="{StaticResource Text.SectionTitle}"
+                                   TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
+                    <TextBlock x:Name="NoticeText" DockPanel.Dock="Top" Text="{Binding Notice, Mode=OneWay}" ToolTip="{Binding Notice, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
+                               TextTrimming="CharacterEllipsis" Margin="12,4,12,0" />
+                    <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search the differences" Margin="12,10" Text="{Binding List.Search}" />
                     <!-- The script is made from this list, so the action and its choices are at the end of it. -->
-                    <Border x:Name="ScriptFooter" DockPanel.Dock="Bottom" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Comparison.PanelFooter}">
                         <Grid>
-                            <Button x:Name="ScriptButton" Style="{StaticResource Button.WholeRow}" Click="CreateScript_Click" ToolTip="{Binding Choices.CreateScriptDescription, Mode=OneWay}"
+                            <Button x:Name="ScriptButton" Style="{StaticResource Button.Command}" Click="CreateScript_Click" ToolTip="{Binding Choices.CreateScriptDescription, Mode=OneWay}"
                                     AutomationProperties.Name="{Binding Choices.CreateScriptFullText, Mode=OneWay}" Visibility="{Binding Choices.CanCreateScript, Mode=OneWay, Converter={StaticResource Visibility}}">
-                                <DockPanel Margin="12,6">
-                                    <icons:FluentIcon IconName="ic_fluent_script_20_regular" Foreground="{DynamicResource App.Text}" FontSize="16" VerticalAlignment="Center" IsHitTestVisible="False" />
-                                    <TextBlock Text="{Binding Choices.CreateScriptText, Mode=OneWay}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" Margin="8,0,0,0" TextWrapping="Wrap" />
-                                </DockPanel>
+                                <TextBlock Text="{Binding Choices.CreateScriptText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
                             </Button>
-                            <TextBlock x:Name="ChoiceText" Text="{Binding Choices.ChoiceText, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}" Margin="12,7" TextTrimming="CharacterEllipsis"
+                            <TextBlock x:Name="ChoiceText" Text="{Binding Choices.ChoiceText, Mode=OneWay}" Style="{StaticResource Text.Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding Choices.ChoiceText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
                         </Grid>
                     </Border>
-                    <ListBox x:Name="RowList" ItemsSource="{Binding List.Rows, Mode=OneWay}" SelectedItem="{Binding List.SelectedRow}" ItemContainerStyle="{StaticResource Row}"
-                             Background="Transparent" BorderThickness="0" SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown" AutomationProperties.Name="Differences"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling" />
+                    <!-- One section is open, and the headings of the others stay visible around its rows. The three lists are one for the user. -->
+                    <DockPanel x:Name="Sections" ButtonBase.Click="Sections_Click" SizeChanged="Sections_SizeChanged">
+                        <ListBox x:Name="HeadingsAbove" DockPanel.Dock="Top" Style="{StaticResource Comparison.DifferenceList}" SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown"
+                                 AutomationProperties.Name="Sections above the open one" />
+                        <ListBox x:Name="HeadingsBelow" DockPanel.Dock="Bottom" Style="{StaticResource Comparison.DifferenceList}" SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown"
+                                 AutomationProperties.Name="Sections below the open one" />
+                        <ListBox x:Name="RowList" Style="{StaticResource Comparison.DifferenceList}" SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown"
+                                 AutomationProperties.Name="Differences" />
+                    </DockPanel>
                 </DockPanel>
             </Border>
-            <GridSplitter Grid.Column="1" Width="10" HorizontalAlignment="Center" ResizeBehavior="PreviousAndNext" KeyboardIncrement="10"
-                          Background="Transparent" Cursor="SizeWE"
-                          Visibility="{Binding Details.HasSelection, Mode=OneWay, Converter={StaticResource Visibility}}" AutomationProperties.Name="Resize the list" />
 
-            <Border Grid.Column="2" Style="{StaticResource Comparison.ResultFrame}" Visibility="{Binding Details.HasSelection, Mode=OneWay, Converter={StaticResource Visibility}}">
-                <Grid x:Name="Details">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition x:Name="PropertyRow" Height="*" />
-                        <RowDefinition>
-                            <RowDefinition.Style>
-                                <Style TargetType="RowDefinition">
-                                    <Setter Property="Height" Value="2*" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Details.Lines, Mode=OneWay}" Value="{x:Null}">
-                                            <Setter Property="Height" Value="0" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </RowDefinition.Style>
-                        </RowDefinition>
-                    </Grid.RowDefinitions>
-                    <Border Style="{StaticResource Comparison.ResultHeading}">
-                        <StackPanel>
-                            <TextBlock x:Name="TitleText" Text="{Binding Details.Title, Mode=OneWay}" Style="{StaticResource Text.Name}" TextWrapping="Wrap" />
-                            <TextBlock x:Name="ExplanationText" Text="{Binding Details.Explanation, Mode=OneWay}" Style="{StaticResource Text.Body}" TextWrapping="Wrap" Margin="0,3,0,4" />
-                        </StackPanel>
+            <Grid x:Name="Details" Grid.Column="1" Visibility="{Binding Details.HasSelection, Mode=OneWay, Converter={StaticResource Visibility}}" SizeChanged="Details_SizeChanged">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <StackPanel Margin="16,12">
+                    <TextBlock x:Name="TitleText" Text="{Binding Details.Title, Mode=OneWay}" Style="{StaticResource Text.SectionTitle}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ExplanationText" Text="{Binding Details.Explanation, Mode=OneWay}" Style="{StaticResource Comparison.Explanation}" Margin="0,3,0,0" />
+                </StackPanel>
+                <ScrollViewer Grid.Row="1" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ItemsControl x:Name="PartList" ItemsSource="{Binding Details.Parts, Mode=OneWay}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource Button.WholeRow}" Click="Part_Click" AutomationProperties.Name="{Binding Description}" ToolTip="{Binding Description}">
+                                    <Border Style="{StaticResource Comparison.ValueRow}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="3*" />
+                                                <ColumnDefinition Width="2*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Style="{StaticResource Comparison.Value}"><Run Text="{Binding Kind, Mode=OneWay}" Style="{StaticResource Comparison.Kind}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
+                                            <DockPanel Grid.Column="1">
+                                                <Border Style="{StaticResource Comparison.ResultMark}" />
+                                                <TextBlock Text="{Binding Result}" Style="{StaticResource Comparison.Value}" />
+                                            </DockPanel>
+                                        </Grid>
+                                    </Border>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <DockPanel x:Name="ValueTable" Grid.Row="1" Style="{StaticResource Comparison.ValueTable}" Visibility="{Binding Details.HasDetails, Mode=OneWay, Converter={StaticResource Visibility}}">
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Comparison.ValueRow}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="28*" />
+                                <ColumnDefinition Width="36*" />
+                                <ColumnDefinition Width="36*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="ReferenceHeading" Grid.Column="1" Text="{Binding Details.ReferenceName, Mode=OneWay}" Style="{StaticResource Comparison.ValueHeading}" />
+                            <TextBlock x:Name="ComparedHeading" Grid.Column="2" Text="{Binding Details.ComparedName, Mode=OneWay}" Style="{StaticResource Comparison.ValueHeading}" />
+                        </Grid>
                     </Border>
-                    <ScrollViewer Grid.Row="1" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" Focusable="False">
-                        <ItemsControl x:Name="PartList" ItemsSource="{Binding Details.Parts, Mode=OneWay}" Focusable="False">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" FocusVisualStyle="{StaticResource Focus.Outline}" AutomationProperties.Name="Properties">
+                        <ItemsControl x:Name="PropertyList" ItemsSource="{Binding Details.Properties, Mode=OneWay}" Focusable="False">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Style="{StaticResource Button.WholeRow}" Click="Part_Click" AutomationProperties.Name="{Binding Description}" ToolTip="{Binding Description}">
-                                        <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="3*" />
-                                                    <ColumnDefinition Width="2*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Style="{StaticResource Comparison.Value}"><Run Text="{Binding Kind, Mode=OneWay}" Foreground="{DynamicResource App.TextMuted}" /><Run Text="  " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
-                                                <TextBlock Grid.Column="1" Text="{Binding Result}" Style="{StaticResource Comparison.Value}" />
-                                            </Grid>
-                                        </Border>
-                                    </Button>
+                                    <Border Style="{StaticResource Comparison.ValueRow}" AutomationProperties.Name="{Binding Description}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28*" />
+                                                <ColumnDefinition Width="36*" />
+                                                <ColumnDefinition Width="36*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Comparison.Value}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding ReferenceText}" Style="{StaticResource Comparison.Value}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding ComparedText}" Style="{StaticResource Comparison.Value}" />
+                                        </Grid>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                    <DockPanel Grid.Row="1" Visibility="{Binding Details.HasDetails, Mode=OneWay, Converter={StaticResource Visibility}}">
-                        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="2*" />
-                                    <ColumnDefinition Width="3*" />
-                                    <ColumnDefinition Width="3*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="1" x:Name="ReferenceHeading" Text="{Binding Details.ReferenceName, Mode=OneWay}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="10,4" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="2" x:Name="ComparedHeading" Text="{Binding Details.ComparedName, Mode=OneWay}" Style="{StaticResource Text.Body}" FontWeight="SemiBold" Margin="10,4" TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                        </Border>
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Properties">
-                            <ItemsControl x:Name="PropertyList" ItemsSource="{Binding Details.Properties, Mode=OneWay}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1" AutomationProperties.Name="{Binding Description}">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="2*" />
-                                                    <ColumnDefinition Width="3*" />
-                                                    <ColumnDefinition Width="3*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Comparison.Value}" />
-                                                <TextBlock Grid.Column="1" Text="{Binding ReferenceText}" Style="{StaticResource Comparison.Value}" />
-                                                <TextBlock Grid.Column="2" Text="{Binding ComparedText}" Style="{StaticResource Comparison.Value}" />
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
-                    <Border Grid.Row="2" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Details.Lines, Mode=OneWay}" Value="{x:Null}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <controls:TextComparison x:Name="Texts" Lines="{Binding Details.Lines, Mode=OneWay}" Syntax="{Binding Details.SqlSyntax, Mode=OneWay}"
-                                                 ReferenceName="{Binding Details.ReferenceName, Mode=OneWay}" ComparedName="{Binding Details.ComparedName, Mode=OneWay}" />
-                    </Border>
-                </Grid>
-            </Border>
+                </DockPanel>
+                <Border Grid.Row="2" Style="{StaticResource Comparison.SqlTexts}" Margin="0,14,0,0">
+                    <controls:TextComparison x:Name="Texts" Lines="{Binding Details.Lines, Mode=OneWay}" Syntax="{Binding Details.SqlSyntax, Mode=OneWay}"
+                                             ReferenceName="{Binding Details.ReferenceName, Mode=OneWay}" ComparedName="{Binding Details.ComparedName, Mode=OneWay}" />
+                </Border>
+            </Grid>
 
-            <GridSplitter Grid.Column="3" Width="10" HorizontalAlignment="Center" ResizeBehavior="PreviousAndNext" KeyboardIncrement="10"
-                          Background="Transparent" Cursor="SizeWE"
-                          Visibility="{Binding Choices.Script.IsOpen, Mode=OneWay, Converter={StaticResource Visibility}}" AutomationProperties.Name="Resize the script" />
-            <Border x:Name="ScriptPanel" Grid.Column="4" Style="{StaticResource Comparison.ScriptPanel}" PreviewKeyDown="Script_KeyDown"
+            <Border x:Name="ScriptPanel" Grid.Column="2" Style="{StaticResource Comparison.ScriptPanel}" PreviewKeyDown="Script_KeyDown"
                     Visibility="{Binding Choices.Script.IsOpen, Mode=OneWay, Converter={StaticResource Visibility}}">
                 <DockPanel DataContext="{Binding Choices.Script, Mode=OneWay}">
-                    <Border DockPanel.Dock="Top" Style="{StaticResource Comparison.ResultHeading}" Padding="12,6,6,6">
-                        <DockPanel>
-                            <Button x:Name="CloseScriptButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Padding="6,0" Margin="6,0,0,0"
-                                    ToolTip="Close the script" AutomationProperties.Name="Close the script" Click="CloseScript_Click">
-                                <icons:FluentIcon IconName="ic_fluent_dismiss_20_regular" FontSize="16" IsHitTestVisible="False" />
-                            </Button>
-                            <Button x:Name="CopyScriptButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Padding="6,0" Margin="6,0,0,0"
-                                    IsEnabled="{Binding HasText, Mode=OneWay}" ToolTip="Copy the whole script" AutomationProperties.Name="Copy the whole script" Click="CopyScript_Click">
-                                <icons:FluentIcon IconName="ic_fluent_copy_20_regular" FontSize="16" IsHitTestVisible="False" />
-                            </Button>
-                            <Button x:Name="SaveScriptButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Padding="6,0" Margin="6,0,0,0"
-                                    IsEnabled="{Binding HasText, Mode=OneWay}" ToolTip="Save the script in a file (Ctrl+S)" AutomationProperties.Name="Save the script" Click="SaveScript_Click">
-                                <icons:FluentIcon IconName="ic_fluent_save_20_regular" FontSize="16" IsHitTestVisible="False" />
-                            </Button>
-                            <TextBlock x:Name="ScriptTitle" Text="{Binding Title, Mode=OneWay}" ToolTip="{Binding Title, Mode=OneWay}" Style="{StaticResource Text.Name}"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                    </Border>
-                    <Border x:Name="OutdatedBand" DockPanel.Dock="Top" Style="{StaticResource Comparison.ReadAgainAlert}" Margin="8"
-                            Visibility="{Binding IsOutdated, Mode=OneWay, Converter={StaticResource Visibility}}">
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Comparison.ScriptHeading}">
                         <StackPanel>
-                            <TextBlock Text="Your text is kept. It does not follow the last choices." Style="{StaticResource Text.Body}" TextWrapping="Wrap"
-                                       AutomationProperties.LiveSetting="Polite" />
-                            <Button x:Name="WriteAgainButton" Style="{StaticResource Button.Command}" HorizontalAlignment="Left" Margin="0,5,0,0" IsEnabled="{Binding CanWriteAgain, Mode=OneWay}"
-                                    ToolTip="Replace your text with a new script" Click="WriteAgain_Click">
-                                <TextBlock Text="Write again" Style="{StaticResource Text.Body}" />
-                            </Button>
+                            <TextBlock x:Name="ScriptTitle" Text="{Binding Title, Mode=OneWay}" ToolTip="{Binding Title, Mode=OneWay}" Style="{StaticResource Text.SectionTitle}"
+                                       TextTrimming="CharacterEllipsis" />
+                            <!-- On two lines when the panel is narrow. -->
+                            <WrapPanel Margin="0,2,-8,0">
+                                <Button x:Name="SaveScriptButton" Style="{StaticResource Button.PanelCommand}" Margin="0,8,8,0" Content="Save"
+                                        IsEnabled="{Binding HasText, Mode=OneWay}" ToolTip="Save the script in a file (Ctrl+S)" AutomationProperties.Name="Save the script" Click="SaveScript_Click" />
+                                <Button x:Name="CopyScriptButton" Style="{StaticResource Button.PanelCommand}" Margin="0,8,8,0" Content="Copy"
+                                        IsEnabled="{Binding HasText, Mode=OneWay}" ToolTip="Copy the whole script" AutomationProperties.Name="Copy the whole script" Click="CopyScript_Click" />
+                                <Button x:Name="CloseScriptButton" Style="{StaticResource Button.PanelCommand}" Margin="0,8,8,0" Content="Close"
+                                        ToolTip="Close the script" AutomationProperties.Name="Close the script" Click="CloseScript_Click" />
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
-                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0" Padding="12,6,6,6">
+                    <Border x:Name="OutdatedBand" DockPanel.Dock="Top" Style="{StaticResource Comparison.AlertBand}"
+                            Visibility="{Binding IsOutdated, Mode=OneWay, Converter={StaticResource Visibility}}">
                         <DockPanel>
-                            <Button x:Name="ShowErrorButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Padding="8,0" Margin="6,0,0,0" Click="ShowError_Click"
-                                    ToolTip="Go to the first syntax error" Visibility="{Binding HasErrors, Mode=OneWay, Converter={StaticResource Visibility}}">
-                                <TextBlock Text="Show" Style="{StaticResource Text.Body}" />
-                            </Button>
-                            <TextBlock x:Name="ScriptState" Text="{Binding State, Mode=OneWay}" ToolTip="{Binding State, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HasErrors, Mode=OneWay}" Value="True">
-                                                <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <icons:FluentIcon Style="{StaticResource Comparison.AlertIcon}" />
+                            <StackPanel>
+                                <TextBlock Text="Your text is kept. It does not follow the last choices." Style="{StaticResource Text.Body}" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite" />
+                                <Button x:Name="WriteAgainButton" Style="{StaticResource Button.PanelCommand}" HorizontalAlignment="Left" Margin="0,6,0,0" Content="Write again"
+                                        IsEnabled="{Binding CanWriteAgain, Mode=OneWay}" ToolTip="Replace your text with a new script" Click="WriteAgain_Click" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Comparison.PanelFooter}">
+                        <DockPanel>
+                            <Button x:Name="ShowErrorButton" DockPanel.Dock="Right" Style="{StaticResource Button.PanelCommand}" Margin="8,0,0,0" Content="Show" Click="ShowError_Click"
+                                    ToolTip="Go to the first syntax error" Visibility="{Binding HasErrors, Mode=OneWay, Converter={StaticResource Visibility}}" />
+                            <TextBlock x:Name="ScriptState" Text="{Binding State, Mode=OneWay}" ToolTip="{Binding State, Mode=OneWay}" Style="{StaticResource Comparison.ScriptState}"
+                                       AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
                     </Border>
                     <controls:ScriptEditor x:Name="ScriptText" Text="{Binding Text, Mode=TwoWay}" Syntax="{Binding Syntax, Mode=OneWay}" Errors="{Binding Errors, Mode=OneWay}"
@@ -412,24 +244,14 @@
                 </DockPanel>
             </Border>
 
-            <!-- What to do, or why the list is empty. -->
-            <TextBlock x:Name="MessageText" Text="{Binding Message, Mode=OneWay}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
-                       AutomationProperties.LiveSetting="Polite">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.OptionalDetail}">
-                        <Setter Property="Grid.ColumnSpan" Value="3" />
-                        <Setter Property="Margin" Value="24" />
-                        <Setter Property="VerticalAlignment" Value="Center" />
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding List.HasResult, Mode=OneWay}" Value="True">
-                                <Setter Property="Grid.ColumnSpan" Value="1" />
-                                <Setter Property="Margin" Value="24,150,24,0" />
-                                <Setter Property="VerticalAlignment" Value="Top" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
+            <GridSplitter HorizontalAlignment="Right" Margin="0,0,-3,0" ResizeBehavior="CurrentAndNext" Style="{StaticResource Comparison.Splitter}"
+                          DragCompleted="Splitter_DragCompleted" PreviewKeyUp="Splitter_KeyUp" AutomationProperties.Name="Resize the list"
+                          Visibility="{Binding List.HasResult, Mode=OneWay, Converter={StaticResource Visibility}}" />
+            <GridSplitter Grid.Column="2" HorizontalAlignment="Left" Margin="-3,0,0,0" ResizeBehavior="PreviousAndCurrent" Style="{StaticResource Comparison.Splitter}"
+                          DragCompleted="Splitter_DragCompleted" PreviewKeyUp="Splitter_KeyUp" AutomationProperties.Name="Resize the script"
+                          Visibility="{Binding Choices.Script.IsOpen, Mode=OneWay, Converter={StaticResource Visibility}}" />
+
+            <TextBlock x:Name="MessageText" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource Comparison.Message}" AutomationProperties.LiveSetting="Polite" />
         </Grid>
     </DockPanel>
 </UserControl>

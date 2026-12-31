@@ -195,6 +195,11 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <!-- Only a part of what the box stands for. -->
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Mark" Property="IconName" Value="ic_fluent_subtract_12_regular" />
+                            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -204,6 +209,10 @@
                 <Setter Property="Background" Value="{DynamicResource App.Hover}" />
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Accent}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource App.Accent}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="{x:Null}">
                 <Setter Property="Background" Value="{DynamicResource App.Accent}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource App.Accent}" />
             </Trigger>

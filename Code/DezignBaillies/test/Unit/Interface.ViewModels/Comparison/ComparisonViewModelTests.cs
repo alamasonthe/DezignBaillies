@@ -69,7 +69,7 @@ public class ComparisonViewModelTests
         Assert.Equal(
             [
                 "0  Tables (3) ", "1  dbo.Areas Only in Dev", "1  dbo.Orders (2) ",
-                "0  Views (1) ", "1  dbo.OrderList Different", "0  Not completely read (1) ", "1  Triggers Cannot be compared"
+                "0  Views (1) ", "0  Not completely read (1) "
             ],
             comparison.List.Rows.Select(row => $"{row.Level} {row.Kind} {row.Name}{row.CountText} {row.Result}"));
         Assert.Equal(["Only in Dev (1)", "Only in Prod (1)", "Different (2)", "Cannot be compared (0)"], comparison.List.Filters.Select(filter => filter.Text));
@@ -97,7 +97,7 @@ public class ComparisonViewModelTests
 
         comparison.List.Search = "";
         comparison.List.Filters.Single(filter => filter.State == DifferenceEnum.Different).IsShown = false;
-        Assert.Equal(["Tables", "dbo.Areas", "dbo.Orders", "IX_Orders", "Not completely read", "Triggers"], comparison.List.Rows.Select(row => row.Name));
+        Assert.Equal(["Tables", "dbo.Areas", "dbo.Orders", "IX_Orders", "Not completely read"], comparison.List.Rows.Select(row => row.Name));
 
         Assert.Equal(("2 of 4 differences", "Filter (2 hidden)"), (comparison.List.Summary, comparison.List.FilterText));
 
@@ -120,7 +120,7 @@ public class ComparisonViewModelTests
         Assert.Equal("Table dbo.Orders, 2 differences, expanded", comparison.List.SelectedRow?.Description);
 
         Expand("Tables", false);
-        Assert.Equal(["Tables", "Views", "dbo.OrderList"], Names().Take(3));
+        Assert.Equal(["Tables", "Views", "Not completely read"], Names());
         Assert.Equal(("Tables", "Tables, 3 differences, collapsed"), (comparison.Details.Title, comparison.List.SelectedRow?.Description));
 
         // A search shows what it finds, and the list is the same again after it.
@@ -129,9 +129,31 @@ public class ComparisonViewModelTests
         Expand("dbo.Orders", false);
         Assert.Equal(["Tables", "dbo.Orders"], Names());
         comparison.List.Search = "";
-        Assert.Equal(["Tables", "Views", "dbo.OrderList"], Names().Take(3));
+        Assert.Equal(["Tables", "Views", "Not completely read"], Names());
         Expand("Tables", true);
         Assert.Contains("IX_Orders", Names());
+    }
+
+    [Fact]
+    public async Task OneSectionIsOpenAndTheOtherHeadingsStayAroundIt()
+    {
+        using var comparison = await Setup.CreateWithDifferencesAsync();
+        var list = comparison.List;
+        string Show() => string.Join(" | ", new[] { list.HeadingsAbove, list.OpenRows, list.HeadingsBelow }.Select(rows => string.Join(", ", rows.Select(row => row.Name))));
+        Assert.Equal("Tables | dbo.Areas, dbo.Orders | Views, Not completely read", Show());
+
+        list.Expand(list.HeadingsBelow[0], true);
+        Assert.Equal("Tables, Views | dbo.OrderList | Not completely read", Show());
+        Assert.Equal("dbo.OrderList", list.SelectedRow?.Name);
+
+        // A search opens every section that has a result, and the open one is the same after it.
+        list.Search = "dbo";
+        Assert.Equal(" | Tables, dbo.Areas, dbo.Orders, Id, IX_Orders, Views, dbo.OrderList | ", Show());
+        list.Search = "";
+        Assert.Equal("Tables, Views | dbo.OrderList | Not completely read", Show());
+
+        list.Expand(list.HeadingsAbove[1], false);
+        Assert.Equal("Tables, Views, Not completely read |  | ", Show());
     }
 
     [Fact]
@@ -143,6 +165,7 @@ public class ComparisonViewModelTests
         foreach (var search in new[] { "", "orders", "index", "dbo", "nothing" })
         {
             comparison.List.Search = search;
+            var isSearching = search.Length > 0;
             for (var choice = 0; choice < 1 << comparison.List.Filters.Count; choice++)
             {
                 for (var index = 0; index < comparison.List.Filters.Count; index++)
@@ -151,7 +174,7 @@ public class ComparisonViewModelTests
                 var rows = comparison.List.Rows.TakeWhile(row => row.Name != "Not completely read").ToList();
                 var expected = comparison.List.Filters.Where(filter => filter.IsShown).Sum(filter => filter.Count);
                 Assert.Equal(expected, rows.Where(row => row.Level == 0).Sum(row => Read(row)));
-                Assert.Equal(expected, rows.Where(row => row.Level == 1).Sum(row => Read(row)));
+                Assert.Equal(isSearching ? expected : rows.FirstOrDefault(row => row.IsExpanded)?.Count ?? 0, rows.Where(row => row.Level == 1).Sum(row => Read(row)));
                 Assert.All(rows.Where(row => row.Parts.Count > 0), row => Assert.Equal(row.Parts.Count, Read(row)));
             }
         }
@@ -185,7 +208,8 @@ public class ComparisonViewModelTests
         Assert.Null(comparison.Details.Lines);
 
         // The text is shown line by line instead.
-        comparison.List.SelectedRow = comparison.List.Rows.Single(row => row.Name == "dbo.OrderList");
+        comparison.List.Expand(comparison.List.Rows.Single(row => row.Name == "Views"), true);
+        Assert.Equal("dbo.OrderList", comparison.List.SelectedRow?.Name);
         Assert.Empty(comparison.Details.Properties);
         Assert.Equal([("SELECT 1", "SELECT 2", true)], comparison.Details.Lines);
     }
@@ -206,21 +230,37 @@ public class ComparisonViewModelTests
     }
 
     [Fact]
-    public async Task OldAnalysisIsComparedAllTheSame()
+    public async Task EveryNewPairTellsWhenItWasRead()
     {
         using var comparison = await Setup.CreateWithDifferencesAsync();
-        Assert.False(comparison.HasOldAnalysis);
+        Assert.Equal("Dev was read on an unknown date, Prod on an unknown date. Changes made since then are not shown.", comparison.AlertText);
+        Assert.NotEmpty(comparison.Notice);
 
+        // The same message tells that an analysis is too old.
         Setup.Service.Result!.IsComparedOutdated = true;
         await comparison.RefreshAsync();
-        Assert.StartsWith("\"Prod\" was analyzed by an older version of the application", comparison.OldAnalysisText);
+        Assert.EndsWith("\"Prod\" was analyzed by an older version of the application, so some differences may be missing.", comparison.AlertText);
         Assert.Equal((true, "4 differences", ""), (comparison.List.HasResult, comparison.List.Summary, comparison.Notice));
 
-        // The user decides, and is not asked again.
-        comparison.AcceptOldAnalyses();
-        await comparison.RefreshAsync();
-        Assert.False(comparison.HasOldAnalysis);
+        // The user decides, and is not asked again for these two databases.
+        comparison.HideAlert();
+        await comparison.SwapAsync();
+        Assert.Equal((false, ""), (comparison.IsAlertShown, comparison.AlertText));
         Assert.NotEmpty(comparison.Notice);
+
+        Setup.Databases.Add("Test", "one", new DateTimeOffset(2020, 5, 12, 12, 0, 0, TimeSpan.Zero));
+        Setup.Structures.TableCounts[3] = 1;
+        await comparison.RefreshAsync();
+        comparison.Compared = comparison.ComparableDatabases.Single(item => item.Name == "Test");
+        Assert.Contains($", Test on {new DateTime(2020, 5, 12).ToShortDateString()}.", comparison.AlertText);
+
+        // Reading again hides it, except after a failure.
+        Setup.Structures.Analysis = () => throw new InvalidOperationException("Stopped.");
+        await comparison.AnalyzeAsync();
+        Assert.True(comparison.IsAlertShown);
+        Setup.Structures.Analysis = () => Task.FromResult<IDatabaseStructure>(new DatabaseStructure());
+        await comparison.AnalyzeAsync();
+        Assert.Equal((false, "Read both again"), (comparison.IsAlertShown, comparison.ReadAgainText));
     }
 
     [Fact]
@@ -241,7 +281,7 @@ public class ComparisonViewModelTests
         using var comparison = await Setup.CreateWithDifferencesAsync();
         var script = comparison.Choices.Script;
         script.CheckDelay = TimeSpan.Zero;
-        Assert.Equal((true, false, "Create migration script from Dev to Prod"), (comparison.Choices.CanCreateScript, comparison.Choices.CanChoose, comparison.Choices.CreateScriptText));
+        Assert.Equal((true, false, "Create script for Prod"), (comparison.Choices.CanCreateScript, comparison.Choices.CanChoose, comparison.Choices.CreateScriptText));
 
         await comparison.Choices.OpenScriptAsync();
         Assert.Equal(("Script to run on Prod", "Areas,Id,IX_Orders,OrderList"), (script.Title, script.Text));
