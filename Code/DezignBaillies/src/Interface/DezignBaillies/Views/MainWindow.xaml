@@ -6,7 +6,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Style="{StaticResource Window.Frame}"
         Icon="/DezignBaillies;component/DezignBaillies.ico"
-        Title="Dézign’Baillies" Height="450" Width="800" MinHeight="360" MinWidth="480">
+        Title="Dézign’Baillies" Height="760" Width="1280" WindowStartupLocation="Manual" MinHeight="360" MinWidth="480">
 
     <Grid ClipToBounds="True">
         <Grid x:Name="MainContent" Style="{StaticResource Window.Content}">

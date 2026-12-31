@@ -54,6 +54,7 @@ namespace DezignBaillies.Views
             _messages = messages;
             _files = files;
             InitializeComponent();
+            CenterInWorkArea();
             _applicationName = Title;
             _noDatabaseText = DatabaseText.Text;
             _savedDatabases.Opened += ShowWorkspace;
@@ -382,6 +383,14 @@ namespace DezignBaillies.Views
             await LoadDatabasesAsync(_savedDatabases.Databases.PrepareStorageAsync());
             if (ToolHost.Content is ComparisonPage comparison)
                 await comparison.RefreshAsync();
+        }
+
+        // The taskbar and a small screen leave less room than the normal size of the window.
+        private void CenterInWorkArea()
+        {
+            var area = SystemParameters.WorkArea;
+            (Width, Height) = (Math.Min(Width, area.Width), Math.Min(Height, area.Height));
+            (Left, Top) = (area.Left + (area.Width - Width) / 2, area.Top + (area.Height - Height) / 2);
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)
