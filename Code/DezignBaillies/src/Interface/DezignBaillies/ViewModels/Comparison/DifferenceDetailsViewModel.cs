@@ -30,8 +30,11 @@ public class DifferenceDetailsViewModel(IDatabaseComparisonService comparisons) 
     /// <summary>False for an object that is the same itself. Its parts tell the differences.</summary>
     public bool HasDetails => Selected is not null;
 
-    /// <summary>The different parts of the selected object, when it is the same itself.</summary>
-    public IList<ComparisonRowViewModel> Parts => HasDetails ? [] : _selectedRow?.Parts ?? [];
+    /// <summary>The different parts of the selected object.</summary>
+    public IList<ComparisonRowViewModel> Parts => _selectedRow?.Parts ?? [];
+
+    /// <summary>There are values to show with one column for each database.</summary>
+    public bool HasValues => HasDetails || Parts.Count > 0;
 
     public string Title => Selected is { } difference ? DifferenceAdapter.GetTitle(difference) : _selectedRow?.Key ?? "";
 
@@ -39,7 +42,7 @@ public class DifferenceDetailsViewModel(IDatabaseComparisonService comparisons) 
     public string Explanation => Selected switch
     {
         null when _selectedRow is { Level: 0 } => "Select a line of this section to see what is different.",
-        null when _selectedRow is not null => "It exists in both databases, but these parts are not the same. Select one to see what is different.",
+        null when _selectedRow is not null => "It exists in both databases, but these parts are not the same. Select one to see its details.",
         null => "",
         { State: DifferenceEnum.OnlyInReference } => $"It exists in \"{ReferenceName}\", but not in \"{ComparedName}\".",
         { State: DifferenceEnum.OnlyInCompared } => $"It exists in \"{ComparedName}\", but not in \"{ReferenceName}\".",

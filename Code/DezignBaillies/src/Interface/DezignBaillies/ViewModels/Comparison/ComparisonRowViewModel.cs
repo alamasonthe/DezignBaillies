@@ -53,6 +53,14 @@ public class ComparisonRowViewModel : INotifyPropertyChanged
     /// <summary>Null without a result.</summary>
     public DifferenceEnum? State { get; set; }
 
+    /// <summary>What a part is in the reference, in a few words. Empty for the other lines.</summary>
+    public string ReferenceSummary { get; set; } = "";
+
+    /// <summary>What a part is in the compared database, in a few words. Empty for the other lines.</summary>
+    public string ComparedSummary { get; set; } = "";
+
+    public string SummaryDescription => $"{Description}. Reference: {ReferenceSummary}. Compared: {ComparedSummary}.";
+
     /// <summary>0 for a section, 1 for an object, 2 for a part. An indentation only means "belongs to".</summary>
     public int Level { get; set; }
 

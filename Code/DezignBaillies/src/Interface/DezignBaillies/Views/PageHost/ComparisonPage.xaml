@@ -139,30 +139,7 @@
                     <TextBlock x:Name="TitleText" Text="{Binding Details.Title, Mode=OneWay}" Style="{StaticResource Text.SectionTitle}" TextWrapping="Wrap" />
                     <TextBlock x:Name="ExplanationText" Text="{Binding Details.Explanation, Mode=OneWay}" Style="{StaticResource Comparison.Explanation}" Margin="0,3,0,0" />
                 </StackPanel>
-                <ScrollViewer Grid.Row="1" Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <ItemsControl x:Name="PartList" ItemsSource="{Binding Details.Parts, Mode=OneWay}" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource Button.WholeRow}" Click="Part_Click" AutomationProperties.Name="{Binding Description}" ToolTip="{Binding Description}">
-                                    <Border Style="{StaticResource Comparison.ValueRow}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="3*" />
-                                                <ColumnDefinition Width="2*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Style="{StaticResource Comparison.Value}"><Run Text="{Binding Kind, Mode=OneWay}" Style="{StaticResource Comparison.Kind}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
-                                            <DockPanel Grid.Column="1">
-                                                <Border Style="{StaticResource Comparison.ResultMark}" />
-                                                <TextBlock Text="{Binding Result}" Style="{StaticResource Comparison.Value}" />
-                                            </DockPanel>
-                                        </Grid>
-                                    </Border>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-                <DockPanel x:Name="ValueTable" Grid.Row="1" Style="{StaticResource Comparison.ValueTable}" Visibility="{Binding Details.HasDetails, Mode=OneWay, Converter={StaticResource Visibility}}">
+                <DockPanel x:Name="ValueTable" Grid.Row="1" Style="{StaticResource Comparison.ValueTable}" Visibility="{Binding Details.HasValues, Mode=OneWay, Converter={StaticResource Visibility}}">
                     <Border DockPanel.Dock="Top" Style="{StaticResource Comparison.ValueRow}">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -175,24 +152,46 @@
                         </Grid>
                     </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="True" FocusVisualStyle="{StaticResource Focus.Outline}" AutomationProperties.Name="Properties">
-                        <ItemsControl x:Name="PropertyList" ItemsSource="{Binding Details.Properties, Mode=OneWay}" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Style="{StaticResource Comparison.ValueRow}" AutomationProperties.Name="{Binding Description}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="28*" />
-                                                <ColumnDefinition Width="36*" />
-                                                <ColumnDefinition Width="36*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Comparison.Value}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding ReferenceText}" Style="{StaticResource Comparison.Value}" />
-                                            <TextBlock Grid.Column="2" Text="{Binding ComparedText}" Style="{StaticResource Comparison.Value}" />
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel>
+                            <ItemsControl x:Name="PropertyList" ItemsSource="{Binding Details.Properties, Mode=OneWay}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Comparison.ValueRow}" AutomationProperties.Name="{Binding Description}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="28*" />
+                                                    <ColumnDefinition Width="36*" />
+                                                    <ColumnDefinition Width="36*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Name}" Style="{StaticResource Comparison.Value}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ReferenceText}" Style="{StaticResource Comparison.Value}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding ComparedText}" Style="{StaticResource Comparison.Value}" />
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl x:Name="PartList" ItemsSource="{Binding Details.Parts, Mode=OneWay}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource Button.WholeRow}" Click="Part_Click" AutomationProperties.Name="{Binding SummaryDescription, Mode=OneWay}" ToolTip="{Binding Description}">
+                                            <Border Style="{StaticResource Comparison.ValueRow}">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="28*" />
+                                                        <ColumnDefinition Width="36*" />
+                                                        <ColumnDefinition Width="36*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Style="{StaticResource Comparison.PartValue}"><Run Text="{Binding Kind, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock Grid.Column="1" Text="{Binding ReferenceSummary}" Style="{StaticResource Comparison.PartValue}" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding ComparedSummary}" Style="{StaticResource Comparison.PartValue}" />
+                                                </Grid>
+                                            </Border>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
                 <Border Grid.Row="2" Style="{StaticResource Comparison.SqlTexts}" Margin="0,14,0,0">

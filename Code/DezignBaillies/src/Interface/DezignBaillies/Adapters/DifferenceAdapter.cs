@@ -53,6 +53,8 @@ public static class DifferenceAdapter
         Level = 2,
         Result = GetResultText(difference, GetShortStateText(difference.State, reference, compared)),
         State = difference.State,
+        ReferenceSummary = PropertyDifferenceAdapter.GetSummary(difference, true),
+        ComparedSummary = PropertyDifferenceAdapter.GetSummary(difference, false),
         Description = $"{GetTitle(difference)}, {GetResultText(difference, GetStateText(difference.State, reference, compared))}"
     };
 

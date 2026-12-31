@@ -308,6 +308,16 @@
         </Style.Triggers>
     </Style>
 
+    <!-- The name or a value of a changed part. Every part of the table is different, unless it could not be compared. -->
+    <Style x:Key="Comparison.PartValue" TargetType="TextBlock" BasedOn="{StaticResource Comparison.Value}">
+        <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding State}" Value="NotComparable">
+                <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- The two SQL texts side by side. -->
     <Style x:Key="Comparison.SqlTexts" TargetType="Border">
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />

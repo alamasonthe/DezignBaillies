@@ -27,7 +27,7 @@ Une analyse ancienne est toujours comparée. Si elle date d’une version de l�
 
 Un décalage veut seulement dire « fait partie de ». Il ne dit rien sur la base. Le chevron replie ou déplie une section ou une table. Au clavier, les flèches gauche et droite font la même chose. Une seule section est ouverte à la fois, et les titres des autres restent visibles. Au départ, c’est la première, et les tables sont repliées. Une recherche ouvre tout ce qu’elle trouve.
 
-Quand une table est choisie, ses différences sont aussi à droite. Un clic sur l’une d’elles l’ouvre.
+Quand une table est choisie, ses différences sont aussi à droite, avec un résumé de chaque valeur dans les deux bases. Un clic sur l’une d’elles ouvre tous ses détails.
 
 Tous les nombres comptent des différences. Le nombre en haut de la liste compte les différences affichées, par exemple « 5 of 32 differences » pendant une recherche.
 

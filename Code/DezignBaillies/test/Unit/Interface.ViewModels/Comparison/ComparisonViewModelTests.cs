@@ -1,4 +1,5 @@
 using System.Text;
+using DezignBaillies.Adapters;
 using DezignBaillies.Application.Comparison;
 using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Comparison;
@@ -199,6 +200,7 @@ public class ComparisonViewModelTests
         using var comparison = await Setup.CreateWithDifferencesAsync();
         comparison.List.SelectedRow = comparison.List.Rows.Single(row => row.Name == "dbo.Orders");
         Assert.Equal(["Id", "IX_Orders"], comparison.Details.Parts.Select(part => part.Name));
+        Assert.Equal([("int, Default value: None", "bigint, Default value: Not read"), ("None", "Exists")], comparison.Details.Parts.Select(part => (part.ReferenceSummary, part.ComparedSummary)));
         comparison.List.OpenPart(comparison.Details.Parts[0]);
         Assert.Equal(("Id", true), (comparison.List.SelectedRow?.Name, comparison.List.Rows.Contains(comparison.List.SelectedRow!)));
 
@@ -227,6 +229,24 @@ public class ComparisonViewModelTests
         Assert.Equal("The last analysis failed: The server is stopped.", comparison.Reference?.ErrorText);
         Assert.True(comparison.List.HasResult);
         Assert.True(comparison.CanAnalyze);
+    }
+
+    [Fact]
+    public void SummaryTellsWhatThePartIsAndWhatChanges()
+    {
+        static PropertyDifference Property(string name, string? reference, string? compared) =>
+            new() { Name = name, ReferenceValue = reference, ComparedValue = compared, State = reference == compared ? PropertyStateEnum.Same : PropertyStateEnum.Different };
+        static (string, string) Summarize(DifferenceEnum state, params IPropertyDifference[] properties)
+        {
+            var difference = new Difference { Kind = "Field", Name = "Email", State = state, Properties = properties };
+            return (PropertyDifferenceAdapter.GetSummary(difference, true), PropertyDifferenceAdapter.GetSummary(difference, false));
+        }
+
+        Assert.Equal(("nvarchar(200), required", "nvarchar(200), accepts NULL"),
+            Summarize(DifferenceEnum.Different, Property("Type", "nvarchar(200)", "nvarchar(200)"), Property("Accepts NULL", "No", "Yes"), Property("Computed", "No", "No")));
+        Assert.Equal(("int, required, Default value: 0", "None"),
+            Summarize(DifferenceEnum.OnlyInReference, Property("Type", "int", null), Property("Accepts NULL", "No", null), Property("Default value", "0", null), Property("Computed", "No", null)));
+        Assert.Equal(("Number, unique", "Number, not unique"), Summarize(DifferenceEnum.Different, Property("Fields", "Number", "Number"), Property("Unique", "Yes", "No")));
     }
 
     [Fact]
