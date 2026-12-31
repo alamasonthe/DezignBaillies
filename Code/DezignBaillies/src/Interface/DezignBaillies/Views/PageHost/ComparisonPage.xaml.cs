@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Comparison;
 using DezignBaillies.Contracts.Databases;
@@ -194,8 +195,16 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private void Sections_SizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (e.HeightChanged)
-            ShowRows();
+        if (!e.HeightChanged)
+            return;
+
+        // The place of the selected row is known only after the layout.
+        ShowRows();
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            foreach (var list in Lists.Where(list => list.SelectedItem is not null))
+                list.ScrollIntoView(list.SelectedItem);
+        });
     }
 
     // The headings only stay visible when they leave room for four rows. In a lower window, they scroll with the rows.
