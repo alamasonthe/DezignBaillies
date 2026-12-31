@@ -36,12 +36,12 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
     {
         Structures.Saved = SampleStructures.CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
         Diagrams.Error = "Too large.";
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[1]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[1]);
 
         Assert.Equal(["The diagram for \"Orders\" could not be shown: Too large."], Errors);
-        Assert.Equal((true, false), (workspace.Selection.Tables.MatchingTables[0].IsSelected, workspace.Selection.Tables.MatchingTables[1].IsSelected));
+        Assert.Equal((true, false), (workspace.Selection.Tables.Items[0].IsSelected, workspace.Selection.Tables.Items[1].IsSelected));
         Assert.Equal("Sales - Customers", workspace.Diagram.Name);
     }
 
@@ -52,10 +52,10 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
         using var workspace = await OpenAsync(1, true);
         var slow = new TaskCompletionSource<IDatabaseDiagram>();
         Diagrams.Opening = () => slow.Task;
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
         Diagrams.Opening = null;
         Diagrams.Viewer = new ViewerStub();
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[1]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[1]);
 
         var late = new ViewerStub();
         slow.SetResult(new DatabaseDiagram { Viewer = late });
@@ -91,7 +91,7 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
         // The table of the panel folds too, then the panel starts again from it.
         next.Click("table1");
         Assert.Equal(["Table1"], GetVisible(workspace));
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
         Assert.Equal(["Table1", "Table2"], GetVisible(workspace));
     }
 
@@ -147,7 +147,7 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
 
         // The choice of the user is kept for the next object.
         workspace.Panels.Toggle(workspace.Panels.Sql);
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
         Assert.Null(workspace.Diagram.SqlSource);
         Assert.Equal((true, false), (workspace.Panels.Sql.IsAvailable, workspace.Panels.Sql.IsShown));
         workspace.Selection.ShowTables(totals);

@@ -1,26 +1,18 @@
-using System.ComponentModel;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.ViewModels.Sections;
 
 namespace DezignBaillies.ViewModels.Comparison;
 
 /// <summary>The differences under their headings, with the search, the filters and the selected line.</summary>
-public class DifferenceListViewModel : INotifyPropertyChanged
+public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewModel>
 {
     private ScriptChoicesViewModel _choices;
     private IDatabaseComparison? _result;
     private string? _referenceName;
     private string? _comparedName;
-    private ComparisonRowViewModel? _selectedRow;
-    private string _search = "";
     private int _shownCount;
     private int _hiddenCount;
-    private string? _openSection;
-    private IDictionary<string, bool> _expansions = new Dictionary<string, bool>();
-    private IDictionary<string, bool> _searchExpansions = new Dictionary<string, bool>();
-
-    /// <summary>An empty name means all the properties, the selected line included.</summary>
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public DifferenceListViewModel(ScriptChoicesViewModel choices)
     {
@@ -34,9 +26,7 @@ public class DifferenceListViewModel : INotifyPropertyChanged
     public void Clear()
     {
         _result = null;
-        _selectedRow = null;
-        TakeRows([]);
-        NotifyChange();
+        ClearRows();
     }
 
     /// <param name="result">Null when the databases could not be compared.</param>
@@ -80,118 +70,25 @@ public class DifferenceListViewModel : INotifyPropertyChanged
         new() { State = DifferenceEnum.NotComparable }
     ];
 
-    /// <summary>The differences that match the search and the filters, under their headings.</summary>
-    public IList<ComparisonRowViewModel> Rows { get; set; } = [];
-
-    /// <summary>The headings that stay visible above the rows of the open section, its own heading included. Empty during a search.</summary>
-    public IList<ComparisonRowViewModel> HeadingsAbove { get; set; } = [];
-
-    /// <summary>The rows of the open section. A search shows everything here, with the headings.</summary>
-    public IList<ComparisonRowViewModel> OpenRows { get; set; } = [];
-
-    /// <summary>The headings that stay visible below the rows of the open section.</summary>
-    public IList<ComparisonRowViewModel> HeadingsBelow { get; set; } = [];
-
-    private void TakeRows(IList<ComparisonRowViewModel> rows)
-    {
-        Rows = rows;
-        var above = IsSearching ? 0 : rows.TakeWhile(row => row.Level == 0).Count();
-        var below = IsSearching ? 0 : rows.Skip(above).SkipWhile(row => row.Level > 0).Count();
-        HeadingsAbove = rows.Take(above).ToList();
-        OpenRows = rows.Skip(above).Take(rows.Count - above - below).ToList();
-        HeadingsBelow = rows.Skip(rows.Count - below).ToList();
-    }
-
-    public string Search
-    {
-        get => _search;
-        set
-        {
-            _search = value;
-
-            // Every new search shows all that it finds.
-            _searchExpansions.Clear();
-            ShowRows();
-        }
-    }
-
-    public ComparisonRowViewModel? SelectedRow
-    {
-        get => _selectedRow;
-        set
-        {
-            _selectedRow = value;
-            NotifyChange();
-        }
-    }
-
     private void ShowRowsAfter(string? change)
     {
         if (change == nameof(ComparisonFilterViewModel.IsShown))
             ShowRows();
     }
 
-    private bool IsSearching => !string.IsNullOrWhiteSpace(_search);
-
-    // A search opens its own lines, so the list is the same again after it.
-    private IDictionary<string, bool> Expansions => IsSearching ? _searchExpansions : _expansions;
-
-    // At first, the objects hide their parts. A search shows everything.
-    private bool IsExpanded(string key) => Expansions.TryGetValue(key, out var isExpanded) ? isExpanded : IsSearching;
-
-    // One section is open at a time: at first, or when the open one has nothing more to show, it is the first one. An empty name means that the user closed it.
-    private string? GetOpenSection(IList<string> names) =>
-        _openSection is not null && (_openSection.Length == 0 || names.Contains(_openSection)) ? _openSection : names.FirstOrDefault();
-
-    /// <summary>Shows or hides what is below a section or an object.</summary>
-    public void Expand(ComparisonRowViewModel row, bool isExpanded)
-    {
-        if (!row.HasParts || row.IsExpanded == isExpanded)
-            return;
-
-        // The first line of the section that opens is selected.
-        _selectedRow = row;
-        if (row.Level == 0 && !IsSearching)
-        {
-            _openSection = isExpanded ? row.Key : "";
-            if (isExpanded)
-                _selectedRow = null;
-        }
-        else
-        {
-            Expansions[row.Key] = isExpanded;
-        }
-        ShowRows();
-    }
-
     /// <summary>Selects a part of the selected object, and shows it in the list.</summary>
     public void OpenPart(ComparisonRowViewModel part)
     {
-        if (_selectedRow is not { HasParts: true } row)
-            return;
-
-        Expansions[row.Key] = true;
-        _selectedRow = part;
-        ShowRows();
+        if (SelectedRow is { HasParts: true } row)
+            ExpandTo(row, part);
     }
 
-    private void ShowRows()
-    {
-        var key = _selectedRow?.Key;
-        TakeRows(CreateRows());
-        NotifyChange(nameof(Rows));
+    protected override bool CanBeFirstSelected(ComparisonRowViewModel row) => IsSearching ? row.Difference is not null : base.CanBeFirstSelected(row);
 
-        _selectedRow = Rows.FirstOrDefault(row => row.Key == key)
-            ?? Rows.FirstOrDefault(row => IsSearching ? row.Difference is not null : row.Level == 1) ?? Rows.FirstOrDefault();
-        NotifyChange();
-    }
-
-    private IList<ComparisonRowViewModel> CreateRows()
+    protected override IList<ComparisonRowViewModel> CreateRows()
     {
         var rows = new List<ComparisonRowViewModel>();
-        var words = _search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        bool IsFound(IDifference difference) =>
-            words.All(word => $"{DifferenceAdapter.GetOwnerName(difference)} {difference.Name} {difference.Kind}".Contains(word, StringComparison.OrdinalIgnoreCase));
+        bool IsFound(IDifference difference) => this.IsFound($"{DifferenceAdapter.GetOwnerName(difference)} {difference.Name} {difference.Kind}");
 
         var differences = _result?.Differences ?? [];
         var found = differences.Where(IsFound).ToList();
@@ -239,7 +136,4 @@ public class DifferenceListViewModel : INotifyPropertyChanged
 
     private string GetSectionName(IDifference difference) =>
         _result!.UnreadParts.Contains(difference) ? "Not completely read" : difference.GroupName;
-
-    // An empty name means all the properties.
-    private void NotifyChange(string name = "") => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

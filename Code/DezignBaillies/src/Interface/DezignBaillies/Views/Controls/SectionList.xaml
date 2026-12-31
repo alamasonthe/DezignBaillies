@@ -1,0 +1,14 @@
+<UserControl x:Class="DezignBaillies.Views.Controls.SectionList"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root" Focusable="False">
+    <!-- One section is open, and the headings of the others stay visible around its rows. The three lists are one for the user. -->
+    <DockPanel ButtonBase.Click="Rows_Click" SizeChanged="Rows_SizeChanged">
+        <ListBox x:Name="HeadingsAbove" DockPanel.Dock="Top" Style="{StaticResource ObjectList.SectionRows}" ItemContainerStyle="{Binding RowStyle, ElementName=Root}"
+                 SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown" AutomationProperties.Name="Sections above the open one" />
+        <ListBox x:Name="HeadingsBelow" DockPanel.Dock="Bottom" Style="{StaticResource ObjectList.SectionRows}" ItemContainerStyle="{Binding RowStyle, ElementName=Root}"
+                 SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown" AutomationProperties.Name="Sections below the open one" />
+        <ListBox x:Name="RowList" Style="{StaticResource ObjectList.SectionRows}" ItemContainerStyle="{Binding RowStyle, ElementName=Root}"
+                 SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown" AutomationProperties.Name="{Binding (AutomationProperties.Name), ElementName=Root}" />
+    </DockPanel>
+</UserControl>

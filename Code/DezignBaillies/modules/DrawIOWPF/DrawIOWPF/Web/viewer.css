@@ -4,6 +4,9 @@
   --text: gray;
   --border: gray;
   --accent: gray;
+  --surface: transparent;
+  --controlBorder: gray;
+  --hover: transparent;
 }
 
 html, body, #diagram {
@@ -98,23 +101,46 @@ html, body, #diagram {
 
 #controls {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: 12px;
+  bottom: 12px;
   display: flex;
-  gap: 4px;
+  gap: 6px;
+  align-items: stretch;
 }
 
 #controls button {
-  min-width: 32px;
+  min-width: 34px;
   height: 32px;
-  border: 1px solid var(--border);
+  padding: 0;
+  border: 1px solid var(--controlBorder);
   border-radius: 6px;
-  background: var(--background);
+  background: var(--surface);
   color: var(--text);
   font: 14px "Segoe UI", sans-serif;
   cursor: pointer;
 }
 
 #controls button:hover {
-  background: color-mix(in srgb, var(--text) 15%, var(--background));
+  background: var(--hover);
+}
+
+#controls button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+#controls #fit {
+  padding: 0 12px;
+}
+
+#percentage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--text);
+  font: 13px "Segoe UI", sans-serif;
+  user-select: none;
 }

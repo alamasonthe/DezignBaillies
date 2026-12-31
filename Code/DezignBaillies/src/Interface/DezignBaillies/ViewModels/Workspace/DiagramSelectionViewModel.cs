@@ -41,6 +41,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
         Functions = new DependentListViewModel("function", schema => schema.Functions, dependencies);
         Tables = new TableListViewModel(contents, dependencies, [Views, StoredProcedures, Functions]);
         Perspectives = perspectives;
+        Objects = new ObjectListViewModel(Tables, [Views, StoredProcedures, Functions], perspectives);
         Perspectives.Opened += Show;
         Perspectives.Deleted += Leave;
     }
@@ -52,6 +53,9 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     public DependentListViewModel StoredProcedures { get; set; }
 
     public DependentListViewModel Functions { get; set; }
+
+    /// <summary>The tables, the views, the stored procedures and the functions in one list, with its search.</summary>
+    public ObjectListViewModel Objects { get; set; }
 
     public PerspectivesViewModel Perspectives { get; set; }
 
@@ -230,6 +234,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
         SelectExploration(Item, IsEntireDatabase || !isLarge);
         Perspectives.RenewTables(Tables.Items);
         Tables.Refresh();
+        Objects.Renew();
         Changed?.Invoke();
     }
 

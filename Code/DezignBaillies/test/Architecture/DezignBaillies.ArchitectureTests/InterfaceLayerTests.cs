@@ -87,9 +87,10 @@ public class InterfaceLayerTests
         Assert.Equal(["App"], classes);
     }
 
+    // The name of a generic class ends with the number of its types, which is not in the code.
     private static void AssertNames(string layer, string suffix, IList<string> otherNames, params string[] exceptions)
     {
-        Assert.Equal(otherNames, GetClasses(layer).Select(type => type.Name).Where(name => !name.EndsWith(suffix, StringComparison.Ordinal)).Order(StringComparer.Ordinal));
+        Assert.Equal(otherNames, GetClasses(layer).Select(type => type.Name.Split('`')[0]).Where(name => !name.EndsWith(suffix, StringComparison.Ordinal)).Order(StringComparer.Ordinal));
         var others = Application.GetTypes()
             .Where(type => !type.IsNested && !IsInFolder(type, layer) && type.Name.EndsWith(suffix, StringComparison.Ordinal))
             .Select(type => type.Name).Order(StringComparer.Ordinal);

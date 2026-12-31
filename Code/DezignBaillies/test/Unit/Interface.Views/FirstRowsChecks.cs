@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Media;
 using System.Windows.Threading;
 using DesignSystem.Icons;
 using DezignBaillies.Application;
@@ -23,16 +22,15 @@ internal static class FirstRowsChecks
         using var analysis = new AnalysisService(structures, new StatusService());
         var setup = new WorkspaceSetup { Structures = structures };
         var workspace = setup.Create(new EntityFactory().CreateDatabase(1, "Sales", null, null, null), true, analysis);
-        var page = new WorkspacePage(workspace, new MessageDialog(), new FileDialog());
+        var page = new DiagramPage(workspace, new MessageDialog(), new FileDialog());
         await workspace.OpenAsync();
         page.Measure(new Size(1000, 600));
         page.Arrange(new Rect(0, 0, 1000, 600));
         await Dispatcher.Yield(DispatcherPriority.Background);
 
         // The menu of a row opens the data.
-        var row = (Button)((DockPanel)VisualTreeHelper.GetChild(Find<ItemsControl>(page, "TableList").ItemContainerGenerator.ContainerFromIndex(0), 0)).Children[2];
-        var menu = row.ContextMenu!;
-        menu.PlacementTarget = row;
+        var menu = Find<ContextMenu>(page, "ObjectMenu");
+        menu.DataContext = workspace.Selection.Tables.Items[0];
         var choice = Assert.IsType<MenuItem>(Assert.Single(menu.Items));
         Assert.Equal("Show first 100 rows", choice.Header);
         choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -83,6 +81,7 @@ internal static class FirstRowsChecks
         cancel.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
         Assert.Equal("The reading was canceled.", workspace.Content.FirstRows.Message);
         page.Dispose();
+        workspace.Dispose();
     }
 
     private static TextBlock GetCell(DataGrid grid, int row) => (TextBlock)grid.Columns[1].GetCellContent(grid.Items[row]);

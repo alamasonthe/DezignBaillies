@@ -58,19 +58,70 @@
         </Setter>
     </Style>
 
-    <!-- Opens or closes a group of objects. Its content is the name of the group, and its Tag is the number of objects. -->
-    <Style x:Key="ObjectList.GroupHeader" TargetType="ToggleButton">
-        <Setter Property="MinHeight" Value="{StaticResource Height.GroupHeader}" />
-        <Setter Property="Padding" Value="{StaticResource Spacing.Bar}" />
-        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
-        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+    <!-- The three lists of a list with sections. Tab goes to the selected row, then to its buttons. -->
+    <Style x:Key="ObjectList.SectionRows" TargetType="ListBox">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Local" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
+                <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer Focusable="False">
+                        <ItemsPresenter />
+                    </ScrollViewer>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The heading of a section, or one of its rows. It follows an ISectionRowViewModel. -->
+    <Style x:Key="ObjectList.SectionRow" TargetType="ListBoxItem">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Height" Value="{StaticResource Height.ListRow}" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Level}" Value="0">
+                <Setter Property="Height" Value="{StaticResource Height.GroupHeader}" />
+            </DataTrigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="IsTabStop" Value="True" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Around the row where the keyboard is. -->
+    <Style x:Key="ObjectList.RowFocus" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Accent}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Opens or closes a kind of objects. Its content is the name of this kind, and its Tag is the number of objects. -->
+    <Style x:Key="ObjectList.SectionHeading" TargetType="Button" BasedOn="{StaticResource Button.WholeRow}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="{StaticResource Spacing.Bar}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
                     <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
                         <DockPanel>
                             <icons:FluentIcon x:Name="Chevron" IconName="ic_fluent_chevron_right_16_regular" FontSize="{StaticResource FontSize.MenuArrow}"
@@ -80,21 +131,39 @@
                         </DockPanel>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
+                        <DataTrigger Binding="{Binding IsExpanded, FallbackValue=False}" Value="True">
                             <Setter TargetName="Chevron" Property="IconName" Value="ic_fluent_chevron_down_16_regular" />
-                        </Trigger>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding HasParts, FallbackValue=True}" Value="False">
+                            <Setter TargetName="Chevron" Property="Visibility" Value="Hidden" />
+                        </DataTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
-            </Trigger>
-        </Style.Triggers>
+    </Style>
+
+    <!-- A kind of objects, or one object. The page gives the look of each object. -->
+    <Style x:Key="ObjectList.ObjectRow" TargetType="ListBoxItem" BasedOn="{StaticResource ObjectList.SectionRow}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <!-- The list may keep the old width of its rows when the window becomes much smaller. -->
+                    <Grid Background="{TemplateBinding Background}" HorizontalAlignment="Left"
+                          Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                        <Button x:Name="WholeHeading" Content="{Binding Name}" Tag="{Binding CountText}" Style="{StaticResource ObjectList.SectionHeading}"
+                                Visibility="Collapsed" AutomationProperties.Name="{Binding ExpanderName, Mode=OneWay}" />
+                        <ContentPresenter Content="{Binding Item}" />
+                        <Border Style="{StaticResource ObjectList.RowFocus}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Level}" Value="0">
+                            <Setter TargetName="WholeHeading" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- A table, a view, a procedure or a function. Its content is its name. -->
@@ -103,7 +172,7 @@
         <Setter Property="ContentTemplate">
             <Setter.Value>
                 <DataTemplate>
-                    <TextBlock Text="{Binding}" Margin="{StaticResource Spacing.ListRow}" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding}" Margin="{StaticResource Spacing.NestedListRow}" VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
                 </DataTemplate>
             </Setter.Value>
@@ -119,6 +188,21 @@
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
             </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A kind of objects among the ones that use a table. -->
+    <Style x:Key="ObjectList.KindTitle" TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- What uses a table takes the place of the objects. It follows a TableListViewModel. -->
+    <Style x:Key="ObjectList.HiddenBehindUsers" TargetType="FrameworkElement">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Selection.Tables.TableUsers}" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
         </Style.Triggers>
     </Style>
 

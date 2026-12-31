@@ -36,6 +36,9 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
         SetResourceReference(ForegroundProperty, "App.Text");
         SetResourceReference(BorderBrushProperty, "App.Border");
         SetResourceReference(AccentProperty, "App.Accent");
+        SetResourceReference(SurfaceProperty, "App.Surface");
+        SetResourceReference(ControlBorderProperty, "App.ControlBorder");
+        SetResourceReference(HoverProperty, "App.Hover");
         Loaded += OpenAsync;
     }
 
@@ -70,6 +73,16 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
     private static DependencyProperty AccentProperty { get; set; } =
         DependencyProperty.Register("Accent", typeof(Brush), typeof(DiagramViewer));
 
+    // The three colors of the zoom buttons.
+    private static DependencyProperty SurfaceProperty { get; set; } =
+        DependencyProperty.Register("Surface", typeof(Brush), typeof(DiagramViewer));
+
+    private static DependencyProperty ControlBorderProperty { get; set; } =
+        DependencyProperty.Register("ControlBorder", typeof(Brush), typeof(DiagramViewer));
+
+    private static DependencyProperty HoverProperty { get; set; } =
+        DependencyProperty.Register("Hover", typeof(Brush), typeof(DiagramViewer));
+
     public void Show(string diagram, string tableId)
     {
         _diagram = diagram;
@@ -86,7 +99,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
     {
         base.OnPropertyChanged(e);
         if (e.Property == BackgroundProperty || e.Property == ForegroundProperty || e.Property == BorderBrushProperty
-            || e.Property == AccentProperty)
+            || e.Property == AccentProperty || e.Property == SurfaceProperty || e.Property == ControlBorderProperty || e.Property == HoverProperty)
             SendTheme();
     }
 
@@ -98,7 +111,8 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
 
         browser.PostWebMessageAsJson(PageTheme.CreateMessage(GetColor(Background, Colors.White),
             GetColor(Foreground, Colors.Black), GetColor(BorderBrush, Colors.Gray),
-            GetColor((Brush?)GetValue(AccentProperty), Colors.RoyalBlue)));
+            GetColor((Brush?)GetValue(AccentProperty), Colors.RoyalBlue), GetColor((Brush?)GetValue(SurfaceProperty), Colors.White),
+            GetColor((Brush?)GetValue(ControlBorderProperty), Colors.Gray), GetColor((Brush?)GetValue(HoverProperty), Colors.LightGray)));
     }
 
     // After the first line, one line for the table that stays in place, one for the clickable tables, then the diagram.

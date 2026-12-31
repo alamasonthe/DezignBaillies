@@ -71,7 +71,7 @@ namespace DezignBaillies.Views
             _savedDatabases.Analysis.Started += _ => ShowAnalyses();
             _savedDatabases.Analysis.Completed += ShowAnalysisResult;
             ThemeService.ThemeChanged += UpdateThemeButton;
-            Closing += (_, e) => e.Cancel = !ConfirmCloseTool() || (PageHost.Content is WorkspacePage page && !page.ConfirmClose());
+            Closing += (_, e) => e.Cancel = !ConfirmCloseTool() || (PageHost.Content is DatabasePage page && !page.ConfirmClose());
             Closed += (_, _) =>
             {
                 ThemeService.ThemeChanged -= UpdateThemeButton;
@@ -162,19 +162,19 @@ namespace DezignBaillies.Views
             CloseTool();
 
             // Another database may be open.
-            (PageHost.Content as WorkspacePage)?.Dispose();
+            (PageHost.Content as DatabasePage)?.Dispose();
             _workspace = workspace;
-            var page = new WorkspacePage(workspace, _messages, _files);
+            var page = new DatabasePage(workspace, _messages, _files);
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
-            SetBinding(TitleProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
+            SetBinding(TitleProperty, new Binding(nameof(WorkspaceViewModel.Name)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
             DatabaseMark.Tag = "Open";
-            DatabaseText.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, Mode = BindingMode.OneWay });
+            DatabaseText.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceViewModel.Name)) { Source = workspace, Mode = BindingMode.OneWay });
         }
 
         private void CloseWorkspace()
         {
-            (PageHost.Content as WorkspacePage)?.Dispose();
+            (PageHost.Content as DatabasePage)?.Dispose();
             _workspace = null;
             PageHost.Content = Welcome;
             Title = _applicationName;
@@ -190,7 +190,7 @@ namespace DezignBaillies.Views
 
         // An unfinished perspective belongs to the display settings that the database leaves.
         private bool CanChangeDisplay(IDatabase database) =>
-            _workspace?.DatabaseId != database.Id || PageHost.Content is not WorkspacePage page || page.ConfirmClose();
+            _workspace?.DatabaseId != database.Id || PageHost.Content is not DatabasePage page || page.ConfirmClose();
 
         private async void RenewDisplay(IDatabase database)
         {
@@ -261,7 +261,7 @@ namespace DezignBaillies.Views
                 }
 
                 // A perspective may be unfinished.
-                if (PageHost.Content is not WorkspacePage page || page.ConfirmClose())
+                if (PageHost.Content is not DatabasePage page || page.ConfirmClose())
                     await _savedDatabases.OpenAsync(item);
             };
             DatabasesContent.AnalyzeRequested += async item => await _savedDatabases.Analysis.AnalyzeAsync(item.Database);

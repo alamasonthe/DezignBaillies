@@ -8,6 +8,7 @@
         <ResourceDictionary Source="Texts.xaml" />
         <ResourceDictionary Source="Buttons.xaml" />
         <ResourceDictionary Source="Fields.xaml" />
+        <ResourceDictionary Source="ObjectList.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <!-- What is compared, above the result. Its Tag is "Low" when the window leaves little height for the result. -->
@@ -30,7 +31,7 @@
     </Style>
 
     <!-- The alert has the same button while it is shown. -->
-    <Style x:Key="Comparison.ReadAgainButton" TargetType="Button" BasedOn="{StaticResource Button.Command}">
+    <Style x:Key="Comparison.AnalyzeButton" TargetType="Button" BasedOn="{StaticResource Button.Command}">
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsAlertShown, Mode=OneWay}" Value="True">
                 <Setter Property="Visibility" Value="Collapsed" />
@@ -169,14 +170,7 @@
     </Style>
 
     <!-- A section, an object, or a part of the object above it. An indentation only means "belongs to". The page follows the clicks on the buttons. -->
-    <Style x:Key="Comparison.DifferenceRow" TargetType="ListBoxItem">
-        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
-        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
-        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Height" Value="{StaticResource Height.ListRow}" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding Description}" />
+    <Style x:Key="Comparison.DifferenceRow" TargetType="ListBoxItem" BasedOn="{StaticResource ObjectList.SectionRow}">
         <Setter Property="ToolTip" Value="{Binding Description}" />
         <Setter Property="Template">
             <Setter.Value>
@@ -206,7 +200,7 @@
                                 <TextBlock Text="{Binding Result}" FontSize="{StaticResource FontSize.Detail}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                         </Grid>
-                        <Border x:Name="Focus" BorderBrush="{DynamicResource App.Accent}" BorderThickness="2" IsHitTestVisible="False" Visibility="Collapsed" />
+                        <Border Style="{StaticResource ObjectList.RowFocus}" />
                     </Grid>
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding Kind}" Value="">
@@ -231,43 +225,15 @@
                         <DataTrigger Binding="{Binding Level}" Value="2">
                             <Setter TargetName="NamePart" Property="Margin" Value="36,0,0,0" />
                         </DataTrigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Focus" Property="Visibility" Value="Visible" />
-                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
         <Style.Triggers>
-            <DataTrigger Binding="{Binding Level}" Value="0">
-                <Setter Property="Height" Value="{StaticResource Height.GroupHeader}" />
-            </DataTrigger>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
-            </Trigger>
             <Trigger Property="IsSelected" Value="True">
                 <Setter Property="Background" Value="{DynamicResource App.Selection}" />
             </Trigger>
         </Style.Triggers>
-    </Style>
-
-    <!-- Only the visible rows are created. -->
-    <Style x:Key="Comparison.DifferenceList" TargetType="ListBox">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="ItemContainerStyle" Value="{StaticResource Comparison.DifferenceRow}" />
-        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-        <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ListBox">
-                    <ScrollViewer Focusable="False">
-                        <ItemsPresenter />
-                    </ScrollViewer>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
     </Style>
 
     <!-- What to do, or why the list is empty. It is under the search field when there is one. -->

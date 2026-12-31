@@ -16,7 +16,7 @@ public class PanelsViewModel
 
     public PanelsViewModel() => _lastOpened = Tables;
 
-    public PanelViewModel Tables { get; set; } = new() { Name = "TablesPanel", Label = "the tables panel", Width = 260, SmallestWidth = 240 };
+    public PanelViewModel Tables { get; set; } = new() { Name = "TablesPanel", Label = "the list of objects", Width = 264, SmallestWidth = 240 };
 
     public PanelViewModel Sql { get; set; } = new() { Name = "SqlPanel", Label = "the SQL and data panel", Width = 300, SmallestWidth = 200 };
 

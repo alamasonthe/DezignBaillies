@@ -4,23 +4,17 @@
              xmlns:pages="clr-namespace:DezignBaillies.Views.PageHost"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visibility" />
+    </UserControl.Resources>
+
     <DockPanel>
-        <TextBlock x:Name="Title" DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource Text.Body}" FontWeight="SemiBold"
-                   Margin="12,12,12,10" TextTrimming="CharacterEllipsis" ToolTip="{Binding SqlTitle, Mode=OneWay}" />
+        <TextBlock x:Name="Title" DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource Text.Name}"
+                   Margin="14,14,14,10" TextTrimming="CharacterEllipsis" ToolTip="{Binding SqlTitle, Mode=OneWay}" />
         <TextBlock x:Name="Notice" DockPanel.Dock="Top" Text="{Binding SqlNotice, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
-                   Margin="12,0,12,10" TextWrapping="Wrap" />
+                   Margin="14,0,14,10" TextWrapping="Wrap" />
         <controls:TextViewer x:Name="Viewer" Text="{Binding SqlText, Mode=OneWay}"
                              Syntax="{Binding Syntax, RelativeSource={RelativeSource AncestorType=pages:SqlPanel}}"
-                             AutomationProperties.Name="{Binding SqlTitle, Mode=OneWay}">
-            <controls:TextViewer.Style>
-                <Style TargetType="UserControl">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding SqlText}" Value="">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </controls:TextViewer.Style>
-        </controls:TextViewer>
+                             Visibility="{Binding HasSqlText, Mode=OneWay, Converter={StaticResource Visibility}}" AutomationProperties.Name="{Binding SqlTitle, Mode=OneWay}" />
     </DockPanel>
 </UserControl>

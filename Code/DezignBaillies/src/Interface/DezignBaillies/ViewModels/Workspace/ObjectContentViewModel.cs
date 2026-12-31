@@ -39,6 +39,8 @@ public sealed class ObjectContentViewModel : INotifyPropertyChanged, IDisposable
 
     public string SqlText { get; set; } = "";
 
+    public bool HasSqlText => SqlText.Length > 0;
+
     /// <summary>Why the SQL text is missing or not complete, or null.</summary>
     public string? SqlNotice { get; set; }
 

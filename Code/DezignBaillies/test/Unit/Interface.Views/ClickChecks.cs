@@ -37,7 +37,7 @@ internal static class ClickChecks
     }
 
     // Another button of the same row, for example its check box, is not in the way.
-    private static bool IsTouched(FrameworkElement root, Button button, Point point)
+    private static bool IsTouched(FrameworkElement root, ButtonBase button, Point point)
     {
         var touched = GetParents(root.InputHitTest(button.TranslatePoint(point, root)) as DependencyObject).OfType<ButtonBase>().FirstOrDefault();
         return touched == button || (touched is not null && GetRow(touched) is { } row && row == GetRow(button));
@@ -46,7 +46,7 @@ internal static class ClickChecks
     private static ListBoxItem? GetRow(DependencyObject element) => GetParents(element).OfType<ListBoxItem>().FirstOrDefault();
 
     // A list may hide a part of its rows.
-    private static bool IsShown(Button button, Point point) => GetParents(button).OfType<ScrollViewer>()
+    private static bool IsShown(ButtonBase button, Point point) => GetParents(button).OfType<ScrollViewer>()
         .All(viewer => new Rect(0, 0, viewer.ActualWidth, viewer.ActualHeight).Contains(button.TranslatePoint(point, viewer)));
 
     private static IEnumerable<DependencyObject> GetParents(DependencyObject? element)
@@ -55,7 +55,10 @@ internal static class ClickChecks
             yield return element;
     }
 
-    private static IEnumerable<Button> Find(DependencyObject parent) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent))
+    // The arrow of a choice list belongs to its template, and a check box is smaller than its place.
+    private static bool IsChecked(DependencyObject element) => element is Button or RadioButton || (element is ToggleButton { TemplatedParent: null } and not CheckBox);
+
+    private static IEnumerable<ButtonBase> Find(DependencyObject parent) => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent))
         .Select(index => VisualTreeHelper.GetChild(parent, index))
-        .SelectMany(child => child is Button button ? [button] : Find(child));
+        .SelectMany(child => IsChecked(child) ? [(ButtonBase)child] : Find(child));
 }

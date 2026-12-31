@@ -25,8 +25,8 @@
                 </Grid.RowDefinitions>
                 <DockPanel Grid.ColumnSpan="3" Height="32" Margin="0,0,0,16">
                     <Button x:Name="BackButton" Style="{StaticResource Button.Command}" Content="Back" Click="Back_Click" />
-                    <Button x:Name="ReadAgainButton" DockPanel.Dock="Right" Style="{StaticResource Comparison.ReadAgainButton}" Margin="14,0,0,0" Content="{Binding ReadAgainText, Mode=OneWay}"
-                            IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Read the two structures again" Click="ReadAgain_Click" />
+                    <Button x:Name="AnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource Comparison.AnalyzeButton}" Margin="14,0,0,0" Content="{Binding AnalyzeText, Mode=OneWay}"
+                            IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Analyze: read the two structures again" Click="Analyze_Click" />
                     <TextBlock Text="Compare databases" Style="{StaticResource Text.DialogTitle}" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <DockPanel Grid.Row="1" Grid.Column="0" Margin="0,0,0,8">
@@ -59,8 +59,8 @@
                 <icons:FluentIcon Style="{StaticResource Comparison.AlertIcon}" />
                 <Button x:Name="HideAlertButton" DockPanel.Dock="Right" Style="{StaticResource Button.DiscreetCommand}" Margin="10,0,0,0" Content="Hide"
                         ToolTip="Hide this message" Click="HideAlert_Click" />
-                <Button x:Name="ReadAgainFromAlertButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Margin="10,0,0,0" Content="{Binding ReadAgainText, Mode=OneWay}"
-                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Read the two structures again" Click="ReadAgain_Click" />
+                <Button x:Name="AnalyzeFromAlertButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Margin="10,0,0,0" Content="{Binding AnalyzeText, Mode=OneWay}"
+                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Analyze: read the two structures again" Click="Analyze_Click" />
                 <TextBlock x:Name="AlertText" Text="{Binding AlertText, Mode=OneWay}" Style="{StaticResource Text.Body}" TextWrapping="Wrap"
                            VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
@@ -118,15 +118,8 @@
                                        ToolTip="{Binding Choices.ChoiceText, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
                         </Grid>
                     </Border>
-                    <!-- One section is open, and the headings of the others stay visible around its rows. The three lists are one for the user. -->
-                    <DockPanel x:Name="Sections" ButtonBase.Click="Sections_Click" SizeChanged="Sections_SizeChanged">
-                        <ListBox x:Name="HeadingsAbove" DockPanel.Dock="Top" Style="{StaticResource Comparison.DifferenceList}" SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown"
-                                 AutomationProperties.Name="Sections above the open one" />
-                        <ListBox x:Name="HeadingsBelow" DockPanel.Dock="Bottom" Style="{StaticResource Comparison.DifferenceList}" SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown"
-                                 AutomationProperties.Name="Sections below the open one" />
-                        <ListBox x:Name="RowList" Style="{StaticResource Comparison.DifferenceList}" SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown"
-                                 AutomationProperties.Name="Differences" />
-                    </DockPanel>
+                    <controls:SectionList x:Name="DifferenceRows" List="{Binding List}" RowStyle="{StaticResource Comparison.DifferenceRow}" PreviewKeyDown="Rows_KeyDown"
+                                          AutomationProperties.Name="Differences" />
                 </DockPanel>
             </Border>
 

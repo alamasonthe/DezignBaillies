@@ -34,7 +34,7 @@ public class UserPreferencesServiceTests
         var service = new UserPreferencesService(storage);
         var panels = new PanelsViewModel();
         await LoadAsync(service, panels);
-        Assert.Equal((260, true, 300, true), (panels.Tables.Width, panels.Tables.IsOpen, panels.Sql.Width, panels.Sql.IsOpen));
+        Assert.Equal((264, true, 300, true), (panels.Tables.Width, panels.Tables.IsOpen, panels.Sql.Width, panels.Sql.IsOpen));
 
         panels.Tables.Width = 312.6;
         panels.Sql.IsOpen = false;

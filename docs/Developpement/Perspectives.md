@@ -33,24 +33,24 @@ L’application montre le réel. Seuls les liens définis dans la base sont dess
 
 ## Interaction : explorer et composer
 
-Un clic explore toujours. On compose une perspective à côté, dans l’onglet **Perspectives** du panneau de gauche.
+Un clic explore toujours. On compose une perspective à côté, dans le bloc **My perspectives** du panneau de gauche.
 
 | Geste | Effet |
 |---|---|
 | Clic sur une table du diagramme | **Explorer** : ses voisines directes s’ajoutent. |
 | Nouveau clic sur la même table | Les voisines qu’elle a amenées se replient, sauf celles amenées aussi par une autre table |
-| Clic sur un nom dans l’onglet **Tables** | Repartir de cette table et de ses voisines directes. Pendant la création ou la modification, les tables de la perspective restent affichées |
-| Clic sur un nom dans l’onglet **Views** | Afficher les tables utilisées par la vue, même à travers d’autres vues ou des fonctions. Pendant la création ou la modification, les tables de la perspective restent affichées |
-| Clic sur un nom dans l’onglet **Procedures** | La même chose avec les tables utilisées par la procédure, même à travers des vues, des fonctions ou d’autres procédures |
-| Clic sur un nom dans l’onglet **Functions** | La même chose avec les tables utilisées par la fonction |
+| Clic sur un nom dans le groupe **Tables** | Repartir de cette table et de ses voisines directes. Pendant la création ou la modification, les tables de la perspective restent affichées |
+| Clic sur un nom dans le groupe **Views** | Afficher les tables utilisées par la vue, même à travers d’autres vues ou des fonctions. Pendant la création ou la modification, les tables de la perspective restent affichées |
+| Clic sur un nom dans le groupe **Procedures** | La même chose avec les tables utilisées par la procédure, même à travers des vues, des fonctions ou d’autres procédures |
+| Clic sur un nom dans le groupe **Functions** | La même chose avec les tables utilisées par la fonction |
 | Glisser | Déplacer le diagramme |
-| **New perspective** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
+| **New**, dans le bloc **My perspectives** | Ouvrir la liste : nom en haut, tables en dessous, **Save perspective** et **Cancel** en bas |
 | Stylo, à droite d’une perspective | Ouvrir la même liste, avec son nom et ses tables. La perspective est dessinée si elle ne l’est pas |
 | Corbeille, à droite d’une perspective | La supprimer, après confirmation |
 | Glisser une table du diagramme, pendant la création ou la modification | L’ajouter à la liste. Glisser le fond déplace toujours le diagramme |
-| Glisser une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter : l’onglet **Perspectives** s’ouvre pendant le glissement |
-| **+** sur une ligne de l’onglet **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier. Une coche la remplace : un clic dessus retire la table |
-| **+** sur une ligne de l’onglet **Views**, **Procedures** ou **Functions**, pendant la création ou la modification | Ajouter toutes ses tables. La coche apparaît quand elles y sont toutes : un clic dessus les retire, même si une autre ligne les utilise |
+| Glisser une ligne du groupe **Tables** sur le bloc **My perspectives**, pendant la création ou la modification | L’ajouter |
+| **+** sur une ligne du groupe **Tables**, pendant la création ou la modification | L’ajouter, à la souris ou au clavier. Une coche la remplace : un clic dessus retire la table |
+| **+** sur une ligne du groupe **Views**, **Procedures** ou **Functions**, pendant la création ou la modification | Ajouter toutes ses tables. La coche apparaît quand elles y sont toutes : un clic dessus les retire, même si une autre ligne les utilise |
 | Corbeille d’une table | Retirer la table de la liste, jamais de la base |
 
 - Pendant la création ou la modification, le diagramme contient toujours les tables de la liste, en plus de ce qui est exploré. Une table ajoutée apparaît tout de suite, avec ses liens.
@@ -81,13 +81,13 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 ## Les incréments
 
 ### 1. Partir d’une table
-- Panneau à gauche : liste des tables avec recherche, et **Entire database** en haut. Un clic sur un nom dessine la table et ses voisines.
+- Panneau à gauche : liste des tables avec recherche. **Entire database** est le premier bouton de la barre du diagramme. Un clic sur un nom dessine la table et ses voisines.
 - **À tester :** choisir une table, vérifier les tables et les liens, revenir à la base entière, enregistrer avec **Save**.
 
 ### 2. Régler l’affichage dans la barre d’action
 - Un réglage **Levels**, de 1 à 5 niveaux de voisines, a existé puis a été supprimé : au-delà d’un niveau, trop de tables apparaissaient. L’application montre partout les voisines directes.
 - Le nombre de tables affichées est visible en haut à droite du diagramme. **Analyze** garde le choix en cours. Si la table a disparu, un message le dit.
-- **Horizontal** remplit la largeur de l’écran, **Vertical** garde une colonne par rang. Un seul bouton passe de l’un à l’autre ; son icône montre la disposition actuelle. **Types** affiche ou masque le type des colonnes. Les deux redessinent sans relancer l’analyse.
+- **Horizontal** remplit la largeur de l’écran, **Vertical** garde une colonne par rang. Deux boutons joints les choisissent ; celui de la disposition actuelle est allumé. **Types** affiche ou masque le type des colonnes. Les deux redessinent sans relancer l’analyse.
 - **À tester :** changer la disposition, masquer les types, relancer **Analyze**.
 
 ### 3. Ouvrir une grande base sur l’exploration
@@ -107,7 +107,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 - Nom unique dans la base et au moins une table. Sinon, **Save perspective** est désactivé et la raison est affichée.
 - **Save perspective** ferme la liste et dessine seulement ces tables, avec les liens entre elles. Un clic permet ensuite d’explorer, sans modifier la perspective.
 - Les tables sont enregistrées par schéma et nom, car chaque analyse recrée leurs identifiants.
-- **À tester :** ajouter depuis le diagramme, depuis l’onglet **Tables** et avec **+**, retirer, enregistrer.
+- **À tester :** ajouter depuis le diagramme, depuis le groupe **Tables** et avec **+**, retirer, enregistrer.
 
 ### 6. Ouvrir une perspective
 - Un clic sur son nom la dessine, comme pour une table. Le nombre de tables disparues de la base est indiqué, par exemple « 5 tables, 2 missing ».
@@ -123,7 +123,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 - **À tester :** ajouter, retirer, renommer, annuler, supprimer, puis une table supprimée dans une base de test.
 
 ### 8. Partir d’une vue SQL Server
-- L’onglet **Views** apparaît seulement si l’analyse a trouvé des vues. Il a sa propre recherche, comme **Tables**.
+- Le groupe **Views** apparaît seulement si l’analyse a trouvé des vues. Un seul groupe est ouvert à la fois. La recherche **Search everything** porte sur tous les groupes et sur les perspectives.
 - Un clic dessine les tables de la vue et les liens définis entre elles, sans leurs voisines. Un clic dans le diagramme permet ensuite d’explorer.
 - Le parcours suit les vues utilisées par la vue, à n’importe quelle profondeur. Chaque table apparaît une fois.
 - **Analyze** garde la vue choisie et relit ses tables. Si elle a disparu, un message le dit.
@@ -137,25 +137,25 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 - **À tester :** la même chose avec une base SQLite.
 
 ### 10. Partir d’une procédure stockée
-- L’onglet **Procedures** apparaît seulement si l’analyse a trouvé des procédures. Il se comporte comme **Views** : même recherche, même clic, même **+**. SQLite n’a pas de procédures, donc pas d’onglet.
+- Le groupe **Procedures** apparaît seulement si l’analyse a trouvé des procédures. Il se comporte comme **Views** : même recherche, même clic, même **+**. SQLite n’a pas de procédures, donc pas de groupe.
 - Le parcours suit les vues utilisées et les procédures appelées, à n’importe quelle profondeur, même si une procédure s’appelle elle-même. Les tables lues et modifiées sont affichées.
 - Une procédure sans table connue est atténuée. Son infobulle donne la raison.
 - **Limite :** le SQL dynamique est invisible pour SQL Server. Une procédure qui en utilise peut avoir d’autres tables, sans que l’application puisse le signaler.
 - **À tester :** **Analyze**, clic sur plusieurs procédures, exploration, puis ajout d’une procédure à une perspective avec **+**.
 
 ### 11. Partir d’une fonction
-- L’onglet **Functions** apparaît seulement si l’analyse a trouvé des fonctions. Il se comporte comme **Views** et **Procedures**. Les fonctions de SQLite ne sont pas dans la base, donc il n’a pas cet onglet.
+- Le groupe **Functions** apparaît seulement si l’analyse a trouvé des fonctions. Il se comporte comme **Views** et **Procedures**. Les fonctions de SQLite ne sont pas dans la base, donc il n’a pas ce groupe.
 - Une vue ou une procédure affiche aussi les tables lues par les fonctions qu’elle utilise. Il faut relancer **Analyze** une fois sur les bases déjà analysées.
 - Beaucoup de fonctions ne lisent aucune table, par exemple un calcul. Elles sont atténuées, avec la raison dans l’infobulle.
 - **Limite :** SQL Server ne connaît pas les tables lues par une fonction écrite en .NET. Une vue qui en utilise une peut avoir d’autres tables : seul le journal le signale.
-- L’entête de chaque onglet est une icône, pour que les cinq tiennent sur une ligne dans un panneau de 260 pixels. Le nom de l’onglet est au-dessus de son contenu et dans l’infobulle de l’icône. Pendant l’édition d’une perspective, le nombre de ses tables reste visible à côté de son icône.
+- Pendant l’édition d’une perspective, le nombre de ses tables est dans le titre du bloc.
 - **À tester :** **Analyze**, clic sur une fonction, puis sur une vue et une procédure qui en utilisent.
 
 ### 12. Voir ce qui utilise une table
-- Dans l’onglet **Tables**, une icône et un nombre indiquent combien de vues, de procédures et de fonctions utilisent la table. Sans utilisation connue, il n’y a pas d’icône. Pendant l’édition d’une perspective, **+** ou la coche prend cette place.
-- Un clic sur l’icône remplace la liste des tables par « Used by » et le nom de la table. Le diagramme ne change pas. La flèche ramène aux tables, avec la même recherche et la même position.
+- Dans le groupe **Tables**, une icône et un nombre indiquent combien de vues, de procédures et de fonctions utilisent la table. Sans utilisation connue, il n’y a pas d’icône. Pendant l’édition d’une perspective, **+** ou la coche prend cette place.
+- Un clic sur l’icône remplace la liste des objets par « Used by » et le nom de la table. Le diagramme ne change pas. La flèche ramène aux tables, avec la même recherche et la même position.
 - « through X » indique que l’objet n’utilise pas la table lui-même : X est l’objet qu’il utilise pour l’atteindre. Le chemin le plus court est gardé. À longueur égale, les vues passent avant les procédures, puis les fonctions. Un objet qui utilise la table des deux façons est affiché sans « through ».
-- Un clic sur un objet dessine ses tables, comme depuis son onglet. La liste reste ouverte.
+- Un clic sur un objet dessine ses tables, comme depuis son groupe. La liste reste ouverte.
 - Si les tables de certains objets ne sont pas connues, un texte donne leur nombre au-dessus des tables et dans la liste : une table sans icône est peut-être utilisée.
 - **Analyze** met la liste à jour. Elle se ferme si plus rien n’utilise la table.
 - **Limite :** pour une vue SQLite, seules les tables sont connues, pas les vues traversées. « through » n’apparaît donc jamais.

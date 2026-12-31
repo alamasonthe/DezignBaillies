@@ -17,7 +17,7 @@ internal static class ComparisonPageChecks
         using var page = new ComparisonPage(comparison, new MessageDialog(), new FileDialog());
         var window = new Window { Content = page, Width = 800, Height = 600, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
-        var (reference, compared, rows) = ((ComboBox)page.FindName("ReferenceBox"), (ComboBox)page.FindName("ComparedBox"), (ListBox)page.FindName("RowList"));
+        var (reference, compared, rows) = ((ComboBox)page.FindName("ReferenceBox"), (ComboBox)page.FindName("ComparedBox"), (ListBox)((SectionList)page.FindName("DifferenceRows")).FindName("RowList"));
 
         // The controls keep their selection when their list is replaced.
         async Task CheckSelectionAsync()
@@ -32,7 +32,7 @@ internal static class ComparisonPageChecks
 
         await CheckSelectionAsync();
         var buttons = ClickChecks.CheckButtons(page);
-        Assert.All(new[] { "BackButton", "ReadAgainFromAlertButton", "HideAlertButton", "SwapButton", "FilterButton", "ScriptButton", "WholeHeading" }, name => Assert.Contains(name, buttons));
+        Assert.All(new[] { "BackButton", "AnalyzeFromAlertButton", "HideAlertButton", "SwapButton", "FilterButton", "ScriptButton", "WholeHeading" }, name => Assert.Contains(name, buttons));
         await comparison.SwapAsync();
         await CheckSelectionAsync();
         await comparison.RefreshAsync();

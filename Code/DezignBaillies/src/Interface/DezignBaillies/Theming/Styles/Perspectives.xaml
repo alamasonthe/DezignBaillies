@@ -39,6 +39,37 @@
         </Setter>
     </Style>
 
+    <Style x:Key="Perspectives.NewButton" TargetType="Button" BasedOn="{StaticResource Button.PanelCommand}">
+        <Setter Property="MinHeight" Value="26" />
+        <Setter Property="Padding" Value="10,2" />
+    </Style>
+
+    <!-- About five rows, so the objects of the database keep their place. -->
+    <Style x:Key="Perspectives.Rows" TargetType="ScrollViewer">
+        <Setter Property="MaxHeight" Value="156" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+
+    <!-- The name of a perspective and its buttons. -->
+    <Style x:Key="Perspectives.WholeRow" TargetType="DockPanel">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- What to do while the edited perspective has no table. -->
+    <Style x:Key="Perspectives.FirstTableHint" TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tables.Count}" Value="0">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Its content is the name of the perspective. -->
     <Style x:Key="Perspectives.Row" TargetType="Button" BasedOn="{StaticResource ObjectList.Row}" />
 

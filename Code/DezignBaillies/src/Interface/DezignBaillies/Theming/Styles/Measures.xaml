@@ -21,6 +21,8 @@
     <CornerRadius x:Key="Corner.Button">6</CornerRadius>
     <CornerRadius x:Key="Corner.Card">8</CornerRadius>
     <CornerRadius x:Key="Corner.InsideCard">7</CornerRadius>
+    <CornerRadius x:Key="Corner.FirstJoinedButton">5,0,0,5</CornerRadius>
+    <CornerRadius x:Key="Corner.LastJoinedButton">0,5,5,0</CornerRadius>
     <CornerRadius x:Key="Corner.ResultMark">2</CornerRadius>
     <system:Double x:Key="Corner.FocusOutline">6</system:Double>
 
@@ -40,9 +42,12 @@
     <Thickness x:Key="Spacing.LowPageHeading">24,10</Thickness>
     <Thickness x:Key="Spacing.DialogActions">16,10</Thickness>
     <Thickness x:Key="Spacing.DatabaseTool">18,0</Thickness>
+    <Thickness x:Key="Spacing.PanelTab">14,0</Thickness>
     <Thickness x:Key="Spacing.CommandButton">12,5</Thickness>
     <Thickness x:Key="Spacing.ToolbarButton">10,5</Thickness>
-    <Thickness x:Key="Spacing.ListRow">12,6</Thickness>
+    <Thickness x:Key="Spacing.AroundToolbarButton">0,5,8,5</Thickness>
+    <Thickness x:Key="Spacing.BeforeToolbarLabel">6,0,0,0</Thickness>
+    <Thickness x:Key="Spacing.NestedListRow">32,6,12,6</Thickness>
     <Thickness x:Key="Spacing.TableCell">12,9</Thickness>
     <Thickness x:Key="Spacing.Card">16,14</Thickness>
     <Thickness x:Key="Spacing.BetweenCards">0,0,0,8</Thickness>

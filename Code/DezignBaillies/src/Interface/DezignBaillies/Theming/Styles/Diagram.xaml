@@ -4,6 +4,8 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Measures.xaml" />
+        <ResourceDictionary Source="Focus.xaml" />
+        <ResourceDictionary Source="Texts.xaml" />
         <ResourceDictionary Source="Buttons.xaml" />
         <ResourceDictionary Source="Menus.xaml" />
     </ResourceDictionary.MergedDictionaries>
@@ -11,9 +13,183 @@
     <!-- The actions on the diagram. They continue on a second row when the window is narrow. -->
     <Style x:Key="Diagram.Toolbar" TargetType="Border">
         <Setter Property="MinHeight" Value="{StaticResource Height.Toolbar}" />
-        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+
+    <Style x:Key="Diagram.ToolbarButton" TargetType="Button" BasedOn="{StaticResource Button.PanelCommand}">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="Padding" Value="{StaticResource Spacing.ToolbarButton}" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.AroundToolbarButton}" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+    </Style>
+
+    <!-- Lit while the diagram shows the entire database. -->
+    <Style x:Key="Diagram.EntireDatabaseButton" TargetType="Button" BasedOn="{StaticResource Diagram.ToolbarButton}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Selection.IsEntireDatabase}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Hide or show a panel beside the diagram. They follow a PanelViewModel. -->
+    <Style x:Key="Diagram.ShowListButton" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
+        <Setter Property="Content" Value="ic_fluent_panel_left_20_regular" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.AroundToolbarButton}" />
+        <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+        <Setter Property="ToolTip" Value="{Binding ToggleText, Mode=OneWay}" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToggleText, Mode=OneWay}" />
+    </Style>
+
+    <Style x:Key="Diagram.ShowSqlButton" TargetType="Button" BasedOn="{StaticResource Diagram.ToolbarButton}">
+        <Setter Property="IsEnabled" Value="{Binding IsAvailable}" />
+        <Setter Property="ToolTip" Value="{Binding ToggleText, Mode=OneWay}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding ToggleText, Mode=OneWay}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsShown}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Turns something of the diagram on or off. It is lit while it is on. -->
+    <Style x:Key="Diagram.ToolbarOption" TargetType="ToggleButton">
+        <Setter Property="MinHeight" Value="{StaticResource Height.Button}" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Detail}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="{StaticResource Spacing.ToolbarButton}" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.AroundToolbarButton}" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{StaticResource Corner.Button}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The two directions are joined in one frame. -->
+    <Style x:Key="Diagram.Directions" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Corner.Button}" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.AroundToolbarButton}" />
+    </Style>
+
+    <!-- Its content is the name of an icon, and its Tag is its place in the frame: First or Last. -->
+    <Style x:Key="Diagram.Direction" TargetType="RadioButton">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.ButtonIcon}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}" CornerRadius="{StaticResource Corner.FirstJoinedButton}">
+                        <icons:FluentIcon IconName="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="Last">
+                            <Setter TargetName="Frame" Property="CornerRadius" Value="{StaticResource Corner.LastJoinedButton}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Diagram.ToolbarSeparator" TargetType="Border">
+        <Setter Property="Width" Value="1" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="Background" Value="{DynamicResource App.Border}" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.AroundToolbarButton}" />
+    </Style>
+
+    <Style x:Key="Diagram.ToolbarIcon" TargetType="icons:FluentIcon">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.ButtonIcon}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <!-- The text after the icon of a button. The Tag of the bar tells which texts have their place. These ones leave first. -->
+    <Style x:Key="Diagram.FirstHiddenLabel" TargetType="TextBlock">
+        <Setter Property="Margin" Value="{StaticResource Spacing.BeforeToolbarLabel}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Visibility" Value="Collapsed" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=DockPanel}}" Value="AllLabels">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Diagram.LastHiddenLabel" TargetType="TextBlock" BasedOn="{StaticResource Diagram.FirstHiddenLabel}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=DockPanel}}" Value="SomeLabels">
+                <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The browser of the diagram covers every other control, so the diagram is hidden when the right panel takes its place. -->
+    <Style x:Key="Diagram.Area" TargetType="Grid">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Panels.Sql.IsEnlarged}" Value="True">
+                <Setter Property="Visibility" Value="Hidden" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Over the diagram, with its background to stay readable. The mouse goes through it. -->
+    <Style x:Key="Diagram.TextOverDiagram" TargetType="TextBlock" BasedOn="{StaticResource Text.OptionalDetail}">
+        <Setter Property="Background" Value="{DynamicResource App.Background}" />
+        <Setter Property="Padding" Value="4,2" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <!-- The name of the dragged table, near the mouse. -->
+    <Style x:Key="Diagram.DraggedTable" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Accent}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Corner.Button}" />
+        <Setter Property="Padding" Value="8,4" />
     </Style>
 
     <!-- One choice of the shown fields: a check mark for the present one, an icon and a name. It follows a ListItemViewModel with an IconName. -->
@@ -47,14 +223,8 @@
     </Style>
 
     <Style x:Key="Diagram.FieldChoiceMenu" TargetType="ContextMenu" BasedOn="{StaticResource Menu.Frame}">
+        <Setter Property="MinWidth" Value="220" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource Diagram.FieldChoice}" />
-    </Style>
-
-    <!-- Zooms or fits the diagram. It is over the diagram, so it needs a background. -->
-    <Style x:Key="Diagram.ZoomButton" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
-        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource App.ControlBorder}" />
-        <Setter Property="BorderThickness" Value="1" />
     </Style>
 
 </ResourceDictionary>

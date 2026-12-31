@@ -27,6 +27,7 @@ public class WorkspaceSetup
     public ViewModelFactory CreateFactory(AnalysisService analysis) => new(new ServiceCollection()
         .AddSingleton(analysis)
         .AddSingleton(Status)
+        .AddSingleton(TimeProvider.System)
         .AddSingleton(new DiagramService(Structures, Defaults, Diagrams, new TextFileStorageStub(), Favorites, Status))
         .AddSingleton(new ObjectContentService(new SyntaxServiceStub(), Executions, new LoggerStub()))
         .AddSingleton<IDatabaseExplorationService>(new DatabaseExplorationService())

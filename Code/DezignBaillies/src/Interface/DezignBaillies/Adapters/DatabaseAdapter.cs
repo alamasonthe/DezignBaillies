@@ -35,6 +35,13 @@ public static class DatabaseAdapter
         };
     }
 
+    /// <summary>When a structure was read, in the regional format of Windows.</summary>
+    public static string GetAnalysisText(DateTimeOffset date, TimeProvider time)
+    {
+        var local = TimeZoneInfo.ConvertTime(date, time.LocalTimeZone);
+        return $"Analyzed on {local.ToString("d", CultureInfo.CurrentCulture)} at {local.ToString("t", CultureInfo.CurrentCulture)}";
+    }
+
     // The regional format of Windows, without the year when it is the current one.
     private static string GetReadDateText(DateTimeOffset? date, TimeProvider time)
     {

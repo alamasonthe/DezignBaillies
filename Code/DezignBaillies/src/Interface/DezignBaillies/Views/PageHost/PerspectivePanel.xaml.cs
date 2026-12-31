@@ -23,7 +23,7 @@ public partial class PerspectivePanel : UserControl
     public bool ConfirmDiscard() => !Perspectives.HasChanges
         || Messages.Confirm("Perspective", Perspectives.DiscardQuestion, "Discard");
 
-    // The user first gives a name. After a visit to another tab, the focus stays where it is.
+    // The user first gives a name. When the panel comes back after a change, the focus stays where it is.
     private void FocusName()
     {
         if (NameBox.IsVisible && !Perspectives.HasChanges)

@@ -44,7 +44,7 @@ public class ApplicationTests
         WpfApplication.Wait(() => CheckTitleAsync(main, analysis));
         WpfApplication.Wait(ComparisonPageChecks.CheckAsync);
         WpfApplication.Wait(WelcomePageChecks.CheckAsync);
-        WpfApplication.Wait(WorkspacePageChecks.CheckAsync);
+        WpfApplication.Wait(DatabasePageChecks.CheckAsync);
         var modulesPage = new ModulesPage(modules);
         var modulesDialog = new ModalDialog("Modules", modulesPage, "ic_fluent_puzzle_piece_24_regular");
         var grid = Assert.IsType<System.Windows.Controls.DataGrid>(modulesPage.FindName("ModuleList"));
@@ -78,7 +78,7 @@ public class ApplicationTests
         Assert.Equal(($"Sales - {name}", "Sales"), (main.Title, text.Text));
         workspace.TakeConnection(factory.CreateDatabase(1, "Sales 2", null, null, null));
         Assert.Equal(($"Sales 2 - {name}", "Sales 2"), (main.Title, text.Text));
-        var page = (WorkspacePage)((System.Windows.Controls.ContentControl)main.FindName("PageHost")).Content;
+        var page = (DatabasePage)((System.Windows.Controls.ContentControl)main.FindName("PageHost")).Content;
         await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
 
         // A tool covers the page, which is the same one after it.

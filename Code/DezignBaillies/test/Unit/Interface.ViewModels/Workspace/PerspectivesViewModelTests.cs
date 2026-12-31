@@ -19,7 +19,7 @@ public class PerspectivesViewModelTests
         Storage.Saved.Add(Factory.CreatePerspective(1, "Stock", [("dbo", "Items")]));
         var tables = CreateTables("Orders", "Lines", "Items");
         var perspectives = await CreateAsync(tables);
-        Assert.Equal(("Perspectives", false, false), (perspectives.Title, perspectives.IsEditing, tables[0].CanAdd));
+        Assert.Equal(("My perspectives", false, false), (perspectives.Title, perspectives.IsEditing, tables[0].CanAdd));
         perspectives.Add(tables[0]);
         Assert.Empty(perspectives.Tables);
 
@@ -35,7 +35,7 @@ public class PerspectivesViewModelTests
         perspectives.Add(tables[2]);
         perspectives.Add(tables[0]);
         perspectives.Remove(perspectives.Tables[1]);
-        Assert.Equal(("Perspectives (2)", true, "", true), (perspectives.Title, perspectives.CanSave, perspectives.Message, perspectives.HasChanges));
+        Assert.Equal(("New perspective (2)", true, "", true), (perspectives.Title, perspectives.CanSave, perspectives.Message, perspectives.HasChanges));
         Assert.Equal([false, false, true], tables.Select(table => table.CanAdd));
 
         await perspectives.SaveAsync();

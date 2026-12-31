@@ -92,22 +92,6 @@
         </Setter>
     </Style>
 
-    <!-- An icon that opens a menu. -->
-    <Style x:Key="Button.IconWithMenu" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
-        <Setter Property="Width" Value="42" />
-        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-        <Setter Property="ContentTemplate">
-            <Setter.Value>
-                <DataTemplate>
-                    <StackPanel Orientation="Horizontal" IsHitTestVisible="False">
-                        <icons:FluentIcon IconName="{Binding}" />
-                        <icons:FluentIcon IconName="ic_fluent_chevron_down_12_regular" FontSize="9" Margin="4,0,0,0" VerticalAlignment="Center" />
-                    </StackPanel>
-                </DataTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
     <!-- Minimizes or maximizes the window. -->
     <Style x:Key="Button.WindowControl" TargetType="Button" BasedOn="{StaticResource Button.Icon}" />
 
@@ -150,52 +134,6 @@
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Background" Value="Transparent" />
-            </Trigger>
-        </Style.Triggers>
-    </Style>
-
-    <!-- An icon of a toolbar that turns an option on or off. An option turned on is also underlined, so the color is not its only sign. -->
-    <Style x:Key="Button.ToolbarOption" TargetType="ToggleButton">
-        <Setter Property="Width" Value="30" />
-        <Setter Property="Height" Value="{StaticResource Height.Button}" />
-        <Setter Property="FontSize" Value="{StaticResource FontSize.ButtonIcon}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
-        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
-        <Setter Property="ContentTemplate">
-            <Setter.Value>
-                <DataTemplate>
-                    <icons:FluentIcon IconName="{Binding}" IsHitTestVisible="False" />
-                </DataTemplate>
-            </Setter.Value>
-        </Setter>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
-                    <Border Background="{TemplateBinding Background}" CornerRadius="{StaticResource Corner.Button}">
-                        <Grid>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border x:Name="Underline" Height="2" Margin="6,0" VerticalAlignment="Bottom" Background="{DynamicResource App.Accent}" Visibility="Hidden" />
-                        </Grid>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-        <Style.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
-            </Trigger>
-            <Trigger Property="IsChecked" Value="True">
-                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
-            </Trigger>
-            <Trigger Property="IsEnabled" Value="False">
-                <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
             </Trigger>
         </Style.Triggers>
     </Style>

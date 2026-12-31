@@ -151,7 +151,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     private bool IsAnalyzing => _isAnalyzing || (_reference is not null && _analysis.IsRunning(_reference.Database)) || (_compared is not null && _analysis.IsRunning(_compared.Database));
 
-    public string ReadAgainText => IsAnalyzing ? "Reading..." : "Read both again";
+    public string AnalyzeText => IsAnalyzing ? "Analyzing..." : "Analyze both";
 
     /// <summary>Reads the two databases again.</summary>
     public async Task AnalyzeAsync()
@@ -204,7 +204,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     public bool IsAlertShown => !_isAlertHidden && _reference is { IsAnalyzed: true } && _compared is { IsAnalyzed: true };
 
     public string AlertText => IsAlertShown
-        ? $"{_reference!.Name} was read {_reference.ReadDateText}, {_compared!.Name} {_compared.ReadDateText}. Changes made since then are not shown. {OldAnalysisText}".TrimEnd()
+        ? $"{_reference!.Name} was analyzed {_reference.ReadDateText}, {_compared!.Name} {_compared.ReadDateText}. Changes made since then are not shown. {OldAnalysisText}".TrimEnd()
         : "";
 
     public void HideAlert()
@@ -244,7 +244,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
             if (_compared is null)
                 return $"Choose the database to compare with \"{_reference.Name}\".";
             if (new[] { _reference, _compared }.Where(item => !item.IsAnalyzed).Select(item => $"\"{item.Name}\"").ToList() is { Count: > 0 } missing)
-                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select \"Read both again\".";
+                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select \"Analyze both\".";
             if (_isComparing)
                 return "Comparing...";
             if (_result is null)

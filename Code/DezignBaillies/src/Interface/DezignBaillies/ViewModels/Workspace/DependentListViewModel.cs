@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using DezignBaillies.Adapters;
 using DezignBaillies.Contracts.Structure;
 
@@ -6,12 +5,8 @@ namespace DezignBaillies.ViewModels.Workspace;
 
 /// <summary>The views, the stored procedures or the functions of an opened database. The user chooses one to see its tables.</summary>
 public sealed class DependentListViewModel(
-    string kind, Func<ISchema, IEnumerable<IDependentObject>> getObjects, IObjectDependencyService dependencies) : INotifyPropertyChanged
+    string kind, Func<ISchema, IEnumerable<IDependentObject>> getObjects, IObjectDependencyService dependencies)
 {
-    private string _search = "";
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
     /// <summary>All the objects, whatever the search.</summary>
     public IList<DependentItemViewModel> Items { get; set; } = [];
 
@@ -20,24 +15,6 @@ public sealed class DependentListViewModel(
 
     /// <summary>Title of these objects among others.</summary>
     public string Title => $"{char.ToUpperInvariant(kind[0])}{kind[1..]}s";
-
-    public string SearchLabel => $"Search {kind}s";
-
-    public string NoMatchText => $"No {kind}s match your search.";
-
-    public string Search
-    {
-        get => _search;
-        set
-        {
-            _search = value;
-            ShowMatchingItems();
-        }
-    }
-
-    public IList<DependentItemViewModel> MatchingItems { get; set; } = [];
-
-    public bool HasNoMatch => HasItems && MatchingItems.Count == 0;
 
     /// <summary>Why some objects cannot be shown, or null when the tables of all of them are known.</summary>
     public string? Notice
@@ -56,11 +33,8 @@ public sealed class DependentListViewModel(
     }
 
     /// <summary>Each analysis creates new objects and new tables.</summary>
-    public void Renew(IDatabaseStructure structure, IList<TableItemViewModel> tables)
-    {
+    public void Renew(IDatabaseStructure structure, IList<TableItemViewModel> tables) =>
         Items = DependentObjectAdapter.CreateItems(structure, getObjects, dependencies.FindTables, tables);
-        ShowMatchingItems();
-    }
 
     /// <summary>Finds the same object, by schema and name, in the last analysis.</summary>
     public DependentItemViewModel? Find(DependentItemViewModel item) =>
@@ -74,13 +48,5 @@ public sealed class DependentListViewModel(
             item.IsAdded = item.Tables!.All(table => table.IsAdded);
             item.CanAdd = item.Tables!.Any(table => table.CanAdd);
         }
-    }
-
-    // An empty name refreshes every property.
-    private void ShowMatchingItems()
-    {
-        var search = Search.Trim();
-        MatchingItems = Items.Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToList();
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(""));
     }
 }

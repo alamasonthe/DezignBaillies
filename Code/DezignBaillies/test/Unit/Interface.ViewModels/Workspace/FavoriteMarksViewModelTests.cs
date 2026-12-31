@@ -185,9 +185,9 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
         // The entire database is shown during the creation.
         perspectives.Start();
         Assert.Equal((true, ""), (workspace.Favorites.CanShowPerspectiveFavorites, GetBookmarks(viewer)));
-        perspectives.Add(workspace.Selection.Tables.MatchingTables[0]);
+        perspectives.Add(workspace.Selection.Tables.Items[0]);
         Assert.Equal("2.2", GetBookmarks(viewer));
-        perspectives.Add(workspace.Selection.Tables.MatchingTables[1]);
+        perspectives.Add(workspace.Selection.Tables.Items[1]);
         Assert.Equal("1.2 1.3 2.2", GetBookmarks(viewer));
         var count = Diagrams.Requested.Count;
         viewer.ClickBookmark("table2.2");
@@ -198,7 +198,7 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
         perspectives.Remove(perspectives.Tables[0]);
         Assert.Equal("1.2* 1.3", GetBookmarks(viewer));
         viewer.ClickBookmark("table2.2");
-        perspectives.Add(workspace.Selection.Tables.MatchingTables[0]);
+        perspectives.Add(workspace.Selection.Tables.Items[0]);
         Assert.Equal(("1.2* 1.3 2.2*", count), (GetBookmarks(viewer), Diagrams.Requested.Count));
         Assert.Empty(Perspectives.FavoriteChanges);
         perspectives.Name = "Stock";

@@ -1,10 +1,11 @@
 using System.ComponentModel;
 using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.ViewModels.Sections;
 
 namespace DezignBaillies.ViewModels.Comparison;
 
 /// <summary>One line of the list of differences: a section, an object, or a part of the object above it.</summary>
-public class ComparisonRowViewModel : INotifyPropertyChanged
+public class ComparisonRowViewModel : INotifyPropertyChanged, ISectionRowViewModel
 {
     private bool? _isChosen;
 

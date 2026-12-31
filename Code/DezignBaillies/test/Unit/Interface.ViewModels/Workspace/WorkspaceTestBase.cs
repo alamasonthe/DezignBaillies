@@ -53,7 +53,7 @@ public abstract class WorkspaceTestBase : IDisposable
         var workspace = await OpenAsync(1, true);
         var viewer = new ExplorableViewerStub { Workspace = workspace };
         Diagrams.Viewer = viewer;
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
         return viewer;
     }
 
@@ -100,7 +100,7 @@ public abstract class WorkspaceTestBase : IDisposable
 
     protected DisplayModelStorageStub Models { get; set; } = new();
 
-    protected static string GetNames(WorkspaceViewModel workspace) => string.Join(' ', workspace.Selection.Tables.MatchingTables.Select(item => item.Name));
+    protected static string GetNames(WorkspaceViewModel workspace) => string.Join(' ', workspace.Selection.Tables.Items.Select(item => item.Name));
 
     protected IDatabase CreateDatabase(int id) =>
         Factory.CreateDatabase(id, "Sales", null, null, null);

@@ -13,7 +13,7 @@ Sur la page d’accueil, ou dans le menu en haut à gauche, choisissez **Compare
 - Les deux flèches échangent les bases.
 - La date de la dernière analyse est au-dessus de chaque base. Une erreur s’affiche sous la base, et l’ancienne analyse reste comparée.
 
-La comparaison utilise les analyses enregistrées. À l’ouverture, et pour chaque nouvelle paire de bases, un message rappelle quand elles ont été lues. **Read both again** relit les deux bases, et **Hide** cache le message. Le bouton **Read both again** est ensuite en haut à droite. Pour relire une seule base, dans la liste des bases de la barre de titre, chaque ligne a un bouton **Analyze**.
+La comparaison utilise les analyses enregistrées. À l’ouverture, et pour chaque nouvelle paire de bases, un message rappelle quand elles ont été lues. **Analyze both** relit les deux bases, et **Hide** cache le message. Le bouton **Analyze both** est ensuite en haut à droite. Pour relire une seule base, dans la liste des bases de la barre de titre, chaque ligne a un bouton **Analyze**.
 
 Une analyse ancienne est toujours comparée. Si elle date d’une version de l’application qui lisait moins de types d’objets, le même message le dit.
 

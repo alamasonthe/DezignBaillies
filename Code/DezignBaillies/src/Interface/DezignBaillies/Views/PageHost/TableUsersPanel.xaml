@@ -8,7 +8,7 @@
         <DockPanel DockPanel.Dock="Top" Margin="5,8,12,8">
             <Button x:Name="BackButton" Style="{StaticResource Button.Icon}" Content="ic_fluent_arrow_left_20_regular"
                     ToolTip="Back to tables" AutomationProperties.Name="Back to tables" Click="Back_Click" />
-            <TextBlock x:Name="Title" Text="{Binding TableUsers.Title, Mode=OneWay}" Style="{StaticResource Text.Body}" FontWeight="SemiBold"
+            <TextBlock x:Name="Title" Text="{Binding TableUsers.Title, Mode=OneWay}" Style="{StaticResource Text.Name}"
                        Margin="4,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
         </DockPanel>
         <TextBlock x:Name="Notice" DockPanel.Dock="Top" Text="{Binding UsersNotice, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
@@ -16,7 +16,7 @@
         <ItemsControl x:Name="List" ItemsSource="{Binding TableUsers.Rows}" Style="{StaticResource ObjectList.Rows}">
             <ItemsControl.Resources>
                 <DataTemplate DataType="{x:Type system:String}">
-                    <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Detail}" FontWeight="SemiBold" Margin="12,10,12,4" />
+                    <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource ObjectList.KindTitle}" Margin="12,10,12,4" />
                 </DataTemplate>
                 <DataTemplate DataType="{x:Type workspace:TableUserViewModel}">
                     <DockPanel>

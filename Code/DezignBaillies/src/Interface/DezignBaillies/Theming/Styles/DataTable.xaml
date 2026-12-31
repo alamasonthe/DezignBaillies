@@ -128,4 +128,9 @@
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
     </Style>
 
+    <!-- In a panel, only a line separates it from what is above. -->
+    <Style x:Key="DataTable.UnderHeading" TargetType="DataGrid" BasedOn="{StaticResource DataTable.Table}">
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+    </Style>
+
 </ResourceDictionary>

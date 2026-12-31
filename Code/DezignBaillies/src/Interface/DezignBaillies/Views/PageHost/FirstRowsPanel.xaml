@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
     <DockPanel>
-        <DockPanel DockPanel.Dock="Top" Margin="12,6,6,6">
+        <DockPanel DockPanel.Dock="Top" Margin="14,6,8,6">
             <Button x:Name="CancelButton" DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_dismiss_20_regular"
                     IsEnabled="{Binding IsReading, Mode=OneWay}" ToolTipService.ShowOnDisabled="True" ToolTip="Cancel the reading"
                     AutomationProperties.Name="Cancel the reading" Click="Cancel_Click" />
@@ -14,7 +14,7 @@
                        AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
         <!-- The order of the rows is the one of the database, so a click on a header does not sort these few rows. -->
-        <DataGrid x:Name="RowList" ItemsSource="{Binding Rows, Mode=OneWay}" Style="{StaticResource DataTable.Table}" BorderThickness="0,1,0,0"
+        <DataGrid x:Name="RowList" ItemsSource="{Binding Rows, Mode=OneWay}" Style="{StaticResource DataTable.UnderHeading}"
                   AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" CanUserSortColumns="False" CanUserReorderColumns="False"
                   EnableRowVirtualization="True" EnableColumnVirtualization="True" AutomationProperties.Name="Data" />
     </DockPanel>

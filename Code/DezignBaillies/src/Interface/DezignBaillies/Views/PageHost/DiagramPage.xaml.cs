@@ -3,23 +3,22 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using DezignBaillies.Services;
+using DezignBaillies.ViewModels.Sections;
 using DezignBaillies.ViewModels.Workspace;
 
 namespace DezignBaillies.Views.PageHost;
 
-/// <summary>Shows the diagram of a database, with the viewer of a module, and the actions on this database.</summary>
-public sealed partial class WorkspacePage : UserControl, IDisposable
+/// <summary>The diagram of a database, shown by the viewer of a module, with its own bar and its panels.</summary>
+public sealed partial class DiagramPage : UserControl, IDisposable
 {
     private WorkspaceViewModel _workspace;
     private IMessageDialog _messages;
     private IFileDialog _files;
     private Point _pressedPoint;
-    private UIElement? _usersButton;
 
-    public event Action? CloseRequested;
-
-    public WorkspacePage(WorkspaceViewModel workspace, IMessageDialog messages, IFileDialog files)
+    public DiagramPage(WorkspaceViewModel workspace, IMessageDialog messages, IFileDialog files)
     {
         InitializeComponent();
         _messages = PerspectiveContent.Messages = messages;
@@ -27,9 +26,8 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
         _workspace = workspace;
         _workspace.DiagramFailed += ShowDiagramError;
         _workspace.TableDragged += DragFromDiagram;
-        _workspace.Selection.Views.PropertyChanged += LeaveEmptyTab;
-        _workspace.Selection.StoredProcedures.PropertyChanged += LeaveEmptyTab;
-        _workspace.Selection.Functions.PropertyChanged += LeaveEmptyTab;
+        _workspace.Options.PropertyChanged += FitActionBar;
+        _workspace.Selection.Perspectives.PropertyChanged += LimitPerspectives;
         DataContext = workspace;
         Loaded += (_, _) => FocusSearch();
     }
@@ -44,8 +42,46 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     #region Panels
 
     // The grid of the panels itself may be larger than its visible part.
-    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) =>
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
         _workspace.Panels.TotalWidth = e.NewSize.Width - TablesSplitter.Width - SqlSplitter.Width;
+        FitActionBar();
+    }
+
+    private void FitActionBar(object? sender, PropertyChangedEventArgs e) => FitActionBar();
+
+    // The labels leave when they have no place on one row. Without any of them, the buttons continue on another row.
+    private void FitActionBar()
+    {
+        foreach (var labels in new[] { "AllLabels", "SomeLabels", "NoLabels" })
+        {
+            ActionBar.Tag = labels;
+            InvalidateMeasures(ActionBar);
+            ActionBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (ActionBar.DesiredSize.Width <= ActualWidth)
+                break;
+        }
+        Toolbar.InvalidateMeasure();
+    }
+
+    // A hidden label changes the size of its button, but this one keeps its last measure until the next layout.
+    private static void InvalidateMeasures(DependencyObject parent)
+    {
+        (parent as UIElement)?.InvalidateMeasure();
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            InvalidateMeasures(VisualTreeHelper.GetChild(parent, index));
+    }
+
+    private void TablePanel_SizeChanged(object sender, SizeChangedEventArgs e) => LimitPerspectives();
+
+    private void LimitPerspectives(object? sender, PropertyChangedEventArgs e) => LimitPerspectives();
+
+    // In a low window, the objects keep a half of the height. An edited perspective needs a little more.
+    private void LimitPerspectives()
+    {
+        var height = TablePanel.ActualHeight;
+        PerspectiveContent.MaxHeight = _workspace.Selection.Perspectives.IsEditing ? Math.Max(height * 0.6, Math.Min(height, 230)) : height / 2;
+    }
 
     private void Panel_Click(object sender, RoutedEventArgs e) => _workspace.Panels.Toggle((PanelViewModel)((FrameworkElement)sender).DataContext);
 
@@ -65,18 +101,12 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     {
         _workspace.DiagramFailed -= ShowDiagramError;
         _workspace.TableDragged -= DragFromDiagram;
-        _workspace.Selection.Views.PropertyChanged -= LeaveEmptyTab;
-        _workspace.Selection.StoredProcedures.PropertyChanged -= LeaveEmptyTab;
-        _workspace.Selection.Functions.PropertyChanged -= LeaveEmptyTab;
-        _workspace.Dispose();
+        _workspace.Options.PropertyChanged -= FitActionBar;
+        _workspace.Selection.Perspectives.PropertyChanged -= LimitPerspectives;
     }
 
     private void ShowDiagramError(string message) =>
         _messages.ShowError("Diagram", message);
-
-    private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
-
-    private void Layout_Click(object sender, RoutedEventArgs e) => _workspace.Options.SwitchLayout();
 
     private void Fields_Click(object sender, RoutedEventArgs e)
     {
@@ -89,36 +119,43 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Show(null);
 
-    private void Table_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Show(GetTable(sender));
+    private void Object_Opened(ISectionRowViewModel row)
+    {
+        if (((ObjectRowViewModel)row).Item is TableItemViewModel table)
+            _workspace.Selection.Show(table);
+        else if (((ObjectRowViewModel)row).Item is DependentItemViewModel item)
+            _workspace.Selection.ShowTables(item);
+    }
+
+    // One menu for all the rows, opened with the mouse or the keyboard. A heading or an object without data has none.
+    private void Objects_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var row = e.OriginalSource is DependencyObject element ? (ObjectRowViewModel?)ObjectRows.GetRow(element) : null;
+        e.Handled = row is not { HasData: true };
+        ObjectMenu.DataContext = row?.Item;
+    }
 
     // The keyboard goes to the list, then comes back to the same row.
     private void Users_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
+        ObjectRows.List!.SelectedRow = ObjectRows.GetRow((DependencyObject)sender);
         _workspace.Selection.Tables.ShowUsers(GetTable(sender));
-        _usersButton = (UIElement)sender;
         UsersContent.FocusBack();
     }
 
     private void Users_Closed()
     {
         _workspace.Selection.Tables.HideUsers();
-        _usersButton?.Focus();
+        UpdateLayout();
+        ObjectRows.FocusSelectedRow();
     }
 
     private void Dependent_Opened(DependentItemViewModel item) => _workspace.Selection.ShowTables(item);
 
-    private void Data_Click(object sender, RoutedEventArgs e) => _workspace.ShowData(GetTable(sender));
-
-    private void Dependent_DataRequested(DependentItemViewModel item) => _workspace.ShowData(item);
+    private void Data_Click(object sender, RoutedEventArgs e) => _workspace.ShowData((AddableItemViewModel)((FrameworkElement)sender).DataContext);
 
     private void Dependent_Toggled(DependentItemViewModel item) => _workspace.Selection.Perspectives.Toggle(item);
-
-    // The last view, procedure or function may disappear after an analysis, and its tab with it.
-    private void LeaveEmptyTab(object? sender, PropertyChangedEventArgs e)
-    {
-        if (PanelTabs.SelectedItem is TabItem { DataContext: DependentListViewModel { HasItems: false } })
-            PanelTabs.SelectedIndex = 0;
-    }
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
@@ -132,15 +169,14 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
             _messages.ShowError("Save diagram", $"The diagram could not be saved to \"{path}\": {error}");
     }
 
-    private void Back_Click(object sender, RoutedEventArgs e)
-    {
-        if (ConfirmClose())
-            CloseRequested?.Invoke();
-    }
-
     #region Add tables to a perspective
 
-    private void Add_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Perspectives.Toggle(GetTable(sender));
+    // This click does not open the object.
+    private void Add_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        _workspace.Selection.Perspectives.Toggle((AddableItemViewModel)((FrameworkElement)sender).DataContext);
+    }
 
     private static TableItemViewModel GetTable(object sender) => (TableItemViewModel)((FrameworkElement)sender).DataContext;
 
@@ -192,12 +228,6 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     {
         e.Effects = DragDropEffects.None;
         e.Handled = true;
-    }
-
-    private void PerspectivesTab_DragEnter(object sender, DragEventArgs e)
-    {
-        if (HasTable(e))
-            PerspectivesTab.IsSelected = true;
     }
 
     private void Perspective_DragOver(object sender, DragEventArgs e)

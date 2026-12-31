@@ -18,7 +18,7 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
         Assert.Equal((DiagramLayoutEnum.Vertical, true), (workspace.Options.Layout, workspace.Options.ShowTypes));
 
         workspace.Options.Layout = DiagramLayoutEnum.Horizontal;
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[1]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[1]);
         workspace.Options.ShowTypes = false;
         workspace.Options.ShowTypes = false;
         Assert.Equal([(DiagramLayoutEnum.Vertical, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, true), (DiagramLayoutEnum.Horizontal, false)],
@@ -78,7 +78,7 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
         Assert.Contains("Select Analyze", workspace.Diagram.FieldsNotice);
 
         // Without source, only the keys stay. The choice comes back with the next source.
-        workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
+        workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
         Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.Options.ColumnDisplay.Display, used.IsAvailable, workspace.Diagram.FieldsNotice));
         workspace.Selection.ShowTables(totals);
         Assert.Equal((used, true), (workspace.Options.ColumnDisplay, used.IsSelected));

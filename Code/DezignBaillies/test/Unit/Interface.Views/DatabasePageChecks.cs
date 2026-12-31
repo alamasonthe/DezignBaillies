@@ -1,6 +1,6 @@
+using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -12,7 +12,6 @@ using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
 using DezignBaillies.Services;
-using DezignBaillies.Theming;
 using DezignBaillies.ViewModels.Databases;
 using DezignBaillies.ViewModels.Workspace;
 using DezignBaillies.Views.Controls;
@@ -24,7 +23,7 @@ using static Unit.PageElements;
 
 namespace Unit;
 
-internal static class WorkspacePageChecks
+internal static class DatabasePageChecks
 {
     internal static async Task CheckAsync()
     {
@@ -38,44 +37,42 @@ internal static class WorkspacePageChecks
         await CheckDisplaySettingsAsync();
         var workspace = new WorkspaceSetup { Structures = structures, Diagrams = diagrams, Contents = contents }
             .Create(factory.CreateDatabase(1, "Sales", null, null, null), false, analysis);
-        var page = new WorkspacePage(workspace, new MessageDialog(), new FileDialog());
-        page.Measure(new Size(800, 600));
-        page.Arrange(new Rect(0, 0, 800, 600));
+        var database = new DatabasePage(workspace, new MessageDialog(), new FileDialog());
+        var window = new Window { Content = database, Width = 1300, Height = 700, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        var page = database.Diagram;
         await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.Equal("Sales", workspace.Title);
         Assert.Contains("Select Analyze", Find<TextBlock>(page, "Message").Text);
 
-        var button = Find<Button>(page, "AnalyzeButton");
+        var button = Find<Button>(database, "AnalyzeButton");
+        Assert.Equal(("Analyze", "Not analyzed yet"), (button.Content, Find<TextBlock>(database, "AnalysisText").Text));
         var save = Find<Button>(page, "SaveButton");
         var panel = Find<Border>(page, "TablePanel");
         Assert.Equal(Visibility.Collapsed, panel.Visibility);
         Assert.True(button.IsEnabled);
         Assert.False(save.IsEnabled);
-        var layout = Find<Button>(page, "LayoutButton");
+        var (horizontal, vertical) = (Find<RadioButton>(page, "HorizontalButton"), Find<RadioButton>(page, "VerticalButton"));
         var types = Find<ToggleButton>(page, "TypesButton");
-        Assert.Equal((false, false), (layout.IsEnabled, types.IsEnabled));
+        Assert.Equal((false, false, false), (horizontal.IsEnabled, vertical.IsEnabled, types.IsEnabled));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.False(button.IsEnabled);
+        Assert.Equal((false, "Analyzing the structure..."), (button.IsEnabled, Find<TextBlock>(database, "AnalysisText").Text));
         structure.SetResult(factory.CreateDatabaseStructure([]));
         while (!button.IsEnabled || workspace.Diagram.Viewer is null)
             await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Same(viewer, Find<ContentPresenter>(page, "Viewer").Content);
         Assert.Equal("", Find<TextBlock>(page, "Message").Text);
-        Assert.True(save.IsEnabled);
+        Assert.Equal((true, "Analyze"), (save.IsEnabled, button.Content));
 
         Assert.Equal(Visibility.Visible, panel.Visibility);
         page.UpdateLayout();
-        var list = Find<ItemsControl>(page, "TableList");
-        var row = (Button)GetFirstRow(list).Children[2];
-        Assert.Equal("Customers", row.Content);
-        row.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var rows = Find<SectionList>(page, "ObjectRows");
+        Assert.Equal("Customers, Orders", GetShownNames(rows));
+        Click(GetButton(rows, "Customers"));
         Assert.Equal("Customers", Assert.Single(contents.Explored));
-        Assert.Equal((true, "Horizontal layout. Switch to vertical.", true), (layout.IsEnabled, layout.ToolTip, types.IsChecked));
-        var horizontalIcon = layout.Content;
-        layout.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Vertical layout. Switch to horizontal.", layout.ToolTip);
-        Assert.NotEqual(horizontalIcon, layout.Content);
-        CheckActionBar(page, [horizontalIcon, .. workspace.Options.AvailableColumnDisplays.Select(item => item.IconName)]);
+        Assert.Equal((true, true, false, true), (horizontal.IsEnabled, horizontal.IsChecked, vertical.IsChecked, types.IsChecked));
+        vertical.IsChecked = true;
+        Assert.Equal((false, DiagramLayoutEnum.Vertical), (horizontal.IsChecked, workspace.Options.Layout));
+        CheckActionBar(window, page);
         types.IsChecked = false;
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (diagrams.RequestedOptions[^1].Layout, diagrams.RequestedOptions[^1].ShowTypes));
         CheckFields(page, workspace, contents);
@@ -84,137 +81,137 @@ internal static class WorkspacePageChecks
         Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.True(workspace.Selection.IsEntireDatabase);
         Assert.Equal("2 tables", Find<TextBlock>(page, "TableCount").Text);
-        Assert.Equal("Sales (2)", workspace.Title);
 
         Find<SearchField>(page, "SearchBox").Text = "unknown";
-        Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(page, "NoMatch").Visibility));
+        page.UpdateLayout();
+        Assert.Equal(("", Visibility.Visible), (GetShownNames(rows), Find<TextBlock>(page, "NoMatch").Visibility));
+        Find<SearchField>(page, "SearchBox").Text = "";
 
         await CheckPerspectivesAsync(page, workspace);
         await CheckViewsProceduresAndFunctionsAsync(page, workspace, contents, structures);
         await FirstRowsChecks.CheckAsync();
         viewer.DisposeCount = 0;
-        page.Dispose();
-        page.Dispose();
+        database.Dispose();
+        database.Dispose();
         Assert.Equal(1, viewer.DisposeCount);
+        window.Close();
     }
 
-    private static void CheckFields(WorkspacePage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
+    private static void CheckFields(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
     {
-        var button = Find<Button>(page, "FieldsButton");
+        var (button, text) = (Find<Button>(page, "FieldsButton"), Find<TextBlock>(page, "FieldsText"));
         var types = Find<ToggleButton>(page, "TypesButton");
-        Assert.Equal((true, "All fields. Choose the fields to show.", true), (button.IsEnabled, button.ToolTip, types.IsEnabled));
+        Assert.Equal((true, "Fields: All fields", true), (button.IsEnabled, text.Text, types.IsEnabled));
 
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[1];
-        Assert.Equal(("Keys only. Choose the fields to show.", "ic_fluent_key_20_regular", true), (button.ToolTip, button.Content, types.IsEnabled));
+        Assert.Equal(("Fields: Keys only", "Fields: Keys only", true), (text.Text, AutomationProperties.GetName(button), types.IsEnabled));
         Assert.Equal(ColumnDisplayEnum.Keys, contents.RequestedColumns[^1]);
 
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[^1];
-        Assert.Equal(("No fields. Choose the fields to show.", workspace.Options.AvailableColumnDisplays[^1].IconName), (button.ToolTip, button.Content));
         Assert.Equal(ColumnDisplayEnum.None, contents.RequestedColumns[^1]);
 
         // The types have no place, but their choice stays.
         Assert.Equal((false, false), (types.IsEnabled, types.IsChecked));
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[0];
         Assert.Equal((true, false), (types.IsEnabled, types.IsChecked));
+        Assert.All(workspace.Options.AvailableColumnDisplays, item => Assert.NotNull(new IconService().FindIcon(item.IconName)));
     }
 
-    // The buttons show only an icon, so its name must exist and the text is in the tooltip and the accessible name.
-    private static void CheckActionBar(WorkspacePage page, IList<object> otherIcons)
+    // Without its label, a button keeps its icon, its tooltip and its accessible name.
+    private static void CheckActionBar(Window window, DiagramPage page)
     {
-        var icons = new IconService();
-        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "AnalyzeButton", "LayoutButton", "FieldsButton", "TypesButton", "FavoritesButton", "PerspectiveFavoritesButton" }
+        var buttons = new[] { "TablesPanelButton", "SqlPanelButton", "SaveButton", "TypesButton", "FavoritesButton", "PerspectiveFavoritesButton", "HorizontalButton", "VerticalButton" }
             .Select(name => Assert.IsAssignableFrom<ButtonBase>(page.FindName(name))).ToList();
         Assert.All(buttons, button => Assert.NotEmpty(Assert.IsType<string>(button.ToolTip)));
         Assert.All(buttons, button => Assert.NotEmpty(AutomationProperties.GetName(button)));
-        Assert.All(buttons.Select(button => button.Content).Concat(otherIcons), icon => Assert.NotNull(icons.FindIcon((string)icon)));
+        string GetLabels(int width)
+        {
+            window.Width = width;
+            window.UpdateLayout();
+            Assert.True(Find<TextBlock>(page, "FieldsText").IsVisible);
+            return string.Join(' ', Find<DockPanel>(page, "ActionBar").Children.OfType<FrameworkElement>().SelectMany(FindTexts).Where(text => text.IsVisible).Select(text => text.Text));
+        }
+        Assert.Equal("Save Entire database Fields: All fields Types Favorites Perspective", GetLabels(1300));
+        Assert.Equal("Save Entire database Fields: All fields", GetLabels(830));
+        Assert.Equal("Entire database Fields: All fields", GetLabels(480));
+        Assert.True(Find<Border>(page, "Toolbar").ActualHeight > 60);
+        window.Width = 1300;
+        window.UpdateLayout();
+        Assert.Equal(42, Find<Border>(page, "Toolbar").ActualHeight);
 
         // The number of tables never stops the mouse.
         Assert.False(Find<TextBlock>(page, "TableCount").IsHitTestVisible);
     }
 
-    private static async Task CheckViewsProceduresAndFunctionsAsync(WorkspacePage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents,
+    private static IEnumerable<TextBlock> FindTexts(DependencyObject parent) => FindAll<TextBlock>(parent);
+
+    private static async Task CheckViewsProceduresAndFunctionsAsync(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents,
         DatabaseStructureServiceStub structures)
     {
-        var tabs = Find<TabControl>(page, "PanelTabs");
-        var tab = Find<TabItem>(page, "ViewsTab");
-        var procedures = Find<TabItem>(page, "ProceduresTab");
-        var functions = Find<TabItem>(page, "FunctionsTab");
-        Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
         workspace.Selection.Show(null);
         structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Visible, item.Visibility));
-
-        // The icons stay on one line, even with the number of tables of the edited perspective.
-        workspace.Selection.Perspectives.Start();
         page.UpdateLayout();
-        var items = tabs.Items.Cast<TabItem>().ToList();
-        Assert.Single(items.Select(item => item.TranslatePoint(new Point(), tabs).Y).Distinct());
-        Assert.Equal(5, items.Select(PanelTab.GetIconName).Distinct().Count());
-        Assert.All(items, item => Assert.NotNull(new IconService().FindIcon(PanelTab.GetIconName(item))));
-        Assert.Equal((null, "0"), (PanelTab.GetBadge(tab), PanelTab.GetBadge(items[^1])));
-        workspace.Selection.Perspectives.Cancel();
-        Assert.Null(PanelTab.GetBadge(items[^1]));
 
-        // The name of a tab is its tooltip, its accessible name and the title of its content.
-        foreach (var item in items)
-        {
-            item.IsSelected = true;
-            page.UpdateLayout();
-            Assert.Equal(item.Header, item.ToolTip);
-            Assert.Equal(item.Header, new TabItemAutomationPeer(item, new TabControlAutomationPeer(tabs)).GetName());
-            Assert.Equal(item.Header, ((TextBlock)tabs.Template.FindName("SelectedHeader", tabs)).Text);
-        }
+        // One kind is open, and the headings of the others stay below.
+        var list = Find<SectionList>(page, "ObjectRows");
+        var below = Find<ListBox>(list, "HeadingsBelow");
+        Assert.Equal(("Table1, Table2, Table3, Table4, Table5", 3), (GetShownNames(list), below.Items.Count));
+        Click(GetButton(list, "Views"));
+        page.UpdateLayout();
+        Assert.Equal(("Constant, Names, Old, Totals", 2), (GetShownNames(list), below.Items.Count));
+        Assert.Equal(Visibility.Visible, Find<TextBlock>(page, "ObjectNotice").Visibility);
+        var constant = GetButton(list, "Constant");
+        Assert.Equal((true, "This view uses no table of this database."), (constant.Opacity < 1, constant.ToolTip));
 
-        tab.IsSelected = true;
+        // A search opens every kind, then the same one is open again.
+        var search = Find<SearchField>(page, "SearchBox");
+        search.Text = "t";
         page.UpdateLayout();
-        var panel = Find<DependentPanel>(page, "ViewsContent");
-        Assert.Equal(Visibility.Visible, Find<TextBlock>(panel, "Notice").Visibility);
-        var list = Find<ItemsControl>(panel, "List");
-        var constant = (Button)GetFirstRow(list).Children[1];
-        Assert.Equal(("Constant", true, "This view uses no table of this database."), (constant.Content, constant.Opacity < 1, constant.ToolTip));
-        Find<SearchField>(panel, "SearchBox").Text = "totals";
+        Assert.Equal("Table1, Table2, Table3, Table4, Table5, Constant, Totals, Import, GetTotal, Twice", GetShownNames(list));
+        search.Text = "";
         page.UpdateLayout();
-        var row = GetFirstRow(list);
-        row.Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal("Constant, Names, Old, Totals", GetShownNames(list));
+
+        var totals = GetButton(list, "Totals");
+        Click(totals);
         Assert.Equal("Table1 Table4", contents.Explored[^1]);
-        Assert.Equal(Visibility.Collapsed, row.Children[0].Visibility);
+        var add = (Button)((DockPanel)totals.Parent).Children[0];
+        Assert.Equal(Visibility.Collapsed, add.Visibility);
         workspace.Selection.Perspectives.Start();
-        Assert.Equal("Add Totals to the perspective", AutomationProperties.GetName(row.Children[0]));
-        row.Children[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("Remove Totals from the perspective", AutomationProperties.GetName(row.Children[0]));
-        Assert.Equal(2, workspace.Selection.Perspectives.Tables.Count);
+        Assert.Equal("Add Totals to the perspective", AutomationProperties.GetName(add));
+        Click(add);
+        Assert.Equal(("Remove Totals from the perspective", 2), (AutomationProperties.GetName(add), workspace.Selection.Perspectives.Tables.Count));
+        workspace.Selection.Perspectives.Name = "Totals";
+        page.UpdateLayout();
+        var buttons = ClickChecks.CheckButtons((FrameworkElement)Window.GetWindow(page).Content);
+        Assert.All(new[] { "BackButton", "AnalyzeButton", "EntireDatabaseButton", "FieldsButton", "TypesButton", "HorizontalButton", "VerticalButton", "SaveButton", "SqlPanelButton",
+            "TablesPanelButton", "EnlargeButton", "WholeHeading", "SavePerspectiveButton", "CancelButton" }, name => Assert.Contains(name, buttons));
         workspace.Selection.Perspectives.Cancel();
-        Find<SearchField>(panel, "SearchBox").Text = "nothing";
-        Assert.Equal((0, Visibility.Visible), (list.Items.Count, Find<TextBlock>(panel, "NoMatch").Visibility));
 
         CheckTableUsers(page, workspace, contents);
         CheckPanels(page, workspace);
-        procedures.IsSelected = true;
+        Click(GetButton(list, "Procedures"));
         page.UpdateLayout();
-        panel = Find<DependentPanel>(page, "ProceduresContent");
-        Assert.Equal(("Search procedures", Visibility.Collapsed), (Find<SearchField>(panel, "SearchBox").Label, Find<TextBlock>(panel, "Notice").Visibility));
-        GetFirstRow(Find<ItemsControl>(panel, "List")).Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(Visibility.Collapsed, Find<TextBlock>(page, "ObjectNotice").Visibility);
+        Click(GetButton(list, "Import"));
         Assert.Equal("Table1 Table2 Table4 Table5", string.Join(' ', contents.Explored[^1].Split(' ').Order()));
-
-        functions.IsSelected = true;
+        Click(GetButton(list, "Functions"));
         page.UpdateLayout();
-        panel = Find<DependentPanel>(page, "FunctionsContent");
-        Assert.Equal("Search functions", Find<SearchField>(panel, "SearchBox").Label);
-        GetFirstRow(Find<ItemsControl>(panel, "List")).Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Click(GetButton(list, "GetTotal"));
         Assert.Equal("Table3", contents.Explored[^1]);
 
-        // The tabs leave with the last object of their kind.
+        // The kinds leave with their last object.
         structures.Saved = SampleStructures.CreateStructure("Orders");
         workspace.Selection.Show(null);
         await workspace.AnalyzeAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.All([tab, procedures, functions], item => Assert.Equal(Visibility.Collapsed, item.Visibility));
-        Assert.Equal(0, tabs.SelectedIndex);
+        page.UpdateLayout();
+        Assert.Equal(("Orders", 0), (GetShownNames(list), below.Items.Count));
     }
 
-    private static void CheckPanels(WorkspacePage page, WorkspaceViewModel workspace)
+    private static void CheckPanels(DiagramPage page, WorkspaceViewModel workspace)
     {
         var item = workspace.Selection.Views.Items.First(view => view.Name == "Totals");
         item.Source.Definition = "CREATE VIEW Totals AS\r\n\tSELECT 1";
@@ -226,7 +223,7 @@ internal static class WorkspacePageChecks
         workspace.Selection.ShowTables(item);
         page.UpdateLayout();
         Assert.Equal((true, Visibility.Visible, "Hide the SQL and data panel"), (button.IsEnabled, panel.Visibility, AutomationProperties.GetName(button)));
-        Assert.Equal((260, 300), (Find<Border>(page, "TablePanel").ActualWidth, panel.ActualWidth));
+        Assert.Equal((264, 300), (Find<Border>(page, "TablePanel").ActualWidth, panel.ActualWidth));
         var content = Find<SqlPanel>(page, "SqlContent");
         Assert.Equal("Totals", Find<TextBlock>(content, "Title").Text);
         var viewer = Find<TextViewer>(content, "Viewer");
@@ -260,14 +257,13 @@ internal static class WorkspacePageChecks
         page.UpdateLayout();
 
         // A narrow window shows one panel, and the diagram keeps its place.
-        page.Measure(new Size(480, 400));
-        page.Arrange(new Rect(0, 0, 480, 400));
-        page.UpdateLayout();
+        var window = Window.GetWindow(page);
+        window.Width = 490;
+        window.UpdateLayout();
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), (Find<Border>(page, "TablePanel").Visibility, panel.Visibility));
-        Assert.InRange(Find<ContentPresenter>(page, "Viewer").ActualWidth, 200, 220);
-        page.Measure(new Size(800, 600));
-        page.Arrange(new Rect(0, 0, 800, 600));
-        page.UpdateLayout();
+        Assert.InRange(Find<ContentPresenter>(page, "Viewer").ActualWidth, 195, 225);
+        window.Width = 1300;
+        window.UpdateLayout();
         Assert.Equal((Visibility.Visible, Visibility.Visible), (Find<Border>(page, "TablePanel").Visibility, panel.Visibility));
 
         // Without SQL text, only the reason is shown.
@@ -276,18 +272,18 @@ internal static class WorkspacePageChecks
         Assert.Equal(("The SQL text of this view cannot be read.", Visibility.Collapsed), (Find<TextBlock>(content, "Notice").Text, viewer.Visibility));
     }
 
-    private static void CheckTableUsers(WorkspacePage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
+    private static void CheckTableUsers(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
     {
-        Find<TabControl>(page, "PanelTabs").SelectedIndex = 0;
-        Find<SearchField>(page, "SearchBox").Text = "Table4";
+        var tables = Find<SectionList>(page, "ObjectRows");
+        Click(GetButton(tables, "Tables"));
         page.UpdateLayout();
-        var tables = Find<ItemsControl>(page, "TableList");
-        var button = (Button)GetFirstRow(tables).Children[1];
+        var place = (DockPanel)GetButton(tables, "Table4").Parent;
+        var (add, button) = ((Button)place.Children[0], (Button)place.Children[1]);
         Assert.Equal((Visibility.Visible, 3, "Used by 3 objects"), (button.Visibility, button.Content, AutomationProperties.GetName(button)));
 
         // The button that adds the table takes this place during the edition of a perspective.
         workspace.Selection.Perspectives.Start();
-        Assert.Equal((Visibility.Collapsed, Visibility.Visible), (button.Visibility, GetFirstRow(tables).Children[0].Visibility));
+        Assert.Equal((Visibility.Collapsed, Visibility.Visible), (button.Visibility, add.Visibility));
         workspace.Selection.Perspectives.Cancel();
 
         var panel = Find<TableUsersPanel>(page, "UsersContent");
@@ -305,7 +301,7 @@ internal static class WorkspacePageChecks
         Assert.Equal(Visibility.Visible, panel.Visibility);
 
         Find<Button>(panel, "BackButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal((Visibility.Collapsed, "Table4", 1), (panel.Visibility, Find<SearchField>(page, "SearchBox").Text, tables.Items.Count));
+        Assert.Equal((Visibility.Collapsed, "Table4"), (panel.Visibility, workspace.Selection.Objects.SelectedRow?.Name));
     }
 
     // The application adds the choice below the page of the module.
@@ -330,59 +326,68 @@ internal static class WorkspacePageChecks
         Assert.Equal("Same as Archives", settings.Selected?.Name);
     }
 
-    private static async Task CheckPerspectivesAsync(WorkspacePage page, WorkspaceViewModel workspace)
+    private static async Task CheckPerspectivesAsync(DiagramPage page, WorkspaceViewModel workspace)
     {
-        var tabs = Find<TabControl>(page, "PanelTabs");
+        var perspectives = workspace.Selection.Perspectives;
         var panel = Find<PerspectivePanel>(page, "PerspectiveContent");
-        Assert.Equal("Perspectives", ((TabItem)tabs.Items[^1]).Header);
-        tabs.SelectedIndex = tabs.Items.Count - 1;
         page.UpdateLayout();
-        Assert.Equal("No perspectives yet.", ((TextBlock)panel.FindName("ListMessage")).Text);
-        ((Button)panel.FindName("NewButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.True(workspace.Selection.Perspectives.IsEditing);
+        Assert.Equal(("My perspectives", "No perspectives yet."), (Find<ContentControl>(panel, "Title").Content, Find<TextBlock>(panel, "ListMessage").Text));
+        Click(Find<Button>(panel, "NewButton"));
+        Assert.True(perspectives.IsEditing);
         page.UpdateLayout();
-        var save = (Button)panel.FindName("SavePerspectiveButton");
-        var message = (TextBlock)panel.FindName("Message");
+        var (save, message, name) = (Find<Button>(panel, "SavePerspectiveButton"), Find<TextBlock>(panel, "Message"), Find<TextBox>(panel, "NameBox"));
         Assert.Equal((false, "Enter a name."), (save.IsEnabled, message.Text));
-        ((TextBox)panel.FindName("NameBox")).Text = "Billing";
+        name.Text = "Billing";
         Assert.Equal((false, "Add at least one table."), (save.IsEnabled, message.Text));
 
-        // The first row of the other tab adds its table.
-        tabs.SelectedIndex = 0;
-        Find<SearchField>(page, "SearchBox").Text = "";
-        page.UpdateLayout();
-        var add = (Button)GetFirstRow(Find<ItemsControl>(page, "TableList")).Children[0];
+        // The list stays above the edited perspective, so its rows add their tables, and the check mark removes them.
+        var row = (DockPanel)GetButton(Find<SectionList>(page, "ObjectRows"), "Customers").Parent;
+        var add = (Button)row.Children[0];
         Assert.Equal(Visibility.Visible, add.Visibility);
-        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(("ic_fluent_checkmark_20_regular", "Perspectives (1)"), (add.Content, ((TabItem)tabs.Items[^1]).Header));
-
-        // The check mark removes the table, then the button adds it again.
+        Click(add);
+        Assert.Equal(("ic_fluent_checkmark_20_regular", "New perspective (1)"), (add.Content, Find<ContentControl>(panel, "Title").Content));
         Assert.StartsWith("Remove ", AutomationProperties.GetName(add));
-        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Click(add);
         Assert.Equal("ic_fluent_add_20_regular", add.Content);
         Assert.StartsWith("Add ", AutomationProperties.GetName(add));
-        add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        // A row can also be dropped on the block.
+        var data = new DataObject(typeof(TableItemViewModel), workspace.Selection.Tables.Items[0]);
+        var drop = (DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs), BindingFlags.Instance | BindingFlags.NonPublic, null,
+            [data, DragDropKeyStates.None, DragDropEffects.Copy, panel, new Point(20, 20)], null)!;
+        drop.RoutedEvent = DragDrop.DropEvent;
+        Find<ItemsControl>(panel, "ChosenTables").RaiseEvent(drop);
+        Assert.Equal("Customers", Assert.Single(perspectives.Tables).Name);
         Assert.Equal((true, ""), (save.IsEnabled, message.Text));
-        Assert.Single(((ItemsControl)panel.FindName("ChosenTables")).Items);
-        save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        while (workspace.Selection.Perspectives.IsEditing)
+        Click(save);
+        while (perspectives.IsEditing)
             await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.Single(((ItemsControl)panel.FindName("PerspectiveList")).Items);
         Assert.True(page.ConfirmClose());
 
         // The pen opens the same editor, already filled.
-        tabs.SelectedIndex = tabs.Items.Count - 1;
         page.UpdateLayout();
-        var row = GetFirstRow((ItemsControl)panel.FindName("PerspectiveList"));
+        var saved = Find<ItemsControl>(panel, "PerspectiveList");
+        var buttons = FindAll<Button>(saved).ToList();
         Assert.Equal(["Delete the perspective Billing", "Edit the perspective Billing", "Billing"],
-            row.Children.OfType<Button>().Select(button => AutomationProperties.GetName(button) is { Length: > 0 } name ? name : button.Content));
-        row.Children[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(("Billing", 1), (((TextBox)panel.FindName("NameBox")).Text, ((ItemsControl)panel.FindName("ChosenTables")).Items.Count));
+            buttons.Select(button => AutomationProperties.GetName(button) is { Length: > 0 } text ? text : button.Content));
+        Assert.Contains("1", FindTexts(saved).Select(text => text.Text));
+        ClickChecks.CheckButtons(panel);
+        Click(buttons[1]);
+        Assert.Equal(("Billing", 1), (name.Text, Find<ItemsControl>(panel, "ChosenTables").Items.Count));
         Assert.True(page.ConfirmClose());
-        workspace.Selection.Perspectives.Cancel();
+        perspectives.Cancel();
     }
 
-    // A button to add the table to a perspective, then the table.
-    private static DockPanel GetFirstRow(ItemsControl list) =>
-        (DockPanel)VisualTreeHelper.GetChild(list.ItemContainerGenerator.ContainerFromIndex(0), 0);
+    private static void Click(ButtonBase button) => button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+
+    // The name of an object or of a kind of objects.
+    private static Button GetButton(SectionList list, string name) =>
+        FindAll<Button>(list).First(button => button.IsVisible && button.Content as string == name);
+
+    private static string GetShownNames(SectionList list) =>
+        string.Join(", ", FindAll<Button>(list).Where(button => button.IsVisible && button.DataContext is AddableItemViewModel item && item.Name == button.Content as string).Select(button => button.Content));
+
+    private static IEnumerable<T> FindAll<T>(DependencyObject parent) where T : DependencyObject => Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent))
+        .Select(index => VisualTreeHelper.GetChild(parent, index))
+        .SelectMany(child => child is T found ? FindAll<T>(child).Prepend(found) : FindAll<T>(child));
 }

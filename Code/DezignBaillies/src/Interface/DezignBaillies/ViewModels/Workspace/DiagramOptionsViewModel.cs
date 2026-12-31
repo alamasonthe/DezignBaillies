@@ -37,20 +37,30 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
         set => _columnDisplay = value;
     }
 
-    public IList<DiagramLayoutEnum> AvailableLayouts { get; set; } = Enum.GetValues<DiagramLayoutEnum>();
-
     public DiagramLayoutEnum Layout
     {
-        get => Current?.Layout ?? AvailableLayouts[0];
+        get => Current?.Layout ?? DiagramLayoutEnum.Horizontal;
         set => ChangeOptions(value, ShowTypes, Marks);
     }
 
-    /// <summary>The present layout, and what a switch does.</summary>
-    public string LayoutText => $"{Layout} layout. Switch to {NextLayout.ToString().ToLowerInvariant()}.";
+    public bool IsHorizontal
+    {
+        get => Layout == DiagramLayoutEnum.Horizontal;
+        set => ChooseLayout(DiagramLayoutEnum.Horizontal, value);
+    }
 
-    private DiagramLayoutEnum NextLayout => AvailableLayouts[(AvailableLayouts.IndexOf(Layout) + 1) % AvailableLayouts.Count];
+    public bool IsVertical
+    {
+        get => Layout == DiagramLayoutEnum.Vertical;
+        set => ChooseLayout(DiagramLayoutEnum.Vertical, value);
+    }
 
-    public void SwitchLayout() => Layout = NextLayout;
+    // The screen also tells which layout is left.
+    private void ChooseLayout(DiagramLayoutEnum layout, bool isChosen)
+    {
+        if (isChosen)
+            Layout = layout;
+    }
 
     /// <summary>Whether the tables show the type of their columns.</summary>
     public bool ShowTypes
@@ -121,8 +131,8 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
 
     private ColumnDisplayViewModel Find(ColumnDisplayEnum display) => AvailableColumnDisplays.First(item => item.Display == display);
 
-    /// <summary>The present choice, and what the button does.</summary>
-    public string ColumnDisplayText => $"{ColumnDisplay.Name}. Choose the fields to show.";
+    /// <summary>The present choice, for the screen readers.</summary>
+    public string ColumnDisplayText => $"Fields: {ColumnDisplay.Name}";
 
     private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks)
     {

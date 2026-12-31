@@ -12,6 +12,8 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     private IList<TableItemViewModel> _allTables = [];
     private string _name = "";
     private string? _notice;
+    private string _search = "";
+    private string? _readingError;
     private bool _isSaving;
     private PerspectiveItemViewModel? _edited;
 
@@ -26,22 +28,42 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     /// <summary>The edition starts, ends, or its tables change.</summary>
     public event Action? SelectionChanged;
 
-    /// <summary>Name of the tab, with the number of tables during the edition.</summary>
-    public string Title => IsEditing ? $"Perspectives ({Badge})" : "Perspectives";
-
-    /// <summary>The number of tables stays visible while the user adds them from another tab. Null without edition.</summary>
-    public string? Badge => IsEditing ? $"{Tables.Count}" : null;
+    /// <summary>Title of the block, with the number of tables during the edition.</summary>
+    public string Title => !IsEditing ? "My perspectives" : $"{(_edited is null ? "New" : "Edit")} perspective ({Tables.Count})";
 
     /// <summary>The saved perspective that the user modifies, or null.</summary>
     public PerspectiveItemViewModel? Edited => _edited;
 
     public IList<PerspectiveItemViewModel> Items { get; set; } = [];
 
+    /// <summary>Set by the search of the objects.</summary>
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            _search = value;
+            NotifyChange();
+        }
+    }
+
+    /// <summary>The saved perspectives that the search finds.</summary>
+    public IList<PerspectiveItemViewModel> MatchingItems
+    {
+        get
+        {
+            var words = Search.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return Items.Where(item => words.All(word => item.Name.Contains(word, StringComparison.OrdinalIgnoreCase))).ToList();
+        }
+    }
+
     /// <summary>Text shown in place of an empty list.</summary>
-    public string ListMessage { get; set; } = "";
+    public string ListMessage => _readingError ?? (Items.Count == 0 ? "No perspectives yet." : MatchingItems.Count == 0 ? "No perspectives match your search." : "");
 
     /// <summary>Whether the user creates or modifies a perspective. The list is then hidden, so only one is edited at a time.</summary>
     public bool IsEditing { get; set; }
+
+    public bool CanStart => !IsEditing;
 
     public string Name
     {
@@ -96,12 +118,13 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     {
         try
         {
-            ShowItems((await perspectives.GetAllAsync(database)).Select(CreateItem).ToList());
+            Items = (await perspectives.GetAllAsync(database)).Select(CreateItem).ToList();
+            _readingError = null;
         }
         catch (Exception error)
         {
             // Entity Framework reports a storage problem with several types of exception.
-            ListMessage = $"The perspectives could not be read: {error.Message}";
+            _readingError = $"The perspectives could not be read: {error.Message}";
         }
 
         NotifyChange();
@@ -245,7 +268,8 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
         }
 
         var saved = CreateItem(perspective);
-        ShowItems(Items.Where(item => item != _edited).Append(saved).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
+        Items = Items.Where(item => item != _edited).Append(saved).OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        _readingError = null;
         Close(saved);
     }
 
@@ -261,7 +285,8 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
             return error.Message;
         }
 
-        ShowItems(Items.Where(other => other != item).ToList());
+        Items = Items.Where(other => other != item).ToList();
+        _readingError = null;
         NotifyChange();
         Deleted?.Invoke(item);
         return null;
@@ -294,12 +319,6 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
             Table = table,
             Name = table?.Name ?? (isOnlySchema ? tableName : $"{schemaName}.{tableName}")
         };
-    }
-
-    private void ShowItems(IList<PerspectiveItemViewModel> items)
-    {
-        Items = items;
-        ListMessage = items.Count == 0 ? "No perspectives yet." : "";
     }
 
     private static PerspectiveItemViewModel CreateItem(IPerspective perspective) =>

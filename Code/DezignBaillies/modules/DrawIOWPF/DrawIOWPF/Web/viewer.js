@@ -231,6 +231,7 @@ function resize() {
 function update() {
   size.width = container.clientWidth;
   size.height = container.clientHeight;
+  document.getElementById('percentage').textContent = view.scale < 0.01 ? '< 1%' : `${Math.round(view.scale * 100)}%`;
   drawing.classList.toggle('distant', view.scale < minimalMarkScale);
   drawing.setAttribute('viewBox',
     [view.left, view.top, container.clientWidth / view.scale, container.clientHeight / view.scale].join(' '));
@@ -310,6 +311,9 @@ function setTheme(theme) {
   style.setProperty('--text', theme.text);
   style.setProperty('--border', theme.border);
   style.setProperty('--accent', theme.accent);
+  style.setProperty('--surface', theme.surface);
+  style.setProperty('--controlBorder', theme.controlBorder);
+  style.setProperty('--hover', theme.hover);
 }
 
 // The theme is an object. The diagram is a text, never used as code or HTML.

@@ -28,7 +28,7 @@ public class DiagramViewerTests
         Assert.Equal("1", await EvaluateAsync(browser, "String(view.scale)"));
 
         await EvaluateAsync(browser, "document.getElementById('zoomIn').click()");
-        Assert.Equal("1.2", await EvaluateAsync(browser, "String(view.scale)"));
+        Assert.Equal("1.2 120%", await EvaluateAsync(browser, "view.scale + ' ' + document.getElementById('percentage').textContent"));
         await EvaluateAsync(browser, "document.getElementById('fit').click()");
         Assert.Equal("1", await EvaluateAsync(browser, "String(view.scale)"));
     });

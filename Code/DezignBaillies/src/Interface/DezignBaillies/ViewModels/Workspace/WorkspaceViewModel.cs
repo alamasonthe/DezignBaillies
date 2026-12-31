@@ -15,6 +15,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     private IDatabase _database;
     private AnalysisService _analysis;
     private DiagramService _diagrams;
+    private TimeProvider _time;
     private bool _isAnalyzed;
     private int _lastLoading;
     private bool _isClosed;
@@ -29,12 +30,13 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     public WorkspaceViewModel(IDatabase database, bool isAnalyzed, AnalysisService analysis, DiagramService diagrams,
         DiagramSelectionViewModel selection, DiagramOptionsViewModel options, DiagramViewModel diagram, FavoriteMarksViewModel favorites,
-        ObjectContentViewModel content)
+        ObjectContentViewModel content, TimeProvider time)
     {
         _database = database;
         _isAnalyzed = isAnalyzed;
         _analysis = analysis;
         _diagrams = diagrams;
+        _time = time;
         _analysis.Started += ShowStart;
         _analysis.Completed += RenewStructure;
 
@@ -66,8 +68,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     public string Name => _database.Name;
 
-    /// <summary>Name of the database and, when its structure is known, its total number of tables.</summary>
-    public string Title => Selection.HasStructure ? $"{Name} ({Selection.Tables.Items.Count})" : Name;
+    /// <summary>When the structure on the screen was read, or what happens to it.</summary>
+    public string AnalysisText => !CanAnalyze ? "Analyzing the structure..."
+        : _database.LastAnalyzedAt is { } date ? DatabaseAdapter.GetAnalysisText(date, _time)
+        : _isAnalyzed ? "" : "Not analyzed yet";
 
     /// <summary>The tables, the views, the stored procedures, the functions and the perspectives, and what the user chose in them.</summary>
     public DiagramSelectionViewModel Selection { get; set; }
@@ -168,6 +172,10 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             return;
 
         _isAnalyzed |= analysisError is null;
+
+        // The analysis may come from another list of the databases.
+        if (analysisError is null)
+            _database.LastAnalyzedAt = database.LastAnalyzedAt;
         NotifyChange();
         if (analysisError is null && await LoadAsync() is { } error)
             Fail($"Database \"{Name}\" was analyzed, but its new diagram could not be shown: {error}");

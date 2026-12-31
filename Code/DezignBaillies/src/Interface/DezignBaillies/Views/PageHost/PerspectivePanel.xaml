@@ -1,97 +1,81 @@
 <UserControl x:Class="DezignBaillies.Views.PageHost.PerspectivePanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="Transparent" Focusable="False">
-    <Grid>
-        <DockPanel x:Name="SavedPanel" Style="{StaticResource Perspectives.HiddenDuringEdition}">
-            <Button x:Name="NewButton" DockPanel.Dock="Top" Style="{StaticResource Button.Command}" Content="New perspective" Margin="10" Click="New_Click" />
-            <Grid>
-                <TextBlock x:Name="ListMessage" Text="{Binding ListMessage, Mode=OneWay}" Style="{StaticResource Text.Detail}"
-                           Margin="12,4" TextWrapping="Wrap" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <ItemsControl x:Name="PerspectiveList" ItemsSource="{Binding Items}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel>
-                                    <DockPanel.Style>
-                                        <Style TargetType="DockPanel">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                    <Setter Property="Background" Value="{DynamicResource App.Selection}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </DockPanel.Style>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_delete_20_regular"
-                                            Margin="0,0,6,0" ToolTip="Delete the perspective" Click="Delete_Click"
-                                            AutomationProperties.Name="{Binding Name, StringFormat='Delete the perspective {0}'}" />
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_edit_20_regular"
-                                            ToolTip="Edit the perspective" Click="Edit_Click"
-                                            AutomationProperties.Name="{Binding Name, StringFormat='Edit the perspective {0}'}" />
-                                    <Button Content="{Binding Name}" Style="{StaticResource Perspectives.Row}" Click="Perspective_Click" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </Grid>
-        </DockPanel>
+             Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visibility" />
+    </UserControl.Resources>
 
-        <DockPanel x:Name="EditionPanel" Style="{StaticResource Perspectives.VisibleDuringEdition}">
-            <Border DockPanel.Dock="Top" Style="{StaticResource Field.Frame}" Margin="10,10,10,6">
-                <TextBox x:Name="NameBox" Style="{StaticResource Field.Text}" MaxLength="100"
-                         Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name of the perspective" />
-            </Border>
-            <StackPanel DockPanel.Dock="Bottom" Margin="10,6,10,10">
-                <TextBlock x:Name="Message" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource Text.Detail}"
-                           TextWrapping="Wrap" Margin="2,0,2,8" AutomationProperties.LiveSetting="Polite" />
-                <WrapPanel>
-                    <Button x:Name="SavePerspectiveButton" Style="{StaticResource Button.Command}" Content="Save perspective"
-                            IsEnabled="{Binding CanSave, Mode=OneWay}" Margin="0,0,6,0" Click="Save_Click" />
-                    <Button x:Name="CancelButton" Style="{StaticResource Button.Command}" Content="Cancel" Click="Cancel_Click" />
-                </WrapPanel>
-            </StackPanel>
+    <Border Style="{StaticResource Perspectives.Block}">
+        <DockPanel Margin="0,4,0,8">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,12,0">
+                <Button x:Name="NewButton" DockPanel.Dock="Right" Style="{StaticResource Perspectives.NewButton}" Content="New" ToolTip="Create a perspective"
+                        AutomationProperties.Name="New perspective" Visibility="{Binding CanStart, Mode=OneWay, Converter={StaticResource Visibility}}" Click="New_Click" />
+                <ContentControl x:Name="Title" Style="{StaticResource Perspectives.Title}" Content="{Binding Title, Mode=OneWay}" />
+            </DockPanel>
+
             <Grid>
-                <TextBlock Text="Drag tables here from the diagram, or add them with + in the Tables tab." Margin="12,4" TextWrapping="Wrap">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Tables.Count}" Value="0">
-                                    <Setter Property="Visibility" Value="Visible" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <ItemsControl x:Name="ChosenTables" ItemsSource="{Binding Tables}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_delete_20_regular"
-                                            Margin="0,0,6,0" ToolTip="Remove from the perspective" Click="Remove_Click"
-                                            AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} from the perspective'}" />
-                                    <TextBlock DockPanel.Dock="Right" Text="missing" VerticalAlignment="Center" Margin="0,0,6,0"
-                                               ToolTip="This table does not exist in this database.">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsMissing}" Value="False">
-                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" Margin="12,6"
-                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                <DockPanel x:Name="SavedPanel" Style="{StaticResource Perspectives.HiddenDuringEdition}">
+                    <TextBlock x:Name="ListMessage" DockPanel.Dock="Top" Text="{Binding ListMessage, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
+                               Margin="12,2,12,4" TextWrapping="Wrap" />
+                    <ScrollViewer Style="{StaticResource Perspectives.Rows}">
+                        <ItemsControl x:Name="PerspectiveList" ItemsSource="{Binding MatchingItems, Mode=OneWay}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Style="{StaticResource Perspectives.WholeRow}">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding TableCount, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="4,0,12,0" VerticalAlignment="Center"
+                                                   AutomationProperties.Name="{Binding TableCount, Mode=OneWay, StringFormat='{}{0} tables'}" />
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_delete_20_regular"
+                                                ToolTip="Delete the perspective" Click="Delete_Click"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Delete the perspective {0}'}" />
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_edit_20_regular"
+                                                ToolTip="Edit the perspective" Click="Edit_Click"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Edit the perspective {0}'}" />
+                                        <Button Content="{Binding Name}" Style="{StaticResource Perspectives.Row}" Click="Perspective_Click" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+
+                <DockPanel x:Name="EditionPanel" Style="{StaticResource Perspectives.VisibleDuringEdition}">
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Field.Frame}" Margin="12,2,12,6">
+                        <TextBox x:Name="NameBox" Style="{StaticResource Field.Text}" MaxLength="100"
+                                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name of the perspective" />
+                    </Border>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="12,6,12,4">
+                        <TextBlock x:Name="Message" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
+                                   TextWrapping="Wrap" Margin="2,0,2,8" AutomationProperties.LiveSetting="Polite" />
+                        <WrapPanel>
+                            <Button x:Name="SavePerspectiveButton" Style="{StaticResource Button.PanelCommand}" Content="Save perspective"
+                                    IsEnabled="{Binding CanSave, Mode=OneWay}" Margin="0,0,6,0" Click="Save_Click" />
+                            <Button x:Name="CancelButton" Style="{StaticResource Button.PanelCommand}" Content="Cancel" Click="Cancel_Click" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <Grid>
+                        <TextBlock Text="Drag tables here from the list or the diagram, or add them with +." Style="{StaticResource Perspectives.FirstTableHint}"
+                                   Margin="14,4" TextWrapping="Wrap" />
+                        <ScrollViewer Style="{StaticResource Perspectives.Rows}">
+                            <ItemsControl x:Name="ChosenTables" ItemsSource="{Binding Tables}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_delete_20_regular"
+                                                    Margin="0,0,6,0" ToolTip="Remove from the perspective" Click="Remove_Click"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Remove {0} from the perspective'}" />
+                                            <TextBlock DockPanel.Dock="Right" Text="missing" Style="{StaticResource Text.Detail}" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                       ToolTip="This table does not exist in this database." Visibility="{Binding IsMissing, Mode=OneWay, Converter={StaticResource Visibility}}" />
+                                            <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Body}" Margin="14,6,6,6"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </DockPanel>
             </Grid>
         </DockPanel>
-    </Grid>
+    </Border>
 </UserControl>

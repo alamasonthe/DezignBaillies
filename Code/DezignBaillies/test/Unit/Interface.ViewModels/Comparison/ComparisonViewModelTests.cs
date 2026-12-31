@@ -253,7 +253,7 @@ public class ComparisonViewModelTests
     public async Task EveryNewPairTellsWhenItWasRead()
     {
         using var comparison = await Setup.CreateWithDifferencesAsync();
-        Assert.Equal("Dev was read on an unknown date, Prod on an unknown date. Changes made since then are not shown.", comparison.AlertText);
+        Assert.Equal("Dev was analyzed on an unknown date, Prod on an unknown date. Changes made since then are not shown.", comparison.AlertText);
         Assert.NotEmpty(comparison.Notice);
 
         // The same message tells that an analysis is too old.
@@ -280,7 +280,7 @@ public class ComparisonViewModelTests
         Assert.True(comparison.IsAlertShown);
         Setup.Structures.Analysis = () => Task.FromResult<IDatabaseStructure>(new DatabaseStructure());
         await comparison.AnalyzeAsync();
-        Assert.Equal((false, "Read both again"), (comparison.IsAlertShown, comparison.ReadAgainText));
+        Assert.Equal((false, "Analyze both"), (comparison.IsAlertShown, comparison.AnalyzeText));
     }
 
     [Fact]

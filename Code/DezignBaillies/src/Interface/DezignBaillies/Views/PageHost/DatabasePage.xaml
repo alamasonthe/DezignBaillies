@@ -1,0 +1,22 @@
+<UserControl x:Class="DezignBaillies.Views.PageHost.DatabasePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Style="{StaticResource DatabaseTools.Bar}">
+            <DockPanel>
+                <Button x:Name="BackButton" Style="{StaticResource Button.Icon}" Content="ic_fluent_arrow_left_20_regular" Margin="0,0,8,0"
+                        ToolTip="Back to databases" AutomationProperties.Name="Back to databases" Click="Back_Click" />
+                <Button x:Name="AnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource Button.PanelCommand}" Content="Analyze" Margin="10,0,0,0"
+                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="Analyze: read the structure of the database and rebuild the diagram" Click="Analyze_Click" />
+                <!-- One tab for each tool of the open database. A tool has its own page, with its own bar and panels. -->
+                <TabControl x:Name="Tools" DockPanel.Dock="Left" Style="{StaticResource DatabaseTools.Tabs}">
+                    <TabItem x:Name="DiagramTab" Header="Diagram" />
+                </TabControl>
+                <TextBlock x:Name="AnalysisText" Text="{Binding AnalysisText, Mode=OneWay}" ToolTip="{Binding AnalysisText, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
+                           Margin="12,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+        <ContentPresenter Content="{Binding SelectedContent, ElementName=Tools}" />
+    </DockPanel>
+</UserControl>

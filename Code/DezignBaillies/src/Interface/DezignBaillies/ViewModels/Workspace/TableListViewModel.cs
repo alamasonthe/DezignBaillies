@@ -6,16 +6,18 @@ using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.ViewModels.Workspace;
 
-/// <summary>The tables of a database, with their search and the list of what uses one of them.</summary>
+/// <summary>The tables of a database, with the list of what uses one of them.</summary>
 /// <param name="objects">The views, the stored procedures and the functions, which may use the tables.</param>
 public class TableListViewModel(IDiagramContentService contents, IObjectDependencyService dependencies, IList<DependentListViewModel> objects) : INotifyPropertyChanged
 {
-    private string _search = "";
     private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    /// <summary>All the tables, even the ones that the search hides.</summary>
+    /// <summary>Title of the tables among other objects.</summary>
+    public static string Title { get; set; } = "Tables";
+
+    /// <summary>All the tables, whatever the search.</summary>
     public IList<TableItemViewModel> Items { get; set; } = [];
 
     /// <summary>Takes the tables of a new analysis. The screen follows with <see cref="Refresh"/>, when the objects are known too.</summary>
@@ -30,32 +32,13 @@ public class TableListViewModel(IDiagramContentService contents, IObjectDependen
     {
         // The list of a table that nothing uses any more is closed.
         TableUsers = TableUsers is null ? null : CreateTableUsers(Find(TableUsers.Table));
-        ShowMatchingTables();
-    }
-
-    public string Search
-    {
-        get => _search;
-        set
-        {
-            _search = value;
-            ShowMatchingTables();
-        }
-    }
-
-    public IList<TableItemViewModel> MatchingTables { get; set; } = [];
-
-    public bool HasNoMatch => Items.Count > 0 && MatchingTables.Count == 0;
-
-    private void ShowMatchingTables()
-    {
-        var search = Search.Trim();
-        MatchingTables = Items.Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToList();
         NotifyChange();
     }
 
     /// <summary>What uses the table chosen by the user, shown in place of the tables, or null.</summary>
     public TableUsersViewModel? TableUsers { get; set; }
+
+    public bool HasTableUsers => TableUsers is not null;
 
     /// <summary>Tells that the lists of users are perhaps incomplete, or null.</summary>
     public string? UsersNotice => objects.Sum(list => list.Items.Count(item => item.Tables is null)) switch
