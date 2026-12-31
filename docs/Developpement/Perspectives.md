@@ -191,7 +191,7 @@ Section `DezignBaillies` de `settings.json`, lue avec `ISettingsStorage`. Une va
 - Les options d’affichage du diagramme sont dans un cadre à part. **Types** est la première. Une option active a un fond et un trait en dessous.
 - La barre de titre et la barre des tâches donnent le nom de la base ouverte et son nombre total de tables, par exemple « Sales (310) ».
 - Le nombre de tables du diagramme est en haut à droite du diagramme. Il laisse passer la souris.
-- Pour ajouter une option : un `ToggleButton` avec le style `App.OptionButton` dans `DisplayOptions`, et sa propriété dans `DiagramOptionsViewModel`.
+- Pour ajouter une option : un `ToggleButton` avec le style `Button.ToolbarOption` dans `DisplayOptions`, et sa propriété dans `DiagramOptionsViewModel`.
 - **À tester :** chaque icône et son infobulle, un long nom de base, une fenêtre étroite et les trois thèmes.
 
 ### 17. Masquer tous les champs

@@ -94,6 +94,12 @@ public class ApplicationTests
 
         ((System.Windows.Controls.Button)page.FindName("BackButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.Equal((name, "Open a database"), (main.Title, text.Text));
+
+        // The home page opens the same tool as the menu.
+        var welcome = Assert.IsType<WelcomePage>(pageHost.Content);
+        ((System.Windows.Controls.Button)welcome.FindName("CompareButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        ((System.Windows.Controls.Button)Assert.IsType<ComparisonPage>(toolHost.Content).FindName("BackButton")).RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(System.Windows.Visibility.Visible, pageHost.Visibility);
     }
 
     private static void CheckEmptyConnectionMenu(SavedDatabasesViewModel savedDatabases)

@@ -1,0 +1,104 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="clr-namespace:DezignBaillies.Theming">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Measures.xaml" />
+        <ResourceDictionary Source="Texts.xaml" />
+        <ResourceDictionary Source="Buttons.xaml" />
+        <ResourceDictionary Source="Fields.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- What is compared, above the result. -->
+    <Style x:Key="Comparison.DatabaseBand" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+
+    <Style x:Key="Comparison.DatabaseChoice" TargetType="ComboBox" BasedOn="{StaticResource Field.FramedChoice}">
+        <Setter Property="DisplayMemberPath" Value="Name" />
+    </Style>
+
+    <!-- The same action and the same texts as in the list of the databases. A second click does nothing. -->
+    <Style x:Key="Comparison.ReadAgainButton" TargetType="Button" BasedOn="{StaticResource Button.Command}">
+        <Setter Property="Padding" Value="6,0" />
+        <Setter Property="Margin" Value="6,0,0,0" />
+        <Setter Property="ToolTip" Value="{Binding AnalyzeText, Mode=OneWay}" />
+        <Setter Property="Content" Value="ic_fluent_arrow_sync_20_regular" />
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <icons:FluentIcon IconName="{Binding}" FontSize="{StaticResource FontSize.ButtonIcon}" IsHitTestVisible="False" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                <Setter Property="IsEnabled" Value="False" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsAnalyzing}" Value="True">
+                <Setter Property="Opacity" Value="0.4" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- A message that asks to read a structure or to write a script again. The result stays under it. -->
+    <Style x:Key="Comparison.ReadAgainAlert" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.StatusWarning}" />
+        <Setter Property="BorderThickness" Value="4,0,0,0" />
+        <Setter Property="Padding" Value="10,0,0,0" />
+    </Style>
+
+    <!-- The frame of the list, of the details or of the script. -->
+    <Style x:Key="Comparison.ResultFrame" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+    <Style x:Key="Comparison.ScriptPanel" TargetType="Border" BasedOn="{StaticResource Comparison.ResultFrame}" />
+
+    <Style x:Key="Comparison.ResultHeading" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="12,8,12,4" />
+    </Style>
+
+    <!-- The same color for a result in the list and for the choice that shows or hides it. -->
+    <Style x:Key="Comparison.ResultMark" TargetType="Border">
+        <Setter Property="Width" Value="4" />
+        <Setter Property="Height" Value="15" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="CornerRadius" Value="{StaticResource Corner.ResultMark}" />
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding State}" Value="OnlyInReference">
+                <Setter Property="Background" Value="{DynamicResource App.Accent}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding State}" Value="OnlyInCompared">
+                <Setter Property="Background" Value="{DynamicResource App.StatusSuccess}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding State}" Value="Different">
+                <Setter Property="Background" Value="{DynamicResource App.StatusWarning}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding State}" Value="NotComparable">
+                <Setter Property="Background" Value="{DynamicResource App.TextMuted}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- One value of an object. Both sides have the same width in the headings, the values and the texts. -->
+    <Style x:Key="Comparison.Value" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="10,4" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsDifferent}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+</ResourceDictionary>

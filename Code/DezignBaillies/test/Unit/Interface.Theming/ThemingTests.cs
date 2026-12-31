@@ -55,7 +55,7 @@ public class ThemingTests
         }
         var button = new System.Windows.Controls.Button
         {
-            Style = (System.Windows.Style)app.FindResource("App.IconButton"),
+            Style = (System.Windows.Style)app.FindResource("Button.Icon"),
             Content = "ic_fluent_star_20_filled"
         };
         button.Measure(new System.Windows.Size(30, 30));
@@ -66,7 +66,7 @@ public class ThemingTests
         image.CopyPixels(pixels, 120, 0);
         Assert.Contains(pixels, value => value != 0);
 
-        foreach (var style in new[] { "App.IconButton", "App.FluentButtonClose" })
+        foreach (var style in new[] { "Button.Icon", "Button.CloseWindow" })
         {
             button.Style = (System.Windows.Style)app.FindResource(style);
             button.Measure(new System.Windows.Size(30, 30));
@@ -89,5 +89,34 @@ public class ThemingTests
                 Assert.IsType<System.Windows.Controls.Border>(target);
             }
         }
+
+        CheckStyles(app);
     });
+
+    // A resource missing in a template is only found when the template is used.
+    private static void CheckStyles(System.Windows.Application app)
+    {
+        var styles = GetStyles(app.Resources).DistinctBy(style => style.Key).ToList();
+        Assert.True(styles.Count > 40);
+        foreach (var (key, style) in styles)
+        {
+            if (style.TargetType.IsAbstract || !typeof(System.Windows.FrameworkElement).IsAssignableFrom(style.TargetType)
+                || style.TargetType == typeof(System.Windows.Window) || style.TargetType == typeof(System.Windows.Controls.ContextMenu))
+                continue;
+
+            var element = (System.Windows.FrameworkElement)Activator.CreateInstance(style.TargetType)!;
+            element.Style = style;
+            var failure = Record.Exception(() =>
+            {
+                element.ApplyTemplate();
+                element.Measure(new System.Windows.Size(300, 300));
+            });
+            Assert.True(failure is null, $"{key}: {failure}");
+        }
+    }
+
+    private static IEnumerable<KeyValuePair<string, System.Windows.Style>> GetStyles(System.Windows.ResourceDictionary resources) =>
+        resources.Keys.OfType<string>().Where(key => resources[key] is System.Windows.Style)
+            .Select(key => KeyValuePair.Create(key, (System.Windows.Style)resources[key]))
+            .Concat(resources.MergedDictionaries.SelectMany(GetStyles));
 }

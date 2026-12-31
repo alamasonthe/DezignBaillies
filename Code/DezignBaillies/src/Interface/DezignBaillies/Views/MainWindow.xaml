@@ -4,105 +4,73 @@
         xmlns:icons="clr-namespace:DezignBaillies.Theming"
         xmlns:pages="clr-namespace:DezignBaillies.Views.PageHost"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Background="{DynamicResource App.Background}"
+        Style="{StaticResource Window.Frame}"
         Icon="/DezignBaillies;component/DezignBaillies.ico"
         Title="Dézign’Baillies" Height="450" Width="800" MinHeight="360" MinWidth="480">
 
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="40"
-                            ResizeBorderThickness="6"
-                            GlassFrameThickness="0"
-                            CornerRadius="20"
-                            UseAeroCaptionButtons="True" />
-    </shell:WindowChrome.WindowChrome>
-
     <Grid ClipToBounds="True">
-        <Grid x:Name="MainContent" Style="{StaticResource App.WindowLayout}">
+        <Grid x:Name="MainContent" Style="{StaticResource Window.Content}">
             <Grid.RowDefinitions>
-                <RowDefinition Height="40" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="30" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid Style="{StaticResource App.TopBar}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
+            <!-- Both sides have the same width, so the database is in the middle of the window. -->
+            <Border Style="{StaticResource Window.TitleBar}" SizeChanged="TitleBar_SizeChanged">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
 
-                <DockPanel>
-                    <Button x:Name="MenuButton" Style="{StaticResource App.IconButton}" Click="MenuButton_Click"
-                            Margin="5,0,0,0" Content="ic_fluent_navigation_24_regular" AutomationProperties.Name="Menu"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button.ContextMenu>
-                            <ContextMenu Placement="Bottom" Style="{StaticResource App.FlatMenu}">
-                                <MenuItem x:Name="ToolsMenuItem" Header="Tools" ItemContainerStyle="{StaticResource App.FlatMenuItem}">
+                    <StackPanel x:Name="ApplicationSide" Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button x:Name="MenuButton" Style="{StaticResource Button.Icon}" Click="MenuButton_Click"
+                                Margin="8,0,4,0" Content="ic_fluent_navigation_24_regular" AutomationProperties.Name="Menu"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <Button.ContextMenu>
+                                <ContextMenu Placement="Bottom" Style="{StaticResource Menu.Frame}">
                                     <MenuItem x:Name="CompareMenuItem" Header="Compare databases" Click="CompareMenuItem_Click" />
-                                </MenuItem>
-                                <MenuItem Header="Modules" Click="ModulesMenuItem_Click" />
-                                <MenuItem Header="Settings" Click="SettingsMenuItem_Click" />
-                                <MenuItem Header="Close" Click="CloseButton_Click" />
-                            </ContextMenu>
-                        </Button.ContextMenu>
-                    </Button>
-                    <TextBlock Text="Dézign’Baillies" Style="{StaticResource App.StandardSubtitleTextBlock}" Margin="0,0,12,0" />
-                    <Border Width="1" Height="18" Background="{DynamicResource App.Border}" />
-                    <Button x:Name="DatabasesButton" Click="DatabasesButton_Click" HorizontalAlignment="Left" MaxWidth="420"
-                            Padding="0" Margin="6,0,40,0" ToolTip="Open, add or edit a connection"
+                                    <MenuItem Header="Modules" Click="ModulesMenuItem_Click" />
+                                    <MenuItem Header="Settings" Click="SettingsMenuItem_Click" />
+                                    <MenuItem Header="Close" Click="CloseButton_Click" />
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                        <TextBlock x:Name="ApplicationText" Text="Dézign’Baillies" Style="{StaticResource Window.TitleText}" />
+                    </StackPanel>
+
+                    <Button x:Name="DatabasesButton" Grid.Column="1" Style="{StaticResource Window.DatabaseSelector}" Click="DatabasesButton_Click"
+                            Tag="{Binding IsOpen, ElementName=DatabasesPopup}" ToolTip="Open, add or edit a connection"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             AutomationProperties.Name="Databases" AutomationProperties.HelpText="{Binding Text, ElementName=DatabaseText}">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource App.FluentButton}">
-                                <Setter Property="Width" Value="Auto" />
-                                <Style.Triggers>
-                                    <!-- A click on the button closes the panel. It must not open it again. -->
-                                    <DataTrigger Binding="{Binding IsOpen, ElementName=DatabasesPopup}" Value="True">
-                                        <Setter Property="IsHitTestVisible" Value="False" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                        <DockPanel Margin="8,0" IsHitTestVisible="False">
-                            <icons:FluentIcon IconName="ic_fluent_plug_connected_20_regular" Style="{StaticResource App.FluentIcon}"
-                                       Foreground="{DynamicResource App.Accent}" />
+                        <DockPanel IsHitTestVisible="False">
+                            <Border x:Name="DatabaseMark" Style="{StaticResource Window.DatabaseMark}" />
                             <icons:FluentIcon DockPanel.Dock="Right" IconName="ic_fluent_chevron_down_16_regular"
-                                       Style="{StaticResource App.FluentIcon}" Margin="6,0,0,0" />
-                            <TextBlock x:Name="DatabaseText" Text="Open a database" Style="{StaticResource App.StandardSubtitleTextBlock}"
-                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                              Style="{StaticResource Icon.MenuArrow}" Margin="8,0,0,0" />
+                            <TextBlock x:Name="DatabaseText" Text="Open a database" Style="{StaticResource Window.TitleText}"
+                                       TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                     </Button>
-                    <Popup x:Name="DatabasesPopup" PlacementTarget="{Binding ElementName=DatabasesButton}" Placement="Bottom"
+                    <Popup x:Name="DatabasesPopup" PlacementTarget="{Binding ElementName=DatabasesButton}" Placement="Custom"
                            StaysOpen="False" AllowsTransparency="True">
                         <pages:DatabasesPanel x:Name="DatabasesContent" MaxHeight="460" />
                     </Popup>
-                </DockPanel>
 
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,5,0"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button x:Name="ThemeButton" Style="{StaticResource App.IconButton}"
-                            Content="ic_fluent_heart_circle_24_regular" Margin="0,0,12,0"
-                            AutomationProperties.Name="Switch theme" Click="ThemeButton_Click" />
-                    <Button Style="{StaticResource App.IconButton}" Content="ic_fluent_subtract_16_regular"
-                            AutomationProperties.Name="Minimize" Click="MinimizeButton_Click" />
-                    <Button Click="MaximizeButton_Click">
-                        <Button.Style>
-                            <Style TargetType="Button" BasedOn="{StaticResource App.IconButton}">
-                                <Setter Property="Content" Value="ic_fluent_maximize_16_regular" />
-                                <Setter Property="AutomationProperties.Name" Value="Maximize" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                 Value="Maximized">
-                                        <Setter Property="Content" Value="ic_fluent_square_multiple_20_regular" />
-                                        <Setter Property="AutomationProperties.Name" Value="Restore" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Button.Style>
-                    </Button>
-                    <Button Style="{StaticResource App.FluentButtonClose}" Content="ic_fluent_dismiss_16_regular"
-                            AutomationProperties.Name="Close" Click="CloseButton_Click" />
-                </StackPanel>
-            </Grid>
+                    <StackPanel x:Name="WindowSide" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,5,0"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Button x:Name="ThemeButton" Style="{StaticResource Button.Icon}"
+                                Content="ic_fluent_heart_circle_24_regular" Margin="0,0,12,0"
+                                AutomationProperties.Name="Switch theme" Click="ThemeButton_Click" />
+                        <Button Style="{StaticResource Button.WindowControl}" Content="ic_fluent_subtract_16_regular"
+                                AutomationProperties.Name="Minimize" Click="MinimizeButton_Click" />
+                        <Button Style="{StaticResource Window.MaximizeButton}" Click="MaximizeButton_Click" />
+                        <Button Style="{StaticResource Button.CloseWindow}" Content="ic_fluent_dismiss_16_regular"
+                                AutomationProperties.Name="Close" Click="CloseButton_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
 
             <ContentControl x:Name="PageHost" Grid.Row="1"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
@@ -112,14 +80,11 @@
             <ContentControl x:Name="ToolHost" Grid.Row="1" Visibility="Collapsed" Focusable="False"
                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
 
-            <Border x:Name="StatusBar" Grid.Row="2" Style="{StaticResource App.StatusBar}"
-                    Background="{DynamicResource App.Surface}"
-                    BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0">
-                <TextBlock x:Name="StatusText" Text="Ready" Style="{StaticResource App.MutedTextBlock}" VerticalAlignment="Center"
+            <Border x:Name="StatusBar" Grid.Row="2" Style="{StaticResource Window.StatusBar}">
+                <TextBlock x:Name="StatusText" Text="Ready" Style="{StaticResource Text.Detail}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
             </Border>
         </Grid>
-        <Border x:Name="ModalOverlay" Background="{DynamicResource App.ModalOverlay}"
-                Opacity="0" IsHitTestVisible="False" />
+        <Border x:Name="ModalOverlay" Style="{StaticResource Window.DialogShade}" />
     </Grid>
 </Window>

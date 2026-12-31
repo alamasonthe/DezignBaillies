@@ -21,7 +21,7 @@ Select a database to open its diagram.
 
 ## 3. Compare two databases
 
-Open the menu at the top left, then **Tools** and **Compare databases**.
+On the home page, or in the menu at the top left, choose **Compare databases**.
 
 1. **Reference** is the model, for example the development database.
 2. **Compared with** is the other one, for example production.

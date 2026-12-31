@@ -5,7 +5,7 @@
         <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Width="88" Click="Accept_Click" AutomationProperties.Name="{Binding AcceptText}">
                 <Button.Style>
-                    <Style TargetType="Button" BasedOn="{StaticResource App.FluentButton}">
+                    <Style TargetType="Button" BasedOn="{StaticResource Button.WithoutBorder}">
                         <Setter Property="IsDefault" Value="True" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding CanCancel}" Value="True">
@@ -16,13 +16,13 @@
                 </Button.Style>
                 <Border Background="{DynamicResource App.Selection}" Width="88" Height="30" CornerRadius="5">
                     <TextBlock Text="{Binding AcceptText}" HorizontalAlignment="Center"
-                               Style="{StaticResource App.StandardSubtitleTextBlock}"
+                               Style="{StaticResource Text.Name}"
                                FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
                 </Border>
             </Button>
             <Button Content="Cancel" IsCancel="True" IsDefault="{Binding CanCancel, Mode=OneTime}" Margin="8,0,0,0">
                 <Button.Style>
-                    <Style TargetType="Button" BasedOn="{StaticResource App.PanelButton}">
+                    <Style TargetType="Button" BasedOn="{StaticResource Button.Command}">
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding CanCancel}" Value="False">
                                 <Setter Property="Visibility" Value="Collapsed" />

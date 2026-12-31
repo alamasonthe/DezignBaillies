@@ -4,7 +4,7 @@ L’écran répond à une question : qu’est-ce qui n’est pas pareil entre de
 
 ## Ouvrir l’écran
 
-Dans le menu en haut à gauche, choisissez **Tools**, puis **Compare databases**. L’écran prend la place du diagramme. La flèche **Back** ramène au diagramme, resté tel quel.
+Sur la page d’accueil, ou dans le menu en haut à gauche, choisissez **Compare databases**. L’écran prend la place de la page ouverte. La flèche **Back** ramène au diagramme, resté tel quel.
 
 ## Choisir les deux bases
 

@@ -4,63 +4,37 @@
              xmlns:icons="clr-namespace:DezignBaillies.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False" PreviewKeyDown="Panel_PreviewKeyDown">
-    <UserControl.Resources>
-        <!-- Same look as an item of the menus. -->
-        <Style x:Key="TypeButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Border" Background="Transparent" Padding="12,7" CornerRadius="4">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource App.Selection}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource App.Selection}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </UserControl.Resources>
-    <Border Background="{DynamicResource App.Background}" BorderBrush="{DynamicResource App.Border}" BorderThickness="1" CornerRadius="8">
+    <Border Style="{StaticResource DatabaseList.Popup}">
         <DockPanel>
             <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search databases" Margin="10" TextChanged="ShowMatchingItems" />
             <Grid DockPanel.Dock="Bottom" Margin="10">
-                <Button x:Name="NewButton" Style="{StaticResource App.PanelButton}" Content="New connection" Click="New_Click"
+                <Button x:Name="NewButton" Style="{StaticResource Button.Command}" Content="New connection" Click="New_Click"
                         MouseEnter="Types_MouseMoved" MouseLeave="Types_MouseMoved" AutomationProperties.HelpText="Opens the list of database types" />
-                <icons:FluentIcon IconName="ic_fluent_chevron_right_16_regular" FontSize="14" Foreground="{DynamicResource App.Text}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                  Margin="0,0,10,0" IsHitTestVisible="False" />
+                <icons:FluentIcon IconName="ic_fluent_chevron_right_16_regular" Style="{StaticResource Icon.MenuArrow}" HorizontalAlignment="Right" Margin="0,0,10,0" />
                 <!-- The panel stays open behind it. It also closes it with a click outside. -->
                 <Popup x:Name="TypesPopup" PlacementTarget="{Binding ElementName=NewButton}" Placement="Right" HorizontalOffset="14" VerticalOffset="-5"
                        AllowsTransparency="True" Focusable="False">
-                    <Border x:Name="TypesBorder" Background="{DynamicResource App.Surface}" BorderBrush="{DynamicResource App.Border}" BorderThickness="1"
-                            Padding="4" CornerRadius="6" MinWidth="160" MouseEnter="Types_MouseMoved" MouseLeave="Types_MouseMoved"
+                    <Border x:Name="TypesBorder" Style="{StaticResource DatabaseList.TypePopup}" MouseEnter="Types_MouseMoved" MouseLeave="Types_MouseMoved"
                             KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
                         <StackPanel>
                             <ItemsControl x:Name="TypeList" Focusable="False" AutomationProperties.Name="Database types">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource TypeButton}" Content="{Binding Label}" ToolTip="{Binding ModuleName}" Click="Type_Click"
+                                        <Button Style="{StaticResource Menu.ButtonItem}" Content="{Binding Label}" ToolTip="{Binding ModuleName}" Click="Type_Click"
                                                 AutomationProperties.Name="{Binding Label}" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock x:Name="NoTypeText" Text="No database modules available" Style="{StaticResource App.OptionalTextBlock}" Margin="12,7" />
+                            <TextBlock x:Name="NoTypeText" Text="No database modules available" Style="{StaticResource Text.OptionalDetail}" Margin="12,7" />
                         </StackPanel>
                     </Border>
                 </Popup>
             </Grid>
             <Grid>
-                <TextBlock x:Name="Message" Style="{StaticResource App.OptionalTextBlock}" Margin="16,8" TextWrapping="Wrap"
+                <TextBlock x:Name="Message" Style="{StaticResource Text.OptionalDetail}" Margin="16,8" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <controls:DatabaseList x:Name="List" />
+                    <controls:DatabaseList x:Name="List" Margin="10,0" />
                 </ScrollViewer>
             </Grid>
         </DockPanel>

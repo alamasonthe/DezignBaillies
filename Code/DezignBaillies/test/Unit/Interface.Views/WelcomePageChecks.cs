@@ -44,18 +44,11 @@ internal static class WelcomePageChecks
         CheckList(page, "Archives", "Sales");
         await CheckDiagramAsync(page, databases);
 
-        // Only the last databases are here. The button leads to the others.
-        var all = Find<Button>(page, "AllButton");
-        Assert.Equal(Visibility.Collapsed, all.Visibility);
+        // Only the last databases are here. The panel of the title bar has the others.
         foreach (var name in new[] { "A", "B", "C", "D" })
             databases.Add(name, "sqlite");
         await page.RefreshAsync();
         CheckList(page, "Archives", "Sales", "D", "C", "B");
-        Assert.Equal((Visibility.Visible, "All databases (6)"), (all.Visibility, all.Content));
-        var requests = 0;
-        page.AllRequested += () => requests++;
-        all.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal(1, requests);
         CheckDatabasesPanel((await page.SavedDatabases.GetDatabasesAsync()).Databases);
         await CheckAnalysisInPanelAsync(databases);
 

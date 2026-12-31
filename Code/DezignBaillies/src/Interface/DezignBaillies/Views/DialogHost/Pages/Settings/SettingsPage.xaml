@@ -4,13 +4,13 @@
              Background="{DynamicResource App.Background}">
     <UserControl.Resources>
         <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Style="{StaticResource App.FluentButton}" Width="88" IsCancel="True" Margin="0,0,8,0">
-                <TextBlock Text="Cancel" Style="{StaticResource App.StandardSubtitleTextBlock}"
+            <Button Style="{StaticResource Button.WithoutBorder}" Width="88" IsCancel="True" Margin="0,0,8,0">
+                <TextBlock Text="Cancel" Style="{StaticResource Text.Name}"
                            FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
             </Button>
-            <Button Style="{StaticResource App.FluentButton}" Width="88" IsDefault="True" Click="Save_Click">
+            <Button Style="{StaticResource Button.WithoutBorder}" Width="88" IsDefault="True" Click="Save_Click">
                 <Border Background="{DynamicResource App.Selection}" Width="88" Height="30" CornerRadius="5">
-                    <TextBlock Text="Save" Style="{StaticResource App.StandardSubtitleTextBlock}"
+                    <TextBlock Text="Save" Style="{StaticResource Text.Name}"
                                HorizontalAlignment="Center"
                                FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
                 </Border>
@@ -20,36 +20,36 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,12">
         <StackPanel Grid.IsSharedSizeScope="True">
-            <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="0,8,0,12">
+            <Border Style="{StaticResource Settings.Row}" Padding="0,8,0,12">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="SettingLabels" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Database location" Style="{StaticResource App.StandardSubtitleTextBlock}"
+                    <TextBlock Text="Database location" Style="{StaticResource Text.Name}"
                                VerticalAlignment="Top" Margin="0,6,18,0" />
                     <DockPanel Grid.Column="1">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource App.IconButton}"
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}"
                                 Content="ic_fluent_folder_open_24_regular" Click="BrowseForDatabaseFile_Click" VerticalAlignment="Top"
                                 AutomationProperties.Name="Browse" ToolTip="Browse" Margin="6,0,0,0" />
-                        <Border Style="{StaticResource App.SectionBorder}" CornerRadius="4">
-                            <TextBox x:Name="DatabaseLocation" Style="{StaticResource App.StandardTextBox}"
+                        <Border Style="{StaticResource Field.Frame}">
+                            <TextBox x:Name="DatabaseLocation" Style="{StaticResource Field.Text}"
                                      AutomationProperties.Name="Database location" MinHeight="30"
                                      TextWrapping="Wrap" Padding="6,4" />
                         </Border>
                     </DockPanel>
                 </Grid>
             </Border>
-            <Border Style="{StaticResource App.SubtleListRowBorder}" Padding="0,12">
+            <Border Style="{StaticResource Settings.Row}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="SettingLabels" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Theme" Style="{StaticResource App.StandardSubtitleTextBlock}" Margin="0,0,18,0" />
-                    <ComboBox x:Name="ThemeSelector" Grid.Column="1" Style="{StaticResource App.StandardComboBox}"
+                    <TextBlock Text="Theme" Style="{StaticResource Text.Name}" Margin="0,0,18,0" />
+                    <ComboBox x:Name="ThemeSelector" Grid.Column="1" Style="{StaticResource Field.FramedChoice}"
                               SelectedValuePath="Name" DisplayMemberPath="Label"
-                              AutomationProperties.Name="Theme" MinHeight="30" />
+                              AutomationProperties.Name="Theme" />
                 </Grid>
             </Border>
         </StackPanel>

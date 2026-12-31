@@ -3,19 +3,18 @@
              xmlns:icons="clr-namespace:DezignBaillies.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root" Height="34" Focusable="False">
-    <Border Style="{StaticResource App.SectionBorder}" BorderBrush="{DynamicResource App.Border}"
-            BorderThickness="1" CornerRadius="6" Padding="10,0">
+    <Border Style="{StaticResource ObjectList.SearchField}">
         <DockPanel>
-            <icons:FluentIcon IconName="ic_fluent_search_20_regular" Style="{StaticResource App.FluentIcon}"
+            <icons:FluentIcon IconName="ic_fluent_search_20_regular" Style="{StaticResource Icon.BeforeText}"
                        Foreground="{DynamicResource App.TextMuted}" />
             <Grid>
-                <TextBox Style="{StaticResource App.StandardTextBox}"
+                <TextBox Style="{StaticResource Field.Text}"
                          Text="{Binding Text, ElementName=Root, UpdateSourceTrigger=PropertyChanged}"
                          AutomationProperties.Name="{Binding Label, ElementName=Root}" />
                 <TextBlock Text="{Binding Label, ElementName=Root, StringFormat={}{0}...}" IsHitTestVisible="False"
                            Margin="6,0" VerticalAlignment="Center">
                     <TextBlock.Style>
-                        <Style TargetType="TextBlock" BasedOn="{StaticResource App.MutedTextBlock}">
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
                             <Setter Property="Visibility" Value="Collapsed" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Text, ElementName=Root}" Value="">

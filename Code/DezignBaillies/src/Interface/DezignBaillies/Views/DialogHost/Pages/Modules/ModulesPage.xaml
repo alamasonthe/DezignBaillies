@@ -38,7 +38,7 @@
                 </TextBlock>
             </StackPanel>
         </DataTemplate>
-        <Style x:Key="ErrorText" TargetType="TextBlock" BasedOn="{StaticResource App.StandardTextBlock}">
+        <Style x:Key="ErrorText" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
             <Setter Property="Foreground" Value="{DynamicResource App.Danger}"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Style.Triggers>
@@ -48,8 +48,8 @@
             </Style.Triggers>
         </Style>
         <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Style="{StaticResource App.FluentButton}" Width="88" IsCancel="True">
-                <TextBlock Text="Close" Style="{StaticResource App.StandardSubtitleTextBlock}"/>
+            <Button Style="{StaticResource Button.WithoutBorder}" Width="88" IsCancel="True">
+                <TextBlock Text="Close" Style="{StaticResource Text.Name}"/>
             </Button>
         </StackPanel>
     </UserControl.Resources>
@@ -61,12 +61,12 @@
         </Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,10">
             <TextBlock x:Name="Summary" DockPanel.Dock="Right"
-                       Style="{StaticResource App.MutedSubtitleTextBlock}"/>
-            <TextBlock Text="Installed modules" Style="{StaticResource App.StandardSubtitleTextBlock}"/>
+                       Style="{StaticResource Text.NameDetail}"/>
+            <TextBlock Text="Installed modules" Style="{StaticResource Text.Name}"/>
         </DockPanel>
-        <DataGrid x:Name="ModuleList" Grid.Row="1" Style="{StaticResource App.Controls.DataGrid}"
+        <DataGrid x:Name="ModuleList" Grid.Row="1" Style="{StaticResource DataTable.Table}"
                   AutomationProperties.Name="Installed modules" IsReadOnly="True"
-                  AutoGenerateColumns="False" RowHeight="36" CanUserReorderColumns="False">
+                  AutoGenerateColumns="False" CanUserReorderColumns="False">
             <DataGrid.Columns>
                 <DataGridTemplateColumn Header="Status" Width="128" SortMemberPath="Status"
                                         CellTemplate="{StaticResource LoadStatus}"/>
@@ -77,14 +77,14 @@
         </DataGrid>
         <StackPanel Grid.Row="2" Margin="0,12,0,0" DataContext="{Binding SelectedItem, ElementName=ModuleList}">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Author}" Style="{StaticResource App.MutedSubtitleTextBlock}"/>
-                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Style="{StaticResource App.StandardSubtitleTextBlock}"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Author}" Style="{StaticResource Text.NameDetail}"/>
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Style="{StaticResource Text.Name}"/>
             </DockPanel>
-            <TextBlock Text="{Binding Description}" Style="{StaticResource App.StandardTextBlock}"
+            <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Body}"
                        Margin="0,4" TextWrapping="Wrap" MaxHeight="44" TextTrimming="CharacterEllipsis" ToolTip="{Binding Description}"/>
             <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}"/>
             <TextBlock Text="{Binding FilePath}" ToolTip="{Binding FilePath}" TextTrimming="CharacterEllipsis"
-                       Style="{StaticResource App.MutedTextBlock}"/>
+                       Style="{StaticResource Text.Detail}"/>
             <ScrollViewer MaxHeight="120" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
                 <ItemsControl x:Name="ContributionList" ItemsSource="{Binding Contributions}"
                               AutomationProperties.Name="Contributions of the selected module">
@@ -99,9 +99,9 @@
                                 <ContentControl Content="{Binding}" ContentTemplate="{StaticResource LoadStatus}"
                                                 Foreground="{DynamicResource App.Text}"
                                                 VerticalAlignment="Top" Focusable="False"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Type}" Style="{StaticResource App.StandardTextBlock}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Type}" Style="{StaticResource Text.Body}"/>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="{Binding Label}" Style="{StaticResource App.StandardTextBlock}"/>
+                                    <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Body}"/>
                                     <TextBlock Text="{Binding ErrorMessage}" Style="{StaticResource ErrorText}"/>
                                 </StackPanel>
                             </Grid>

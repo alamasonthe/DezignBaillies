@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace DezignBaillies.Theming;
 
-/// <summary>What App.PanelTabItem shows in the header of a tab. The header text is the name of the tab, shown above its content.</summary>
+/// <summary>What Panel.Tab shows in the header of a tab. The header text is the name of the tab, shown above its content.</summary>
 public static class PanelTab
 {
     public static DependencyProperty IconNameProperty { get; set; } = DependencyProperty.RegisterAttached(

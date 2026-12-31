@@ -6,9 +6,7 @@
              Focusable="False">
     <avalon:TextEditor x:Name="Editor" ShowLineNumbers="True" WordWrap="False"
                        HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                       FontFamily="Consolas" FontSize="12" Padding="4,0,0,0"
-                       Background="{DynamicResource App.Background}" Foreground="{DynamicResource App.Text}"
-                       LineNumbersForeground="{DynamicResource App.TextMuted}">
+                       Style="{StaticResource Text.Code}">
         <avalon:TextEditor.Resources>
             <Style TargetType="editing:TextArea" BasedOn="{StaticResource {x:Type editing:TextArea}}">
                 <Setter Property="SelectionBrush" Value="{DynamicResource App.Selection}" />

@@ -1,0 +1,60 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="clr-namespace:DezignBaillies.Theming">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Measures.xaml" />
+        <ResourceDictionary Source="Buttons.xaml" />
+        <ResourceDictionary Source="Menus.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- The actions on the diagram. They continue on a second row when the window is narrow. -->
+    <Style x:Key="Diagram.Toolbar" TargetType="Border">
+        <Setter Property="MinHeight" Value="{StaticResource Height.Toolbar}" />
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+
+    <!-- One choice of the shown fields: a check mark for the present one, an icon and a name. It follows a ListItemViewModel with an IconName. -->
+    <Style x:Key="Diagram.FieldChoice" TargetType="MenuItem" BasedOn="{StaticResource Menu.Item}">
+        <Setter Property="IsChecked" Value="{Binding IsSelected, Mode=OneWay}" />
+        <Setter Property="IsEnabled" Value="{Binding IsAvailable, Mode=OneWay}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="{StaticResource Corner.Button}">
+                        <StackPanel Orientation="Horizontal">
+                            <icons:FluentIcon x:Name="Check" IconName="ic_fluent_checkmark_16_regular" FontSize="{StaticResource FontSize.MenuArrow}" Visibility="Hidden" />
+                            <icons:FluentIcon IconName="{Binding IconName}" FontSize="{StaticResource FontSize.TextIcon}" Margin="8,0" />
+                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="AutomationProperties.ItemStatus" Value="Selected" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="Diagram.FieldChoiceMenu" TargetType="ContextMenu" BasedOn="{StaticResource Menu.Frame}">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Diagram.FieldChoice}" />
+    </Style>
+
+    <!-- Zooms or fits the diagram. It is over the diagram, so it needs a background. -->
+    <Style x:Key="Diagram.ZoomButton" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.ControlBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+
+</ResourceDictionary>

@@ -5,9 +5,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False">
     <DockPanel>
-        <TextBlock x:Name="Title" DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource App.StandardTextBlock}" FontWeight="SemiBold"
+        <TextBlock x:Name="Title" DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource Text.Body}" FontWeight="SemiBold"
                    Margin="12,12,12,10" TextTrimming="CharacterEllipsis" ToolTip="{Binding SqlTitle, Mode=OneWay}" />
-        <TextBlock x:Name="Notice" DockPanel.Dock="Top" Text="{Binding SqlNotice, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
+        <TextBlock x:Name="Notice" DockPanel.Dock="Top" Text="{Binding SqlNotice, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
                    Margin="12,0,12,10" TextWrapping="Wrap" />
         <controls:TextViewer x:Name="Viewer" Text="{Binding SqlText, Mode=OneWay}"
                              Syntax="{Binding Syntax, RelativeSource={RelativeSource AncestorType=pages:SqlPanel}}"

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using DezignBaillies.Adapters;
 using DezignBaillies.Services;
@@ -62,7 +63,7 @@ namespace DezignBaillies.Views
             _savedDatabases.Removed += LeaveRemovedDatabase;
             _savedDatabases.ListChanged += RefreshListsAsync;
             Welcome.SavedDatabases = _savedDatabases;
-            Welcome.AllRequested += ShowDatabases;
+            Welcome.CompareRequested += ShowComparison;
             InitializeDatabasesPanel();
             _panels.Chosen += () => _panelsSaving = SavePanelsAsync(_panelsSaving);
             status.Changed += text => StatusText.Text = text;
@@ -166,6 +167,7 @@ namespace DezignBaillies.Views
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
             SetBinding(TitleProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
+            DatabaseMark.Tag = "Open";
             DatabaseText.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceViewModel.Title)) { Source = workspace, Mode = BindingMode.OneWay });
         }
 
@@ -175,6 +177,7 @@ namespace DezignBaillies.Views
             _workspace = null;
             PageHost.Content = Welcome;
             Title = _applicationName;
+            DatabaseMark.Tag = null;
             DatabaseText.Text = _noDatabaseText;
         }
 
@@ -204,7 +207,9 @@ namespace DezignBaillies.Views
 
         #region Tools
 
-        private async void CompareMenuItem_Click(object sender, RoutedEventArgs e)
+        private void CompareMenuItem_Click(object sender, RoutedEventArgs e) => ShowComparison();
+
+        private async void ShowComparison()
         {
             if (ToolHost.Content is not null)
                 return;
@@ -239,6 +244,9 @@ namespace DezignBaillies.Views
 
         private void InitializeDatabasesPanel()
         {
+            // In the middle under the button, like the button in the window.
+            DatabasesPopup.CustomPopupPlacementCallback = (popup, button, _) =>
+                [new CustomPopupPlacement(new Point((button.Width - popup.Width) / 2, button.Height), PopupPrimaryAxis.Horizontal)];
             DatabasesContent.Opened += async item =>
             {
                 CloseDatabases();
@@ -283,13 +291,11 @@ namespace DezignBaillies.Views
             DatabasesButton.Focus();
         }
 
-        private void DatabasesButton_Click(object sender, RoutedEventArgs e) => ShowDatabases();
-
-        private async void ShowDatabases()
+        private async void DatabasesButton_Click(object sender, RoutedEventArgs e)
         {
             DatabasesPopup.IsOpen = true;
             var margin = 16;
-            DatabasesContent.Clear(ActualWidth - DatabasesButton.TranslatePoint(new Point(), this).X - margin);
+            DatabasesContent.Clear(ActualWidth - 2 * margin);
             DatabasesContent.Types = _savedDatabases.Connections.GetDatabaseAnalyses();
             await LoadDatabasesPanelAsync();
         }
@@ -301,6 +307,19 @@ namespace DezignBaillies.Views
         }
 
         #endregion
+
+        // A long name of a database never covers the sides. In a narrow window, it takes the place of the name of the application.
+        private void TitleBar_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var smallestWidthWithName = 640;
+            var largestDatabaseWidth = 420;
+            ApplicationText.Visibility = e.NewSize.Width < smallestWidthWithName ? Visibility.Collapsed : Visibility.Visible;
+            var available = new Size(double.PositiveInfinity, double.PositiveInfinity);
+            ApplicationSide.Measure(available);
+            WindowSide.Measure(available);
+            var side = Math.Max(ApplicationSide.DesiredSize.Width, WindowSide.DesiredSize.Width);
+            DatabasesButton.MaxWidth = Math.Clamp(e.NewSize.Width - 2 * side, 0, largestDatabaseWidth);
+        }
 
         private void UpdateThemeButton(string theme)
         {

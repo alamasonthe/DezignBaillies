@@ -12,8 +12,8 @@ public partial class WelcomePage : UserControl
     /// <summary>Number of databases shown. The others are in the panel of the title bar.</summary>
     public int RecentCount { get; set; } = 5;
 
-    /// <summary>The user wants to see all the databases.</summary>
-    public event Action? AllRequested;
+    /// <summary>The user wants to compare databases.</summary>
+    public event Action? CompareRequested;
 
     public WelcomePage()
     {
@@ -48,23 +48,35 @@ public partial class WelcomePage : UserControl
     private void Show(IList<DatabaseItemViewModel> databases, string? storageError)
     {
         RecentList.Items = DatabaseItemViewModel.Merge(RecentList.Items, databases.Take(RecentCount).ToList());
-        AllButton.Content = $"All databases ({databases.Count})";
         StorageError.Text = storageError ?? "";
         LoadingText.Visibility = Visibility.Collapsed;
         ErrorPanel.Visibility = GetVisibility(storageError is not null);
         EmptyPanel.Visibility = GetVisibility(storageError is null && databases.Count == 0);
         ListPanel.Visibility = GetVisibility(databases.Count > 0);
-        AllButton.Visibility = GetVisibility(databases.Count > RecentCount);
+        NewButton.Visibility = GetVisibility(storageError is null);
     }
 
     private static Visibility GetVisibility(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
-    private void All_Click(object sender, RoutedEventArgs e) => AllRequested?.Invoke();
+    private void Compare_Click(object sender, RoutedEventArgs e) => CompareRequested?.Invoke();
+
+    // In a narrow page, the tools are under the databases.
+    private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var width = e.NewSize.Width;
+        var hasTwoColumns = width >= 760;
+        Columns.Margin = width >= 1100 ? new Thickness(90, 56, 90, 24) : hasTwoColumns ? new Thickness(32, 32, 32, 24) : new Thickness(20);
+        ColumnGap.Width = new GridLength(hasTwoColumns ? 48 : 0);
+        ToolColumn.Width = hasTwoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Grid.SetColumn(Tools, hasTwoColumns ? 2 : 0);
+        Grid.SetRow(Tools, hasTwoColumns ? 0 : 1);
+        Tools.Margin = new Thickness(0, hasTwoColumns ? 0 : 24, 0, 0);
+    }
 
     /// <summary>Lets the user choose the type of the new database.</summary>
     public ContextMenu CreateConnectionMenu()
     {
-        var menu = new ContextMenu { Style = (Style)System.Windows.Application.Current.FindResource("App.FlatMenu") };
+        var menu = new ContextMenu { Style = (Style)System.Windows.Application.Current.FindResource("Menu.Frame") };
         foreach (var item in SavedDatabases.Connections.GetDatabaseAnalyses())
         {
             var menuItem = new MenuItem { Header = item.Label, ToolTip = item.ModuleName };
