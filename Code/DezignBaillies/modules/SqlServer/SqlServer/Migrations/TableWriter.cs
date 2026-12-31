@@ -76,6 +76,16 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         }
     }
 
+    /// <summary>Writes one table alone, as it is.</summary>
+    internal void WriteCreation(ITable table)
+    {
+        CreateTable(table);
+        foreach (var key in table.ForeignKeys)
+            CreateForeignKey(table, key, false);
+        foreach (var trigger in table.Triggers)
+            script.AddOmission($"Trigger {SqlText.Quote(trigger.Name)} of {SqlText.GetName(table)}: this script only creates the table.");
+    }
+
     // The table whose history is in this one.
     private ITable? FindHistoryOwner(ITable table) => plan.Reference.Schemas.SelectMany(schema => schema.Tables).FirstOrDefault(item =>
         table.CreatedFor == $"{item.SchemaName}.{item.Name}" || SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");

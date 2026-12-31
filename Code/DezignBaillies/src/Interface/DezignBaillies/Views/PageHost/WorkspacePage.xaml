@@ -132,7 +132,13 @@
                                                         <Button DockPanel.Dock="Right" Style="{StaticResource App.AddButton}" Margin="0,0,6,0" Click="Add_Click" />
                                                         <Button DockPanel.Dock="Right" Style="{StaticResource App.UsersButton}" Margin="0,0,6,0" Click="Users_Click" />
                                                         <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="Table_Click"
-                                                                PreviewMouseLeftButtonDown="Table_MouseDown" PreviewMouseMove="Table_MouseMove" />
+                                                                PreviewMouseLeftButtonDown="Table_MouseDown" PreviewMouseMove="Table_MouseMove">
+                                                            <Button.ContextMenu>
+                                                                <ContextMenu Style="{StaticResource App.FlatMenu}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                                    <MenuItem Header="Show first 100 rows" Click="Data_Click" />
+                                                                </ContextMenu>
+                                                            </Button.ContextMenu>
+                                                        </Button>
                                                     </DockPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -153,7 +159,7 @@
                             </Grid>
                         </TabItem>
                         <TabItem x:Name="ViewsTab" Header="Views" icons:PanelTab.IconName="ic_fluent_eye_20_regular" DataContext="{Binding Selection.Views}" Style="{StaticResource OptionalTab}">
-                            <pages:DependentPanel x:Name="ViewsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
+                            <pages:DependentPanel x:Name="ViewsContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" DataRequested="Dependent_DataRequested" />
                         </TabItem>
                         <TabItem x:Name="ProceduresTab" Header="Procedures" icons:PanelTab.IconName="ic_fluent_script_20_regular" DataContext="{Binding Selection.StoredProcedures}" Style="{StaticResource OptionalTab}">
                             <pages:DependentPanel x:Name="ProceduresContent" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
@@ -171,21 +177,79 @@
                 </Border>
                 <GridSplitter x:Name="TablesSplitter" Grid.Column="1" DataContext="{Binding Panels.Tables}" Style="{StaticResource App.PanelSplitter}"
                               DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
-                <TextBlock x:Name="Message" Grid.Column="2" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource App.MutedTextBlock}" Margin="24"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-                <ContentPresenter x:Name="Viewer" Grid.Column="2" Content="{Binding Diagram.Viewer, Mode=OneWay}" />
-                <!-- Over the diagram, with its background to stay readable. The mouse goes through it. -->
-                <TextBlock x:Name="TableCount" Grid.Column="2" Text="{Binding Diagram.TableCount, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
-                           Background="{DynamicResource App.Background}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="4,2"
-                           IsHitTestVisible="False" />
-                <TextBlock x:Name="FieldsNotice" Grid.Column="2" Text="{Binding Diagram.FieldsNotice, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
-                           Background="{DynamicResource App.Background}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="4,2"
-                           TextWrapping="Wrap" MaxWidth="420" IsHitTestVisible="False" />
+                <!-- The browser of the diagram covers every other control, so the diagram is hidden when the right panel takes its place. -->
+                <Grid x:Name="DiagramArea" Grid.Column="2">
+                    <Grid.Style>
+                        <Style TargetType="Grid">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Panels.Sql.IsEnlarged}" Value="True">
+                                    <Setter Property="Visibility" Value="Hidden" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+                    <TextBlock x:Name="Message" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource App.MutedTextBlock}" Margin="24"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+                    <ContentPresenter x:Name="Viewer" Content="{Binding Diagram.Viewer, Mode=OneWay}" />
+                    <!-- Over the diagram, with its background to stay readable. The mouse goes through it. -->
+                    <TextBlock x:Name="TableCount" Text="{Binding Diagram.TableCount, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
+                               Background="{DynamicResource App.Background}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" Padding="4,2"
+                               IsHitTestVisible="False" />
+                    <TextBlock x:Name="FieldsNotice" Text="{Binding Diagram.FieldsNotice, Mode=OneWay}" Style="{StaticResource App.OptionalTextBlock}"
+                               Background="{DynamicResource App.Background}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Padding="4,2"
+                               TextWrapping="Wrap" MaxWidth="420" IsHitTestVisible="False" />
+                </Grid>
                 <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.PanelSplitter}"
                               DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
-                <Border x:Name="SqlPanel" Grid.Column="4" DataContext="{Binding Panels.Sql}" Style="{StaticResource App.SidePanel}">
-                    <pages:SqlPanel x:Name="SqlContent" DataContext="{Binding DataContext.Diagram.SqlSource, ElementName=PanelGrid}"
-                                    Syntax="{Binding DataContext.SqlSyntax, ElementName=PanelGrid}" />
+                <Border x:Name="SqlPanel" DataContext="{Binding Panels.Sql}">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource App.SidePanel}">
+                            <Setter Property="Grid.Column" Value="4" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsEnlarged}" Value="True">
+                                    <Setter Property="Grid.Column" Value="2" />
+                                    <Setter Property="Grid.ColumnSpan" Value="3" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid>
+                        <TabControl x:Name="ContentTabs" DataContext="{Binding DataContext.Content, ElementName=PanelGrid}" Style="{StaticResource App.Controls.TabControl}"
+                                    BorderThickness="0" ItemContainerStyle="{StaticResource App.PanelTabItem}" SelectedIndex="{Binding SelectedTab}">
+                            <TabItem x:Name="SqlTab" Header="SQL" icons:PanelTab.IconName="ic_fluent_code_20_regular">
+                                <pages:SqlPanel x:Name="SqlContent" Syntax="{Binding DataContext.SqlSyntax, ElementName=PanelGrid}" />
+                            </TabItem>
+                            <TabItem x:Name="DataTab" Header="Data" icons:PanelTab.IconName="ic_fluent_table_simple_20_regular">
+                                <TabItem.Style>
+                                    <Style TargetType="TabItem" BasedOn="{StaticResource App.PanelTabItem}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasData}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TabItem.Style>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource App.StandardTextBlock}" FontWeight="SemiBold"
+                                               Margin="12,12,12,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name, Mode=OneWay}" />
+                                    <pages:FirstRowsPanel x:Name="DataContent" DataContext="{Binding FirstRows}" />
+                                </DockPanel>
+                            </TabItem>
+                        </TabControl>
+                        <Button x:Name="EnlargeButton" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,3,5,0" Click="Enlarge_Click"
+                                ToolTip="{Binding EnlargeText, Mode=OneWay}" AutomationProperties.Name="{Binding EnlargeText, Mode=OneWay}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource App.IconButton}">
+                                    <Setter Property="Content" Value="ic_fluent_arrow_maximize_20_regular" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEnlarged}" Value="True">
+                                            <Setter Property="Content" Value="ic_fluent_arrow_minimize_20_regular" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </Grid>
                 </Border>
             </Grid>
         </DockPanel>

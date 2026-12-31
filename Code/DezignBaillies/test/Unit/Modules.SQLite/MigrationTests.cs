@@ -416,6 +416,32 @@ public class MigrationTests : IDisposable
 
     #endregion
 
+    #region Script of one table
+
+    /// <summary>The script of each table creates the same table again. Only the triggers are left out, as the scripts say.</summary>
+    [Fact]
+    public async Task TableScriptsCreateTheSameTables()
+    {
+        var (model, _) = CreateDatabases();
+        var target = Path.Combine(Folder, "tables.db");
+        var structure = await new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(new ConnectionSettings { DatabaseFilePath = model }.ToJson());
+        using (var connection = new SqliteConnection($"Data Source={target};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            foreach (var table in structure.Schemas.SelectMany(schema => schema.Tables))
+            {
+                command.CommandText = new SqlSyntax().WriteTableCreation(table, structure);
+                command.ExecuteNonQuery();
+            }
+        }
+
+        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.Kind != "View").Select(Describe);
+        Assert.All(remaining, text => Assert.StartsWith("Trigger ", text));
+    }
+
+    #endregion
+
     #region Comparison
 
     private static async Task<IDatabaseComparison> CompareAsync(string reference, string compared)

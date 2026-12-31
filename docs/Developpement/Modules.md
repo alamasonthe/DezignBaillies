@@ -11,7 +11,8 @@ L’énumération `ContributionTypeEnum` définit les types reconnus. Chaque typ
 | `DatabaseAnalysis` | `IDatabaseAnalysis` | Se connecter à une base et la transformer en modèle du domaine. La page et le test de connexion en font partie. | SQLite, SQL Server, Oracle |
 | `DiagramGeneration` | `IDiagramGeneration` | Transformer le modèle du domaine en diagramme, sous forme de texte. | Draw.io, Mermaid |
 | `DiagramVisualization` | `IDiagramVisualization` | Afficher un diagramme déjà généré. | Draw.io, Mermaid |
-| `SqlSyntax` | `ISqlSyntax` | Décrire un dialecte SQL, vérifier un script et écrire un script de migration. | SQLite, Transact-SQL |
+| `SqlSyntax` | `ISqlSyntax` | Décrire un dialecte SQL, vérifier un script, écrire un script ou une requête. | SQLite, Transact-SQL |
+| `SqlExecution` | `ISqlExecution` | Exécuter une requête de lecture dans une base. | SQLite, SQL Server |
 
 Le modèle du domaine est le pivot : l’analyse le produit et la génération le lit. Chaque contribution peut donc être remplacée sans toucher aux autres.
 
@@ -65,7 +66,7 @@ Le fichier `module.json` décrit le module et ses contributions. Il se trouve da
 | `type` | Oui | Nom exact d’une valeur de `ContributionTypeEnum`. |
 | `format` | Pour `DiagramGeneration` et `DiagramVisualization` | Format du diagramme produit ou affiché, en minuscules, par exemple `drawio`. |
 | `fileExtension` | Pour `DiagramGeneration` | Extension des fichiers de ce format, sans point, en lettres et chiffres. Elle peut différer du format, par exemple `mmd` pour Mermaid. |
-| `dialect` | Pour `SqlSyntax`. Conseillé pour `DatabaseAnalysis` | Dialecte SQL, en minuscules, par exemple `sqlite` ou `tsql`. |
+| `dialect` | Pour `SqlSyntax`. Conseillé pour `DatabaseAnalysis` et `SqlExecution` | Dialecte SQL, en minuscules, par exemple `sqlite` ou `tsql`. |
 | `label`, `description` | Oui | Textes en anglais, affichés dans l’application. |
 | `entryPoints` | Oui | Un point d’entrée par type d’interface pris en charge. |
 | `active` | Non | Seules les contributions dont la valeur est `true` sont chargées. |
@@ -106,7 +107,7 @@ Le point d’entrée se trouve hors du projet d’analyse pour deux raisons :
 
 ## Dialecte SQL
 
-Une contribution `SqlSyntax` décrit un dialecte SQL. Ses données servent à colorer les textes : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle a aussi deux méthodes, `Check` et `WriteMigration`, décrites dans [Comparaison de deux bases](Comparaison.md#script-de-migration). Un module qui ne sait pas faire l’une d’elles renvoie `null`. Aujourd’hui, SQL Server répond aux deux, PostgreSQL et SQLite seulement à `WriteMigration`. `ScriptEncoding` donne l’encodage des fichiers de script. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
+Une contribution `SqlSyntax` décrit un dialecte SQL. Ses données servent à colorer les textes : mots-clés, types, fonctions, délimiteurs des textes, des commentaires et des noms, débuts des variables. Elle a aussi deux méthodes, `Check` et `WriteMigration`, décrites dans [Comparaison de deux bases](Comparaison.md#script-de-migration). Un module qui ne sait pas faire l’une d’elles renvoie `null`. Aujourd’hui, SQL Server répond aux deux, PostgreSQL et SQLite seulement à `WriteMigration`. `WriteTableCreation` et `WriteFirstRowsQuery` sont décrites dans [Données d’une table](#données-dune-table). `ScriptEncoding` donne l’encodage des fichiers de script. Elle ne dépend d’aucun éditeur, n’a pas d’interface et n’a pas de page de réglages.
 
 Le champ `dialect` relie l’analyse d’une base à cette syntaxe, comme `format` relie un générateur à un visualiseur. La syntaxe peut donc venir d’un autre module que l’analyse, et servir à plusieurs types de bases.
 
@@ -172,11 +173,25 @@ Le module entier est écarté dans les cas suivants :
 
 Les autres modules continuent de se charger. Chaque rejet est écrit dans le journal et affiché dans la page **Modules**.
 
+## Données d’une table
+
+Le panneau de droite montre le SQL d’une table et ses 100 premières lignes. Deux contributions y participent :
+
+- `SqlSyntax` écrit. `WriteTableCreation` donne le script de création de la table seule, avec les mêmes classes que la migration. Ce que le script ne fait pas, par exemple les triggers, y est écrit en commentaire (`NOT DONE`). `WriteFirstRowsQuery` donne la requête, avec `TOP` ou `LIMIT`. Un module qui ne sait pas le faire renvoie `null`.
+- `SqlExecution` exécute. `ReadAsync` reçoit les paramètres de connexion et la requête, et renvoie des textes prêts à afficher (`IQueryResult`).
+
+`ISqlExecutionService` cherche la contribution dans le module de l’analyse, avec le même dialecte, car seul ce module sait lire les paramètres de connexion.
+
+- **Lecture seule.** L’application n’exécute que les requêtes de `WriteFirstRowsQuery`. SQLite ouvre le fichier en lecture seule et PostgreSQL utilise une transaction `READ ONLY`. SQL Server n’a pas d’équivalent.
+- **Limites.** 100 lignes, 1 000 caractères par valeur, 30 secondes pour la requête, sans compter la connexion. Un binaire est remplacé par sa taille. Les limites sont dans `SqlExecutionService`.
+- **Confidentialité.** Les lignes restent en mémoire. Elles ne vont ni dans la base de l’application ni dans le journal. Un message du moteur peut contenir une valeur de la base, donc le module ne le répète pas : il donne une phrase simple et le numéro de l’erreur.
+- **`NULL`.** `null` représente `NULL`. Un texte vide reste un texte vide.
+
 ## Utilisation du catalogue
 
-`IFeatureCatalog` contient uniquement des contributions fonctionnelles, rangées par type dans `DatabaseAnalyses`, `DiagramGenerators`, `DiagramViewers` et `SqlSyntaxes`. La clé est toujours l’identifiant de la contribution.
+`IFeatureCatalog` contient uniquement des contributions fonctionnelles, rangées par type dans `DatabaseAnalyses`, `DiagramGenerators`, `DiagramViewers`, `SqlSyntaxes` et `SqlExecutions`. La clé est toujours l’identifiant de la contribution.
 
-L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDatabaseAnalysisService`, `IDiagramGenerationService` ou `IDiagramVisualizationService`, en indiquant l’identifiant de la contribution. `ISqlSyntaxService` reçoit la base et trouve lui-même la contribution.
+L’application choisit ensuite le type dont elle a besoin. Elle passe par `IDatabaseAnalysisService`, `IDiagramGenerationService` ou `IDiagramVisualizationService`, en indiquant l’identifiant de la contribution. `ISqlSyntaxService` et `ISqlExecutionService` reçoivent la base et trouvent eux-mêmes la contribution.
 
 ## Réglages des diagrammes
 
@@ -378,6 +393,7 @@ Le module `SqlServer` suit la même organisation que `SQLite`. Il utilise le pil
 | `StructureReader` | Lit la structure dans le catalogue de la base. |
 | `EntraSignIn` | Indique à Windows la fenêtre au-dessus de laquelle afficher la connexion interactive. |
 | `SqlSyntax` | Décrit les mots et les délimiteurs du dialecte, et vérifie un script. |
+| `SqlExecution`, `ValueReader` | Exécutent une requête et convertissent ses valeurs en textes. |
 | `Migrations` | Écrit le script de migration. |
 
 ### Authentifications
@@ -459,6 +475,7 @@ Le module `PostgreSQL` suit la même organisation que `SqlServer`. Il utilise le
 | `ServerConnection` | Ouvre la connexion, explique les échecs et liste les bases du serveur. |
 | `StructureReader` | Lit la structure dans le catalogue de la base. |
 | `SqlSyntax`, `SqlSpan` | Décrivent les mots et les délimiteurs du dialecte. |
+| `SqlExecution` | Exécute une requête. Le serveur écrit lui-même les valeurs en texte. |
 | `Migrations` | Écrit le script de migration. |
 
 ### Connexion à PostgreSQL

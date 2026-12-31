@@ -22,11 +22,13 @@ public class WorkspaceSetup
     public PerspectiveStorageStub Perspectives { get; set; } = new();
     public FavoriteServiceStub Favorites { get; set; } = new();
     public DisplayModelStorageStub Models { get; set; } = new();
+    public SqlExecutionServiceStub Executions { get; set; } = new();
 
     public ViewModelFactory CreateFactory(AnalysisService analysis) => new(new ServiceCollection()
         .AddSingleton(analysis)
         .AddSingleton(Status)
         .AddSingleton(new DiagramService(Structures, Defaults, Diagrams, new TextFileStorageStub(), Favorites, Status))
+        .AddSingleton(new ObjectContentService(new SyntaxServiceStub(), Executions, new LoggerStub()))
         .AddSingleton<IDatabaseExplorationService>(new DatabaseExplorationService())
         .AddSingleton<IDiagramContentService>(Contents)
         .AddSingleton<IObjectDependencyService>(new ObjectDependencyService())

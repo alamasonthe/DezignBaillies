@@ -29,6 +29,7 @@ public static class ModulesBootstrap
         services.AddSingleton<IDiagramGenerationService, DiagramGenerationService>();
         services.AddSingleton<IDiagramVisualizationService, DiagramVisualizationService>();
         services.AddSingleton<ISqlSyntaxService, SqlSyntaxService>();
+        services.AddSingleton<ISqlExecutionService, SqlExecutionService>();
     }
 
     public static Task InitializeModulesAsync(this IServiceProvider provider)

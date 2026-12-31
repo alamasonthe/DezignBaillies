@@ -4,7 +4,7 @@ using DezignBaillies.Contracts.Contributions;
 
 namespace DezignBaillies.Views.PageHost;
 
-/// <summary>Shows the SQL text of a view, a stored procedure or a function.</summary>
+/// <summary>Shows the SQL text of a table, a view, a stored procedure or a function.</summary>
 public partial class SqlPanel : UserControl
 {
     public static DependencyProperty SyntaxProperty { get; set; } =

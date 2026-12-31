@@ -5,5 +5,6 @@ public enum ContributionTypeEnum
     DatabaseAnalysis,
     DiagramGeneration,
     DiagramVisualization,
-    SqlSyntax
+    SqlSyntax,
+    SqlExecution
 }

@@ -40,6 +40,16 @@ internal class MigrationPlan
         FindRefused();
     }
 
+    /// <summary>A plan without any change, to write the objects of this structure as they are.</summary>
+    internal MigrationPlan(IDatabaseStructure structure)
+    {
+        Reference = Compared = structure;
+        Changes = [];
+        var factory = new TablePartFactory(structure);
+        foreach (var table in GetTables(structure))
+            Parts.Add(table, factory.GetParts(table));
+    }
+
     #region Structures
 
     internal static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables);

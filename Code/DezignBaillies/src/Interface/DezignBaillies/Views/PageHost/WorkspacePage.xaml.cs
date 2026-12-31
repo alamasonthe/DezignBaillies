@@ -51,6 +51,8 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
 
     private void Splitter_DragCompleted(object sender, DragCompletedEventArgs e) => _workspace.Panels.CompleteResize();
 
+    private void Enlarge_Click(object sender, RoutedEventArgs e) => _workspace.Panels.ToggleSize();
+
     // The arrow keys also move a splitter.
     private void Splitter_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => _workspace.Panels.CompleteResize();
 
@@ -104,6 +106,10 @@ public sealed partial class WorkspacePage : UserControl, IDisposable
     }
 
     private void Dependent_Opened(DependentItemViewModel item) => _workspace.Selection.ShowTables(item);
+
+    private void Data_Click(object sender, RoutedEventArgs e) => _workspace.ShowData(GetTable(sender));
+
+    private void Dependent_DataRequested(DependentItemViewModel item) => _workspace.ShowData(item);
 
     private void Dependent_Toggled(DependentItemViewModel item) => _workspace.Selection.Perspectives.Toggle(item);
 

@@ -44,13 +44,7 @@ namespace SQLite
 
             try
             {
-                var builder = new SqliteConnectionStringBuilder
-                {
-                    DataSource = settings.DatabaseFilePath,
-                    Mode = SqliteOpenMode.ReadOnly,
-                    Pooling = false
-                };
-                using var connection = new SqliteConnection(builder.ConnectionString);
+                using var connection = DatabaseFile.CreateConnection(settings);
                 await connection.OpenAsync();
                 // Opening a file alone does not verify its SQLite format.
                 using var command = connection.CreateCommand();
@@ -76,14 +70,7 @@ namespace SQLite
             if (string.IsNullOrWhiteSpace(settings?.DatabaseFilePath))
                 throw new InvalidDataException("A SQLite database file path is required.");
 
-            var builder = new SqliteConnectionStringBuilder
-            {
-                DataSource = settings.DatabaseFilePath,
-                Mode = SqliteOpenMode.ReadOnly,
-                Pooling = false
-            };
-
-            using var connection = new SqliteConnection(builder.ConnectionString);
+            using var connection = DatabaseFile.CreateConnection(settings);
             await connection.OpenAsync();
             using var transaction = connection.BeginTransaction(deferred: true);
             using var command = connection.CreateCommand();

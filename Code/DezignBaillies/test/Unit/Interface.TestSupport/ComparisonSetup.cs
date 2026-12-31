@@ -84,6 +84,8 @@ public class ComparisonSetup
         public IList<ISqlError>? Check(string script) => script == "wrong" ? [new ErrorStub()] : [];
 
         public string? WriteMigration(IMigration migration) => null;
+        public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => null;
+        public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => null;
     }
 
     private class ErrorStub : ISqlError

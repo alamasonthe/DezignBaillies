@@ -28,7 +28,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     public event Action<TableItemViewModel>? TableDragged;
 
     public WorkspaceViewModel(IDatabase database, bool isAnalyzed, AnalysisService analysis, DiagramService diagrams,
-        DiagramSelectionViewModel selection, DiagramOptionsViewModel options, DiagramViewModel diagram, FavoriteMarksViewModel favorites)
+        DiagramSelectionViewModel selection, DiagramOptionsViewModel options, DiagramViewModel diagram, FavoriteMarksViewModel favorites,
+        ObjectContentViewModel content)
     {
         _database = database;
         _isAnalyzed = isAnalyzed;
@@ -58,6 +59,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Favorites = favorites;
         Favorites.DiagramRequested += ShowMarkedTable;
         Favorites.Failed += Fail;
+        Content = content;
     }
 
     public int? DatabaseId => _database.Id;
@@ -78,6 +80,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>The favorite columns and their marks in the diagram.</summary>
     public FavoriteMarksViewModel Favorites { get; set; }
+
+    /// <summary>The SQL text and the data of the object on the screen.</summary>
+    public ObjectContentViewModel Content { get; set; }
 
     /// <summary>State of the panels around the diagram.</summary>
     public PanelsViewModel Panels { get; set; } = new();
@@ -277,6 +282,17 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     #endregion
 
+    /// <summary>Shows the first rows of a table or of a view, with its diagram.</summary>
+    public void ShowData(AddableItemViewModel item)
+    {
+        if (Content.ShowData(item))
+            return;
+        if (item is TableItemViewModel table)
+            Selection.Show(table);
+        else
+            Selection.ShowTables((DependentItemViewModel)item);
+    }
+
     #region Edited perspective
 
     private void FollowEditedPerspective()
@@ -313,7 +329,8 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     // Each part shows values that depend on the other ones, so all of them are refreshed together. An empty name refreshes every property.
     private void NotifyChange()
     {
-        Panels.SetContent(Selection.HasStructure, Diagram.SqlSource is not null);
+        Content.Take(Diagram.Item, Diagram.ShownRequest?.Structure);
+        Panels.SetContent(Selection.HasStructure, Content.Item is not null);
         Selection.Refresh();
         Options.Refresh();
         Diagram.Refresh();
@@ -330,5 +347,6 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         Selection.Dispose();
         _lastLoading++;
         Diagram.Dispose();
+        Content.Dispose();
     }
 }

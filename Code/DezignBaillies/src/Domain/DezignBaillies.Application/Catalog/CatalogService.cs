@@ -126,6 +126,9 @@ public class CatalogService
             case ContributionTypeEnum.SqlSyntax:
                 AddToCatalog(_catalog.SqlSyntaxes, module, contribution);
                 break;
+            case ContributionTypeEnum.SqlExecution:
+                AddToCatalog(_catalog.SqlExecutions, module, contribution);
+                break;
             default:
                 Reject(contribution, "The contribution type is unknown.");
                 break;
@@ -157,7 +160,8 @@ public class CatalogService
         return _catalog.DatabaseAnalyses.ContainsKey(contributionId)
             || _catalog.DiagramGenerators.ContainsKey(contributionId)
             || _catalog.DiagramViewers.ContainsKey(contributionId)
-            || _catalog.SqlSyntaxes.ContainsKey(contributionId);
+            || _catalog.SqlSyntaxes.ContainsKey(contributionId)
+            || _catalog.SqlExecutions.ContainsKey(contributionId);
     }
 
     private static bool IsComplete(IModuleInfo module)

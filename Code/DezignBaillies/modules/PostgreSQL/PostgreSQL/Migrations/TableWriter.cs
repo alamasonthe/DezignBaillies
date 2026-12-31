@@ -49,6 +49,28 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
 
     internal IEnumerable<MigrationStep> GetSteps() => plan.GetNew<ITable>().Select(Create).Concat(MigrationPlan.GetTables(plan.Compared).Select(Change));
 
+    /// <summary>One table alone, as it is.</summary>
+    internal IEnumerable<MigrationCommand> GetCreation(ITable table)
+    {
+        var name = SqlText.GetName(table);
+        if (SqlText.GetProperty(table, PropertyNames.Kind) == PropertyNames.ForeignTable)
+            return [MigrationCommand.CreateOmission($"Table {name} is a foreign table, and the analysis does not read its server and its options.")];
+
+        var parts = plan.GetParts(table);
+        return
+        [
+            .. Create(table).Commands,
+            .. parts.Where(part => part.Source is IForeignKey).SelectMany(part => GetCreation(part, false)),
+            .. parts.Where(part => part.IsLate && part.Source is not IForeignKey).Select(part => MigrationCommand.CreateOmission($"{part.Description}: this script only creates the table.")),
+            .. GetUnreadParts(table).Select(text => MigrationCommand.CreateOmission($"{text} of {name}: its SQL text was not read."))
+        ];
+    }
+
+    private static IEnumerable<string> GetUnreadParts(ITable table) => table.CheckConstraints.Where(item => item.Expression is null).Select(item => $"Check constraint {SqlText.Quote(item.Name ?? "")}")
+        .Concat(table.Indexes.Where(item => item.Definition is null).Select(item => $"Index {SqlText.Quote(item.Name)}"))
+        .Concat(table.Triggers.Where(item => item.Definition is null).Select(item => $"Trigger {SqlText.Quote(item.Name)}"))
+        .Concat(table.Columns.Where(item => item is { IsComputed: true, ComputedExpression: null }).Select(item => $"Calculation of the field {SqlText.Quote(item.Name)}"));
+
     private MigrationStep Create(ITable table)
     {
         var name = SqlText.GetName(table);

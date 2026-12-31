@@ -27,6 +27,11 @@ public class PanelViewModel : INotifyPropertyChanged
 
     public bool IsShown { get; set; }
 
+    /// <summary>Whether the panel also takes the place of the diagram.</summary>
+    public bool IsEnlarged { get; set; }
+
+    public string EnlargeText => IsEnlarged ? "Show the diagram again" : $"Enlarge {Label} over the diagram";
+
     public double MaxWidth { get; set; } = double.PositiveInfinity;
 
     public double MinWidth => IsShown ? SmallestWidth : 0;

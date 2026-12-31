@@ -46,19 +46,19 @@ public static class ServerConnection
 
     /// <exception cref="InvalidDataException">The settings are incomplete or not valid.</exception>
     /// <exception cref="InvalidOperationException">The connection failed. The message is for the user.</exception>
-    internal static async Task<NpgsqlConnection> OpenAsync(ConnectionSettings settings, string database)
+    internal static async Task<NpgsqlConnection> OpenAsync(ConnectionSettings settings, string database, CancellationToken cancellationToken = default)
     {
         var connection = new NpgsqlConnection(ConnectionStringFactory.Create(settings, database));
         try
         {
-            await connection.OpenAsync();
+            await connection.OpenAsync(cancellationToken);
             if (connection.PostgreSqlVersion.Major < MinimumVersion)
                 throw new InvalidOperationException(
                     $"This server uses PostgreSQL {connection.PostgreSqlVersion}. PostgreSQL {MinimumVersion} or later is required.");
 
             return connection;
         }
-        catch (InvalidOperationException)
+        catch (Exception error) when (error is InvalidOperationException or OperationCanceledException)
         {
             await connection.DisposeAsync();
             throw;

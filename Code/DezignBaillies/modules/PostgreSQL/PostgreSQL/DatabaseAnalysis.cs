@@ -48,7 +48,7 @@ public class DatabaseAnalysis : IDatabaseAnalysis
     }
 
     // Without a name, the server would silently open the database named like the user.
-    private static void CheckDatabase(ConnectionSettings settings)
+    internal static void CheckDatabase(ConnectionSettings settings)
     {
         if (string.IsNullOrWhiteSpace(settings.Database))
             throw new InvalidDataException("Enter the database.");

@@ -1,6 +1,7 @@
 using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Structure;
 using Microsoft.SqlServer.TransactSql.ScriptDom;
 using SqlServer.Migrations;
 
@@ -95,6 +96,15 @@ public class SqlSyntax : ISqlSyntax
     }
 
     public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
+
+    public string? WriteTableCreation(ITable table, IDatabaseStructure structure)
+    {
+        var script = new MigrationScript { HasGuards = false };
+        new TableWriter(new MigrationPlan(structure), script).WriteCreation(table);
+        return script.WriteCommands();
+    }
+
+    public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => $"SELECT TOP ({rowCount}) * FROM {SqlText.GetName(schemaName, name)};";
 
     // Without the mark at the start of the file, the tools of SQL Server read the accents wrongly.
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(true);

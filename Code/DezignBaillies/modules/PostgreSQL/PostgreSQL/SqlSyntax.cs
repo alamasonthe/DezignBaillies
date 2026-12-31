@@ -1,6 +1,7 @@
 using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Structure;
 using PostgreSQL.Migrations;
 
 namespace PostgreSQL;
@@ -113,6 +114,14 @@ public class SqlSyntax : ISqlSyntax
     public IList<ISqlError>? Check(string script) => null;
 
     public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
+
+    public string? WriteTableCreation(ITable table, IDatabaseStructure structure)
+    {
+        var plan = new MigrationPlan(structure);
+        return MigrationScript.WriteCommands(new TableWriter(plan, new RebuiltObjects(plan)).GetCreation(table));
+    }
+
+    public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => $"SELECT * FROM {SqlText.GetName(schemaName, name)} LIMIT {rowCount};";
 
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 

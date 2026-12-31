@@ -32,6 +32,20 @@
         }
       ],
       "active": true
+    },
+    {
+      "id": "sqlite.sql-execution",
+      "type": "SqlExecution",
+      "dialect": "sqlite",
+      "label": "SQLite queries",
+      "description": "Reads the first rows of the tables and of the views.",
+      "entryPoints": [
+        {
+          "assembly": "SQLite.dll",
+          "className": "SQLite.SqlExecution"
+        }
+      ],
+      "active": true
     }
   ]
 }

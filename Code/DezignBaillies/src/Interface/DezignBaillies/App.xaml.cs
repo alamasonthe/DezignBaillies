@@ -53,6 +53,7 @@ namespace DezignBaillies
             services.AddSingleton<DatabasesService>();
             services.AddSingleton<AnalysisService>();
             services.AddSingleton<DiagramService>();
+            services.AddSingleton<ObjectContentService>();
             services.AddSingleton<StatusService>();
             services.AddSingleton<IMessageDialog, MessageDialog>();
             services.AddSingleton<IFileDialog, FileDialog>();

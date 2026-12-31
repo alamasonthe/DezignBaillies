@@ -27,6 +27,9 @@ internal class RebuiltObjects
     internal RebuiltObjects(MigrationPlan plan)
     {
         Plan = plan;
+        if (plan.Changes.Count == 0)
+            return;
+
         var count = -1;
         while (count != Count)
         {

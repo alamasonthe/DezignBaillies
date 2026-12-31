@@ -1,6 +1,7 @@
 using System.Text;
 using DezignBaillies.Contracts.Comparison;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Structure;
 using SQLite.Migrations;
 
 namespace SQLite;
@@ -60,6 +61,11 @@ public class SqlSyntax : ISqlSyntax
     public IList<ISqlError>? Check(string script) => null;
 
     public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
+
+    public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => TableCreationWriter.Write(table);
+
+    // The only schema is the file itself.
+    public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => $"SELECT * FROM {SqlText.Quote(schemaName)}.{SqlText.Quote(name)} LIMIT {rowCount};";
 
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 

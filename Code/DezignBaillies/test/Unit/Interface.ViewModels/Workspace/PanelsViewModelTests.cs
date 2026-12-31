@@ -44,7 +44,7 @@ public class PanelsViewModelTests
         Assert.Equal((260, 0), GetWidths(panels));
         panels.Toggle(panels.Sql);
         Assert.Equal((0, 270), GetWidths(panels));
-        Assert.Equal(("Show the tables panel", "Hide the SQL panel"), (panels.Tables.ToggleText, panels.Sql.ToggleText));
+        Assert.Equal(("Show the tables panel", "Hide the SQL and data panel"), (panels.Tables.ToggleText, panels.Sql.ToggleText));
 
         // The other panel comes back when this one has nothing to show, or when the window grows.
         panels.SetContent(true, false);

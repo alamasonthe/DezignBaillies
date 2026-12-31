@@ -84,4 +84,6 @@ public interface IEntityFactory
     public IDisplaySettings CreateDisplaySettings(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks, ColumnDisplayEnum columnDisplay);
 
     public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction);
+
+    public IQueryResult CreateQueryResult(IList<string> columnNames, IList<IList<string?>> rows);
 }

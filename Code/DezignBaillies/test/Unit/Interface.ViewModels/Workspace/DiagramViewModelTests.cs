@@ -149,7 +149,7 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
         workspace.Panels.Toggle(workspace.Panels.Sql);
         workspace.Selection.Show(workspace.Selection.Tables.MatchingTables[0]);
         Assert.Null(workspace.Diagram.SqlSource);
-        Assert.False(workspace.Panels.Sql.IsAvailable);
+        Assert.Equal((true, false), (workspace.Panels.Sql.IsAvailable, workspace.Panels.Sql.IsShown));
         workspace.Selection.ShowTables(totals);
         Assert.Equal((true, false), (workspace.Panels.Sql.IsAvailable, workspace.Panels.Sql.IsShown));
     }

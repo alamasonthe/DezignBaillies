@@ -43,6 +43,15 @@ internal class MigrationScript
         Body.AppendLine();
     }
 
+    /// <summary>The commands alone, without introduction and without transaction.</summary>
+    internal static string WriteCommands(IEnumerable<MigrationCommand> commands)
+    {
+        var script = new MigrationScript();
+        foreach (var command in commands)
+            script.Add(command);
+        return script.Body.ToString().TrimEnd();
+    }
+
     internal string Write(IList<string> introduction)
     {
         var script = new StringBuilder();

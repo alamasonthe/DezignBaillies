@@ -26,7 +26,14 @@
                             <Button DockPanel.Dock="Right" Style="{StaticResource App.AddButton}" Margin="0,0,6,0" Click="Add_Click" />
                             <Button Content="{Binding Name}" Style="{StaticResource App.PanelItemButton}" Click="Item_Click"
                                     ToolTip="{Binding Notice, Mode=OneWay}"
-                                    AutomationProperties.HelpText="{Binding Notice, Mode=OneWay}" />
+                                    AutomationProperties.HelpText="{Binding Notice, Mode=OneWay}"
+                                    ContextMenuService.IsEnabled="{Binding HasData, Mode=OneWay}">
+                                <Button.ContextMenu>
+                                    <ContextMenu Style="{StaticResource App.FlatMenu}" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="Show first 100 rows" Click="Data_Click" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
                         </DockPanel>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

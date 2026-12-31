@@ -1,10 +1,11 @@
 using System.Text;
 using DezignBaillies.Contracts.Comparison;
+using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Contracts.Contributions;
 
 /// <summary>
-/// Contribution for one SQL dialect. It describes the dialect, so that its texts can be colored, and it can also check and write scripts.
+/// Contribution for one SQL dialect. It describes the dialect, so that its texts can be colored, and it can also check and write scripts and queries.
 /// The case of the words does not matter.
 /// </summary>
 public interface ISqlSyntax
@@ -33,6 +34,18 @@ public interface ISqlSyntax
     /// </summary>
     /// <returns>Null when this contribution cannot write such a script.</returns>
     string? WriteMigration(IMigration migration);
+
+    /// <summary>
+    /// Writes the script that creates one table with its keys, its constraints and its indexes. What the script cannot do, and what it leaves to other
+    /// scripts, for example the triggers, is written in it as a comment.
+    /// </summary>
+    /// <param name="structure">The structure that contains the table, because the table can use its other objects.</param>
+    /// <returns>Null when this contribution cannot write such a script.</returns>
+    string? WriteTableCreation(ITable table, IDatabaseStructure structure);
+
+    /// <summary>Writes the query that reads the first rows of a table or of a view, in the order that the database chooses.</summary>
+    /// <returns>Null when this contribution cannot write such a query.</returns>
+    string? WriteFirstRowsQuery(string schemaName, string name, int rowCount);
 
     /// <summary>Encoding of a script file that the usual tools of this dialect read correctly.</summary>
     Encoding ScriptEncoding { get; set; }

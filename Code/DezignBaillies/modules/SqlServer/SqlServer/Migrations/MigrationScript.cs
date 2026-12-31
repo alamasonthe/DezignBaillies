@@ -16,13 +16,19 @@ internal class MigrationScript
     // Even an error of syntax, which does not cancel the transaction, stops the script here.
     private static string Guard { get; set; } = "IF @@ERROR <> 0 OR @@TRANCOUNT = 0 SET NOEXEC ON;";
 
+    /// <summary>False for a script that only shows its commands, without transaction.</summary>
+    internal bool HasGuards { get; set; } = true;
+
     /// <summary>The title is written only when the section is not empty.</summary>
     internal void StartSection(string title) => PendingSection = title;
 
     internal void Add(string description, string sql, params IList<MigrationWarning?> warnings)
     {
         WriteDescription(description, warnings);
-        Body.AppendLine(sql).AppendLine("GO").AppendLine(Guard).AppendLine("GO").AppendLine();
+        Body.AppendLine(sql).AppendLine("GO");
+        if (HasGuards)
+            Body.AppendLine(Guard).AppendLine("GO");
+        Body.AppendLine();
     }
 
     /// <summary>
@@ -69,6 +75,9 @@ internal class MigrationScript
             (warning.IsDataLoss ? DataWarnings : Warnings).Add($"{SqlText.GetLine(description).TrimEnd('.')}: {text}");
         }
     }
+
+    /// <summary>The commands alone, without introduction and without transaction.</summary>
+    internal string WriteCommands() => Body.ToString().TrimEnd();
 
     internal string Write(IList<string> introduction)
     {

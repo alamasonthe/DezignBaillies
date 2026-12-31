@@ -54,6 +54,14 @@ internal class MigrationPlan
         FindRebuiltModules();
     }
 
+    /// <summary>A plan without any change, to write the objects of this structure as they are.</summary>
+    internal MigrationPlan(IDatabaseStructure structure)
+    {
+        Reference = Compared = structure;
+        Differences = [];
+        Text = new TableText(structure.SpecificKinds.Where(kind => kind.Name == KindNames.Type).SelectMany(kind => kind.Objects).ToList());
+    }
+
     private static HashSet<object> CreateSet() => new(ReferenceEqualityComparer.Instance);
 
     internal IEnumerable<ITable> ComparedTables => Compared.Schemas.SelectMany(schema => schema.Tables);

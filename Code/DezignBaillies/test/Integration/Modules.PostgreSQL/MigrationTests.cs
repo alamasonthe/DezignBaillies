@@ -193,6 +193,30 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
 
     #endregion
 
+    #region Script of one table
+
+    /// <summary>The script of each table creates the same table again. Only the triggers, the rules and the policies are left out, as the scripts say.</summary>
+    [Fact]
+    public async Task TableScriptsCreateTheSameTables()
+    {
+        var (model, target) = (await server.CreateDatabaseFromAsync("MigrationModel"), await server.CreateDatabaseFromAsync("MigrationModel"));
+        var structure = await new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(server.CreateSettings(model).ToJson());
+        var tables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
+        var names = string.Join(", ", tables.Select(table => $"\"{table.SchemaName}\".\"{table.Name.Replace("\"", "\"\"")}\""));
+        await server.ExecuteAsync(target, $"DROP TABLE {names} CASCADE");
+
+        // A table can need another one that does not exist yet, so the partitions wait, then the keys.
+        var lines = tables.OrderBy(table => table.SpecificProperties.Any(property => property.Name is "Inherits from" or "Partition of"))
+            .SelectMany(table => new SqlSyntax().WriteTableCreation(table, structure)!.ReplaceLineEndings("\n").Split('\n')).ToList();
+        var output = await server.RunSqlAsync(target, string.Join('\n', lines.Where(line => !line.Contains(" FOREIGN KEY ")).Concat(lines.Where(line => line.Contains(" FOREIGN KEY ")))), false);
+        Assert.Equal("", GetErrors(output));
+
+        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.Kind is not ("View" or "Function" or "Procedure")).Select(Describe);
+        Assert.All(remaining, text => Assert.Matches("^(Trigger|Rule|Row security policy) .*: OnlyInReference$", text));
+    }
+
+    #endregion
+
     #region Tools
 
     // Each message starts with the path of the file.

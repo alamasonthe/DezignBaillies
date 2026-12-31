@@ -16,4 +16,7 @@ public class FeatureCatalog : IFeatureCatalog
 
     public IDictionary<string, ICatalogEntry<ISqlSyntax>> SqlSyntaxes { get; set; }
         = new Dictionary<string, ICatalogEntry<ISqlSyntax>>();
+
+    public IDictionary<string, ICatalogEntry<ISqlExecution>> SqlExecutions { get; set; }
+        = new Dictionary<string, ICatalogEntry<ISqlExecution>>();
 }

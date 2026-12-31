@@ -32,6 +32,20 @@
         }
       ],
       "active": true
+    },
+    {
+      "id": "sqlserver.sql-execution",
+      "type": "SqlExecution",
+      "dialect": "tsql",
+      "label": "SQL Server queries",
+      "description": "Reads the first rows of the tables and of the views.",
+      "entryPoints": [
+        {
+          "assembly": "SqlServer.dll",
+          "className": "SqlServer.SqlExecution"
+        }
+      ],
+      "active": true
     }
   ]
 }

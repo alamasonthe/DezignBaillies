@@ -12,7 +12,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     {
         foreach (var table in plan.GetNew<ITable>().Where(MigrationPlan.IsVirtual))
             script.Add($"Virtual table {SqlText.Quote(table.Name)}, without rows",
-                [new($"CREATE VIRTUAL TABLE {SqlText.Quote(table.Name)} USING {SqlText.Terminate(SqlText.GetProperty(table, PropertyNames.VirtualTable)!)}"),
+                [new(TableCreationWriter.GetVirtualCreation(table)),
                     MigrationCommand.CreateExistenceCheck($"The virtual table {table.Name} exists", "table", table.Name, true)]);
 
         foreach (var table in plan.NewTables)

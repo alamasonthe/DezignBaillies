@@ -100,6 +100,42 @@ public partial class MigrationTests(TemporaryServer server)
             factory.CreateDatabase(0, reference, null, null, null), factory.CreateDatabase(1, compared, null, null, null)))!;
     }
 
+    #region Script of one table
+
+    /// <summary>The script of each table creates the same table again. Only the triggers are left out, as the scripts say.</summary>
+    [Fact]
+    public async Task TableScriptsCreateTheSameTables()
+    {
+        var (model, target) = (await server.CreateDatabaseFromAsync("MigrationModel"), await server.CreateDatabaseFromAsync("MigrationModel"));
+        var structure = await ExtractAsync(model);
+        await server.ExecuteAsync(target, """
+            ALTER TABLE dbo.Prices SET (SYSTEM_VERSIONING = OFF);
+            DROP VIEW dbo.Bound, dbo.Labels;
+            DECLARE @sql nvarchar(max) = (SELECT STRING_AGG(CONCAT(N'ALTER TABLE ', QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)), '.', QUOTENAME(OBJECT_NAME(parent_object_id)), ' DROP CONSTRAINT ', QUOTENAME(name)), ';') FROM sys.foreign_keys);
+            EXEC(@sql);
+            SET @sql = (SELECT STRING_AGG(CONCAT(N'DROP TABLE ', QUOTENAME(SCHEMA_NAME(schema_id)), '.', QUOTENAME(name)), ';') FROM sys.tables);
+            EXEC(@sql);
+            """);
+
+        var syntax = new SqlSyntax();
+        var scripts = structure.Schemas.SelectMany(schema => schema.Tables).Where(table => table.CreatedFor is null).Select(table => syntax.WriteTableCreation(table, structure)!).ToList();
+        Assert.All(scripts, script => Assert.Empty(syntax.Check(script)!));
+
+        // A table can reference another one that does not exist yet, so its keys wait. They are at the end of its script.
+        var batches = scripts.Select(script => BatchEndRegex().Split(script.ReplaceLineEndings("\n"))).ToList();
+        var tables = batches.SelectMany(items => items.TakeWhile(batch => !batch.Contains("FOREIGN KEY")));
+        var keys = batches.SelectMany(items => items.SkipWhile(batch => !batch.Contains("FOREIGN KEY")));
+        Assert.Empty(await RunAsync(target, string.Join("\nGO\n", tables.Concat(keys))));
+
+        var remaining = (await CompareAsync(model, target)).Differences.Select(Describe).ToList();
+        Assert.All(remaining.Except(["View Bound: OnlyInReference", "View Labels: OnlyInReference"]), text => Assert.StartsWith("Trigger ", text));
+    }
+
+    private Task<IDatabaseStructure> ExtractAsync(string database) =>
+        new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(server.CreateSettings(database).ToJson());
+
+    #endregion
+
     private static string Write(IDatabaseComparison comparison, IList<IDifference>? differences) => new SqlSyntax().WriteMigration(new Migration
     {
         ReferenceName = "Model",

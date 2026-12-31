@@ -91,6 +91,7 @@ internal static class WorkspacePageChecks
 
         await CheckPerspectivesAsync(page, workspace);
         await CheckViewsProceduresAndFunctionsAsync(page, workspace, contents, structures);
+        await FirstRowsChecks.CheckAsync();
         viewer.DisposeCount = 0;
         page.Dispose();
         page.Dispose();
@@ -224,7 +225,7 @@ internal static class WorkspacePageChecks
         Assert.Equal((false, Visibility.Collapsed), (button.IsEnabled, panel.Visibility));
         workspace.Selection.ShowTables(item);
         page.UpdateLayout();
-        Assert.Equal((true, Visibility.Visible, "Hide the SQL panel"), (button.IsEnabled, panel.Visibility, AutomationProperties.GetName(button)));
+        Assert.Equal((true, Visibility.Visible, "Hide the SQL and data panel"), (button.IsEnabled, panel.Visibility, AutomationProperties.GetName(button)));
         Assert.Equal((260, 300), (Find<Border>(page, "TablePanel").ActualWidth, panel.ActualWidth));
         var content = Find<SqlPanel>(page, "SqlContent");
         Assert.Equal("Totals", Find<TextBlock>(content, "Title").Text);
@@ -248,7 +249,7 @@ internal static class WorkspacePageChecks
         Assert.Equal(250, workspace.Panels.Sql.Width);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         page.UpdateLayout();
-        Assert.Equal((Visibility.Collapsed, "Show the SQL panel"), (panel.Visibility, AutomationProperties.GetName(button)));
+        Assert.Equal((Visibility.Collapsed, "Show the SQL and data panel"), (panel.Visibility, AutomationProperties.GetName(button)));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         page.UpdateLayout();
         Assert.Equal((Visibility.Visible, 250), (panel.Visibility, panel.ActualWidth));

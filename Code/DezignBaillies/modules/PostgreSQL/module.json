@@ -32,6 +32,20 @@
         }
       ],
       "active": true
+    },
+    {
+      "id": "postgresql.sql-execution",
+      "type": "SqlExecution",
+      "dialect": "postgresql",
+      "label": "PostgreSQL queries",
+      "description": "Reads the first rows of the tables and of the views.",
+      "entryPoints": [
+        {
+          "assembly": "PostgreSQL.dll",
+          "className": "PostgreSQL.SqlExecution"
+        }
+      ],
+      "active": true
     }
   ]
 }

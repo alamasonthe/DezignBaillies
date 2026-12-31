@@ -655,6 +655,8 @@ public class DatabaseComparisonServiceTests
 
         public IList<ISqlError>? Check(string script) => null;
         public string? WriteMigration(IMigration migration) => null;
+        public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => null;
+        public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => null;
     }
 
     private class StorageStub : IDatabaseStructureStorage

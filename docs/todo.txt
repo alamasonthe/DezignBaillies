@@ -1,5 +1,5 @@
 DÉSIGN'BAILLIES : À FAIRE
-Liste du 30 décembre 2026.
+Liste du 31 décembre 2026.
 
 
 À FAIRE EN PREMIER
@@ -99,6 +99,14 @@ DIAGRAMME
     Par exemple Mermaid.
 
 
+24. Données des tables et des vues (FAIT)
+    Panneau de droite, avec deux onglets :
+    SQL (création de la table) et Data
+    (100 premières lignes).
+    Lecture seule, sur demande.
+    Pour SQL Server, SQLite et PostgreSQL.
+
+
 AFFICHAGE DES CHAMPS
 
 But : alléger le schéma aux parties utiles.
@@ -164,7 +172,7 @@ Aucune modification d'une vraie base sans accord explicite.
     Créer une base, ou son script,
     à partir d'une structure.
 
-22. Migration (PRÊT À ESSAYER)
+22. Migration (FAIT)
     Produire le script qui fait passer
     d'une structure à l'autre, pour
     SQL Server, SQLite et PostgreSQL.

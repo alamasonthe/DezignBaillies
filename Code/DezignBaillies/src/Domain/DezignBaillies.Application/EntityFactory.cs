@@ -1,5 +1,6 @@
 using DezignBaillies.Application.Databases;
 using DezignBaillies.Application.Display;
+using DezignBaillies.Application.ModuleFeatures;
 using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts;
 using DezignBaillies.Contracts.Contributions;
@@ -228,5 +229,10 @@ public class EntityFactory : IEntityFactory
             DataType = dataType,
             Direction = direction
         };
+    }
+
+    public IQueryResult CreateQueryResult(IList<string> columnNames, IList<IList<string?>> rows)
+    {
+        return new QueryResult { ColumnNames = columnNames, Rows = rows };
     }
 }

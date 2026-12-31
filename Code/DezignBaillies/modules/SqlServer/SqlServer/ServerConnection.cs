@@ -24,17 +24,23 @@ public static class ServerConnection
 
     /// <exception cref="InvalidDataException">The settings are incomplete or not valid.</exception>
     /// <exception cref="InvalidOperationException">The connection failed. The message is for the user.</exception>
-    internal static async Task<SqlConnection> OpenAsync(ConnectionSettings settings, string database)
+    internal static async Task<SqlConnection> OpenAsync(ConnectionSettings settings, string database, CancellationToken cancellationToken = default)
     {
         var connection = new SqlConnection(ConnectionStringFactory.Create(settings, database));
         try
         {
-            await connection.OpenAsync();
+            await connection.OpenAsync(cancellationToken);
             return connection;
+        }
+        catch (OperationCanceledException)
+        {
+            await connection.DisposeAsync();
+            throw;
         }
         catch (SqlException error)
         {
             await connection.DisposeAsync();
+            cancellationToken.ThrowIfCancellationRequested();
             throw new InvalidOperationException(GetMessage(error, settings), error);
         }
     }

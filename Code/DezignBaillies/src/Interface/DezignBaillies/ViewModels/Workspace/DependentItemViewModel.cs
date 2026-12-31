@@ -23,6 +23,9 @@ public class DependentItemViewModel : AddableItemViewModel
     /// <summary>Why no SQL text is shown, or null.</summary>
     public string? SqlNotice => Source.Definition is null ? $"The SQL text of this {Kind} cannot be read. {TextsError}".TrimEnd() : null;
 
+    /// <summary>Only a view has rows.</summary>
+    public bool HasData => Source is IView;
+
     /// <summary>What the user calls this object.</summary>
     public string Kind => Source switch
     {

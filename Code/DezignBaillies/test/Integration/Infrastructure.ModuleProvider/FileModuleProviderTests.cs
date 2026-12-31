@@ -134,6 +134,13 @@ public class FileModuleProviderTests
         await services.InitializeModulesAsync();
         Assert.Contains(keyword, GetSyntax(services, analysisId)!.Keywords);
 
+        // The module that knows the connection also runs the queries. It refuses these empty settings itself.
+        var factory = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>();
+        var database = factory.CreateDatabase(1, "Sales", null, factory.CreateConnectionSettings(analysisId, "{}"), null);
+        var (_, error) = await services.GetRequiredService<ISqlExecutionService>().ReadFirstRowsAsync(database, "main", "Orders", TestContext.Current.CancellationToken);
+        Assert.NotNull(error);
+        Assert.DoesNotContain("modules", error);
+
         // Without its syntax, a database stays usable.
         services.GetRequiredService<IFeatureCatalog>().SqlSyntaxes.Clear();
         Assert.Null(GetSyntax(services, analysisId));
