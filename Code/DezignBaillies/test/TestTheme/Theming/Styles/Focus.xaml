@@ -1,0 +1,20 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Measures.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- Drawn inside a control that has the keyboard focus. -->
+    <Style x:Key="Focus.Outline">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Rectangle Stroke="{DynamicResource App.Accent}" StrokeThickness="2" SnapsToDevicePixels="True"
+                               RadiusX="{StaticResource Corner.FocusOutline}" RadiusY="{StaticResource Corner.FocusOutline}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

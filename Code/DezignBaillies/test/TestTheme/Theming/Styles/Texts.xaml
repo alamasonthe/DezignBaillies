@@ -1,0 +1,109 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="clr-namespace:DezignBaillies.Theming"
+                    xmlns:avalon="http://icsharpcode.net/sharpdevelop/avalonedit"
+                    xmlns:editing="clr-namespace:ICSharpCode.AvalonEdit.Editing;assembly=ICSharpCode.AvalonEdit">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Measures.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <Style x:Key="Text.PageTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.PageTitle}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="Text.DialogTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.DialogTitle}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="Text.SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.SectionTitle}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="Text.Body" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+    </Style>
+
+    <!-- The name of an object, or a label, among normal texts. -->
+    <Style x:Key="Text.Name" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- An information of the same size as the name it goes with. -->
+    <Style x:Key="Text.NameDetail" TargetType="TextBlock" BasedOn="{StaticResource Text.Name}">
+        <Setter Property="Foreground" Value="{DynamicResource App.TextMuted}" />
+    </Style>
+
+    <Style x:Key="Text.Detail" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Detail}" />
+        <Setter Property="Foreground" Value="{DynamicResource App.TextMuted}" />
+    </Style>
+
+    <!-- Takes no place when there is no text. -->
+    <Style x:Key="Text.OptionalDetail" TargetType="TextBlock" BasedOn="{StaticResource Text.Detail}">
+        <Style.Triggers>
+            <Trigger Property="Text" Value="">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Takes no place when there is no error. -->
+    <Style x:Key="Text.Error" TargetType="TextBlock" BasedOn="{StaticResource Text.OptionalDetail}">
+        <Setter Property="Foreground" Value="{DynamicResource App.Danger}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <!-- A text with its line numbers and its colors. -->
+    <Style x:Key="Text.Code" TargetType="avalon:TextEditor">
+        <Style.Resources>
+            <Style TargetType="editing:TextArea" BasedOn="{StaticResource {x:Type editing:TextArea}}">
+                <Setter Property="SelectionBrush" Value="{DynamicResource App.Selection}" />
+                <Setter Property="SelectionBorder" Value="{x:Null}" />
+                <Setter Property="SelectionForeground" Value="{x:Null}" />
+            </Style>
+        </Style.Resources>
+        <Setter Property="FontFamily" Value="{StaticResource Font.Code}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Code}" />
+        <Setter Property="Padding" Value="4,0,0,0" />
+        <Setter Property="Background" Value="{DynamicResource App.Background}" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="LineNumbersForeground" Value="{DynamicResource App.TextMuted}" />
+    </Style>
+
+    <!-- The arrow after a text that opens a menu or a panel. -->
+    <Style x:Key="Icon.MenuArrow" TargetType="icons:FluentIcon">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.MenuArrow}" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <!-- An icon before a text. -->
+    <Style x:Key="Icon.BeforeText" TargetType="icons:FluentIcon">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.TextIcon}" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.AfterIcon}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+</ResourceDictionary>

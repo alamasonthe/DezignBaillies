@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <Compile Include="../../src/Interface/DesignSystem/Icons/*.cs" Link="Icons/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/Interface/DesignSystem/Icons/*.json;../../src/Interface/DesignSystem/Icons/*.ttf"
+                      Link="Icons/%(Filename)%(Extension)" LogicalName="DesignSystem.Icons.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

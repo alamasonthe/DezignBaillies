@@ -1,0 +1,298 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="clr-namespace:DezignBaillies.Theming">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Measures.xaml" />
+        <ResourceDictionary Source="Focus.xaml" />
+        <ResourceDictionary Source="Texts.xaml" />
+        <ResourceDictionary Source="Buttons.xaml" />
+        <ResourceDictionary Source="Menus.xaml" />
+        <ResourceDictionary Source="Diagram.xaml" />
+        <ResourceDictionary Source="ObjectList.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- Lit while the overview is on the screen. -->
+    <Style x:Key="Documentation.OverviewButton" TargetType="Button" BasedOn="{StaticResource Diagram.ToolbarButton}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Documentation.IsOverviewShown}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The formats of the export. Each item is an ExportFormatDto. -->
+    <Style x:Key="Documentation.ExportChoice" TargetType="MenuItem" BasedOn="{StaticResource Menu.Item}">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+        <Setter Property="HeaderTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Name}" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Documentation.ExportMenu" TargetType="ContextMenu" BasedOn="{StaticResource Menu.Frame}">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Documentation.ExportChoice}" />
+    </Style>
+
+    <!-- What the analysis could not read. -->
+    <Style x:Key="Documentation.Notices" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="0,0,0,12" TextWrapping="Wrap" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A selected tab is in bold, and would give its weight to the page. -->
+    <Style x:Key="Documentation.Overview" TargetType="DockPanel">
+        <Setter Property="TextElement.FontWeight" Value="Normal" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.PageHeading}" />
+        <Setter Property="MaxWidth" Value="{StaticResource Width.ReadablePage}" />
+    </Style>
+
+    <!-- The name of an object that a click opens. -->
+    <Style x:Key="Documentation.LinkedName" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+        <Setter Property="Foreground" Value="{DynamicResource App.LinkText}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                <Setter Property="TextDecorations" Value="Underline" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The title of a chapter, or one object with its number of columns. It follows an ObjectRowViewModel. -->
+    <Style x:Key="Documentation.OverviewRow" TargetType="ListBoxItem" BasedOn="{StaticResource ObjectList.SectionRow}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Grid Background="{TemplateBinding Background}" HorizontalAlignment="Left"
+                          Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                        <Border x:Name="Line" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0" Visibility="Collapsed">
+                            <Button Content="{Binding Name}" Tag="{Binding CountText}" Style="{StaticResource ObjectList.SectionHeading}" AutomationProperties.Name="{Binding ExpanderName, Mode=OneWay}" />
+                        </Border>
+                        <Button x:Name="WholeRow" Style="{StaticResource Button.WholeRow}" Focusable="False" AutomationProperties.Name="{Binding Name}">
+                            <DockPanel Margin="{StaticResource Spacing.NestedListRow}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Item.Sheet.ColumnCountText, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource Documentation.LinkedName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                            </DockPanel>
+                        </Button>
+                        <Border Style="{StaticResource ObjectList.RowFocus}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Level}" Value="0">
+                            <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="WholeRow" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Documentation.SheetScroll" TargetType="ScrollViewer">
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Sheet.Name, Mode=OneWay}" />
+    </Style>
+
+    <Style x:Key="Documentation.Sheet" TargetType="StackPanel">
+        <Setter Property="TextElement.FontWeight" Value="Normal" />
+        <Setter Property="Margin" Value="{StaticResource Spacing.PageHeading}" />
+        <Setter Property="MaxWidth" Value="{StaticResource Width.ReadablePage}" />
+    </Style>
+
+    <!-- The columns of the keys are the first ones to find. -->
+    <Style x:Key="Documentation.ColumnName" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsKey}" Value="True">
+                <Setter Property="FontWeight" Value="SemiBold" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The columns of a table or of a view, or the parameters of a procedure. Its Tag is their DocumentedObjectDto. -->
+    <Style x:Key="Documentation.Columns" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ItemsControl">
+                    <StackPanel>
+                        <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1" DataContext="{TemplateBinding Tag}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="30*" />
+                                    <ColumnDefinition Width="22*" />
+                                    <ColumnDefinition Width="48*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding ColumnTitle, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" />
+                                <TextBlock Grid.Column="1" Text="Type" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" />
+                                <TextBlock x:Name="RulesTitle" Grid.Column="2" Text="Rules" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" />
+                            </Grid>
+                        </Border>
+                        <ItemsPresenter />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Tag.HasRules, RelativeSource={RelativeSource Self}}" Value="False">
+                            <Setter TargetName="RulesTitle" Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30*" />
+                                <ColumnDefinition Width="22*" />
+                                <ColumnDefinition Width="48*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource Documentation.ColumnName}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Text="{Binding DataType}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="2" Text="{Binding Rules}" Style="{StaticResource Text.Body}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="HasItems" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The characteristics of an object that only some types of databases have. Each item is a name and its value. -->
+    <Style x:Key="Documentation.Properties" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <Border BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30*" />
+                                <ColumnDefinition Width="70*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Key, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="{StaticResource Spacing.SheetCell}" TextWrapping="Wrap" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- An object linked to the one of the sheet, then the reason of the link. It follows a DocumentedLinkDto. -->
+    <Style x:Key="Documentation.Link" TargetType="Button" BasedOn="{StaticResource Button.WholeRow}">
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="AutomationProperties.Name" Value="{Binding Target.Name, Mode=OneWay}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding Explanation, Mode=OneWay}" />
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="Transparent" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- The lists stand side by side. -->
+    <Style x:Key="Documentation.LinkLists" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="0,20,0,0" />
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="3" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <StackPanel Margin="0,0,24,0">
+                        <TextBlock Text="{Binding Key, Mode=OneWay}" Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,6" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Value, Mode=OneWay}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <WrapPanel Margin="0,3">
+                                        <Button Style="{StaticResource Documentation.Link}" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding Target.Name}" Style="{StaticResource Documentation.LinkedName}" TextWrapping="Wrap" />
+                                        </Button>
+                                        <TextBlock Text="{Binding Explanation}" Style="{StaticResource Text.Detail}" VerticalAlignment="Bottom" TextWrapping="Wrap" />
+                                    </WrapPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="HasItems" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- One line that unfolds a part of the sheet. -->
+    <Style x:Key="Documentation.FoldedPart" TargetType="ToggleButton">
+        <Setter Property="Margin" Value="0,18,0,0" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,1,0,0" Padding="0,10">
+                        <DockPanel>
+                            <icons:FluentIcon x:Name="Chevron" IconName="ic_fluent_chevron_right_16_regular" FontSize="{StaticResource FontSize.MenuArrow}"
+                                              Margin="{StaticResource Spacing.AfterIcon}" VerticalAlignment="Center" />
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Chevron" Property="IconName" Value="ic_fluent_chevron_down_16_regular" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Each item is a TechnicalDetailDto. -->
+    <Style x:Key="Documentation.TechnicalDetails" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="22,0,0,8" />
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Style="{StaticResource Text.Body}" Margin="0,3" TextWrapping="Wrap">
+                        <Run Text="{Binding Category, Mode=OneWay}" />
+                        <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                        <Run Text="{Binding Explanation, Mode=OneWay}" />
+                    </TextBlock>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>
