@@ -12,6 +12,10 @@
     <File Path="modules/Mermaid/module.json" />
     <Project Path="modules/Mermaid/Mermaid/Mermaid.csproj" />
   </Folder>
+  <Folder Name="/modules/MermaidWPF/">
+    <File Path="modules/MermaidWPF/module.json" />
+    <Project Path="modules/MermaidWPF/MermaidWPF/MermaidWPF.csproj" />
+  </Folder>
   <Folder Name="/modules/PostgreSQL/">
     <File Path="modules/PostgreSQL/module.json" />
     <Project Path="modules/PostgreSQL/PostgreSQL/PostgreSQL.csproj" />
@@ -57,6 +61,7 @@
   <Folder Name="/test/Unit/">
     <Project Path="test/Unit/Modules.DrawIOMsagl/Modules.DrawIOMsagl.csproj" />
     <Project Path="test/Unit/Modules.DrawIOWPF/Modules.DrawIOWPF.csproj" />
+    <Project Path="test/Unit/Modules.MermaidWPF/Modules.MermaidWPF.csproj" />
     <Project Path="test/Unit/Modules.SQLite/Modules.SQLite.csproj" />
     <Project Path="test/Unit/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Unit/Modules.SqlServer/Modules.SqlServer.csproj" />
@@ -76,6 +81,7 @@
     <Project Path="test/Integration/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
     <Project Path="test/Integration/Infrastructure.TextFiles/Infrastructure.TextFiles.csproj" />
     <Project Path="test/Integration/Interface.Modules/Interface.Modules.csproj" />
+    <Project Path="test/Integration/Modules.MermaidWPF/Modules.MermaidWPF.csproj" />
     <Project Path="test/Integration/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Integration/Modules.SqlServer/Modules.SqlServer.csproj" />
   </Folder>

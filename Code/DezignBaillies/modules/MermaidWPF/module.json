@@ -1,0 +1,23 @@
+{
+  "name": "Mermaid viewer",
+  "version": "1.0.0",
+  "author": "Alamasonthe",
+  "description": "Displays Mermaid entity relationship diagrams offline.",
+  "contributions": [
+    {
+      "id": "mermaid-wpf.diagram-visualization",
+      "type": "DiagramVisualization",
+      "format": "mermaid",
+      "label": "Mermaid viewer",
+      "description": "Explore tables and relationships with zoom and pan.",
+      "entryPoints": [
+        {
+          "interface": "Wpf",
+          "assembly": "MermaidWPF.dll",
+          "className": "MermaidWPF.DiagramVisualization"
+        }
+      ],
+      "active": true
+    }
+  ]
+}

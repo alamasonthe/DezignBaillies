@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only the files of this folder can run or be loaded. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:">
+  <title>Mermaid diagram</title>
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <div id="diagram" aria-label="Entity relationship diagram"></div>
+  <p id="progress" role="status">Drawing the diagram...</p>
+  <div id="controls" role="group" aria-label="Diagram zoom">
+    <button id="zoomOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
+    <output id="percentage" title="Zoom"></output>
+    <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+    <button id="fit" title="Fit to window" aria-label="Fit to window">Fit</button>
+  </div>
+  <script src="mermaid.min.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>
