@@ -34,7 +34,9 @@ public partial class TextViewer : UserControl
         var keys = Editor.TextArea.DefaultInputHandler.Editing.InputBindings;
         foreach (var binding in keys.OfType<KeyBinding>().Where(binding => binding.Key == Key.Tab).ToList())
             keys.Remove(binding);
-        Editor.TextArea.TextView.ScrollOffsetChanged += (_, _) => Scrolled?.Invoke();
+
+        // This event comes after the layout: the text is already at its new place, and its size is known.
+        Editor.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, change) => Scrolled?.Invoke(change)));
         Editor.TextArea.TextView.Margin = new Thickness(6, 0, 0, 0);
         Editor.TextArea.SetBinding(AutomationProperties.NameProperty,
             new System.Windows.Data.Binding { Source = this, Path = new PropertyPath(AutomationProperties.NameProperty) });
@@ -73,14 +75,26 @@ public partial class TextViewer : UserControl
         _marker.InvalidateVisual();
     }
 
-    internal event Action? Scrolled;
+    internal event Action<ScrollChangedEventArgs>? Scrolled;
 
-    /// <summary>Goes to the same place as another viewer.</summary>
-    internal void ScrollLike(TextViewer other)
+    /// <summary>Goes to the same place as another viewer that has just moved, or to the end of this text when it is shorter.</summary>
+    internal void Follow(TextViewer other, ScrollChangedEventArgs change)
     {
-        Editor.ScrollToVerticalOffset(other.Editor.VerticalOffset);
-        Editor.ScrollToHorizontalOffset(other.Editor.HorizontalOffset);
+        var (editor, moved) = (Editor, other.Editor);
+        if (change.HorizontalChange != 0 && !IsFollowing(moved.HorizontalOffset, editor.HorizontalOffset, moved.ExtentWidth - moved.ViewportWidth))
+            editor.ScrollToHorizontalOffset(moved.HorizontalOffset);
+
+        // The editor only knows the width of the lines on the screen: a longer line lets the shorter text go further.
+        if (change.HorizontalChange == 0 && change.ExtentWidthChange > 0 && moved.HorizontalOffset < editor.HorizontalOffset)
+            moved.ScrollToHorizontalOffset(editor.HorizontalOffset);
+
+        if (change.VerticalChange != 0 && !IsFollowing(moved.VerticalOffset, editor.VerticalOffset, moved.ExtentHeight - moved.ViewportHeight))
+            editor.ScrollToVerticalOffset(moved.VerticalOffset);
     }
+
+    // The other viewer moved only to follow this one, maybe as far as its own end. This one must not follow it back.
+    private static bool IsFollowing(double offset, double followed, double end) =>
+        Math.Abs(offset - Math.Min(followed, Math.Max(0, end))) < 1;
 
     /// <summary>Shows a line with some of the previous ones.</summary>
     internal void ScrollToLine(int number) =>

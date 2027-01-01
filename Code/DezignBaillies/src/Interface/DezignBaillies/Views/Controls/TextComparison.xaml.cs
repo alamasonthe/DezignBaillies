@@ -21,13 +21,11 @@ public partial class TextComparison : UserControl
     public static DependencyProperty ComparedNameProperty { get; set; } =
         DependencyProperty.Register(nameof(ComparedName), typeof(string), typeof(TextComparison), new PropertyMetadata(""));
 
-    private bool _isScrolling;
-
     public TextComparison()
     {
         InitializeComponent();
-        ReferenceText.Scrolled += () => Follow(ReferenceText, ComparedText);
-        ComparedText.Scrolled += () => Follow(ComparedText, ReferenceText);
+        ReferenceText.Scrolled += change => ComparedText.Follow(ReferenceText, change);
+        ComparedText.Scrolled += change => ReferenceText.Follow(ComparedText, change);
     }
 
     /// <summary>The lines of both texts, or null without text.</summary>
@@ -65,15 +63,5 @@ public partial class TextComparison : UserControl
         var first = lines.TakeWhile(line => !line.IsDifferent).Count();
         if (first < lines.Count)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ReferenceText.ScrollToLine(first + 1));
-    }
-
-    private void Follow(TextViewer source, TextViewer target)
-    {
-        if (_isScrolling)
-            return;
-
-        _isScrolling = true;
-        target.ScrollLike(source);
-        _isScrolling = false;
     }
 }

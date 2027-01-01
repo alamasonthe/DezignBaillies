@@ -42,6 +42,7 @@ public class ApplicationTests
         CheckEmptyConnectionMenu(provider.GetRequiredService<SavedDatabasesViewModel>());
         WpfApplication.Wait(() => CheckTitleAsync(main, analysis));
         WpfApplication.Wait(ComparisonPageChecks.CheckAsync);
+        WpfApplication.Wait(TextComparisonChecks.CheckAsync);
         WpfApplication.Wait(WelcomePageChecks.CheckAsync);
         WpfApplication.Wait(DatabasePageChecks.CheckAsync);
         var modulesPage = new ModulesPage(modules);
