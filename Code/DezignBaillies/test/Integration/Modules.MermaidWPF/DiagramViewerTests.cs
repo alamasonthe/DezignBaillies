@@ -75,11 +75,28 @@ public class DiagramViewerTests
     {
         var content = CreateContent(ColumnDisplayEnum.All);
         var viewer = await OpenAsync(window, await GenerateAsync(content), token);
-        viewer.ColumnMarks = content.ColumnMarks;
+        viewer.ColumnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>
+        {
+            [ColumnMarkEnum.Favorite] = new Dictionary<string, bool> { ["table1.2"] = true },
+            [ColumnMarkEnum.PerspectiveFavorite] = new Dictionary<string, bool> { ["table1.2"] = false }
+        };
         viewer.ClickableTables = ["table1"];
         var browser = Assert.IsType<WebView2CompositionControl>(viewer.Content);
         await WaitForPageAsync(viewer, browser,
             "document.querySelector('[data-column-id=\"table1.2\"][data-kind=\"Favorite\"]') !== null", token);
+
+        var inside = await browser.ExecuteScriptAsync("""
+            (() => {
+                const row = document.querySelector('[data-table-id="table1"] [data-id="Name"]');
+                const bounds = row.querySelector('rect').getBoundingClientRect();
+                const textEnd = Math.max(...[...row.querySelectorAll('text')].map(t => t.getBoundingClientRect().right));
+                const perspective = document.querySelector('[data-kind="PerspectiveFavorite"]').getBoundingClientRect();
+                const favorite = document.querySelector('[data-kind="Favorite"]').getBoundingClientRect();
+                return textEnd < perspective.left && perspective.right < favorite.left && favorite.right < bounds.right &&
+                    [perspective, favorite].every(mark => mark.top > bounds.top && mark.bottom < bounds.bottom);
+            })()
+            """);
+        Assert.Equal("true", inside);
 
         var text = await ReadAsync(browser, "document.querySelector('#diagram svg').textContent");
         Assert.Contains("Customers", text);
@@ -142,11 +159,11 @@ public class DiagramViewerTests
         Assert.Equal(showTypes
             ? "Active|bit;FK|CustomerId|int;Name|nvarchar(50);PK|Id|int;Unit price|decimal(10,2)"
             : "Active;FK|CustomerId;Name;PK|Id;Unit price", layout);
-        var dividers = await ReadAsync(browser, """
-            [...document.querySelectorAll('#diagram .node .divider')].map(path =>
-                path.getAttribute('d').split('V').length - 1).join(',')
-            """);
-        Assert.Equal(showTypes ? "2,2" : "1,1", dividers);
+        Assert.Equal("0", await browser.ExecuteScriptAsync("document.querySelectorAll('#diagram .node .divider').length"));
+        Assert.Equal("true", await browser.ExecuteScriptAsync("""
+            getComputedStyle(document.querySelector('#diagram .row-rect-odd > rect')).fill !==
+            getComputedStyle(document.querySelector('#diagram .row-rect-even > rect')).fill
+            """));
     });
 
     [Fact]

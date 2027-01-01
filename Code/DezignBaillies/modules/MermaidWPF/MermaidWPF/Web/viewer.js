@@ -23,7 +23,8 @@ let hovered;
 // Tables outlined while the user composes a list. Without list, it is undefined and no table can be dragged.
 let selected;
 
-// Kinds of marks, from the end of the rows. For each one, whether each column is marked, by id.
+// The same left-to-right order is used for drawing, keyboard navigation and hit testing.
+let markOrder = ['PerspectiveFavorite', 'Favorite'];
 let marks = new Map();
 
 // Outline of each kind of mark, around its center, and what a click does.
@@ -44,7 +45,7 @@ let markKinds = {
 };
 
 // Width of the space where a mark reacts, in the units of the diagram. Below this scale, the marks are too small to be used.
-let markWidth = 24;
+let markWidth = 20;
 let minimalMarkScale = 0.3;
 
 // Below this distance, in pixels, the mouse has not moved: it is a click.
@@ -95,15 +96,12 @@ async function render(diagram) {
   return svg;
 }
 
-// Keep Mermaid's table bounds and relationship anchors. Only change the grid inside each table.
-function layoutColumns(group, hideTypes, labels) {
+// Keep Mermaid's table bounds and relationship anchors.
+function prepareColumns(group, hideTypes, labels) {
   let attributes = [...group.querySelectorAll('.row-rect-odd, .row-rect-even')];
   if (!attributes.length)
     return;
 
-  let columns = ['attribute-keys', 'attribute-name'];
-  if (!hideTypes)
-    columns.push('attribute-type');
   for (let row of attributes) {
     let original = labels?.[row.dataset.id];
     if (Array.isArray(original)) {
@@ -115,40 +113,54 @@ function layoutColumns(group, hideTypes, labels) {
       row.querySelector('.attribute-type')?.remove();
     row.querySelector('.attribute-comment')?.remove();
   }
+  layoutColumns(group);
+}
 
+function layoutColumns(group) {
+  let row = group.querySelector('.row-rect-odd > rect, .row-rect-even > rect');
+  if (!row)
+    return;
+  let columns = ['attribute-keys', 'attribute-name'];
+  if (group.querySelector('.attribute-type'))
+    columns.push('attribute-type');
   let cells = columns.map(name => [...group.querySelectorAll('.' + name)]);
+  for (let item of cells.flat())
+    item.removeAttribute('textLength');
   let widths = cells.map(items => items.reduce((width, item) => Math.max(width, item.getComputedTextLength()), 0));
-  let boxes = attributes.map(row => row.querySelector('rect').getBBox());
-  let { x, y, width } = boxes[0];
-  let bottom = boxes.at(-1).y + boxes.at(-1).height;
-  let lines = boxes.map(box => `M${x},${box.y}h${width}`);
-  let spare = width - widths.reduce((sum, value) => sum + value, 0);
-  let padding = Math.min(20, Math.max(0, spare / columns.length));
+  let { x, width } = row.getBBox();
+  let available = width - marks.size * markWidth;
+  let total = widths.reduce((sum, value) => sum + value, 0);
+  let padding = Math.min(20, Math.max(4, (available - total) / columns.length));
+  let textSpace = Math.max(1, available - padding * columns.length);
+  if (total > textSpace)
+    widths = widths.map(value => value * textSpace / total);
   // Extra space belongs to the name. A table without a key still has an empty key column.
-  widths[1] += Math.max(0, spare - padding * columns.length);
+  widths[1] += Math.max(0, textSpace - total);
   for (let [index, items] of cells.entries()) {
-    if (index > 0)
-      lines.push(`M${x},${y}V${bottom}`);
     let size = widths[index] + padding;
     for (let item of items) {
+      if (total > textSpace && item.getComputedTextLength() > widths[index]) {
+        item.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+        item.setAttribute('textLength', widths[index]);
+      }
       item.setAttribute('x', index === 0 ? x + size / 2 : x + padding / 2);
       item.setAttribute('text-anchor', index === 0 ? 'middle' : 'start');
     }
     x += size;
   }
-  group.querySelector('.divider').setAttribute('d', lines.join(''));
 }
 
 function draw(svg, diagram) {
   container.replaceChildren(svg);
   drawing = svg;
+  svg.querySelectorAll('.node .divider').forEach(path => path.remove());
   if (/^[ \t]*%% column /m.test(diagram)) {
     let hideTypes = /^[ \t]*%% hide-types[ \t]*$/m.test(diagram);
     let labels = new Map();
     for (let [, table, json] of diagram.matchAll(/^[ \t]*%% labels (\S+) (.+)$/gm))
       labels.set(table, JSON.parse(json));
     for (let group of svg.querySelectorAll('g.node[data-id]'))
-      layoutColumns(group, hideTypes, labels.get(group.dataset.id));
+      prepareColumns(group, hideTypes, labels.get(group.dataset.id));
   }
   let { x, y, width, height } = svg.viewBox.baseVal;
   bounds = { x, y, width: width || 1, height: height || 1 };
@@ -225,7 +237,7 @@ function getMark(kind, id) {
   let row = rows.get(id);
   if (!row)
     return undefined;
-  let x = row.x + row.width + [...marks.keys()].indexOf(kind) * markWidth;
+  let x = row.x + row.width - (marks.size - [...marks.keys()].indexOf(kind)) * markWidth;
   return { x, y: row.y, width: markWidth, height: row.height };
 }
 
@@ -308,7 +320,7 @@ function fit() {
   isFitted = true;
   if (width <= 2 * margin || height <= 2 * margin)
     return;
-  let extent = bounds.width + marks.size * markWidth;
+  let extent = bounds.width;
   view.scale = Math.min(1, (width - 2 * margin) / extent, (height - 2 * margin) / bounds.height);
   view.left = bounds.x + (extent - width / view.scale) / 2;
   view.top = bounds.y + (bounds.height - height / view.scale) / 2;
@@ -434,15 +446,19 @@ host.addEventListener('message', async event => {
   }
 
   if (kind === 'marks') {
-    marks = new Map();
+    let previousCount = marks.size;
+    let incoming = new Map();
     for (let [mark, id, value] of lines.map(line => line.split('\t'))) {
       if (!Object.hasOwn(markKinds, mark))
         continue;
-      if (!marks.has(mark))
-        marks.set(mark, new Map());
-      marks.get(mark).set(id, value === '1');
+      if (!incoming.has(mark))
+        incoming.set(mark, new Map());
+      incoming.get(mark).set(id, value === '1');
     }
 
+    marks = new Map(markOrder.filter(kind => incoming.has(kind)).map(kind => [kind, incoming.get(kind)]));
+    if (drawing && previousCount !== marks.size)
+      drawing.querySelectorAll('g.node[data-table-id]').forEach(layoutColumns);
     drawMarks();
     return;
   }
