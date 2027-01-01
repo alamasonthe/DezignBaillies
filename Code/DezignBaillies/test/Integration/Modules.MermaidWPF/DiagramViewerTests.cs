@@ -119,18 +119,29 @@ public class DiagramViewerTests
     public Task KeysAppearBeforeNamesAndOptionalTypesAsync(bool showTypes) => InWindowAsync(async (window, token) =>
     {
         var content = CreateContent(ColumnDisplayEnum.All);
+        var customers = content.Structure.Schemas.Single().Tables[0];
+        customers.Columns[1].DataType = "nvarchar(50)";
+        var factory = new EntityFactory();
+        var active = factory.CreateColumn("Active", "bit", false);
+        var price = factory.CreateColumn("Unit price", "decimal(10,2)", false);
+        customers.Columns.Add(active);
+        customers.Columns.Add(price);
+        content.ColumnIds.Add(active, "table1.3");
+        content.ColumnIds.Add(price, "table1.4");
         var diagram = await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds,
             content.ColumnIds, new DiagramOptions { ShowTypes = showTypes }, "{}");
         var viewer = await OpenAsync(window, diagram, token);
         var browser = Assert.IsType<WebView2CompositionControl>(viewer.Content);
-        await WaitForPageAsync(viewer, browser, "document.querySelectorAll('#diagram .attribute-name').length === 3", token);
+        await WaitForPageAsync(viewer, browser, "document.querySelectorAll('#diagram .attribute-name').length === 5", token);
         var layout = await ReadAsync(browser, """
             [...document.querySelectorAll('#diagram [data-ast^="a:"]')].map(row =>
                 [...row.querySelectorAll('text')].sort((a,b) => a.getBBox().x - b.getBBox().x)
                     .map(cell => cell.textContent).join('|')
             ).sort().join(';')
             """);
-        Assert.Equal(showTypes ? "FK|CustomerId|int;Name|text;PK|Id|int" : "FK|CustomerId;Name;PK|Id", layout);
+        Assert.Equal(showTypes
+            ? "Active|bit;FK|CustomerId|int;Name|nvarchar(50);PK|Id|int;Unit price|decimal(10,2)"
+            : "Active;FK|CustomerId;Name;PK|Id;Unit price", layout);
         var dividers = await ReadAsync(browser, """
             [...document.querySelectorAll('#diagram .node .divider')].map(path =>
                 path.getAttribute('d').split('V').length - 1).join(',')

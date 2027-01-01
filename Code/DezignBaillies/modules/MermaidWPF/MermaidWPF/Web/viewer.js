@@ -96,26 +96,24 @@ async function render(diagram) {
 }
 
 // Keep Mermaid's table bounds and relationship anchors. Only change the grid inside each table.
-function layoutColumns(group, hideTypes) {
+function layoutColumns(group, hideTypes, labels) {
   let attributes = [...group.querySelectorAll('.row-rect-odd, .row-rect-even')];
   if (!attributes.length)
     return;
 
   let columns = ['attribute-keys', 'attribute-name'];
-  if (hideTypes) {
-    for (let row of attributes) {
-      row.querySelector('.attribute-type')?.remove();
-      // Without SQL types the generator's comment holds the original, unescaped column name.
-      let original = row.querySelector('.attribute-comment');
-      if (original) {
-        row.querySelector('.attribute-name').textContent = original.textContent;
-        original.remove();
-      }
-    }
-  } else {
+  if (!hideTypes)
     columns.push('attribute-type');
-    if (group.querySelector('.attribute-comment'))
-      columns.push('attribute-comment');
+  for (let row of attributes) {
+    let original = labels?.[row.dataset.id];
+    if (Array.isArray(original)) {
+      row.querySelector('.attribute-name').textContent = original[0];
+      if (!hideTypes)
+        row.querySelector('.attribute-type').textContent = original[1];
+    }
+    if (hideTypes)
+      row.querySelector('.attribute-type')?.remove();
+    row.querySelector('.attribute-comment')?.remove();
   }
 
   let cells = columns.map(name => [...group.querySelectorAll('.' + name)]);
@@ -146,8 +144,11 @@ function draw(svg, diagram) {
   drawing = svg;
   if (/^[ \t]*%% column /m.test(diagram)) {
     let hideTypes = /^[ \t]*%% hide-types[ \t]*$/m.test(diagram);
+    let labels = new Map();
+    for (let [, table, json] of diagram.matchAll(/^[ \t]*%% labels (\S+) (.+)$/gm))
+      labels.set(table, JSON.parse(json));
     for (let group of svg.querySelectorAll('g.node[data-id]'))
-      layoutColumns(group, hideTypes);
+      layoutColumns(group, hideTypes, labels.get(group.dataset.id));
   }
   let { x, y, width, height } = svg.viewBox.baseVal;
   bounds = { x, y, width: width || 1, height: height || 1 };

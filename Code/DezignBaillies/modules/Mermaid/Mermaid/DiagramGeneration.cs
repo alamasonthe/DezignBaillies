@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Diagrams;
 using DezignBaillies.Contracts.Structure;
@@ -34,6 +35,7 @@ public class DiagramGeneration : IDiagramGeneration
             var foreign = table.ForeignKeys.SelectMany(key => key.ColumnPairs).Select(pair => pair.SourceColumn).ToHashSet();
             var unique = table.UniqueConstraints.SelectMany(key => key.Columns).ToHashSet();
             var names = new HashSet<string>();
+            var labels = new Dictionary<string, string[]>();
             foreach (var column in table.Columns)
             {
                 var keys = new List<string>();
@@ -44,9 +46,12 @@ public class DiagramGeneration : IDiagramGeneration
                 if (unique.Contains(column))
                     keys.Add("UK");
 
-                WriteAttribute(output, column, options.ShowTypes, names, keys);
+                WriteAttribute(output, column, options.ShowTypes, names, keys, labels);
             }
             output.AppendLine("    }");
+            // Keep SQL labels separate: both the name and the type may need escaping in the same row.
+            if (labels.Count > 0)
+                output.AppendLine($"    %% labels {ids[table]} {JsonSerializer.Serialize(labels)}");
             // Mermaid has no attribute IDs. Map visible rows to stable host IDs.
             foreach (var (index, column) in table.Columns.Index())
                 output.AppendLine($"    %% column {ids[table]} {index + 1} {Label(columnIds[column])}");
@@ -64,7 +69,7 @@ public class DiagramGeneration : IDiagramGeneration
     }
 
     private static void WriteAttribute(StringBuilder output, IColumn column, bool showTypes,
-        ISet<string> names, IList<string> keys)
+        ISet<string> names, IList<string> keys, IDictionary<string, string[]> labels)
     {
         var stem = Token(column.Name, "column");
         var name = stem;
@@ -83,7 +88,10 @@ public class DiagramGeneration : IDiagramGeneration
         if (keys.Count > 0)
             output.Append(' ').Append(string.Join(", ", keys));
         if (details.Count > 0)
+        {
+            labels[name] = showTypes ? [column.Name, column.DataType] : [column.Name];
             output.Append($" \"{Label(string.Join(" / ", details))}\"");
+        }
         output.AppendLine();
     }
 
