@@ -241,6 +241,12 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     private string SelectionName => Selection.Item?.Name ?? Name;
 
+    public void RefreshDiagramEngine()
+    {
+        if (Diagram.LastRequest is not null && Selection.HasSelection)
+            ShowDiagram(null, false);
+    }
+
     private DiagramRequestViewModel CreateRequest() => new()
     {
         Structure = Selection.Structure!,

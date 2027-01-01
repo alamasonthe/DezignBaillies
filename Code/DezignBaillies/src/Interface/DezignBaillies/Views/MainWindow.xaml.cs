@@ -377,7 +377,8 @@ namespace DezignBaillies.Views
                 Width = 720,
                 Height = 360
             };
-            dialog.ShowDialog();
+            if (dialog.ShowDialog() == true && page.DiagramEngineChanged)
+                _workspace?.RefreshDiagramEngine();
 
             // The database location may have changed.
             await LoadDatabasesAsync(_savedDatabases.Databases.PrepareStorageAsync());

@@ -2,6 +2,7 @@
   "DezignBaillies": {
     "DatabasePath": "%AppData%\\DezignBaillies\\DezignBaillies.db",
     "FullDiagramTableLimit": "50",
+    "DiagramEngine": "drawio",
     "DiagramLayout": "Horizontal",
     "ShowTypes": "true",
     "ShowFavorites": "true",

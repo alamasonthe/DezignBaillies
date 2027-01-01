@@ -117,7 +117,8 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
         }
 
         var (diagram, error) = await diagrams.GenerateAsync(name, request.Content, request.Options);
-        var continuedViewer = changedTableId is null ? null : Viewer as IExplorableViewer;
+        var continuedViewer = changedTableId is not null && diagram?.Format == Current?.Format
+            ? Viewer as IExplorableViewer : null;
         if (diagram is not null && continuedViewer is null && request == LastRequest)
             error = await diagrams.CreateViewerAsync(name, diagram);
         if (request != LastRequest)

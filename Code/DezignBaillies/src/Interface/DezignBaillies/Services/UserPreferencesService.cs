@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using DesignSystem.Themes;
+using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.CrossCutting;
 using DezignBaillies.Contracts.Persistence;
 using DezignBaillies.Dtos;
@@ -8,10 +9,11 @@ using DezignBaillies.Theming.Services;
 
 namespace DezignBaillies.Services;
 
-public class UserPreferencesService(ISettingsStorage storage, IPathService paths)
+public class UserPreferencesService(ISettingsStorage storage, IPathService paths, IFeatureCatalog? catalog = null)
 {
     private static string ThemeKey { get; set; } = "Theme";
     private static string DatabasePathKey { get; set; } = "DatabasePath";
+    private static string DiagramEngineKey { get; set; } = "DiagramEngine";
 
     internal static bool IsStorageError(Exception error) =>
         error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException;
@@ -21,6 +23,28 @@ public class UserPreferencesService(ISettingsStorage storage, IPathService paths
         var name = await storage.GetSetting(ThemeKey) ?? ThemeService.CurrentTheme;
         var theme = ThemeCatalog.Resolve(name);
         return new EditedPreferenceDto { Key = ThemeKey, InitialValue = theme.Name, Value = theme.Name };
+    }
+
+    public IDictionary<string, string> GetDiagramEngines()
+    {
+        var engines = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (catalog is null)
+            return engines;
+
+        var formats = catalog.DiagramViewers.Values.Select(entry => entry.ContributionInfo.Format).ToHashSet(StringComparer.Ordinal);
+        foreach (var generator in catalog.DiagramGenerators.Values.Select(entry => entry.ContributionInfo)
+                     .OrderBy(info => info.Label, StringComparer.Ordinal))
+        {
+            if (generator.Format is { Length: > 0 } format && formats.Contains(format))
+                engines.TryAdd(format, generator.Label);
+        }
+        return engines;
+    }
+
+    public async Task<EditedPreferenceDto> LoadDiagramEngineAsync()
+    {
+        var format = await storage.GetSetting(DiagramEngineKey) ?? string.Empty;
+        return new EditedPreferenceDto { Key = DiagramEngineKey, InitialValue = format, Value = format };
     }
 
     public async Task<EditedPreferenceDto> LoadDatabasePathAsync()

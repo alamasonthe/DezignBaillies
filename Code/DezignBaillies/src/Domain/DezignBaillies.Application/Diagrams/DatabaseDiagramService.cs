@@ -51,8 +51,13 @@ public class DatabaseDiagramService : IDatabaseDiagramService
 
     public async Task<IDatabaseDiagram> GenerateAsync(IDiagramContent content, IDiagramOptions options)
     {
-        // The user cannot choose yet, so the first generator is used.
-        var generator = GetFirst(_catalog.DiagramGenerators.Values)
+        var engine = await _settings.GetSetting("DiagramEngine");
+        var formats = _catalog.DiagramViewers.Values.Select(entry => entry.ContributionInfo.Format).ToHashSet(StringComparer.Ordinal);
+        var generators = _catalog.DiagramGenerators.Values;
+        var compatible = generators.Where(entry => formats.Contains(entry.ContributionInfo.Format));
+        var generator = GetFirst(compatible.Where(entry => entry.ContributionInfo.Format == engine))
+            ?? GetFirst(compatible)
+            ?? GetFirst(generators)
             ?? throw new InvalidOperationException("No diagram generator is available.");
 
         // A diagram that cannot be shown is not generated.
@@ -81,7 +86,6 @@ public class DatabaseDiagramService : IDatabaseDiagramService
             ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.");
     }
 
-    // The first viewer is used, as for the generator.
     private IContributionInfo FindViewer(string format)
     {
         return GetFirst(_catalog.DiagramViewers.Values.Where(entry => entry.ContributionInfo.Format == format))
