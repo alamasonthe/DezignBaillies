@@ -32,6 +32,8 @@ public class PanelViewModel : INotifyPropertyChanged
 
     public string EnlargeText => IsEnlarged ? "Show the diagram again" : $"Enlarge {Label} over the diagram";
 
+    public string EnlargeIconName => IsEnlarged ? "ic_fluent_arrow_minimize_20_regular" : "ic_fluent_arrow_maximize_20_regular";
+
     public double MaxWidth { get; set; } = double.PositiveInfinity;
 
     public double MinWidth => IsShown ? SmallestWidth : 0;

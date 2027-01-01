@@ -8,33 +8,38 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="Visibility" />
 
+        <!-- What the analysis could not read. -->
+        <DataTemplate x:Key="Notice">
+            <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="0,0,0,12" TextWrapping="Wrap" />
+        </DataTemplate>
+
         <!-- An object in the list on the left. -->
         <DataTemplate DataType="{x:Type workspace:DocumentedItemViewModel}">
-            <Button Content="{Binding Name}" Style="{StaticResource ObjectList.Row}" Focusable="False" />
+            <Button Content="{Binding Name}" Style="{StaticResource List.Item}" Focusable="False" />
         </DataTemplate>
     </UserControl.Resources>
 
     <DockPanel>
-        <Border DockPanel.Dock="Top" Style="{StaticResource Diagram.Toolbar}">
-            <Grid Margin="12,0">
+        <Border DockPanel.Dock="Top" Style="{StaticResource Bar.Action}">
+            <Grid VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <Button x:Name="ObjectsPanelButton" DataContext="{Binding Panels.Tables}" Style="{StaticResource Diagram.ShowListButton}" Click="Panel_Click" />
-                <Button x:Name="OverviewButton" Grid.Column="1" Style="{StaticResource Documentation.OverviewButton}" Content="Overview"
+                <Button x:Name="ObjectsPanelButton" DataContext="{Binding Panels.Tables}" Style="{StaticResource Button.Icon}" Content="ic_fluent_panel_left_20_regular" Margin="{StaticResource Spacing.BarItem}"
+                IsEnabled="{Binding IsAvailable}" ToolTip="{Binding ToggleText, Mode=OneWay}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding ToggleText, Mode=OneWay}" Click="Panel_Click" />
+                <!-- A radio button, because a second click must not turn it off. -->
+                <RadioButton x:Name="OverviewButton" Grid.Column="1" Style="{StaticResource Button.Toggle}" Margin="{StaticResource Spacing.BarItem}" IsChecked="{Binding Documentation.IsOverviewShown, Mode=OneWay}" Content="Overview"
                         IsEnabled="{Binding Selection.HasStructure, Mode=OneWay}" ToolTip="Show all the objects of the database" Click="Overview_Click" />
-                <Button x:Name="ExportButton" Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource Diagram.ToolbarButton}" Margin="0,5" IsEnabled="{Binding Documentation.CanExport, Mode=OneWay}"
+                <Button x:Name="ExportButton" Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource Button.Command}" ToolTipService.ShowOnDisabled="True" Margin="0,4" IsEnabled="{Binding Documentation.CanExport, Mode=OneWay}"
                         ToolTip="Export the documentation of the entire database" AutomationProperties.Name="Export" Click="Export_Click">
                     <Button.ContextMenu>
-                        <ContextMenu x:Name="ExportMenu" Placement="Bottom" Style="{StaticResource Documentation.ExportMenu}"
-                                     DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                                     ItemsSource="{Binding Documentation.ExportFormats, Mode=OneWay}" MenuItem.Click="Format_Click" />
+                        <ContextMenu x:Name="ExportMenu" Placement="Bottom" Style="{StaticResource Menu.Frame}" />
                     </Button.ContextMenu>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Export" VerticalAlignment="Center" />
-                        <icons:FluentIcon IconName="ic_fluent_chevron_down_16_regular" Style="{StaticResource Icon.MenuArrow}" Margin="6,0,0,0" />
+                        <icons:FluentIcon IconName="ic_fluent_chevron_down_16_regular" Style="{StaticResource Icon.MenuArrow}" Margin="8,0,0,0" />
                     </StackPanel>
                 </Button>
             </Grid>
@@ -45,49 +50,151 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <Border x:Name="ObjectsPanel" DataContext="{Binding Panels.Tables}" Style="{StaticResource Panel.Side}">
+            <Border x:Name="ObjectsPanel" DataContext="{Binding Panels.Tables}" Style="{StaticResource Panel.Side}" Visibility="{Binding IsShown, Mode=OneWay, Converter={StaticResource Visibility}}">
                 <DockPanel DataContext="{Binding DataContext.Documentation, ElementName=PanelGrid}">
                     <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search everything" Margin="12" Text="{Binding Objects.Search}" />
-                    <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Text="Nothing matches your search." Style="{StaticResource Text.Detail}" Margin="12,0,12,10" TextWrapping="Wrap"
+                    <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Text="Nothing matches your search." Style="{StaticResource Text.Detail}" Margin="12,0,12,12" TextWrapping="Wrap"
                                Visibility="{Binding Objects.HasNoMatch, Mode=OneWay, Converter={StaticResource Visibility}}" />
-                    <controls:SectionList x:Name="ObjectRows" List="{Binding Objects}" RowStyle="{StaticResource ObjectList.ObjectRow}" RowOpened="Object_Opened"
+                    <controls:SectionList x:Name="ObjectRows" List="{Binding Objects}" RowOpened="Object_Opened"
                                           AutomationProperties.Name="Objects of the database" />
                 </DockPanel>
             </Border>
             <GridSplitter x:Name="ObjectsSplitter" Grid.Column="1" DataContext="{Binding Panels.Tables}" Style="{StaticResource Panel.Splitter}"
+                          Visibility="{Binding IsShown, Mode=OneWay, Converter={StaticResource Visibility}}" AutomationProperties.Name="{Binding ResizeText, Mode=OneWay}"
                           DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
 
-            <TextBlock x:Name="Message" Grid.Column="2" Text="{Binding DocumentationMessage, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="24"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
+            <TextBlock x:Name="Message" Grid.Column="2" Text="{Binding DocumentationMessage, Mode=OneWay}" Style="{StaticResource Text.Detail}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="24" />
 
-            <DockPanel x:Name="Overview" Grid.Column="2" DataContext="{Binding Documentation}" Style="{StaticResource Documentation.Overview}"
+            <DockPanel x:Name="Overview" Grid.Column="2" DataContext="{Binding Documentation}" Margin="24" MaxWidth="1100"
                        Visibility="{Binding IsOverviewShown, Mode=OneWay, Converter={StaticResource Visibility}}">
+                <DockPanel.Resources>
+                    <!-- One object of a chapter, with its number of columns. -->
+                    <DataTemplate DataType="{x:Type workspace:DocumentedItemViewModel}">
+                        <Button Style="{StaticResource Button.WholeRow}" Focusable="False" AutomationProperties.Name="{Binding Name}">
+                            <DockPanel Margin="{StaticResource Spacing.NestedListRow}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Sheet.ColumnCountText, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="16,0,0,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Link}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                            </DockPanel>
+                        </Button>
+                    </DataTemplate>
+                </DockPanel.Resources>
                 <TextBlock x:Name="OverviewTitle" DockPanel.Dock="Top" Text="{Binding Documentation.DatabaseName, Mode=OneWay}" Style="{StaticResource Text.PageTitle}" TextTrimming="CharacterEllipsis" />
                 <TextBlock x:Name="OverviewSummary" DockPanel.Dock="Top" Text="{Binding Documentation.Summary, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="0,4,0,16" TextWrapping="Wrap" />
-                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Documentation.Notices, Mode=OneWay}" Style="{StaticResource Documentation.Notices}" />
-                <TextBlock x:Name="AbsentObjects" DockPanel.Dock="Bottom" Text="{Binding Documentation.AbsentText, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}" Margin="0,12,0,0" TextWrapping="Wrap" />
-                <controls:SectionList x:Name="ChapterRows" List="{Binding Chapters}" RowStyle="{StaticResource Documentation.OverviewRow}" RowOpened="Object_Opened"
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Documentation.Notices, Mode=OneWay}" Focusable="False" ItemTemplate="{StaticResource Notice}" />
+                <TextBlock x:Name="AbsentObjects" DockPanel.Dock="Bottom" Text="{Binding Documentation.AbsentText, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                <controls:SectionList x:Name="ChapterRows" List="{Binding Chapters}" RowOpened="Object_Opened"
                                       AutomationProperties.Name="Chapters of the documentation" />
             </DockPanel>
 
-            <ScrollViewer x:Name="SheetScroll" Grid.Column="2" DataContext="{Binding Documentation}" Style="{StaticResource Documentation.SheetScroll}"
+            <ScrollViewer x:Name="SheetScroll" Grid.Column="2" DataContext="{Binding Documentation}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          Focusable="True" FocusVisualStyle="{StaticResource Focus.Outline}" AutomationProperties.Name="{Binding Sheet.Name, Mode=OneWay}"
                           Visibility="{Binding IsSheetShown, Mode=OneWay, Converter={StaticResource Visibility}}">
-                <StackPanel x:Name="Sheet" Style="{StaticResource Documentation.Sheet}">
-                    <WrapPanel Margin="0,0,0,14">
-                        <TextBlock x:Name="SheetName" Text="{Binding Sheet.Name, Mode=OneWay}" Style="{StaticResource Text.PageTitle}" Margin="0,0,14,0" TextWrapping="Wrap" />
+                <StackPanel x:Name="Sheet" Margin="24" MaxWidth="1100">
+                    <WrapPanel Margin="0,0,0,16">
+                        <TextBlock x:Name="SheetName" Text="{Binding Sheet.Name, Mode=OneWay}" Style="{StaticResource Text.PageTitle}" Margin="0,0,16,0" TextWrapping="Wrap" />
                         <TextBlock x:Name="SheetFacts" Text="{Binding SheetFacts, Mode=OneWay}" Style="{StaticResource Text.Detail}" VerticalAlignment="Bottom" Margin="0,0,0,4" />
                     </WrapPanel>
-                    <ItemsControl ItemsSource="{Binding Sheet.Notices, Mode=OneWay}" Style="{StaticResource Documentation.Notices}" />
-                    <ItemsControl x:Name="Columns" ItemsSource="{Binding Sheet.Columns, Mode=OneWay}" Tag="{Binding Sheet, Mode=OneWay}" Style="{StaticResource Documentation.Columns}" />
-                    <ItemsControl x:Name="Properties" ItemsSource="{Binding Sheet.Properties, Mode=OneWay}" Style="{StaticResource Documentation.Properties}" />
-                    <ItemsControl x:Name="LinkLists" ItemsSource="{Binding Sheet.LinkLists, Mode=OneWay}" Style="{StaticResource Documentation.LinkLists}" ButtonBase.Click="Link_Click" />
+                    <ItemsControl ItemsSource="{Binding Sheet.Notices, Mode=OneWay}" Focusable="False" ItemTemplate="{StaticResource Notice}" />
+                    <Border Style="{StaticResource Table.Row}" Visibility="{Binding HasItems, ElementName=Columns, Mode=OneWay, Converter={StaticResource Visibility}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30*" />
+                                <ColumnDefinition Width="22*" />
+                                <ColumnDefinition Width="48*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Sheet.ColumnTitle, Mode=OneWay}" Style="{StaticResource Table.Heading}" />
+                            <TextBlock Grid.Column="1" Text="Type" Style="{StaticResource Table.Heading}" />
+                            <TextBlock Grid.Column="2" Text="Rules" Style="{StaticResource Table.Heading}" Visibility="{Binding Sheet.HasRules, Mode=OneWay, Converter={StaticResource Visibility}}" />
+                        </Grid>
+                    </Border>
+                    <ItemsControl x:Name="Columns" ItemsSource="{Binding Sheet.Columns, Mode=OneWay}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Table.Row}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30*" />
+                                            <ColumnDefinition Width="22*" />
+                                            <ColumnDefinition Width="48*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="Name" Text="{Binding Name}" Style="{StaticResource Table.Cell}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding DataType}" Style="{StaticResource Table.Cell}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Rules}" Style="{StaticResource Table.Cell}" />
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <!-- The columns of the keys are the first ones to find. -->
+                                    <DataTrigger Binding="{Binding IsKey}" Value="True">
+                                        <Setter TargetName="Name" Property="Style" Value="{StaticResource Table.Heading}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl x:Name="Properties" ItemsSource="{Binding Sheet.Properties, Mode=OneWay}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Table.Row}">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="30*" />
+                                            <ColumnDefinition Width="70*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Key, Mode=OneWay}" Style="{StaticResource Table.Cell}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneWay}" Style="{StaticResource Table.Cell}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <!-- The lists stand side by side. -->
+                    <ItemsControl x:Name="LinkLists" ItemsSource="{Binding Sheet.LinkLists, Mode=OneWay}" Margin="0,24,0,0" Focusable="False" ButtonBase.Click="Link_Click"
+                                  Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Mode=OneWay, Converter={StaticResource Visibility}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,0,24,0">
+                                    <TextBlock Text="{Binding Key, Mode=OneWay}" Style="{StaticResource Text.SectionTitle}" Margin="0,0,0,8" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding Value, Mode=OneWay}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <!-- An object linked to the one of the sheet, then the reason of the link. -->
+                                            <DataTemplate>
+                                                <WrapPanel Margin="0,4">
+                                                    <Button Style="{StaticResource Button.WholeRow}" Margin="0,0,8,0" AutomationProperties.Name="{Binding Target.Name, Mode=OneWay}"
+                                                            AutomationProperties.HelpText="{Binding Explanation, Mode=OneWay}">
+                                                        <TextBlock Text="{Binding Target.Name}" Style="{StaticResource Text.Link}" TextWrapping="Wrap" />
+                                                    </Button>
+                                                    <TextBlock Text="{Binding Explanation}" Style="{StaticResource Text.Detail}" VerticalAlignment="Bottom" TextWrapping="Wrap" />
+                                                </WrapPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <StackPanel Visibility="{Binding HasTechnicalDetails, Mode=OneWay, Converter={StaticResource Visibility}}">
-                        <ToggleButton x:Name="DetailsButton" Content="{Binding TechnicalDetailsTitle, Mode=OneWay}" IsChecked="{Binding AreDetailsShown}" Style="{StaticResource Documentation.FoldedPart}" />
-                        <ItemsControl x:Name="TechnicalDetails" ItemsSource="{Binding Sheet.TechnicalDetails, Mode=OneWay}" Style="{StaticResource Documentation.TechnicalDetails}"
-                                      Visibility="{Binding AreDetailsShown, Mode=OneWay, Converter={StaticResource Visibility}}" />
+                        <ToggleButton x:Name="DetailsButton" Content="{Binding TechnicalDetailsTitle, Mode=OneWay}" IsChecked="{Binding AreDetailsShown}" Style="{StaticResource Fold.Header}" Margin="0,16,0,0" />
+                        <ItemsControl x:Name="TechnicalDetails" ItemsSource="{Binding Sheet.TechnicalDetails, Mode=OneWay}" Margin="24,0,0,8" Focusable="False"
+                                      Visibility="{Binding AreDetailsShown, Mode=OneWay, Converter={StaticResource Visibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <WrapPanel Margin="0,4">
+                                        <TextBlock Text="{Binding Category, Mode=OneWay}" Style="{StaticResource Text.Body}" Margin="0,0,4,0" />
+                                        <TextBlock Text="{Binding Name, Mode=OneWay}" Style="{StaticResource Text.Name}" Margin="0,0,4,0" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Explanation, Mode=OneWay}" Style="{StaticResource Text.Body}" TextWrapping="Wrap" />
+                                    </WrapPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                     <StackPanel Visibility="{Binding HasSqlText, Mode=OneWay, Converter={StaticResource Visibility}}">
-                        <ToggleButton x:Name="SqlButton" Content="{Binding SqlTitle, Mode=OneWay}" IsChecked="{Binding IsSqlShown}" Style="{StaticResource Documentation.FoldedPart}" />
+                        <ToggleButton x:Name="SqlButton" Content="{Binding SqlTitle, Mode=OneWay}" IsChecked="{Binding IsSqlShown}" Style="{StaticResource Fold.Header}" Margin="0,16,0,0" />
                         <!-- The whole text is shown, so the wheel always moves the sheet. -->
                         <controls:TextViewer x:Name="SqlText" Text="{Binding Sheet.SqlText, Mode=OneWay}" Syntax="{Binding DataContext.SqlSyntax, ElementName=PanelGrid}"
                                              PreviewMouseWheel="SqlText_PreviewMouseWheel" Visibility="{Binding IsSqlShown, Mode=OneWay, Converter={StaticResource Visibility}}"

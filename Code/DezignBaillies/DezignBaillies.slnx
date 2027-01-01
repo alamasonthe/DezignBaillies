@@ -54,9 +54,7 @@
     <Project Path="src/Interface/DesignSystem/DesignSystem.csproj" />
     <Project Path="src/Interface/DezignBaillies/DezignBaillies.csproj" />
   </Folder>
-  <Folder Name="/test/">
-    <Project Path="test/TestTheme/TestTheme.csproj" />
-  </Folder>
+  <Folder Name="/test/" />
   <Folder Name="/test/Architecture/">
     <Project Path="test/Architecture/DezignBaillies.ArchitectureTests/DezignBaillies.ArchitectureTests.csproj" />
   </Folder>

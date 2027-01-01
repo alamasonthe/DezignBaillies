@@ -28,7 +28,9 @@ public sealed partial class DiagramPage : UserControl, IDisposable
         _workspace.TableDragged += DragFromDiagram;
         _workspace.Options.PropertyChanged += FitActionBar;
         _workspace.Selection.Perspectives.PropertyChanged += LimitPerspectives;
+        _workspace.Panels.Sql.PropertyChanged += PlaceSqlPanel;
         DataContext = workspace;
+        PlaceSqlPanel();
         Loaded += (_, _) => FocusSearch();
     }
 
@@ -53,12 +55,14 @@ public sealed partial class DiagramPage : UserControl, IDisposable
     // The labels leave when they have no place on one row. Without any of them, the buttons continue on another row.
     private void FitActionBar()
     {
-        foreach (var labels in new[] { "AllLabels", "SomeLabels", "NoLabels" })
+        foreach (var (hasOptionLabels, hasSaveLabel) in new[] { (true, true), (false, true), (false, false) })
         {
-            ActionBar.Tag = labels;
+            TypesLabel.Visibility = FavoritesLabel.Visibility = PerspectiveLabel.Visibility = GetVisibility(hasOptionLabels);
+            // A separator would stay alone at the end of a row when the buttons continue on another one.
+            SaveLabel.Visibility = OptionsSeparator.Visibility = LayoutSeparator.Visibility = GetVisibility(hasSaveLabel);
             InvalidateMeasures(ActionBar);
             ActionBar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (ActionBar.DesiredSize.Width <= ActualWidth)
+            if (ActionBar.DesiredSize.Width <= ActualWidth - Toolbar.Padding.Left - Toolbar.Padding.Right)
                 break;
         }
         Toolbar.InvalidateMeasure();
@@ -70,6 +74,19 @@ public sealed partial class DiagramPage : UserControl, IDisposable
         (parent as UIElement)?.InvalidateMeasure();
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
             InvalidateMeasures(VisualTreeHelper.GetChild(parent, index));
+    }
+
+    private static Visibility GetVisibility(bool isVisible) => isVisible ? Visibility.Visible : Visibility.Collapsed;
+
+    private void PlaceSqlPanel(object? sender, PropertyChangedEventArgs e) => PlaceSqlPanel();
+
+    // The enlarged panel covers the place of the diagram. The browser of the diagram covers every other control, so the diagram is then hidden.
+    private void PlaceSqlPanel()
+    {
+        var isEnlarged = _workspace.Panels.Sql.IsEnlarged;
+        Grid.SetColumn(SqlPanel, isEnlarged ? 2 : 4);
+        Grid.SetColumnSpan(SqlPanel, isEnlarged ? 3 : 1);
+        DiagramArea.Visibility = isEnlarged ? Visibility.Hidden : Visibility.Visible;
     }
 
     private void TablePanel_SizeChanged(object sender, SizeChangedEventArgs e) => LimitPerspectives();
@@ -103,6 +120,7 @@ public sealed partial class DiagramPage : UserControl, IDisposable
         _workspace.TableDragged -= DragFromDiagram;
         _workspace.Options.PropertyChanged -= FitActionBar;
         _workspace.Selection.Perspectives.PropertyChanged -= LimitPerspectives;
+        _workspace.Panels.Sql.PropertyChanged -= PlaceSqlPanel;
     }
 
     private void ShowDiagramError(string message) =>
@@ -110,12 +128,16 @@ public sealed partial class DiagramPage : UserControl, IDisposable
 
     private void Columns_Click(object sender, RoutedEventArgs e)
     {
+        ColumnsMenu.Items.Clear();
+        foreach (var display in _workspace.Options.AvailableColumnDisplays)
+        {
+            var item = new MenuItem { Header = display.Name, Icon = display.IconName, IsCheckable = true, IsChecked = display.IsSelected, IsEnabled = display.IsAvailable };
+            item.Click += (_, _) => _workspace.Options.ColumnDisplay = display;
+            ColumnsMenu.Items.Add(item);
+        }
         ColumnsMenu.PlacementTarget = ColumnsButton;
         ColumnsMenu.IsOpen = true;
     }
-
-    private void ColumnsChoice_Click(object sender, RoutedEventArgs e) =>
-        _workspace.Options.ColumnDisplay = (ColumnDisplayViewModel)((FrameworkElement)e.OriginalSource).DataContext;
 
     private void EntireDatabase_Click(object sender, RoutedEventArgs e) => _workspace.Selection.Show(null);
 

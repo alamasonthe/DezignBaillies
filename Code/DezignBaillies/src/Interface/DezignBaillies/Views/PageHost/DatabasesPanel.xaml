@@ -4,40 +4,42 @@
              xmlns:icons="clr-namespace:DezignBaillies.Theming"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="False" PreviewKeyDown="Panel_PreviewKeyDown">
-    <Border Style="{StaticResource DatabaseList.Popup}">
+    <Border Style="{StaticResource Popup.Frame}">
         <DockPanel>
-            <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search databases" Margin="10" TextChanged="ShowMatchingItems" />
-            <Button x:Name="ExportAllButton" DockPanel.Dock="Bottom" Margin="10,0,10,10" Visibility="Collapsed"
+            <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search databases" Margin="8" TextChanged="ShowMatchingItems" />
+            <Button x:Name="ExportAllButton" DockPanel.Dock="Bottom" Margin="8,0,8,8" Visibility="Collapsed"
                     Style="{StaticResource Button.Command}" Content="Export all connections…" Click="ExportAll_Click"
                     ToolTip="Export all saved connections, including those hidden by the search" />
-            <Grid DockPanel.Dock="Bottom" Margin="10">
+            <Grid DockPanel.Dock="Bottom" Margin="8">
                 <Button x:Name="NewButton" Style="{StaticResource Button.Command}" Content="New connection" Click="New_Click"
                         MouseEnter="Types_MouseMoved" MouseLeave="Types_MouseMoved" AutomationProperties.HelpText="Opens the list of database types" />
-                <icons:FluentIcon IconName="ic_fluent_chevron_right_16_regular" Style="{StaticResource Icon.MenuArrow}" HorizontalAlignment="Right" Margin="0,0,10,0" />
+                <icons:FluentIcon IconName="ic_fluent_chevron_right_16_regular" Style="{StaticResource Icon.MenuArrow}" HorizontalAlignment="Right" Margin="0,0,12,0" />
                 <!-- The panel stays open behind it. It also closes it with a click outside. -->
                 <Popup x:Name="TypesPopup" PlacementTarget="{Binding ElementName=NewButton}" Placement="Right" HorizontalOffset="14" VerticalOffset="-5"
                        AllowsTransparency="True" Focusable="False">
-                    <Border x:Name="TypesBorder" Style="{StaticResource DatabaseList.TypePopup}" MouseEnter="Types_MouseMoved" MouseLeave="Types_MouseMoved"
+                    <Border x:Name="TypesBorder" Style="{StaticResource Popup.Frame}" MouseEnter="Types_MouseMoved" MouseLeave="Types_MouseMoved"
                             KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
-                        <StackPanel>
+                        <StackPanel MinWidth="160">
                             <ItemsControl x:Name="TypeList" Focusable="False" AutomationProperties.Name="Database types">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource Menu.ButtonItem}" Content="{Binding Label}" ToolTip="{Binding ModuleName}" Click="Type_Click"
-                                                AutomationProperties.Name="{Binding Label}" />
+                                        <Button Style="{StaticResource Button.WholeRow}" ToolTip="{Binding ModuleName}" Click="Type_Click"
+                                                AutomationProperties.Name="{Binding Label}">
+                                            <TextBlock Text="{Binding Label}" Margin="12,8" />
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock x:Name="NoTypeText" Text="No database modules available" Style="{StaticResource Text.OptionalDetail}" Margin="12,7" />
+                            <TextBlock x:Name="NoTypeText" Text="No database modules available" Style="{StaticResource Text.Detail}" Margin="12,8" />
                         </StackPanel>
                     </Border>
                 </Popup>
             </Grid>
             <Grid>
-                <TextBlock x:Name="Message" Style="{StaticResource Text.OptionalDetail}" Margin="16,8" TextWrapping="Wrap"
+                <TextBlock x:Name="Message" Style="{StaticResource Text.Detail}" Margin="16,8" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                    <controls:DatabaseList x:Name="List" Margin="10,0" />
+                    <controls:DatabaseList x:Name="List" Margin="8,0" />
                 </ScrollViewer>
             </Grid>
         </DockPanel>

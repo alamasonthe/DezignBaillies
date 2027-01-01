@@ -203,6 +203,9 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>Every new pair of databases shows when they were read, until the user hides it or reads them again. They are compared all the same.</summary>
     public bool IsAlertShown => !_isAlertHidden && _reference is { IsAnalyzed: true } && _compared is { IsAnalyzed: true };
 
+    /// <summary>The alert has the same button to read the databases again.</summary>
+    public bool IsAnalyzeShown => !IsAlertShown;
+
     public string AlertText => IsAlertShown
         ? $"{_reference!.Name} was analyzed {_reference.ReadDateText}, {_compared!.Name} {_compared.ReadDateText}. Changes made since then are not shown. {OldAnalysisText}".TrimEnd()
         : "";

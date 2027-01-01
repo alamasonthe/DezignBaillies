@@ -32,9 +32,9 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
         Content = _browser;
 
         // These properties follow the theme of the application, even when it changes.
-        SetResourceReference(BackgroundProperty, "App.Background");
-        SetResourceReference(ForegroundProperty, "App.Text");
-        SetResourceReference(BorderBrushProperty, "App.Border");
+        SetResourceReference(PageBackgroundProperty, "App.Background");
+        SetResourceReference(PageTextProperty, "App.Text");
+        SetResourceReference(PageBorderProperty, "App.Border");
         SetResourceReference(AccentProperty, "App.Accent");
         SetResourceReference(SurfaceProperty, "App.Surface");
         SetResourceReference(ControlBorderProperty, "App.ControlBorder");
@@ -70,6 +70,16 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
 
     public event Action<ColumnMarkEnum, string>? MarkClicked;
 
+    // The colors of the page, not the ones of this control.
+    private static DependencyProperty PageBackgroundProperty { get; set; } =
+        DependencyProperty.Register("PageBackground", typeof(Brush), typeof(DiagramViewer));
+
+    private static DependencyProperty PageTextProperty { get; set; } =
+        DependencyProperty.Register("PageText", typeof(Brush), typeof(DiagramViewer));
+
+    private static DependencyProperty PageBorderProperty { get; set; } =
+        DependencyProperty.Register("PageBorder", typeof(Brush), typeof(DiagramViewer));
+
     private static DependencyProperty AccentProperty { get; set; } =
         DependencyProperty.Register("Accent", typeof(Brush), typeof(DiagramViewer));
 
@@ -98,7 +108,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (e.Property == BackgroundProperty || e.Property == ForegroundProperty || e.Property == BorderBrushProperty
+        if (e.Property == PageBackgroundProperty || e.Property == PageTextProperty || e.Property == PageBorderProperty
             || e.Property == AccentProperty || e.Property == SurfaceProperty || e.Property == ControlBorderProperty || e.Property == HoverProperty)
             SendTheme();
     }
@@ -109,8 +119,8 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
         if (Content != _browser || _browser.CoreWebView2 is not { } browser)
             return;
 
-        browser.PostWebMessageAsJson(PageTheme.CreateMessage(GetColor(Background, Colors.White),
-            GetColor(Foreground, Colors.Black), GetColor(BorderBrush, Colors.Gray),
+        browser.PostWebMessageAsJson(PageTheme.CreateMessage(GetColor((Brush?)GetValue(PageBackgroundProperty), Colors.White),
+            GetColor((Brush?)GetValue(PageTextProperty), Colors.Black), GetColor((Brush?)GetValue(PageBorderProperty), Colors.Gray),
             GetColor((Brush?)GetValue(AccentProperty), Colors.RoyalBlue), GetColor((Brush?)GetValue(SurfaceProperty), Colors.White),
             GetColor((Brush?)GetValue(ControlBorderProperty), Colors.Gray), GetColor((Brush?)GetValue(HoverProperty), Colors.LightGray)));
     }

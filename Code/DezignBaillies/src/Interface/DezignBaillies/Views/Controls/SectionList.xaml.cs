@@ -8,7 +8,7 @@ using DezignBaillies.ViewModels.Sections;
 
 namespace DezignBaillies.Views.Controls;
 
-/// <summary>A list whose sections open one at a time, with the mouse or the keyboard. The style of its rows comes from the page.</summary>
+/// <summary>A list whose sections open one at a time, with the mouse or the keyboard. Its rows are objects, unless the page gives another template.</summary>
 public partial class SectionList : UserControl
 {
     private bool _isShowingRows;
@@ -16,12 +16,16 @@ public partial class SectionList : UserControl
     public static DependencyProperty ListProperty { get; set; } = DependencyProperty.Register(nameof(List), typeof(ISectionListViewModel), typeof(SectionList),
         new PropertyMetadata(null, (sender, e) => ((SectionList)sender).Follow((ISectionListViewModel?)e.OldValue, (ISectionListViewModel?)e.NewValue)));
 
-    public static DependencyProperty RowStyleProperty { get; set; } = DependencyProperty.Register(nameof(RowStyle), typeof(Style), typeof(SectionList));
+    public static DependencyProperty RowTemplateProperty { get; set; } = DependencyProperty.Register(nameof(RowTemplate), typeof(DataTemplate), typeof(SectionList));
 
     /// <summary>A click or the Enter key on a row without anything below it.</summary>
     public event Action<ISectionRowViewModel>? RowOpened;
 
-    public SectionList() => InitializeComponent();
+    public SectionList()
+    {
+        InitializeComponent();
+        SetCurrentValue(RowTemplateProperty, Resources["ObjectRow"]);
+    }
 
     public ISectionListViewModel? List
     {
@@ -29,10 +33,10 @@ public partial class SectionList : UserControl
         set => SetValue(ListProperty, value);
     }
 
-    public Style? RowStyle
+    public DataTemplate? RowTemplate
     {
-        get => (Style?)GetValue(RowStyleProperty);
-        set => SetValue(RowStyleProperty, value);
+        get => (DataTemplate?)GetValue(RowTemplateProperty);
+        set => SetValue(RowTemplateProperty, value);
     }
 
     private IList<ListBox> Boxes => [HeadingsAbove, RowList, HeadingsBelow];

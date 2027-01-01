@@ -1,22 +1,9 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="Measures.xaml" />
-        <ResourceDictionary Source="Focus.xaml" />
-        <ResourceDictionary Source="Texts.xaml" />
-        <ResourceDictionary Source="Buttons.xaml" />
-        <ResourceDictionary Source="DatabaseTools.xaml" />
-    </ResourceDictionary.MergedDictionaries>
-
-    <!-- These styles follow a PanelViewModel. A hidden panel also leaves the path of the keyboard. -->
+    <!-- A panel beside the content of the page. The splitter draws the line between them. -->
     <Style x:Key="Panel.Side" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource App.Background}" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsShown}" Value="False">
-                <Setter Property="Visibility" Value="Collapsed" />
-            </DataTrigger>
-        </Style.Triggers>
     </Style>
 
     <!-- A thin line, with a wider area for the mouse. -->
@@ -30,11 +17,10 @@
         <Setter Property="Cursor" Value="SizeWE" />
         <Setter Property="Background" Value="{DynamicResource App.Border}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding ResizeText, Mode=OneWay}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="GridSplitter">
-                    <Grid Background="{DynamicResource App.Background}">
+                    <Grid Background="Transparent">
                         <Border x:Name="Line" Width="1" Background="{TemplateBinding Background}" />
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -52,54 +38,7 @@
             <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter Property="Background" Value="{DynamicResource App.Accent}" />
             </Trigger>
-            <DataTrigger Binding="{Binding IsShown}" Value="False">
-                <Setter Property="Visibility" Value="Hidden" />
-            </DataTrigger>
         </Style.Triggers>
-    </Style>
-
-    <!-- The right panel covers the place of the diagram while it is enlarged. -->
-    <Style x:Key="Panel.EnlargeableSide" TargetType="Border" BasedOn="{StaticResource Panel.Side}">
-        <Setter Property="Grid.Column" Value="4" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsEnlarged}" Value="True">
-                <Setter Property="Grid.Column" Value="2" />
-                <Setter Property="Grid.ColumnSpan" Value="3" />
-            </DataTrigger>
-        </Style.Triggers>
-    </Style>
-
-    <Style x:Key="Panel.EnlargeButton" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
-        <Setter Property="Content" Value="ic_fluent_arrow_maximize_20_regular" />
-        <Setter Property="ToolTip" Value="{Binding EnlargeText, Mode=OneWay}" />
-        <Setter Property="AutomationProperties.Name" Value="{Binding EnlargeText, Mode=OneWay}" />
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding IsEnlarged}" Value="True">
-                <Setter Property="Content" Value="ic_fluent_arrow_minimize_20_regular" />
-            </DataTrigger>
-        </Style.Triggers>
-    </Style>
-
-    <!-- The same look as the tools of the database, in less place. -->
-    <Style x:Key="Panel.Tab" TargetType="TabItem" BasedOn="{StaticResource DatabaseTools.Tab}">
-        <Setter Property="Padding" Value="{StaticResource Spacing.PanelTab}" />
-    </Style>
-
-    <Style x:Key="Panel.Tabs" TargetType="TabControl">
-        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
-        <Setter Property="ItemContainerStyle" Value="{StaticResource Panel.Tab}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="TabControl">
-                    <DockPanel KeyboardNavigation.TabNavigation="Local">
-                        <Border DockPanel.Dock="Top" Height="{StaticResource Height.Toolbar}" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
-                            <StackPanel Orientation="Horizontal" IsItemsHost="True" />
-                        </Border>
-                        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
-                    </DockPanel>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
     </Style>
 
 </ResourceDictionary>

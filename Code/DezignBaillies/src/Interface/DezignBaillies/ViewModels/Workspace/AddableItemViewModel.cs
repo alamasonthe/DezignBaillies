@@ -13,7 +13,7 @@ public abstract class AddableItemViewModel : ListItemViewModel
         set
         {
             _canAdd = value;
-            NotifyChange(nameof(CanAdd));
+            NotifyChange("");
         }
     }
 
@@ -24,7 +24,17 @@ public abstract class AddableItemViewModel : ListItemViewModel
         set
         {
             _isAdded = value;
-            NotifyChange(nameof(IsAdded));
+            NotifyChange("");
         }
     }
+
+    /// <summary>Whether the user can add this item, or remove it.</summary>
+    public bool CanToggle => CanAdd || IsAdded;
+
+    public string ToggleIconName => IsAdded ? "ic_fluent_checkmark_20_regular" : "ic_fluent_add_20_regular";
+
+    public string ToggleText => IsAdded ? "In the perspective. Click to remove it." : "Add to the perspective";
+
+    /// <summary>For the screen readers.</summary>
+    public string ToggleDescription => IsAdded ? $"Remove {Name} from the perspective" : $"Add {Name} to the perspective";
 }

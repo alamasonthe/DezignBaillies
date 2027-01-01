@@ -13,5 +13,8 @@ public class TableItemViewModel : AddableItemViewModel
     /// <summary>Number of views, stored procedures and functions that use this table, directly or not.</summary>
     public int UserCount { get; set; }
 
+    /// <summary>The place of this number is given to the add button while a perspective is edited.</summary>
+    public bool IsUserCountShown => UserCount > 0 && !CanToggle;
+
     public string UsersText => $"Used by {UserCount} {(UserCount == 1 ? "object" : "objects")}";
 }

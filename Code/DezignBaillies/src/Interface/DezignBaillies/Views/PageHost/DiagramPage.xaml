@@ -12,168 +12,196 @@
         <!-- The objects of the list. A click on the name goes to the list, which opens the object. -->
         <DataTemplate DataType="{x:Type workspace:TableItemViewModel}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource Perspectives.AddButton}" Margin="0,0,6,0" Click="Add_Click"
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="{Binding ToggleIconName, Mode=OneWay}" ToolTip="{Binding ToggleText, Mode=OneWay}"
+                        AutomationProperties.Name="{Binding ToggleDescription, Mode=OneWay}" Visibility="{Binding CanToggle, Mode=OneWay, Converter={StaticResource Visibility}}" Margin="0,0,8,0" Click="Add_Click"
                         IsTabStop="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource ObjectList.UsersButton}" Margin="0,0,6,0" Click="Users_Click"
-                        IsTabStop="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
-                <Button Content="{Binding Name}" Style="{StaticResource ObjectList.Row}" Focusable="False"
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.DiscreetCommand}" Margin="0,0,8,0" Click="Users_Click"
+                        Content="{Binding UserCount}" ToolTip="{Binding UsersText, Mode=OneWay}" Visibility="{Binding IsUserCountShown, Mode=OneWay, Converter={StaticResource Visibility}}"
+                        AutomationProperties.Name="{Binding UsersText, Mode=OneWay}" AutomationProperties.HelpText="{Binding Name}"
+                        IsTabStop="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}">
+                    <Button.ContentTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <icons:FluentIcon IconName="ic_fluent_document_search_20_regular" Style="{StaticResource Icon.BeforeText}" Margin="0,0,4,0" />
+                                <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Text.Detail}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </Button.ContentTemplate>
+                </Button>
+                <Button Content="{Binding Name}" Style="{StaticResource List.Item}" Focusable="False"
                         PreviewMouseLeftButtonDown="Table_MouseDown" PreviewMouseMove="Table_MouseMove" />
             </DockPanel>
         </DataTemplate>
         <DataTemplate DataType="{x:Type workspace:DependentItemViewModel}">
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource Perspectives.AddButton}" Margin="0,0,6,0" Click="Add_Click"
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="{Binding ToggleIconName, Mode=OneWay}" ToolTip="{Binding ToggleText, Mode=OneWay}"
+                        AutomationProperties.Name="{Binding ToggleDescription, Mode=OneWay}" Visibility="{Binding CanToggle, Mode=OneWay, Converter={StaticResource Visibility}}" Margin="0,0,8,0" Click="Add_Click"
                         IsTabStop="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" />
-                <Button Content="{Binding Name}" Style="{StaticResource ObjectList.Row}" Focusable="False"
+                <Button x:Name="Opener" Content="{Binding Name}" Style="{StaticResource List.Item}" Focusable="False"
                         ToolTip="{Binding Notice, Mode=OneWay}" AutomationProperties.HelpText="{Binding Notice, Mode=OneWay}" />
             </DockPanel>
+            <DataTemplate.Triggers>
+                <!-- Without diagram. Its SQL text can be read. -->
+                <DataTrigger Binding="{Binding HasTables}" Value="False">
+                    <Setter TargetName="Opener" Property="Tag" Value="Muted" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Style="{StaticResource Window.Content}">
-        <DockPanel>
-            <Border x:Name="Toolbar" DockPanel.Dock="Top" Style="{StaticResource Diagram.Toolbar}">
-                <!-- Its Tag tells which labels have their place. -->
-                <DockPanel x:Name="ActionBar" Tag="AllLabels" Margin="12,0">
-                    <Button x:Name="TablesPanelButton" DataContext="{Binding Panels.Tables}" Style="{StaticResource Diagram.ShowListButton}" VerticalAlignment="Top" Click="Panel_Click" />
-                    <Button x:Name="SqlPanelButton" DockPanel.Dock="Right" DataContext="{Binding Panels.Sql}" Style="{StaticResource Diagram.ShowSqlButton}"
-                            Margin="0,5" VerticalAlignment="Top" Click="Panel_Click">
-                        <icons:FluentIcon IconName="ic_fluent_panel_right_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
-                    </Button>
-                    <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource Diagram.ToolbarButton}" IsEnabled="{Binding Diagram.CanSave, Mode=OneWay}"
-                            VerticalAlignment="Top" ToolTip="Save the diagram in a file" AutomationProperties.Name="Save" Click="Save_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <icons:FluentIcon IconName="ic_fluent_save_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
-                            <TextBlock Text="Save" Style="{StaticResource Diagram.LastHiddenLabel}" />
-                        </StackPanel>
-                    </Button>
-                    <!-- The actions continue on another row when the window is narrow. -->
-                    <WrapPanel>
-                        <Button x:Name="EntireDatabaseButton" Style="{StaticResource Diagram.EntireDatabaseButton}" Content="Entire database"
-                                IsEnabled="{Binding Selection.HasStructure, Mode=OneWay}" ToolTip="Show all the tables of the database" Click="EntireDatabase_Click" />
-                        <Border Style="{StaticResource Diagram.ToolbarSeparator}" />
-                        <!-- What the diagram shows. -->
-                        <Button x:Name="ColumnsButton" Style="{StaticResource Diagram.ToolbarButton}" IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}" Click="Columns_Click"
-                                ToolTip="Choose the columns to show" AutomationProperties.Name="{Binding Options.ColumnDisplayText, Mode=OneWay}">
-                            <Button.ContextMenu>
-                                <ContextMenu x:Name="ColumnsMenu" Placement="Bottom" Style="{StaticResource Diagram.ColumnChoiceMenu}"
-                                             DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                                             ItemsSource="{Binding Options.AvailableColumnDisplays, Mode=OneWay}" MenuItem.Click="ColumnsChoice_Click" />
-                            </Button.ContextMenu>
+    <!-- With a background, a table can be dragged over the whole page. -->
+    <Border Style="{StaticResource Panel.Side}">
+        <Grid>
+            <DockPanel>
+                <Border x:Name="Toolbar" DockPanel.Dock="Top" Style="{StaticResource Bar.Action}">
+                    <DockPanel x:Name="ActionBar" VerticalAlignment="Center">
+                        <Button x:Name="TablesPanelButton" DataContext="{Binding Panels.Tables}" Style="{StaticResource Button.Icon}" Content="ic_fluent_panel_left_20_regular" Margin="{StaticResource Spacing.BarItem}"
+                                IsEnabled="{Binding IsAvailable}" ToolTip="{Binding ToggleText, Mode=OneWay}" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding ToggleText, Mode=OneWay}" VerticalAlignment="Top" Click="Panel_Click" />
+                        <ToggleButton x:Name="SqlPanelButton" DockPanel.Dock="Right" DataContext="{Binding Panels.Sql}" Style="{StaticResource Button.Toggle}"
+                                IsChecked="{Binding IsShown, Mode=OneWay}" IsEnabled="{Binding IsAvailable}" ToolTip="{Binding ToggleText, Mode=OneWay}" AutomationProperties.Name="{Binding ToggleText, Mode=OneWay}"
+                                Margin="0,4" VerticalAlignment="Top" Click="Panel_Click">
+                            <icons:FluentIcon IconName="ic_fluent_panel_right_20_regular" Style="{StaticResource Icon.BeforeText}" />
+                        </ToggleButton>
+                        <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Margin="{StaticResource Spacing.BarItem}" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding Diagram.CanSave, Mode=OneWay}"
+                                VerticalAlignment="Top" ToolTip="Save the diagram in a file" AutomationProperties.Name="Save" Click="Save_Click">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="ColumnsText" Text="{Binding Options.ColumnDisplayText, Mode=OneWay}" VerticalAlignment="Center" />
-                                <icons:FluentIcon IconName="ic_fluent_chevron_down_16_regular" Style="{StaticResource Icon.MenuArrow}" Margin="6,0,0,0" />
+                                <icons:FluentIcon IconName="ic_fluent_save_20_regular" Style="{StaticResource Icon.BeforeText}" />
+                                <TextBlock x:Name="SaveLabel" Text="Save" Margin="8,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <ToggleButton x:Name="TypesButton" Style="{StaticResource Diagram.ToolbarOption}"
-                                      IsChecked="{Binding Options.ShowTypes}" IsEnabled="{Binding Options.CanShowTypes, Mode=OneWay}"
-                                      ToolTip="Show the types of the columns" AutomationProperties.Name="Types">
+                        <!-- The actions continue on another row when the window is narrow. -->
+                        <WrapPanel>
+                            <!-- A radio button, because a second click must not turn it off. -->
+                            <RadioButton x:Name="EntireDatabaseButton" Style="{StaticResource Button.Toggle}" Margin="{StaticResource Spacing.BarItem}" IsChecked="{Binding Selection.IsEntireDatabase, Mode=OneWay}" Content="Entire database"
+                                    IsEnabled="{Binding Selection.HasStructure, Mode=OneWay}" ToolTip="Show all the tables of the database" Click="EntireDatabase_Click" />
+                            <Border x:Name="OptionsSeparator" Style="{StaticResource Separator.Line}" Width="1" Height="20" Margin="{StaticResource Spacing.BarItem}" />
+                            <!-- What the diagram shows. -->
+                            <Button x:Name="ColumnsButton" Style="{StaticResource Button.Command}" Margin="{StaticResource Spacing.BarItem}" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}" Click="Columns_Click"
+                                    ToolTip="Choose the columns to show" AutomationProperties.Name="{Binding Options.ColumnDisplayText, Mode=OneWay}">
+                                <Button.ContextMenu>
+                                    <ContextMenu x:Name="ColumnsMenu" Placement="Bottom" Style="{StaticResource Menu.Frame}" />
+                                </Button.ContextMenu>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="ColumnsText" Text="{Binding Options.ColumnDisplayText, Mode=OneWay}" VerticalAlignment="Center" />
+                                    <icons:FluentIcon IconName="ic_fluent_chevron_down_16_regular" Style="{StaticResource Icon.MenuArrow}" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <ToggleButton x:Name="TypesButton" Style="{StaticResource Button.Toggle}" Margin="{StaticResource Spacing.BarItem}"
+                                          IsChecked="{Binding Options.ShowTypes}" IsEnabled="{Binding Options.CanShowTypes, Mode=OneWay}"
+                                          ToolTip="Show the types of the columns" AutomationProperties.Name="Types">
+                                <StackPanel Orientation="Horizontal">
+                                    <icons:FluentIcon IconName="ic_fluent_text_number_format_20_regular" Style="{StaticResource Icon.BeforeText}" />
+                                    <TextBlock x:Name="TypesLabel" Text="Types" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="FavoritesButton" Style="{StaticResource Button.Toggle}" Margin="{StaticResource Spacing.BarItem}"
+                                          IsChecked="{Binding Options.ShowFavorites}" IsEnabled="{Binding Favorites.CanShowFavorites, Mode=OneWay}"
+                                          ToolTip="Show the stars that choose the favorite columns" AutomationProperties.Name="Favorite stars">
+                                <StackPanel Orientation="Horizontal">
+                                    <icons:FluentIcon IconName="ic_fluent_star_20_regular" Style="{StaticResource Icon.BeforeText}" />
+                                    <TextBlock x:Name="FavoritesLabel" Text="Favorites" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <ToggleButton x:Name="PerspectiveFavoritesButton" Style="{StaticResource Button.Toggle}" Margin="{StaticResource Spacing.BarItem}"
+                                          IsChecked="{Binding Options.ShowPerspectiveFavorites}" IsEnabled="{Binding Favorites.CanShowPerspectiveFavorites, Mode=OneWay}"
+                                          ToolTip="Show the bookmarks that choose the favorite columns of the perspective" AutomationProperties.Name="Perspective bookmarks">
+                                <StackPanel Orientation="Horizontal">
+                                    <icons:FluentIcon IconName="ic_fluent_bookmark_20_regular" Style="{StaticResource Icon.BeforeText}" />
+                                    <TextBlock x:Name="PerspectiveLabel" Text="Perspective" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </ToggleButton>
+                            <Border x:Name="LayoutSeparator" Style="{StaticResource Separator.Line}" Width="1" Height="20" Margin="{StaticResource Spacing.BarItem}" />
+                            <!-- One of the two is always on. The panel keeps them apart from the other radio button. -->
                             <StackPanel Orientation="Horizontal">
-                                <icons:FluentIcon IconName="ic_fluent_text_number_format_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
-                                <TextBlock Text="Types" Style="{StaticResource Diagram.FirstHiddenLabel}" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton x:Name="FavoritesButton" Style="{StaticResource Diagram.ToolbarOption}"
-                                      IsChecked="{Binding Options.ShowFavorites}" IsEnabled="{Binding Favorites.CanShowFavorites, Mode=OneWay}"
-                                      ToolTip="Show the stars that choose the favorite columns" AutomationProperties.Name="Favorite stars">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:FluentIcon IconName="ic_fluent_star_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
-                                <TextBlock Text="Favorites" Style="{StaticResource Diagram.FirstHiddenLabel}" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <ToggleButton x:Name="PerspectiveFavoritesButton" Style="{StaticResource Diagram.ToolbarOption}"
-                                      IsChecked="{Binding Options.ShowPerspectiveFavorites}" IsEnabled="{Binding Favorites.CanShowPerspectiveFavorites, Mode=OneWay}"
-                                      ToolTip="Show the bookmarks that choose the favorite columns of the perspective" AutomationProperties.Name="Perspective bookmarks">
-                            <StackPanel Orientation="Horizontal">
-                                <icons:FluentIcon IconName="ic_fluent_bookmark_20_regular" Style="{StaticResource Diagram.ToolbarIcon}" />
-                                <TextBlock Text="Perspective" Style="{StaticResource Diagram.FirstHiddenLabel}" />
-                            </StackPanel>
-                        </ToggleButton>
-                        <Border Style="{StaticResource Diagram.ToolbarSeparator}" />
-                        <Border Style="{StaticResource Diagram.Directions}">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="HorizontalButton" Style="{StaticResource Diagram.Direction}" Content="ic_fluent_organization_horizontal_20_regular" Tag="First"
+                                <RadioButton x:Name="HorizontalButton" Style="{StaticResource Button.Toggle}" Margin="{StaticResource Spacing.BarItem}"
                                              IsChecked="{Binding Options.IsHorizontal}" IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}"
-                                             ToolTip="Horizontal layout" AutomationProperties.Name="Horizontal layout" />
-                                <RadioButton x:Name="VerticalButton" Style="{StaticResource Diagram.Direction}" Content="ic_fluent_organization_20_regular" Tag="Last"
+                                             ToolTip="Horizontal layout" AutomationProperties.Name="Horizontal layout">
+                                    <icons:FluentIcon IconName="ic_fluent_organization_horizontal_20_regular" Style="{StaticResource Icon.BeforeText}" />
+                                </RadioButton>
+                                <RadioButton x:Name="VerticalButton" Style="{StaticResource Button.Toggle}" Margin="{StaticResource Spacing.BarItem}"
                                              IsChecked="{Binding Options.IsVertical}" IsEnabled="{Binding Selection.HasSelection, Mode=OneWay}"
-                                             ToolTip="Vertical layout" AutomationProperties.Name="Vertical layout" />
+                                             ToolTip="Vertical layout" AutomationProperties.Name="Vertical layout">
+                                    <icons:FluentIcon IconName="ic_fluent_organization_20_regular" Style="{StaticResource Icon.BeforeText}" />
+                                </RadioButton>
                             </StackPanel>
-                        </Border>
-                    </WrapPanel>
-                </DockPanel>
-            </Border>
-            <Grid x:Name="PanelGrid">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{Binding Panels.Tables.Column, Mode=TwoWay}" MinWidth="{Binding Panels.Tables.MinWidth, Mode=OneWay}" MaxWidth="{Binding Panels.Tables.MaxWidth}" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" MinWidth="{Binding Panels.DiagramWidth}" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="{Binding Panels.Sql.Column, Mode=TwoWay}" MinWidth="{Binding Panels.Sql.MinWidth, Mode=OneWay}" MaxWidth="{Binding Panels.Sql.MaxWidth}" />
-                </Grid.ColumnDefinitions>
-                <Border x:Name="TablePanel" DataContext="{Binding Panels.Tables}" Style="{StaticResource Panel.Side}" SizeChanged="TablePanel_SizeChanged">
-                    <DockPanel DataContext="{Binding DataContext, ElementName=PanelGrid}">
-                        <!-- Always visible under the objects, so a table can be dropped on it. -->
-                        <pages:PerspectivePanel x:Name="PerspectiveContent" DockPanel.Dock="Bottom" DataContext="{Binding Selection.Perspectives}" AllowDrop="True"
-                                                DragOver="Perspective_DragOver" Drop="Perspective_Drop" />
-                        <Grid>
-                            <DockPanel x:Name="ObjectContent" Style="{StaticResource ObjectList.HiddenBehindUsers}" ContextMenuOpening="Objects_ContextMenuOpening">
-                                <DockPanel.ContextMenu>
-                                    <ContextMenu x:Name="ObjectMenu" Style="{StaticResource Menu.Frame}">
-                                        <MenuItem Header="Show first 100 rows" Click="Data_Click" />
-                                    </ContextMenu>
-                                </DockPanel.ContextMenu>
-                                <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search everything" Margin="12" Text="{Binding Selection.Objects.Search}" />
-                                <TextBlock x:Name="ObjectNotice" DockPanel.Dock="Top" Text="{Binding Selection.Objects.Notice, Mode=OneWay}"
-                                           Style="{StaticResource Text.OptionalDetail}" Margin="12,0,12,10" TextWrapping="Wrap" />
-                                <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Text="Nothing matches your search." Style="{StaticResource Text.Detail}" Margin="12,0,12,10" TextWrapping="Wrap"
-                                           Visibility="{Binding Selection.Objects.HasNoMatch, Mode=OneWay, Converter={StaticResource Visibility}}" />
-                                <controls:SectionList x:Name="ObjectRows" List="{Binding Selection.Objects}" RowStyle="{StaticResource ObjectList.ObjectRow}" RowOpened="Object_Opened"
-                                                      AutomationProperties.Name="Objects of the database" />
-                            </DockPanel>
-                            <pages:TableUsersPanel x:Name="UsersContent" DataContext="{Binding Selection.Tables}" Visibility="{Binding HasTableUsers, Mode=OneWay, Converter={StaticResource Visibility}}"
-                                                   Closed="Users_Closed" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
-                        </Grid>
+                        </WrapPanel>
                     </DockPanel>
                 </Border>
-                <GridSplitter x:Name="TablesSplitter" Grid.Column="1" DataContext="{Binding Panels.Tables}" Style="{StaticResource Panel.Splitter}"
-                              DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
-                <Grid x:Name="DiagramArea" Grid.Column="2" Style="{StaticResource Diagram.Area}">
-                    <TextBlock x:Name="Message" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="24"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" />
-                    <ContentPresenter x:Name="Viewer" Content="{Binding Diagram.Viewer, Mode=OneWay}" />
-                    <TextBlock x:Name="TableCount" Text="{Binding Diagram.TableCount, Mode=OneWay}" Style="{StaticResource Diagram.TextOverDiagram}"
-                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" />
-                    <!-- Above the zoom buttons of the diagram. -->
-                    <TextBlock x:Name="ColumnsNotice" Text="{Binding Diagram.ColumnsNotice, Mode=OneWay}" Style="{StaticResource Diagram.TextOverDiagram}"
-                               HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,8,8,52" TextWrapping="Wrap" MaxWidth="420" />
-                </Grid>
-                <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource Panel.Splitter}"
-                              DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
-                <Border x:Name="SqlPanel" DataContext="{Binding Panels.Sql}" Style="{StaticResource Panel.EnlargeableSide}">
-                    <Grid>
-                        <TabControl x:Name="ContentTabs" DataContext="{Binding DataContext.Content, ElementName=PanelGrid}" Style="{StaticResource Panel.Tabs}" SelectedIndex="{Binding SelectedTab}">
-                            <TabItem x:Name="SqlTab" Header="SQL">
-                                <pages:SqlPanel x:Name="SqlContent" Syntax="{Binding DataContext.SqlSyntax, ElementName=PanelGrid}" />
-                            </TabItem>
-                            <TabItem x:Name="DataTab" Header="Data" Visibility="{Binding HasData, Mode=OneWay, Converter={StaticResource Visibility}}">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource Text.Name}"
-                                               Margin="14,14,14,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name, Mode=OneWay}" />
-                                    <pages:FirstRowsPanel x:Name="DataContent" DataContext="{Binding FirstRows}" />
+                <Grid x:Name="PanelGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="{Binding Panels.Tables.Column, Mode=TwoWay}" MinWidth="{Binding Panels.Tables.MinWidth, Mode=OneWay}" MaxWidth="{Binding Panels.Tables.MaxWidth}" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" MinWidth="{Binding Panels.DiagramWidth}" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="{Binding Panels.Sql.Column, Mode=TwoWay}" MinWidth="{Binding Panels.Sql.MinWidth, Mode=OneWay}" MaxWidth="{Binding Panels.Sql.MaxWidth}" />
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="TablePanel" DataContext="{Binding Panels.Tables}" Style="{StaticResource Panel.Side}" Visibility="{Binding IsShown, Mode=OneWay, Converter={StaticResource Visibility}}" SizeChanged="TablePanel_SizeChanged">
+                        <DockPanel DataContext="{Binding DataContext, ElementName=PanelGrid}">
+                            <!-- Always visible under the objects, so a table can be dropped on it. -->
+                            <pages:PerspectivePanel x:Name="PerspectiveContent" DockPanel.Dock="Bottom" DataContext="{Binding Selection.Perspectives}" AllowDrop="True"
+                                                    DragOver="Perspective_DragOver" Drop="Perspective_Drop" />
+                            <Grid>
+                                <DockPanel x:Name="ObjectContent" Visibility="{Binding Selection.Tables.AreObjectsShown, Mode=OneWay, Converter={StaticResource Visibility}}" ContextMenuOpening="Objects_ContextMenuOpening">
+                                    <DockPanel.ContextMenu>
+                                        <ContextMenu x:Name="ObjectMenu" Style="{StaticResource Menu.Frame}">
+                                            <MenuItem Header="Show first 100 rows" Click="Data_Click" />
+                                        </ContextMenu>
+                                    </DockPanel.ContextMenu>
+                                    <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search everything" Margin="12" Text="{Binding Selection.Objects.Search}" />
+                                    <TextBlock x:Name="ObjectNotice" DockPanel.Dock="Top" Text="{Binding Selection.Objects.Notice, Mode=OneWay}"
+                                               Style="{StaticResource Text.Detail}" Margin="12,0,12,12" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="NoMatch" DockPanel.Dock="Top" Text="Nothing matches your search." Style="{StaticResource Text.Detail}" Margin="12,0,12,12" TextWrapping="Wrap"
+                                               Visibility="{Binding Selection.Objects.HasNoMatch, Mode=OneWay, Converter={StaticResource Visibility}}" />
+                                    <controls:SectionList x:Name="ObjectRows" List="{Binding Selection.Objects}" RowOpened="Object_Opened"
+                                                          AutomationProperties.Name="Objects of the database" />
                                 </DockPanel>
-                            </TabItem>
-                        </TabControl>
-                        <Button x:Name="EnlargeButton" Style="{StaticResource Panel.EnlargeButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,8,0" Click="Enlarge_Click" />
+                                <pages:TableUsersPanel x:Name="UsersContent" DataContext="{Binding Selection.Tables}" Visibility="{Binding HasTableUsers, Mode=OneWay, Converter={StaticResource Visibility}}"
+                                                       Closed="Users_Closed" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <GridSplitter x:Name="TablesSplitter" Grid.Column="1" DataContext="{Binding Panels.Tables}" Style="{StaticResource Panel.Splitter}"
+                                  Visibility="{Binding IsShown, Mode=OneWay, Converter={StaticResource Visibility}}" AutomationProperties.Name="{Binding ResizeText, Mode=OneWay}"
+                                  DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
+                    <Grid x:Name="DiagramArea" Grid.Column="2">
+                        <TextBlock x:Name="Message" Text="{Binding Message, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="24"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+                        <ContentPresenter x:Name="Viewer" Content="{Binding Diagram.Viewer, Mode=OneWay}" />
+                        <TextBlock x:Name="TableCount" Text="{Binding Diagram.TableCount, Mode=OneWay}" Style="{StaticResource Text.Overlay}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" />
+                        <!-- Above the zoom buttons of the diagram. -->
+                        <TextBlock x:Name="ColumnsNotice" Text="{Binding Diagram.ColumnsNotice, Mode=OneWay}" Style="{StaticResource Text.Overlay}"
+                                   HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8,8,8,52" TextWrapping="Wrap" MaxWidth="420" />
                     </Grid>
-                </Border>
-            </Grid>
-        </DockPanel>
+                    <GridSplitter x:Name="SqlSplitter" Grid.Column="3" DataContext="{Binding Panels.Sql}" Style="{StaticResource Panel.Splitter}"
+                                  Visibility="{Binding IsShown, Mode=OneWay, Converter={StaticResource Visibility}}" AutomationProperties.Name="{Binding ResizeText, Mode=OneWay}"
+                                  DragCompleted="Splitter_DragCompleted" LostKeyboardFocus="Splitter_LostKeyboardFocus" />
+                    <Border x:Name="SqlPanel" Grid.Column="4" DataContext="{Binding Panels.Sql}" Style="{StaticResource Panel.Side}" Visibility="{Binding IsShown, Mode=OneWay, Converter={StaticResource Visibility}}">
+                        <Grid>
+                            <TabControl x:Name="ContentTabs" DataContext="{Binding DataContext.Content, ElementName=PanelGrid}" Style="{StaticResource Tab.Panel}" SelectedIndex="{Binding SelectedTab}">
+                                <TabItem x:Name="SqlTab" Header="SQL">
+                                    <pages:SqlPanel x:Name="SqlContent" Syntax="{Binding DataContext.SqlSyntax, ElementName=PanelGrid}" />
+                                </TabItem>
+                                <TabItem x:Name="DataTab" Header="Data" Visibility="{Binding HasData, Mode=OneWay, Converter={StaticResource Visibility}}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource Text.Name}"
+                                                   Margin="16,16,16,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name, Mode=OneWay}" />
+                                        <pages:FirstRowsPanel x:Name="DataContent" DataContext="{Binding FirstRows}" />
+                                    </DockPanel>
+                                </TabItem>
+                            </TabControl>
+                            <Button x:Name="EnlargeButton" Style="{StaticResource Button.Icon}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0"
+                                    Content="{Binding EnlargeIconName, Mode=OneWay}" ToolTip="{Binding EnlargeText, Mode=OneWay}" AutomationProperties.Name="{Binding EnlargeText, Mode=OneWay}" Click="Enlarge_Click" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </DockPanel>
 
-        <Canvas IsHitTestVisible="False">
-            <Border x:Name="DragLabel" Style="{StaticResource Diagram.DraggedTable}" Visibility="Collapsed">
-                <TextBlock x:Name="DragText" Style="{StaticResource Text.Body}" />
-            </Border>
-        </Canvas>
-    </Grid>
+            <Canvas IsHitTestVisible="False">
+                <Border x:Name="DragLabel" Style="{StaticResource Popup.Frame}" Visibility="Collapsed">
+                    <TextBlock x:Name="DragText" Style="{StaticResource Text.Body}" Margin="4,0" />
+                </Border>
+            </Canvas>
+        </Grid>
+    </Border>
 </UserControl>

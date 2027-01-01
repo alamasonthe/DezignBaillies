@@ -2,13 +2,29 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root" Focusable="False">
+    <UserControl.Resources>
+        <!-- The heading of a kind of objects, or one object. The page gives the look of each object with the template of its type. -->
+        <DataTemplate x:Key="ObjectRow">
+            <Grid>
+                <Button x:Name="WholeHeading" Content="{Binding Name}" Tag="{Binding CountText}" Style="{StaticResource List.Heading}"
+                        Visibility="Collapsed" AutomationProperties.Name="{Binding ExpanderName, Mode=OneWay}" />
+                <ContentPresenter Content="{Binding Item}" />
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Level}" Value="0">
+                    <Setter TargetName="WholeHeading" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <!-- One section is open, and the headings of the others stay visible around its rows. The three lists are one for the user. -->
     <DockPanel ButtonBase.Click="Rows_Click" SizeChanged="Rows_SizeChanged">
-        <ListBox x:Name="HeadingsAbove" DockPanel.Dock="Top" Style="{StaticResource ObjectList.SectionRows}" ItemContainerStyle="{Binding RowStyle, ElementName=Root}"
+        <ListBox x:Name="HeadingsAbove" DockPanel.Dock="Top" Style="{StaticResource List.Rows}" ItemTemplate="{Binding RowTemplate, ElementName=Root}"
                  SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown" AutomationProperties.Name="Sections above the open one" />
-        <ListBox x:Name="HeadingsBelow" DockPanel.Dock="Bottom" Style="{StaticResource ObjectList.SectionRows}" ItemContainerStyle="{Binding RowStyle, ElementName=Root}"
+        <ListBox x:Name="HeadingsBelow" DockPanel.Dock="Bottom" Style="{StaticResource List.Rows}" ItemTemplate="{Binding RowTemplate, ElementName=Root}"
                  SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown" AutomationProperties.Name="Sections below the open one" />
-        <ListBox x:Name="RowList" Style="{StaticResource ObjectList.SectionRows}" ItemContainerStyle="{Binding RowStyle, ElementName=Root}"
+        <ListBox x:Name="RowList" Style="{StaticResource List.Rows}" ItemTemplate="{Binding RowTemplate, ElementName=Root}"
                  SelectionChanged="Rows_SelectionChanged" PreviewKeyDown="Rows_KeyDown" AutomationProperties.Name="{Binding (AutomationProperties.Name), ElementName=Root}" />
     </DockPanel>
 </UserControl>

@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Comparison;
+using DezignBaillies.ViewModels.Sections;
 using DezignBaillies.Contracts.Databases;
 
 namespace DezignBaillies.Views.PageHost;
@@ -31,6 +32,10 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         // Under the button, with the same right side.
         FilterPopup.CustomPopupPlacementCallback = (popup, button, _) => [new CustomPopupPlacement(new Point(button.Width - popup.Width, button.Height + 3), PopupPrimaryAxis.Horizontal)];
         comparison.Choices.Script.PropertyChanged += (_, _) => SetWidths();
+        comparison.Details.PropertyChanged += (_, _) => PlaceDetails();
+        comparison.PropertyChanged += (_, _) => PlaceMessage();
+        PlaceDetails();
+        PlaceMessage();
     }
 
     public Task RefreshAsync(int? openedId = null) => _comparison.RefreshAsync(openedId);
@@ -52,9 +57,24 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private void HideAlert_Click(object sender, RoutedEventArgs e) => _comparison.HideAlert();
 
+    // Without it, the list would expand the row.
+    private void Selector_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        ((ISectionListViewModel)_comparison.List).SelectedRow = DifferenceRows.GetRow((Button)sender);
+        DifferenceRows.FocusSelectedRow();
+    }
+
     private void Filter_Click(object sender, RoutedEventArgs e) => FilterPopup.IsOpen = true;
 
-    private void FilterPopup_Opened(object? sender, EventArgs e) => FilterList.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    // The click that closes the choices must not open them again.
+    private void FilterPopup_Opened(object? sender, EventArgs e)
+    {
+        FilterButton.IsHitTestVisible = false;
+        FilterList.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private void FilterPopup_Closed(object? sender, EventArgs e) => FilterButton.IsHitTestVisible = true;
 
     private void FilterPopup_KeyDown(object sender, KeyEventArgs e)
     {
@@ -65,9 +85,6 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         FilterPopup.IsOpen = false;
         FilterButton.Focus();
     }
-
-    // The result needs the height more than the heading when there is little of it.
-    private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => DatabaseBand.Tag = e.NewSize.Height < 550 ? "Low" : null;
 
     #region Widths
 
@@ -106,6 +123,23 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
         _listWidth = ListColumn.ActualWidth;
         if (Script.IsOpen)
             _scriptWidth = ScriptColumn.ActualWidth;
+    }
+
+    // Without SQL text, the values take the whole height.
+    private void PlaceDetails()
+    {
+        var hasTexts = _comparison.Details.Lines is not null;
+        SqlTexts.Visibility = hasTexts ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetRowSpan(ValueTable, hasTexts ? 1 : 2);
+    }
+
+    // The message is under the search field when there is one.
+    private void PlaceMessage()
+    {
+        var hasList = _comparison.List.HasResult;
+        Grid.SetColumnSpan(MessageText, hasList ? 1 : 3);
+        MessageText.VerticalAlignment = hasList ? VerticalAlignment.Top : VerticalAlignment.Center;
+        MessageText.Margin = hasList ? new Thickness(24, 120, 24, 0) : new Thickness(24);
     }
 
     // The values leave room for the SQL texts under them.

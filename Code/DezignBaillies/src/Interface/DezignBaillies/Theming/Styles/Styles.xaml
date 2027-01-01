@@ -1,27 +1,26 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- One file for each subject of the interface. A file names the other files that it uses. -->
+    <!-- One file for each family of elements. A file names the other files that it uses. -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Measures.xaml" />
         <ResourceDictionary Source="Focus.xaml" />
         <ResourceDictionary Source="Texts.xaml" />
+        <ResourceDictionary Source="Icons.xaml" />
         <ResourceDictionary Source="Buttons.xaml" />
         <ResourceDictionary Source="Fields.xaml" />
         <ResourceDictionary Source="Menus.xaml" />
         <ResourceDictionary Source="ScrollBars.xaml" />
         <ResourceDictionary Source="Windows.xaml" />
+        <ResourceDictionary Source="Bars.xaml" />
+        <ResourceDictionary Source="Tabs.xaml" />
         <ResourceDictionary Source="Panels.xaml" />
-        <ResourceDictionary Source="DatabaseTools.xaml" />
-        <ResourceDictionary Source="ObjectList.xaml" />
-        <ResourceDictionary Source="Perspectives.xaml" />
-        <ResourceDictionary Source="Diagram.xaml" />
-        <ResourceDictionary Source="Documentation.xaml" />
-        <ResourceDictionary Source="Comparison.xaml" />
+        <ResourceDictionary Source="Lists.xaml" />
+        <ResourceDictionary Source="Tables.xaml" />
         <ResourceDictionary Source="DataTable.xaml" />
-        <ResourceDictionary Source="DatabaseList.xaml" />
-        <ResourceDictionary Source="Home.xaml" />
-        <ResourceDictionary Source="Connection.xaml" />
+        <ResourceDictionary Source="Popups.xaml" />
+        <ResourceDictionary Source="Cards.xaml" />
+        <ResourceDictionary Source="Folds.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
 </ResourceDictionary>

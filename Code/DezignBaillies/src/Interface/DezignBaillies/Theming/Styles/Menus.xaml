@@ -4,9 +4,9 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Measures.xaml" />
-        <ResourceDictionary Source="Buttons.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <!-- An action, or a choice that is on or off when it is checkable: a check mark for the present one. Its Icon is the name of an icon. -->
     <Style x:Key="Menu.Item" TargetType="MenuItem">
         <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
         <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
@@ -21,7 +21,11 @@
                         <DockPanel>
                             <icons:FluentIcon x:Name="Arrow" DockPanel.Dock="Right" IconName="ic_fluent_chevron_right_16_regular"
                                               FontSize="{StaticResource FontSize.MenuArrow}" Margin="16,0,0,0" Visibility="Collapsed" />
-                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                            <icons:FluentIcon x:Name="Check" IconName="ic_fluent_checkmark_16_regular" FontSize="{StaticResource FontSize.MenuArrow}"
+                                              Margin="{StaticResource Spacing.AfterIcon}" Visibility="Collapsed" />
+                            <icons:FluentIcon x:Name="ItemIcon" IconName="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}}" FontSize="{StaticResource FontSize.TextIcon}"
+                                              Margin="{StaticResource Spacing.AfterIcon}" />
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center" />
                             <!-- Another menu on the side. -->
                             <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="8" VerticalOffset="-14" AllowsTransparency="True" Focusable="False"
                                    IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
@@ -36,11 +40,24 @@
                         <Trigger Property="HasItems" Value="True">
                             <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <Trigger Property="Icon" Value="{x:Null}">
+                            <Setter TargetName="ItemIcon" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- The names stay aligned. -->
+                        <Trigger Property="IsCheckable" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Hidden" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
         <Style.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="AutomationProperties.ItemStatus" Value="Selected" />
+            </Trigger>
             <Trigger Property="IsHighlighted" Value="True">
                 <Setter Property="Background" Value="{DynamicResource App.Hover}" />
             </Trigger>
@@ -66,20 +83,6 @@
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
                             Padding="{StaticResource Spacing.Menu}" CornerRadius="{StaticResource Corner.Card}">
                         <ItemsPresenter />
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- An item of a list that opens beside a button like a menu, but that is not a real menu. -->
-    <Style x:Key="Menu.ButtonItem" TargetType="Button" BasedOn="{StaticResource Button.WholeRow}">
-        <Setter Property="Padding" Value="{StaticResource Spacing.MenuItem}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="{StaticResource Corner.Button}">
-                        <ContentPresenter />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>

@@ -32,6 +32,18 @@ Les règles d’architecture sont les règles numérotées de `docs/Developpemen
 - Modifier `test/Architecture` seulement avec l’outil d’édition, jamais avec une commande : `.claude/settings.json` fait alors demander l’autorisation à l’utilisateur.
 - Dans chaque compte rendu, citer tout changement fait dans `test/Architecture`, même minime, ou écrire qu’il n’y en a pas. Pour chacun, montrer la règle avant et après, ce qui était refusé et ce qui est accepté maintenant.
 
+### Styles
+
+Les styles de `Theming/Styles` sont un standard à suivre. Leur liste est fermée (INT-014).
+
+- Une page nouvelle ou modifiée utilise les styles **existants**. Deux éléments qui ont le même rôle ont le même style, sur tous les écrans.
+- **À la question de créer un style, la réponse est NON.** Plus il y a de styles, moins la cohérence est gérable.
+- S’il semble en manquer un : s’arrêter avant d’écrire le code. Montrer le style existant le plus proche, dire pourquoi il ne convient pas, puis les avantages et les inconvénients d’un nouveau style.
+- Seul un oui explicite de François, pour ce style nommé, permet de le créer. Un « go » sur une page, une fonction ou un plan n’est pas cet accord.
+- Ne pas détourner un style existant : changer son rôle ou son apparence pour un seul écran revient à en créer un. Renommer un style ou changer sa base demande le même accord.
+- Ne pas définir une apparence ailleurs : page, module, `App.xaml` ou C#.
+- Modifier `Theming/Styles` et `.claude` seulement avec l’outil d’édition, jamais avec une commande. L’autorisation est alors demandée à l’utilisateur.
+
 ### Domaine
 
 - Un objet du domaine contient des faits. Il ne sait pas qui le reçoit.

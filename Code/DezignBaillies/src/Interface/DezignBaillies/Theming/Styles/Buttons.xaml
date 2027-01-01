@@ -48,6 +48,7 @@
         <Setter Property="Height" Value="Auto" />
         <Setter Property="MinHeight" Value="{StaticResource Height.Button}" />
         <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
         <Setter Property="BorderBrush" Value="{DynamicResource App.ControlBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="{StaticResource Spacing.CommandButton}" />
@@ -55,12 +56,8 @@
 
     <!-- An action less important than the ones beside it. -->
     <Style x:Key="Button.DiscreetCommand" TargetType="Button" BasedOn="{StaticResource Button.Command}">
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
-    </Style>
-
-    <!-- An action in the heading or at the end of a panel. -->
-    <Style x:Key="Button.PanelCommand" TargetType="Button" BasedOn="{StaticResource Button.Command}">
-        <Setter Property="FontSize" Value="{StaticResource FontSize.Detail}" />
     </Style>
 
     <!-- The main action of a page or of a dialog. Its color stays while the mouse is over it, and its border shows it. -->
@@ -92,6 +89,11 @@
         </Setter>
     </Style>
 
+    <!-- The way back, the same on every page. The page says where it goes. -->
+    <Style x:Key="Button.Back" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
+        <Setter Property="Content" Value="ic_fluent_arrow_left_20_regular" />
+    </Style>
+
     <Style x:Key="Button.CloseWindow" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -101,6 +103,42 @@
             <Trigger Property="IsPressed" Value="True">
                 <Setter Property="Background" Value="{DynamicResource App.Danger}" />
                 <Setter Property="Opacity" Value="0.85" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Turns something on or off, or chooses it. It is lit while it is on, and looks like a command. -->
+    <Style x:Key="Button.Toggle" TargetType="ToggleButton">
+        <Setter Property="MinHeight" Value="{StaticResource Height.Button}" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource App.ControlBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="{StaticResource Spacing.CommandButton}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Outline}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{StaticResource Corner.Button}" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Hover}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Background" Value="{DynamicResource App.Selection}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
             </Trigger>
         </Style.Triggers>
     </Style>

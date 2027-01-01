@@ -23,5 +23,6 @@ public abstract class ListItemViewModel : INotifyPropertyChanged
         }
     }
 
+    // An empty name refreshes every property.
     protected void NotifyChange(string propertyName) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }

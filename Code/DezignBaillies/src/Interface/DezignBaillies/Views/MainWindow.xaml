@@ -9,7 +9,7 @@
         Title="Dézign’Baillies" Height="760" Width="1280" WindowStartupLocation="Manual" MinHeight="360" MinWidth="480">
 
     <Grid ClipToBounds="True">
-        <Grid x:Name="MainContent" Style="{StaticResource Window.Content}">
+        <Grid x:Name="MainContent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -38,18 +38,18 @@
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
-                        <TextBlock x:Name="ApplicationText" Text="Dézign’Baillies" Style="{StaticResource Window.TitleText}" />
+                        <TextBlock x:Name="ApplicationText" Text="Dézign’Baillies" Style="{StaticResource Text.Name}" />
                     </StackPanel>
 
-                    <Button x:Name="DatabasesButton" Grid.Column="1" Style="{StaticResource Window.DatabaseSelector}" Click="DatabasesButton_Click"
-                            Tag="{Binding IsOpen, ElementName=DatabasesPopup}" ToolTip="Open, add or edit a connection"
+                    <Button x:Name="DatabasesButton" Grid.Column="1" Style="{StaticResource Button.DiscreetCommand}" Click="DatabasesButton_Click"
+                            ToolTip="Open, add or edit a connection"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             AutomationProperties.Name="Databases" AutomationProperties.HelpText="{Binding Text, ElementName=DatabaseText}">
                         <DockPanel IsHitTestVisible="False">
-                            <Border x:Name="DatabaseMark" Style="{StaticResource Window.DatabaseMark}" />
+                            <Ellipse x:Name="DatabaseMark" Style="{StaticResource Mark.Dot}" Margin="0,0,8,0" />
                             <icons:FluentIcon DockPanel.Dock="Right" IconName="ic_fluent_chevron_down_16_regular"
                                               Style="{StaticResource Icon.MenuArrow}" Margin="8,0,0,0" />
-                            <TextBlock x:Name="DatabaseText" Text="Open a database" Style="{StaticResource Window.TitleText}"
+                            <TextBlock x:Name="DatabaseText" Text="Open a database" Style="{StaticResource Text.Name}"
                                        TextTrimming="CharacterEllipsis" />
                         </DockPanel>
                     </Button>
@@ -58,14 +58,14 @@
                         <pages:DatabasesPanel x:Name="DatabasesContent" MaxHeight="460" />
                     </Popup>
 
-                    <StackPanel x:Name="WindowSide" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,5,0"
+                    <StackPanel x:Name="WindowSide" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,4,0"
                                 shell:WindowChrome.IsHitTestVisibleInChrome="True">
                         <Button x:Name="ThemeButton" Style="{StaticResource Button.Icon}"
                                 Content="ic_fluent_heart_circle_24_regular" Margin="0,0,12,0"
                                 AutomationProperties.Name="Switch theme" Click="ThemeButton_Click" />
                         <Button Style="{StaticResource Button.Icon}" Content="ic_fluent_subtract_16_regular"
                                 AutomationProperties.Name="Minimize" Click="MinimizeButton_Click" />
-                        <Button Style="{StaticResource Window.MaximizeButton}" Click="MaximizeButton_Click" />
+                        <Button x:Name="MaximizeButton" Style="{StaticResource Button.Icon}" Content="ic_fluent_maximize_16_regular" AutomationProperties.Name="Maximize" Click="MaximizeButton_Click" />
                         <Button Style="{StaticResource Button.CloseWindow}" Content="ic_fluent_dismiss_16_regular"
                                 AutomationProperties.Name="Close" Click="CloseButton_Click" />
                     </StackPanel>

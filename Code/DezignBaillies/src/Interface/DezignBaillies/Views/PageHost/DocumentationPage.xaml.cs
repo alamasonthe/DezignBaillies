@@ -73,12 +73,16 @@ public sealed partial class DocumentationPage : UserControl, IDisposable
 
     private void Export_Click(object sender, RoutedEventArgs e)
     {
+        ExportMenu.Items.Clear();
+        foreach (var format in _workspace.Documentation.ExportFormats)
+        {
+            var item = new MenuItem { Header = format.Name };
+            item.Click += async (_, _) => await ExportAsync(format);
+            ExportMenu.Items.Add(item);
+        }
         ExportMenu.PlacementTarget = ExportButton;
         ExportMenu.IsOpen = true;
     }
-
-    private async void Format_Click(object sender, RoutedEventArgs e) =>
-        await ExportAsync((ExportFormatDto)((FrameworkElement)e.OriginalSource).DataContext);
 
     private async Task ExportAsync(ExportFormatDto format)
     {

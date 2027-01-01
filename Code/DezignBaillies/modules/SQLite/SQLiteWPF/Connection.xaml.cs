@@ -63,7 +63,7 @@ public partial class Connection : UserControl, IConnectionPage
     {
         // A test result is only valid for the path that was tested.
         _isTested = false;
-        TestResult.Text = "";
+        ShowResult("");
         ProposeName();
         UpdateConnectButton();
     }
@@ -99,7 +99,7 @@ public partial class Connection : UserControl, IConnectionPage
         _isTested = false;
         UpdateConnectButton();
         TestButton.IsEnabled = false;
-        ShowResult("Testing the connection...", "App.TextMuted");
+        ShowResult("Testing the connection...");
 
         var (success, errorMessage) = await RunTestAsync();
 
@@ -110,9 +110,9 @@ public partial class Connection : UserControl, IConnectionPage
         _isTested = success;
         UpdateConnectButton();
         if (success)
-            ShowResult("Connection successful.", "App.StatusSuccess");
+            ShowResult("Connection successful.", "Success");
         else
-            ShowResult(errorMessage ?? "The connection failed.", "App.Danger");
+            ShowResult(errorMessage ?? "The connection failed.", "Error");
     }
 
     private async Task<(bool Success, string? ErrorMessage)> RunTestAsync()
@@ -127,9 +127,11 @@ public partial class Connection : UserControl, IConnectionPage
         }
     }
 
-    private void ShowResult(string message, string brushKey)
+    private void ShowResult(string message, string? state = null)
     {
-        TestResult.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+        TestMark.Tag = state;
+        TestMark.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
+        TestResult.SetResourceReference(StyleProperty, state == "Error" ? "Text.Error" : "Text.Detail");
         TestResult.Text = message;
     }
 

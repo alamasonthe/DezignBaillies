@@ -77,7 +77,7 @@ internal static class DatabasePageChecks
         CheckColumns(page, workspace, contents);
         Assert.Equal("0 tables", Find<TextBlock>(page, "TableCount").Text);
         Assert.False(workspace.Selection.IsEntireDatabase);
-        Find<Button>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Find<RadioButton>(page, "EntireDatabaseButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.True(workspace.Selection.IsEntireDatabase);
         Assert.Equal("2 tables", Find<TextBlock>(page, "TableCount").Text);
 
@@ -122,7 +122,7 @@ internal static class DatabasePageChecks
         Click(link);
         page.UpdateLayout();
         Assert.Equal(target, Find<TextBlock>(page, "SheetName").Text);
-        Find<Button>(page, "OverviewButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Find<RadioButton>(page, "OverviewButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.True(workspace.Documentation.IsOverviewShown);
 
         tools.SelectedItem = Find<TabItem>(database, "DiagramTab");
@@ -171,7 +171,7 @@ internal static class DatabasePageChecks
         Assert.True(Find<Border>(page, "Toolbar").ActualHeight > 60);
         window.Width = 1300;
         window.UpdateLayout();
-        Assert.Equal(42, Find<Border>(page, "Toolbar").ActualHeight);
+        Assert.Equal(44, Find<Border>(page, "Toolbar").ActualHeight);
 
         // The number of tables never stops the mouse.
         Assert.False(Find<TextBlock>(page, "TableCount").IsHitTestVisible);
@@ -251,7 +251,7 @@ internal static class DatabasePageChecks
         item.Source.Definition = "CREATE VIEW Totals AS\r\n\tSELECT 1";
         workspace.Selection.Show(null);
         page.UpdateLayout();
-        var button = Find<Button>(page, "SqlPanelButton");
+        var button = Find<ToggleButton>(page, "SqlPanelButton");
         var panel = Find<Border>(page, "SqlPanel");
         Assert.Equal((false, Visibility.Collapsed), (button.IsEnabled, panel.Visibility));
         workspace.Selection.ShowTables(item);

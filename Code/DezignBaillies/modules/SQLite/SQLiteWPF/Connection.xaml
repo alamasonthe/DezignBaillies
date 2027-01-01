@@ -1,60 +1,43 @@
 <UserControl x:Class="SQLiteWPF.Connection"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Background="{DynamicResource App.Background}" Foreground="{DynamicResource App.Text}"
         FocusManager.FocusedElement="{Binding ElementName=FilePath}">
     <UserControl.Resources>
-        <Button x:Key="ConnectButton" Style="{DynamicResource Button.WithoutBorder}" Width="88" IsDefault="True"
-                IsEnabled="False" AutomationProperties.Name="Connect" Click="Connect">
-            <Border Background="{DynamicResource App.Selection}" Width="88" Height="30" CornerRadius="5">
-                <TextBlock Text="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource AncestorType=Button}}" Style="{DynamicResource Text.Name}"
-                           HorizontalAlignment="Center"
-                           FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
-            </Border>
-        </Button>
+        <!-- The name of the button is its text: Connect, or Save for an existing connection. -->
+        <Button x:Key="ConnectButton" Style="{DynamicResource Button.PrimaryCommand}" MinWidth="88" IsDefault="True" IsEnabled="False" Click="Connect"
+                AutomationProperties.Name="Connect" Content="{Binding (AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
         <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Style="{DynamicResource Button.WithoutBorder}" Width="88" IsCancel="True" Margin="0,0,8,0"
-                    AutomationProperties.Name="Cancel">
-                <TextBlock Text="Cancel" Style="{DynamicResource Text.Name}"
-                           FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
-            </Button>
+            <Button Style="{DynamicResource Button.DiscreetCommand}" MinWidth="88" Margin="0,0,8,0" IsCancel="True" Content="Cancel" />
             <StaticResource ResourceKey="ConnectButton" />
         </StackPanel>
     </UserControl.Resources>
-    <StackPanel Margin="24">
-        <Label Target="{Binding ElementName=FilePath}" Padding="0,0,0,6" Foreground="{DynamicResource App.Text}"
+    <StackPanel Margin="24,0,24,16">
+        <Label Style="{DynamicResource Field.Label}" Target="{Binding ElementName=FilePath}"
                Content="_Database file" />
         <DockPanel>
             <Button DockPanel.Dock="Right" Style="{DynamicResource Button.Icon}" Content="ic_fluent_folder_open_24_regular"
-                    AutomationProperties.Name="Browse" ToolTip="Browse" Margin="6,0,0,0" Click="Browse" />
+                    AutomationProperties.Name="Browse" ToolTip="Browse" Margin="8,0,0,0" Click="Browse" />
             <Border Style="{DynamicResource Field.Frame}">
                 <TextBox x:Name="FilePath" Style="{DynamicResource Field.Text}"
                          Text="{Binding DatabaseFilePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                         AutomationProperties.Name="Database file" MinHeight="30" Padding="6,4"
-                         VerticalContentAlignment="Center" TextChanged="FilePath_TextChanged" />
+                         AutomationProperties.Name="Database file" TextChanged="FilePath_TextChanged" />
             </Border>
         </DockPanel>
         <TextBlock Style="{DynamicResource Text.Detail}" Margin="0,8,0,0"
                    Text="The database will open in read-only mode." />
-        <Label Target="{Binding ElementName=DatabaseName}" Padding="0,0,0,6" Margin="0,16,0,0"
-               Foreground="{DynamicResource App.Text}" Content="_Name" />
+        <Label Style="{DynamicResource Field.Label}" Target="{Binding ElementName=DatabaseName}" Content="_Name" />
         <Border Style="{DynamicResource Field.Frame}">
             <TextBox x:Name="DatabaseName" Style="{DynamicResource Field.Text}"
-                     AutomationProperties.Name="Name" MinHeight="30" Padding="6,4"
-                     VerticalContentAlignment="Center" TextChanged="DatabaseName_TextChanged" />
+                     AutomationProperties.Name="Name" TextChanged="DatabaseName_TextChanged" />
         </Border>
-        <TextBlock x:Name="NameError" TextWrapping="Wrap" MinHeight="20" Margin="0,6,0,0"
-                   Foreground="{DynamicResource App.Danger}" AutomationProperties.LiveSetting="Assertive" />
-        <DockPanel Margin="0,10,0,0">
-            <Button x:Name="TestButton" Style="{DynamicResource Button.WithoutBorder}" Width="136" Click="Test"
-                    AutomationProperties.Name="Test connection" VerticalAlignment="Top">
-                <Border Background="{DynamicResource App.Selection}" Width="136" Height="30" CornerRadius="5">
-                    <TextBlock Text="Test connection" Style="{DynamicResource Text.Name}"
-                               HorizontalAlignment="Center"
-                               FontFamily="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
-                </Border>
-            </Button>
-            <TextBlock x:Name="TestResult" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+        <!-- The place of the error is kept, so the page does not move. -->
+        <Grid MinHeight="24" Margin="0,4,0,0">
+            <TextBlock x:Name="NameError" Style="{DynamicResource Text.Error}" AutomationProperties.LiveSetting="Assertive" />
+        </Grid>
+        <DockPanel Margin="0,12,0,0">
+            <Button x:Name="TestButton" Style="{DynamicResource Button.Command}" VerticalAlignment="Top" Content="Test connection" Click="Test" />
+            <Ellipse x:Name="TestMark" Style="{DynamicResource Mark.Dot}" Margin="12,0,0,0" Visibility="Collapsed" />
+            <TextBlock x:Name="TestResult" Style="{DynamicResource Text.Detail}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
         </DockPanel>
     </StackPanel>
 </UserControl>

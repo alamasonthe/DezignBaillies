@@ -6,9 +6,12 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Width="600" Height="450"
         Style="{StaticResource Window.Frame}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visibility" />
+    </Window.Resources>
 
     <Grid>
-        <Grid x:Name="DialogContent" Style="{StaticResource Window.Content}">
+        <Grid x:Name="DialogContent">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
@@ -25,13 +28,12 @@
                     </Grid.ColumnDefinitions>
 
                     <icons:FluentIcon x:Name="TitleIcon"
-                               Foreground="{Binding Foreground, ElementName=TitleText}"
-                               FontSize="20" VerticalAlignment="Center" Margin="12,0,0,0"
+                               Style="{StaticResource Icon.BeforeText}" Margin="12,0,0,0"
                                Visibility="Collapsed" />
-                    <TextBlock x:Name="TitleText" Grid.Column="1" Margin="8,0" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="TitleText" Grid.Column="1" Margin="8,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                                Style="{StaticResource Text.Name}" />
-                    <Button Grid.Column="2" Margin="0,0,5,0" Style="{StaticResource Button.CloseWindow}"
+                    <Button Grid.Column="2" Margin="0,0,4,0" Style="{StaticResource Button.CloseWindow}"
                             Content="ic_fluent_dismiss_16_regular" AutomationProperties.Name="Close" Click="CloseButton_Click"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True" />
                 </Grid>
@@ -42,21 +44,11 @@
 
             <ContentControl x:Name="FooterHost" Grid.Row="2" HorizontalContentAlignment="Stretch" Focusable="False" />
 
-            <Border Grid.Row="3">
-                <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Dialog.Actions}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding HasContent, ElementName=ActionHost}" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
+            <Border Grid.Row="3" Style="{StaticResource Bar.Bottom}" Visibility="{Binding HasContent, ElementName=ActionHost, Mode=OneWay, Converter={StaticResource Visibility}}">
                 <ContentControl x:Name="ActionHost" HorizontalContentAlignment="Stretch"
                                 VerticalContentAlignment="Center" />
             </Border>
         </Grid>
-        <Border x:Name="ModalOverlay" Background="{DynamicResource App.ModalOverlay}"
-                Opacity="0" IsHitTestVisible="False" />
+        <Border x:Name="ModalOverlay" Style="{StaticResource Window.DialogShade}" />
     </Grid>
 </Window>

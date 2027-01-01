@@ -22,21 +22,91 @@ public class ThemingTests
     private static string Application { get; set; } =
         Path.GetDirectoryName(Model.Interface.Single(project => Path.GetFileName(project.FilePath) == "DezignBaillies.csproj").FilePath)!;
 
+    private static string Root { get; set; } = Path.GetFullPath(Path.Combine(Application, "..", "..", ".."));
+
+    private static string Modules { get; set; } = Path.Combine(Root, "modules");
+
+    private static string StyleFolder { get; set; } = Path.Combine(Application, "Theming", "Styles");
+
+    private static string Refusal { get; set; } =
+        "Use an existing style of Theming/Styles. The answer to a new style is no: stop, and ask François. Only he can change StyleCatalog.";
+
     [Fact]
-    public void INT_011_Views_DoNotDefineTheLook()
+    public void INT_011_PagesDoNotDefineTheLook()
     {
-        var files = GetFiles(Path.Combine(Application, "Views"));
-        Assert.NotEmpty(files);
-        var violations = files.Select(file => (Name: Path.GetRelativePath(Application, file), Found: FindLooks(file).ToList()))
+        // The pages of the application, App.xaml and the pages of the modules.
+        var files = GetFiles(Path.GetDirectoryName(Application)!).Concat(GetFiles(Modules)).Where(file => !IsIn(file, StyleFolder)).ToList();
+        Assert.Contains(files, file => IsIn(file, Path.Combine(Application, "Views")));
+        Assert.Contains(files, file => IsIn(file, Modules));
+        Assert.Contains(Path.Combine(Application, "App.xaml"), files);
+        AssertNoLook(files, FindLooks);
+    }
+
+    [Fact]
+    public void INT_011_CodeDoesNotDefineTheLook()
+    {
+        var files = GetFiles(Path.GetDirectoryName(Application)!, "*.cs").Concat(GetFiles(Modules, "*.cs")).ToList();
+        Assert.Contains(files, file => IsIn(file, Modules));
+
+        var looks = new CodeLooks(files, LookProperties);
+        AssertNoLook(files, file => looks.Find(file, IsTheme(file)));
+    }
+
+    [Fact]
+    public void INT_014_StylesAreTheOnesOfTheCatalog()
+    {
+        var found = GetFiles(StyleFolder).SelectMany(FindStyles).Order(StringComparer.Ordinal).ToList();
+        var added = found.Except(StyleCatalog.Styles).ToList();
+        var missing = StyleCatalog.Styles.Except(found).ToList();
+        var repeated = found.Concat(StyleCatalog.Styles).GroupBy(style => style).Where(group => group.Count() > 2).Select(group => group.Key).ToList();
+
+        Assert.True(added.Count + missing.Count + repeated.Count == 0, string.Join(Environment.NewLine,
+            added.Select(style => $"Not in the catalog: {style}")
+                .Concat(missing.Select(style => $"Missing: {style}"))
+                .Concat(repeated.Select(style => $"Repeated: {style}"))
+                .Prepend(Refusal)));
+    }
+
+    private static void AssertNoLook(IList<string> files, Func<string, IEnumerable<(int Line, string Text)>> find)
+    {
+        var violations = files.Select(file => (Name: Path.GetRelativePath(Root, file), Found: find(file).ToList()))
             .Where(file => file.Found.Count > 0)
             .OrderBy(file => file.Name, StringComparer.Ordinal)
             .ToList();
 
         Assert.True(violations.Count == 0,
-            $"{violations.Sum(file => file.Found.Count)} looks are defined in the views. Define each one in a style of Theming/Styles, and use its key in the view.{Environment.NewLine}"
+            $"{violations.Sum(file => file.Found.Count)} looks are defined outside Theming/Styles. {Refusal}{Environment.NewLine}"
             + string.Join(Environment.NewLine, violations.Select(file => $"{file.Name}: {file.Found.Count}"
                 + string.Concat(file.Found.Select(found => $"{Environment.NewLine}    line {found.Line}: {found.Text}")))));
     }
+
+    // Every style, also one inside another style. Another shared resource with a look, for example a template, is not a style of the catalog.
+    private static IEnumerable<string> FindStyles(string file)
+    {
+        var root = XDocument.Load(file).Root!;
+        foreach (var style in root.Descendants().Where(element => element.Name.LocalName == "Style"))
+        {
+            var text = $"{GetKey(style) ?? "(no key)"} | {GetName(style.Attribute("TargetType"))} | {GetName(style.Attribute("BasedOn"))}";
+            var parent = style.Ancestors().FirstOrDefault(element => element.Name.LocalName == "Style");
+            yield return parent is null ? text : $"{text} | inside {GetKey(parent)}";
+        }
+
+        if (Path.GetFileName(file) == "Measures.xaml")
+            yield break;
+
+        foreach (var element in root.Elements().Where(element => element.Name.LocalName is not ("Style" or "ResourceDictionary.MergedDictionaries")))
+            yield return $"{GetKey(element)} | {element.Name.LocalName} | not a style";
+    }
+
+    private static string? GetKey(XElement element) => element.Attribute(XName.Get("Key", "http://schemas.microsoft.com/winfx/2006/xaml"))?.Value;
+
+    // {x:Type primitives:Thumb} and primitives:Thumb are the same type, and a base style is a key.
+    private static string GetName(XAttribute? attribute) =>
+        attribute is null ? "-" : Regex.Replace(attribute.Value, @"\{(x:Type|StaticResource)\s+|\}", "").Split(':')[^1];
+
+    private static bool IsTheme(string file) => IsIn(file, Path.Combine(Application, "Theming")) || IsIn(file, Path.Combine(Path.GetDirectoryName(Application)!, "DesignSystem"));
+
+    private static bool IsIn(string file, string folder) => file.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     [Fact]
     public void INT_012_EveryUsedResourceExists()
@@ -95,8 +165,8 @@ public class ThemingTests
     private static IEnumerable<string> GetUsedKeys(string file) =>
         Regex.Matches(File.ReadAllText(file), @"\{(?:Static|Dynamic)Resource ([A-Za-z][\w.]*)\}").Select(match => match.Groups[1].Value).Distinct();
 
-    private static IList<string> GetFiles(string folder) =>
-        Directory.EnumerateFiles(folder, "*.xaml", SearchOption.AllDirectories)
+    private static IList<string> GetFiles(string folder, string pattern = "*.xaml") =>
+        Directory.EnumerateFiles(folder, pattern, SearchOption.AllDirectories)
             .Where(file => !Path.GetRelativePath(folder, file).Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
             .ToList();
 }

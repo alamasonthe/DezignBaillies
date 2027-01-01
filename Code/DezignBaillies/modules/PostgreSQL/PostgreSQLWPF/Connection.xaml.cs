@@ -121,7 +121,7 @@ public partial class Connection : UserControl, IConnectionPage
     private void ClearResult()
     {
         _isTested = false;
-        TestResult.Text = "";
+        ShowResult("");
         UpdateConnectButton();
     }
 
@@ -156,7 +156,7 @@ public partial class Connection : UserControl, IConnectionPage
             Database.ItemsSource = names;
             Database.Text = text;
             Database.IsDropDownOpen = names.Count > 0;
-            ShowResult(names.Count == 0 ? "This user cannot open any database." : "", "App.TextMuted");
+            ShowResult(names.Count == 0 ? "This user cannot open any database." : "");
         });
     }
 
@@ -170,13 +170,13 @@ public partial class Connection : UserControl, IConnectionPage
 
             if (!success)
             {
-                ShowResult(errorMessage ?? "The connection failed.", "App.Danger");
+                ShowResult(errorMessage ?? "The connection failed.", "Error");
                 return;
             }
 
             _isTested = true;
             UpdateConnectButton();
-            ShowResult("Connection successful.", "App.StatusSuccess");
+            ShowResult("Connection successful.", "Success");
         });
     }
 
@@ -186,12 +186,12 @@ public partial class Connection : UserControl, IConnectionPage
         ClearResult();
         if (_invalidFieldCount > 0)
         {
-            ShowResult("Enter the port and the timeouts as whole numbers.", "App.Danger");
+            ShowResult("Enter the port and the timeouts as whole numbers.", "Error");
             return;
         }
 
         SetServerButtonsEnabled(false);
-        ShowResult(message, "App.TextMuted");
+        ShowResult(message);
         var settings = GetConnectionSettingsJson();
         try
         {
@@ -201,7 +201,7 @@ public partial class Connection : UserControl, IConnectionPage
         {
             // The result of older settings is no longer useful.
             if (GetConnectionSettingsJson() == settings)
-                ShowResult(error.Message, "App.Danger");
+                ShowResult(error.Message, "Error");
         }
         SetServerButtonsEnabled(true);
     }
@@ -212,9 +212,11 @@ public partial class Connection : UserControl, IConnectionPage
         ListButton.IsEnabled = isEnabled;
     }
 
-    private void ShowResult(string message, string brushKey)
+    private void ShowResult(string message, string? state = null)
     {
-        TestResult.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+        TestMark.Tag = state;
+        TestMark.Visibility = state is null ? Visibility.Collapsed : Visibility.Visible;
+        TestResult.SetResourceReference(StyleProperty, state == "Error" ? "Text.Error" : "Text.Detail");
         TestResult.Text = message;
     }
 

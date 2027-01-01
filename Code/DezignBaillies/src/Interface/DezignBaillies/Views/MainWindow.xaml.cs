@@ -55,6 +55,7 @@ namespace DezignBaillies.Views
             _files = files;
             InitializeComponent();
             CenterInWorkArea();
+            StateChanged += (_, _) => ShowWindowState();
             _applicationName = Title;
             _noDatabaseText = DatabaseText.Text;
             _savedDatabases.Opened += ShowWorkspace;
@@ -179,7 +180,7 @@ namespace DezignBaillies.Views
             page.CloseRequested += CloseWorkspace;
             PageHost.Content = page;
             SetBinding(TitleProperty, new Binding(nameof(WorkspaceViewModel.Name)) { Source = workspace, StringFormat = $"{{0}} - {_applicationName}" });
-            DatabaseMark.Tag = "Open";
+            DatabaseMark.Tag = "Success";
             DatabaseText.SetBinding(TextBlock.TextProperty, new Binding(nameof(WorkspaceViewModel.Name)) { Source = workspace, Mode = BindingMode.OneWay });
         }
 
@@ -259,6 +260,9 @@ namespace DezignBaillies.Views
             // In the middle under the button, like the button in the window.
             DatabasesPopup.CustomPopupPlacementCallback = (popup, button, _) =>
                 [new CustomPopupPlacement(new Point((button.Width - popup.Width) / 2, button.Height), PopupPrimaryAxis.Horizontal)];
+            // The click that closes the panel must not open it again.
+            DatabasesPopup.Opened += (_, _) => DatabasesButton.IsHitTestVisible = false;
+            DatabasesPopup.Closed += (_, _) => DatabasesButton.IsHitTestVisible = true;
             DatabasesContent.Opened += async item =>
             {
                 CloseDatabases();
@@ -408,6 +412,13 @@ namespace DezignBaillies.Views
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)
         {
             WindowState = WindowState.Minimized;
+        }
+
+        private void ShowWindowState()
+        {
+            var isMaximized = WindowState == WindowState.Maximized;
+            MaximizeButton.Content = isMaximized ? "ic_fluent_square_multiple_20_regular" : "ic_fluent_maximize_16_regular";
+            System.Windows.Automation.AutomationProperties.SetName(MaximizeButton, isMaximized ? "Restore" : "Maximize");
         }
 
         private void MaximizeButton_Click(object sender, RoutedEventArgs e)

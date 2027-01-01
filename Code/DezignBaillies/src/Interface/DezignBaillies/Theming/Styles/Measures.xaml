@@ -8,9 +8,7 @@
     <FontFamily x:Key="Font.Code">Consolas</FontFamily>
 
     <system:Double x:Key="FontSize.PageTitle">22</system:Double>
-    <system:Double x:Key="FontSize.DialogTitle">18</system:Double>
     <system:Double x:Key="FontSize.SectionTitle">16</system:Double>
-    <system:Double x:Key="FontSize.TitleBar">15</system:Double>
     <system:Double x:Key="FontSize.Body">14</system:Double>
     <system:Double x:Key="FontSize.Detail">13</system:Double>
     <system:Double x:Key="FontSize.Code">13</system:Double>
@@ -21,42 +19,30 @@
     <CornerRadius x:Key="Corner.Button">6</CornerRadius>
     <CornerRadius x:Key="Corner.Card">8</CornerRadius>
     <CornerRadius x:Key="Corner.InsideCard">7</CornerRadius>
-    <CornerRadius x:Key="Corner.FirstJoinedButton">5,0,0,5</CornerRadius>
-    <CornerRadius x:Key="Corner.LastJoinedButton">0,5,5,0</CornerRadius>
-    <CornerRadius x:Key="Corner.ResultMark">2</CornerRadius>
     <system:Double x:Key="Corner.FocusOutline">6</system:Double>
 
     <system:Double x:Key="Height.TitleBar">44</system:Double>
-    <system:Double x:Key="Height.DatabaseTools">44</system:Double>
-    <system:Double x:Key="Height.Toolbar">42</system:Double>
+    <system:Double x:Key="Height.Bar">44</system:Double>
+    <system:Double x:Key="Height.BottomBar">54</system:Double>
     <system:Double x:Key="Height.GroupHeader">34</system:Double>
     <system:Double x:Key="Height.ListRow">31</system:Double>
     <system:Double x:Key="Height.StatusBar">30</system:Double>
     <system:Double x:Key="Height.Field">34</system:Double>
-    <system:Double x:Key="Height.LargeField">36</system:Double>
     <system:Double x:Key="Height.TextInFrame">30</system:Double>
     <system:Double x:Key="Height.Button">30</system:Double>
 
-    <!-- A longer line would be tiring to follow. -->
-    <system:Double x:Key="Width.ReadablePage">1100</system:Double>
-
+    <!-- One scale for every space, here and in the pages: 4, 8, 12, 16 and 24. The names of a list are at 32, under the text of their heading. -->
     <Thickness x:Key="Spacing.Bar">12,0</Thickness>
-    <Thickness x:Key="Spacing.PageHeading">24,20</Thickness>
-    <Thickness x:Key="Spacing.LowPageHeading">24,10</Thickness>
-    <Thickness x:Key="Spacing.DialogActions">16,10</Thickness>
-    <Thickness x:Key="Spacing.DatabaseTool">18,0</Thickness>
-    <Thickness x:Key="Spacing.PanelTab">14,0</Thickness>
-    <Thickness x:Key="Spacing.CommandButton">12,5</Thickness>
-    <Thickness x:Key="Spacing.ToolbarButton">10,5</Thickness>
-    <Thickness x:Key="Spacing.AroundToolbarButton">0,5,8,5</Thickness>
-    <Thickness x:Key="Spacing.BeforeToolbarLabel">6,0,0,0</Thickness>
-    <Thickness x:Key="Spacing.NestedListRow">32,6,12,6</Thickness>
-    <Thickness x:Key="Spacing.TableCell">12,9</Thickness>
-    <Thickness x:Key="Spacing.SheetCell">0,7,16,7</Thickness>
-    <Thickness x:Key="Spacing.Card">16,14</Thickness>
-    <Thickness x:Key="Spacing.BetweenCards">0,0,0,8</Thickness>
-    <Thickness x:Key="Spacing.Menu">6</Thickness>
-    <Thickness x:Key="Spacing.MenuItem">10,8</Thickness>
+    <Thickness x:Key="Spacing.BottomBar">12</Thickness>
+    <Thickness x:Key="Spacing.FieldLabel">0,12,0,4</Thickness>
+    <Thickness x:Key="Spacing.Tab">16,0</Thickness>
+    <Thickness x:Key="Spacing.CommandButton">12,4</Thickness>
+    <Thickness x:Key="Spacing.BarItem">0,4,8,4</Thickness>
+    <Thickness x:Key="Spacing.NestedListRow">32,4,12,4</Thickness>
+    <Thickness x:Key="Spacing.TableCell">12,8</Thickness>
+    <Thickness x:Key="Spacing.Card">16,12</Thickness>
+    <Thickness x:Key="Spacing.Menu">4</Thickness>
+    <Thickness x:Key="Spacing.MenuItem">12,8</Thickness>
     <Thickness x:Key="Spacing.AfterIcon">0,0,8,0</Thickness>
 
     <system:Double x:Key="Opacity.Disabled">0.5</system:Double>

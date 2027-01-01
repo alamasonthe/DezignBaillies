@@ -10,9 +10,9 @@
 
     <DockPanel>
         <TextBlock x:Name="Title" DockPanel.Dock="Top" Text="{Binding Name, Mode=OneWay}" Style="{StaticResource Text.Name}"
-                   Margin="14,14,14,10" TextTrimming="CharacterEllipsis" ToolTip="{Binding SqlTitle, Mode=OneWay}" />
-        <TextBlock x:Name="Notice" DockPanel.Dock="Top" Text="{Binding SqlNotice, Mode=OneWay}" Style="{StaticResource Text.OptionalDetail}"
-                   Margin="14,0,14,10" TextWrapping="Wrap" />
+                   Margin="16,16,16,12" TextTrimming="CharacterEllipsis" ToolTip="{Binding SqlTitle, Mode=OneWay}" />
+        <TextBlock x:Name="Notice" DockPanel.Dock="Top" Text="{Binding SqlNotice, Mode=OneWay}" Style="{StaticResource Text.Detail}"
+                   Margin="16,0,16,12" TextWrapping="Wrap" />
         <controls:TextViewer x:Name="Viewer" Text="{Binding SqlText, Mode=OneWay}"
                              Syntax="{Binding Syntax, RelativeSource={RelativeSource AncestorType=pages:SqlPanel}}"
                              Visibility="{Binding HasSqlText, Mode=OneWay, Converter={StaticResource Visibility}}" AutomationProperties.Name="{Binding SqlTitle, Mode=OneWay}" />

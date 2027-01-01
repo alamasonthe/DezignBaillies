@@ -6,9 +6,9 @@
         <ResourceDictionary Source="Focus.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
-    <!-- What can be done with the open database: one text tab for each tool, then the tool. -->
-    <Style x:Key="DatabaseTools.Tab" TargetType="TabItem">
-        <Setter Property="Padding" Value="{StaticResource Spacing.DatabaseTool}" />
+    <!-- One text, underlined while it is selected. -->
+    <Style x:Key="Tab.Item" TargetType="TabItem">
+        <Setter Property="Padding" Value="{StaticResource Spacing.Tab}" />
         <Setter Property="FontFamily" Value="{StaticResource Font.Interface}" />
         <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
         <Setter Property="Background" Value="Transparent" />
@@ -19,8 +19,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TabItem">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,3" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter ContentSource="Header" Margin="0,3,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
+                        <!-- The border under the text has the same height as this margin. -->
+                        <ContentPresenter x:Name="Title" ContentSource="Header" Margin="0,3,0,0" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- Only the title is bold, not the page of the tab. -->
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Title" Property="TextElement.FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -32,7 +39,6 @@
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderBrush" Value="{DynamicResource App.Accent}" />
                 <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
-                <Setter Property="FontWeight" Value="SemiBold" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter Property="Opacity" Value="{StaticResource Opacity.Disabled}" />
@@ -40,9 +46,9 @@
         </Style.Triggers>
     </Style>
 
-    <!-- The page shows the selected tool under the bar. -->
-    <Style x:Key="DatabaseTools.Tabs" TargetType="TabControl">
-        <Setter Property="ItemContainerStyle" Value="{StaticResource DatabaseTools.Tab}" />
+    <!-- Only the tabs. The page shows the selected content itself. -->
+    <Style x:Key="Tab.Strip" TargetType="TabControl">
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Tab.Item}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TabControl">
@@ -52,12 +58,22 @@
         </Setter>
     </Style>
 
-    <Style x:Key="DatabaseTools.Bar" TargetType="Border">
-        <Setter Property="Height" Value="{StaticResource Height.DatabaseTools}" />
-        <Setter Property="Background" Value="{DynamicResource App.Surface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource App.Border}" />
-        <Setter Property="BorderThickness" Value="0,1" />
-        <Setter Property="Padding" Value="{StaticResource Spacing.Bar}" />
+    <!-- The tabs of a panel, with the selected content under them. -->
+    <Style x:Key="Tab.Panel" TargetType="TabControl">
+        <Setter Property="Foreground" Value="{DynamicResource App.Text}" />
+        <Setter Property="ItemContainerStyle" Value="{StaticResource Tab.Item}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <DockPanel KeyboardNavigation.TabNavigation="Local">
+                        <Border DockPanel.Dock="Top" Height="{StaticResource Height.Bar}" BorderBrush="{DynamicResource App.Border}" BorderThickness="0,0,0,1">
+                            <StackPanel Orientation="Horizontal" IsItemsHost="True" />
+                        </Border>
+                        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
 </ResourceDictionary>

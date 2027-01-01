@@ -40,6 +40,9 @@ public class TableListViewModel(IDiagramContentService contents, IObjectDependen
 
     public bool HasTableUsers => TableUsers is not null;
 
+    /// <summary>Whether the objects have their place, or give it to the users of a table.</summary>
+    public bool AreObjectsShown => !HasTableUsers;
+
     /// <summary>Tells that the lists of users are perhaps incomplete, or null.</summary>
     public string? UsersNotice => objects.Sum(list => list.Items.Count(item => item.Tables is null)) switch
     {

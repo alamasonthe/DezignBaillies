@@ -16,7 +16,7 @@
             </Grid.RowDefinitions>
 
             <StackPanel>
-                <TextBlock Text="Open a database" Style="{StaticResource Text.PageTitle}" Margin="0,0,0,18" TextWrapping="Wrap" />
+                <TextBlock Text="Open a database" Style="{StaticResource Text.PageTitle}" Margin="0,0,0,16" TextWrapping="Wrap" />
 
                 <TextBlock x:Name="LoadingText" Text="Loading databases..." Style="{StaticResource Text.Detail}" />
 
@@ -24,32 +24,34 @@
                     <controls:DatabaseList x:Name="RecentList" />
                 </StackPanel>
 
-                <StackPanel x:Name="EmptyPanel" Margin="0,0,0,18" Visibility="Collapsed">
+                <StackPanel x:Name="EmptyPanel" Margin="0,0,0,16" Visibility="Collapsed">
                     <TextBlock Text="No databases yet" Style="{StaticResource Text.Name}" />
                     <TextBlock Text="Create a connection to import your first database schema."
-                               TextWrapping="Wrap" Margin="0,2,0,0" Style="{StaticResource Text.Detail}" />
+                               TextWrapping="Wrap" Margin="0,4,0,0" Style="{StaticResource Text.Detail}" />
                 </StackPanel>
 
                 <StackPanel x:Name="ErrorPanel" Visibility="Collapsed">
                     <TextBlock Text="Databases unavailable" Style="{StaticResource Text.Name}" />
-                    <TextBlock x:Name="StorageError" Margin="0,6" Style="{StaticResource Text.Error}" />
+                    <TextBlock x:Name="StorageError" Margin="0,8" Style="{StaticResource Text.Error}" />
                     <TextBlock Text="Check the database location in Settings, then save to try again."
                                TextWrapping="Wrap" Style="{StaticResource Text.Detail}" />
                 </StackPanel>
 
-                <Button x:Name="NewButton" Content="New connection" Style="{StaticResource Home.ActionUnderCards}"
+                <Button x:Name="NewButton" Content="New connection" Style="{StaticResource Button.Command}"
                         Click="NewConnection_Click" Visibility="Collapsed" />
             </StackPanel>
 
             <StackPanel x:Name="Tools" Grid.Column="2">
-                <TextBlock Text="Work on several databases" Style="{StaticResource Text.PageTitle}" Margin="0,0,0,18" TextWrapping="Wrap" />
-                <Button x:Name="CompareButton" Style="{StaticResource Home.ToolCard}" Click="Compare_Click"
-                        AutomationProperties.Name="Compare databases" AutomationProperties.HelpText="Differences and migration script">
-                    <StackPanel>
-                        <TextBlock Text="Compare databases" Style="{StaticResource Text.Name}" />
-                        <TextBlock Text="Differences and migration script" Style="{StaticResource Text.Detail}" Margin="0,2,0,0" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Button>
+                <TextBlock Text="Work on several databases" Style="{StaticResource Text.PageTitle}" Margin="0,0,0,16" TextWrapping="Wrap" />
+                <Border Style="{StaticResource Card.Frame}">
+                    <Button x:Name="CompareButton" Style="{StaticResource Card.Button}" Click="Compare_Click"
+                            AutomationProperties.Name="Compare databases" AutomationProperties.HelpText="Differences and migration script">
+                        <StackPanel>
+                            <TextBlock Text="Compare databases" Style="{StaticResource Text.Name}" />
+                            <TextBlock Text="Differences and migration script" Style="{StaticResource Text.Detail}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Button>
+                </Border>
             </StackPanel>
         </Grid>
     </ScrollViewer>

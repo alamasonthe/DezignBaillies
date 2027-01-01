@@ -1,19 +1,20 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Media;
 
 namespace DezignBaillies.Views.DialogHost;
 
 public partial class ModalDialog : Window
 {
     public ModalDialog(string title, FrameworkElement page,
-        string? iconName = null, string? titleBrushKey = null)
+        string? iconName = null, string? iconStyleKey = null, string? titleStyleKey = null)
     {
         InitializeComponent();
         Title = title;
-        if (titleBrushKey is not null && TryFindResource(titleBrushKey) is Brush)
-            TitleText.SetResourceReference(ForegroundProperty, titleBrushKey);
+        if (iconStyleKey is not null)
+            TitleIcon.SetResourceReference(StyleProperty, iconStyleKey);
+        if (titleStyleKey is not null)
+            TitleText.SetResourceReference(StyleProperty, titleStyleKey);
 
         if (!string.IsNullOrEmpty(iconName))
         {

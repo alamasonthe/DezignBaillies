@@ -79,6 +79,8 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     /// <summary>Tables of the edited perspective, in the order chosen by the user.</summary>
     public IList<PerspectiveTableViewModel> Tables { get; set; } = new ObservableCollection<PerspectiveTableViewModel>();
 
+    public bool HasNoTable => Tables.Count == 0;
+
     /// <summary>
     /// Favorite columns of the edited perspective. They are saved or forgotten with its other changes.
     /// The ones of a removed table stay, because this table may return.

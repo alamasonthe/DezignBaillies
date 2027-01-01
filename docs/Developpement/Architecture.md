@@ -108,10 +108,13 @@ Le projet `DezignBaillies` est lui-même un adaptateur du domaine. Il ne contien
 - **INT-008** — Le thème ne dépend d’aucun autre dossier.
 - **INT-009** — Le suffixe d’une classe est celui de son dossier, et réciproquement.
 - **INT-010** — Seule la classe `App` est à la racine.
-- **INT-011** — Une vue ne définit pas l’apparence. Dans `Views`, un fichier XAML ne contient ni `Style`, ni `ControlTemplate`, ni couleur, ni `FontFamily`, `FontSize`, `FontWeight`, `Foreground`, `Background`, `BorderBrush`, `BorderThickness`, `CornerRadius`, `Padding` ou `Opacity`. Il choisit un style de `Theming/Styles` par sa clé. Il garde le placement : `Margin`, `Width`, `Height`, alignements, lignes et colonnes.
+- **INT-011** — Seul `Theming/Styles` définit l’apparence. Ailleurs, dans les vues, `App.xaml` et les pages des modules, un fichier XAML ne contient ni `Style`, ni `ControlTemplate`, ni couleur, ni `FontFamily`, `FontSize`, `FontWeight`, `Foreground`, `Background`, `BorderBrush`, `BorderThickness`, `CornerRadius`, `Padding` ou `Opacity`. Le code C# de l’interface et des modules ne crée ni style ni template, et ne donne aucune de ces propriétés à un élément WPF. Une page choisit un style existant par sa clé. Elle garde le placement : `Margin`, `Width`, `Height`, alignements, lignes et colonnes.
 - **INT-012** — Chaque ressource utilisée dans les vues, les styles et les pages des modules existe.
+- **INT-014** — Les styles de `Theming/Styles` sont exactement ceux de la liste fermée `StyleCatalog`, dans `test/Architecture` : même clé, même type d’élément, même style de base. Un style en plus, en moins ou renommé est refusé. Seul François modifie cette liste.
 
-Les styles sont dans `Theming/Styles`, avec un fichier par sujet (`ObjectList.xaml`, `Comparison.xaml`…). `Styles.xaml` les réunit. Une clé dit ce qu’est l’élément : `ObjectList.Row`, `Button.PrimaryCommand`. Les polices, tailles et espacements communs sont dans `Measures.xaml`, et les couleurs dans les palettes de `DesignSystem` (`App.Surface`, `App.Accent`…). Une couleur s’utilise avec `DynamicResource`, car le thème peut changer. Un fichier fusionne lui-même les fichiers dont il utilise les styles.
+Les styles sont un standard : une nouvelle page se construit avec les styles existants. Deux éléments qui ont le même rôle ont le même style, sur tous les écrans. À la question de créer un style, la réponse est non, sauf accord de François pour ce style précis.
+
+Les styles sont dans `Theming/Styles`, avec un fichier par famille visuelle : boutons, champs, barres, listes… `Styles.xaml` les réunit. Une clé dit ce qu’est l’élément, jamais l’écran où il se trouve : `Button.PrimaryCommand`, `List.Row`. Les polices, tailles et espacements communs sont dans `Measures.xaml`, et les couleurs dans les palettes de `DesignSystem` (`App.Surface`, `App.Accent`…). Une couleur s’utilise avec `DynamicResource`, car le thème peut changer. Un fichier fusionne lui-même les fichiers dont il utilise les styles.
 
 Les exceptions connues sont écrites dans les tests, qui échouent aussi quand l’une d’elles devient inutile :
 

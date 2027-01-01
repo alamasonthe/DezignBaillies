@@ -3,55 +3,55 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <StackPanel x:Key="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Style="{StaticResource Button.DiscreetCommand}" Width="88" IsCancel="True"
+            <Button Style="{StaticResource Button.DiscreetCommand}" MinWidth="88" IsCancel="True"
                     Margin="0,0,8,0" Content="Cancel" />
-            <Button Style="{StaticResource Button.PrimaryCommand}" Width="88" IsDefault="True"
+            <Button Style="{StaticResource Button.PrimaryCommand}" MinWidth="88" IsDefault="True"
                     Click="Save_Click" Content="Save" />
         </StackPanel>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Grid.IsSharedSizeScope="True" Margin="16,12">
-            <Border Style="{StaticResource Settings.Row}">
-                <Grid>
+            <Border Style="{StaticResource Table.Row}">
+                <Grid Margin="0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="SettingLabels" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Database location" Style="{StaticResource Text.Name}"
-                               VerticalAlignment="Top" Margin="0,6,18,0" />
+                               VerticalAlignment="Top" Margin="0,8,16,0" />
                     <DockPanel Grid.Column="1">
                         <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}"
                                 Content="ic_fluent_folder_open_24_regular" Click="BrowseForDatabaseFile_Click" VerticalAlignment="Top"
-                                AutomationProperties.Name="Browse" ToolTip="Browse" Margin="6,0,0,0" />
+                                AutomationProperties.Name="Browse" ToolTip="Browse" Margin="8,0,0,0" />
                         <Border Style="{StaticResource Field.Frame}">
                             <TextBox x:Name="DatabaseLocation" Style="{StaticResource Field.Text}"
-                                     AutomationProperties.Name="Database location" MinHeight="30"
+                                     AutomationProperties.Name="Database location"
                                      TextWrapping="Wrap" />
                         </Border>
                     </DockPanel>
                 </Grid>
             </Border>
-            <Border Style="{StaticResource Settings.Row}">
-                <Grid>
+            <Border Style="{StaticResource Table.Row}">
+                <Grid Margin="0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="SettingLabels" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Theme" Style="{StaticResource Text.Name}" Margin="0,0,18,0" />
-                    <ComboBox x:Name="ThemeSelector" Grid.Column="1" Style="{StaticResource Field.FramedChoice}"
+                    <TextBlock Text="Theme" Style="{StaticResource Text.Name}" Margin="0,0,16,0" />
+                    <ComboBox x:Name="ThemeSelector" Grid.Column="1" Style="{StaticResource Field.Choice}"
                               SelectedValuePath="Name" DisplayMemberPath="Label"
                               AutomationProperties.Name="Theme" />
                 </Grid>
             </Border>
-            <Border Style="{StaticResource Settings.Row}">
-                <Grid>
+            <Border Style="{StaticResource Table.Row}">
+                <Grid Margin="0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" SharedSizeGroup="SettingLabels" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Diagram engine" Style="{StaticResource Text.Name}" Margin="0,0,18,0" />
-                    <ComboBox x:Name="DiagramEngineSelector" Grid.Column="1" Style="{StaticResource Field.FramedChoice}"
+                    <TextBlock Text="Diagram engine" Style="{StaticResource Text.Name}" Margin="0,0,16,0" />
+                    <ComboBox x:Name="DiagramEngineSelector" Grid.Column="1" Style="{StaticResource Field.Choice}"
                               SelectedValuePath="Key" DisplayMemberPath="Value"
                               AutomationProperties.Name="Diagram engine" />
                 </Grid>
