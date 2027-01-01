@@ -6,7 +6,13 @@
     <ItemsControl x:Name="Rows" Focusable="False">
         <ItemsControl.ItemTemplate>
             <DataTemplate>
-                <Border Style="{StaticResource DatabaseList.Card}">
+                <Border x:Name="Card" Style="{StaticResource DatabaseList.Card}">
+                    <Border.ContextMenu>
+                        <ContextMenu Style="{StaticResource Menu.Frame}" Opened="Actions_Opened" Closed="Actions_Closed">
+                            <MenuItem Header="Export connection…" Click="Export_Click" />
+                            <MenuItem Header="Remove from application" Margin="0,6,0,0" Click="Remove_Click" />
+                        </ContextMenu>
+                    </Border.ContextMenu>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -37,9 +43,10 @@
                         <Button Grid.Column="2" Style="{StaticResource Button.Icon}" Content="ic_fluent_edit_20_regular"
                                 ToolTip="Edit the connection" Click="Edit_Click"
                                 AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}" />
-                        <Button Grid.Column="3" Style="{StaticResource Button.Icon}" Content="ic_fluent_delete_20_regular"
-                                Margin="0,0,8,0" ToolTip="Remove from the application" Click="Remove_Click"
-                                AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" />
+                        <Button Grid.Column="3" Style="{StaticResource Button.Icon}" Content="ic_fluent_more_horizontal_20_regular"
+                                Margin="0,0,8,0" ToolTip="More actions" Click="More_Click"
+                                ContextMenu="{Binding ContextMenu, ElementName=Card}"
+                                AutomationProperties.Name="{Binding Name, StringFormat='More actions for {0}'}" />
                     </Grid>
                 </Border>
             </DataTemplate>

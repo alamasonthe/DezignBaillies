@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using DezignBaillies.Services;
 using DezignBaillies.ViewModels.Databases;
@@ -12,7 +13,10 @@ public partial class DatabaseList : UserControl
     public event Action<DatabaseItemViewModel>? Opened;
     public event Action<DatabaseItemViewModel>? AnalyzeRequested;
     public event Action<DatabaseItemViewModel>? EditRequested;
+    public event Action<DatabaseItemViewModel>? ExportRequested;
     public event Action<DatabaseItemViewModel>? RemoveRequested;
+
+    public bool IsActionsMenuOpen { get; set; }
 
     public DatabaseList() => InitializeComponent();
 
@@ -42,6 +46,32 @@ public partial class DatabaseList : UserControl
     private void Analyze_Click(object sender, RoutedEventArgs e) => AnalyzeRequested?.Invoke(GetItem(sender));
 
     private void Edit_Click(object sender, RoutedEventArgs e) => EditRequested?.Invoke(GetItem(sender));
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var menu = button.ContextMenu;
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void Actions_Opened(object sender, RoutedEventArgs e)
+    {
+        var menu = (ContextMenu)sender;
+        menu.DataContext = GetItem(menu.PlacementTarget);
+        IsActionsMenuOpen = true;
+    }
+
+    private void Actions_Closed(object sender, RoutedEventArgs e)
+    {
+        IsActionsMenuOpen = false;
+        var menu = (ContextMenu)sender;
+        menu.ClearValue(ContextMenu.PlacementTargetProperty);
+        menu.ClearValue(ContextMenu.PlacementProperty);
+    }
+
+    private void Export_Click(object sender, RoutedEventArgs e) => ExportRequested?.Invoke(GetItem(sender));
 
     private void Remove_Click(object sender, RoutedEventArgs e) => RemoveRequested?.Invoke(GetItem(sender));
 

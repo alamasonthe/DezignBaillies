@@ -39,6 +39,8 @@
 
                 <Button x:Name="NewButton" Content="New connection" Style="{StaticResource Home.ActionUnderCards}"
                         Click="NewConnection_Click" Visibility="Collapsed" />
+                <Button x:Name="ExportAllButton" Content="Export all connections…" Style="{StaticResource Home.ActionUnderCards}"
+                        Click="ExportAll_Click" Visibility="Collapsed" ToolTip="Export all saved connections, including those outside the recent list" />
             </StackPanel>
 
             <StackPanel x:Name="Tools" Grid.Column="2">

@@ -7,6 +7,9 @@
     <Border Style="{StaticResource DatabaseList.Popup}">
         <DockPanel>
             <controls:SearchField x:Name="SearchBox" DockPanel.Dock="Top" Label="Search databases" Margin="10" TextChanged="ShowMatchingItems" />
+            <Button x:Name="ExportAllButton" DockPanel.Dock="Bottom" Margin="10,0,10,10" Visibility="Collapsed"
+                    Style="{StaticResource Button.Command}" Content="Export all connections…" Click="ExportAll_Click"
+                    ToolTip="Export all saved connections, including those hidden by the search" />
             <Grid DockPanel.Dock="Bottom" Margin="10">
                 <Button x:Name="NewButton" Style="{StaticResource Button.Command}" Content="New connection" Click="New_Click"
                         MouseEnter="Types_MouseMoved" MouseLeave="Types_MouseMoved" AutomationProperties.HelpText="Opens the list of database types" />

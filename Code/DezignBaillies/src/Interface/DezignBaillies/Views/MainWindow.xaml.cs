@@ -44,7 +44,7 @@ namespace DezignBaillies.Views
         private Task _panelsSaving = Task.CompletedTask;
 
         public MainWindow(UserPreferencesService preferences, ModulesAdapter modules, SavedDatabasesViewModel savedDatabases, PanelsViewModel panels,
-            ViewModelFactory factory, StatusService status, IMessageDialog messages, IFileDialog files)
+            ViewModelFactory factory, StatusService status, IMessageDialog messages, IFileDialog files, ConnectionExportService connectionExport)
         {
             _preferences = preferences;
             _modules = modules;
@@ -65,6 +65,18 @@ namespace DezignBaillies.Views
             _savedDatabases.ListChanged += RefreshListsAsync;
             Welcome.SavedDatabases = _savedDatabases;
             Welcome.CompareRequested += ShowComparison;
+            Welcome.ExportRequested += async item => await connectionExport.ExportAsync(item.Database);
+            Welcome.ExportAllRequested += async () => await connectionExport.ExportAllAsync();
+            DatabasesContent.ExportRequested += async item =>
+            {
+                CloseDatabases();
+                await connectionExport.ExportAsync(item.Database);
+            };
+            DatabasesContent.ExportAllRequested += async () =>
+            {
+                CloseDatabases();
+                await connectionExport.ExportAllAsync();
+            };
             InitializeDatabasesPanel();
             _panels.Chosen += () => _panelsSaving = SavePanelsAsync(_panelsSaving);
             status.Changed += text => StatusText.Text = text;

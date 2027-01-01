@@ -49,6 +49,7 @@ namespace DezignBaillies
             services.AddSingleton<UserPreferencesService>();
             services.AddSingleton<ModulesAdapter>();
             services.AddSingleton<ConnectionsService>();
+            services.AddSingleton<ConnectionExportService>();
             services.AddSingleton<DatabasesService>();
             services.AddSingleton<AnalysisService>();
             services.AddSingleton<DiagramService>();

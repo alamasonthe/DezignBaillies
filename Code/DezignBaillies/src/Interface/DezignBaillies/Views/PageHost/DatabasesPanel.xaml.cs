@@ -20,6 +20,8 @@ public partial class DatabasesPanel : UserControl
     public event Action<DatabaseItemViewModel>? Opened;
     public event Action<DatabaseItemViewModel>? AnalyzeRequested;
     public event Action<DatabaseItemViewModel>? EditRequested;
+    public event Action<DatabaseItemViewModel>? ExportRequested;
+    public event Action? ExportAllRequested;
     public event Action<DatabaseItemViewModel>? RemoveRequested;
     public event Action<DatabaseAnalysisDto>? NewRequested;
 
@@ -35,6 +37,7 @@ public partial class DatabasesPanel : UserControl
         List.Opened += item => Opened?.Invoke(item);
         List.AnalyzeRequested += item => AnalyzeRequested?.Invoke(item);
         List.EditRequested += item => EditRequested?.Invoke(item);
+        List.ExportRequested += item => ExportRequested?.Invoke(item);
         List.RemoveRequested += item => RemoveRequested?.Invoke(item);
         _typesTimer.Tick += (_, _) => FollowMouse();
         // The panel keeps its width while it is open. Otherwise it would move at each letter of a search.
@@ -84,6 +87,7 @@ public partial class DatabasesPanel : UserControl
 
     private void ShowMatchingItems()
     {
+        ExportAllButton.Visibility = _error is null && _items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         var search = SearchBox.Text.Trim();
         List.Items = _items.Where(item => item.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToList();
         Message.Text = _error
@@ -96,9 +100,11 @@ public partial class DatabasesPanel : UserControl
     // Between the two, the focus is nowhere for a moment.
     private void FollowKeyboard() => Dispatcher.BeginInvoke(() =>
     {
-        if (!IsKeyboardFocusWithin && !TypesBorder.IsKeyboardFocusWithin)
+        if (!IsKeyboardFocusWithin && !TypesBorder.IsKeyboardFocusWithin && !List.IsActionsMenuOpen)
             KeyboardLost?.Invoke();
     });
+
+    private void ExportAll_Click(object sender, RoutedEventArgs e) => ExportAllRequested?.Invoke();
 
     #region Types of a new connection
 

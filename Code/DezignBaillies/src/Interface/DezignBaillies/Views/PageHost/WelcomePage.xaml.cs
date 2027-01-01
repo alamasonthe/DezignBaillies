@@ -14,6 +14,8 @@ public partial class WelcomePage : UserControl
 
     /// <summary>The user wants to compare databases.</summary>
     public event Action? CompareRequested;
+    public event Action<DatabaseItemViewModel>? ExportRequested;
+    public event Action? ExportAllRequested;
 
     public WelcomePage()
     {
@@ -21,6 +23,7 @@ public partial class WelcomePage : UserControl
         RecentList.Opened += async item => await SavedDatabases.OpenAsync(item);
         RecentList.AnalyzeRequested += async item => await SavedDatabases.Analysis.AnalyzeAsync(item.Database);
         RecentList.EditRequested += async item => await SavedDatabases.EditAsync(item.Database);
+        RecentList.ExportRequested += item => ExportRequested?.Invoke(item);
         RecentList.RemoveRequested += async item => await SavedDatabases.RemoveAsync(item.Database);
     }
 
@@ -54,11 +57,14 @@ public partial class WelcomePage : UserControl
         EmptyPanel.Visibility = GetVisibility(storageError is null && databases.Count == 0);
         ListPanel.Visibility = GetVisibility(databases.Count > 0);
         NewButton.Visibility = GetVisibility(storageError is null);
+        ExportAllButton.Visibility = GetVisibility(storageError is null && databases.Count > 0);
     }
 
     private static Visibility GetVisibility(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;
 
     private void Compare_Click(object sender, RoutedEventArgs e) => CompareRequested?.Invoke();
+
+    private void ExportAll_Click(object sender, RoutedEventArgs e) => ExportAllRequested?.Invoke();
 
     // In a narrow page, the tools are under the databases.
     private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
