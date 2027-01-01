@@ -66,6 +66,7 @@
     <Project Path="test/Unit/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Unit/Modules.SqlServer/Modules.SqlServer.csproj" />
     <Project Path="test/Unit/Domain.DezignBaillies.Application/Domain.DezignBaillies.Application.csproj" />
+    <Project Path="test/Unit/Infrastructure.ExportToFile/Infrastructure.ExportToFile.csproj" />
     <Project Path="test/Unit/Infrastructure.SettingsJson/Infrastructure.SettingsJson.csproj" />
     <Project Path="test/Unit/Infrastructure.TextProtectionDpapi/Infrastructure.TextProtectionDpapi.csproj" />
     <Project Path="test/Unit/Interface.Services/Interface.Services.csproj" />
