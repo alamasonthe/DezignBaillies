@@ -155,8 +155,8 @@ html, body, #diagram {
   stroke: var(--controlBorder);
 }
 
-#diagram .edgeLabel rect {
-  stroke: var(--border);
+#diagram .edgeLabels {
+  display: none;
 }
 
 #diagram .node .divider {
