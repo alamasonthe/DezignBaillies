@@ -1,5 +1,11 @@
 <Project>
 
+  <!-- Visual Studio's accelerated copy uses bare project file names and bypasses SortLibraries.
+       Let MSBuild apply the host's destination folders on incremental builds too. -->
+  <PropertyGroup>
+    <AccelerateBuildsInVisualStudio>false</AccelerateBuildsInVisualStudio>
+  </PropertyGroup>
+
   <!-- Every application imports this file. It gives the default settings, and puts the libraries where LibraryResolver finds them. -->
   <ItemGroup>
     <None Include="$(MSBuildThisFileDirectory)settings.json" Link="settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
