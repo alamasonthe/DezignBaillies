@@ -66,7 +66,6 @@ namespace DezignBaillies.Views
             Welcome.SavedDatabases = _savedDatabases;
             Welcome.CompareRequested += ShowComparison;
             Welcome.ExportRequested += async item => await connectionExport.ExportAsync(item.Database);
-            Welcome.ExportAllRequested += async () => await connectionExport.ExportAllAsync();
             DatabasesContent.ExportRequested += async item =>
             {
                 CloseDatabases();
