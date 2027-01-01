@@ -1,4 +1,5 @@
 using DezignBaillies.Contracts.Export;
+using ExportToFile.Connections.Json;
 using ExportToFile.Documentation.Html;
 using ExportToFile.Documentation.Markdown;
 
@@ -11,7 +12,8 @@ public class ExportService(TimeProvider time) : IExportService
     private IList<object> Exports { get; set; } =
     [
         new HtmlDocumentationExport(time),
-        new MarkdownDocumentationExport(time)
+        new MarkdownDocumentationExport(time),
+        new JsonConnectionsExport()
     ];
 
     public async Task<bool> ExportAsync<T>(T source, ExportFormatEnum format, string path)
