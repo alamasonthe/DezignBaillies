@@ -92,10 +92,7 @@
         </Setter>
     </Style>
 
-    <!-- Minimizes or maximizes the window. -->
-    <Style x:Key="Button.WindowControl" TargetType="Button" BasedOn="{StaticResource Button.Icon}" />
-
-    <Style x:Key="Button.CloseWindow" TargetType="Button" BasedOn="{StaticResource Button.WindowControl}">
+    <Style x:Key="Button.CloseWindow" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{DynamicResource App.Danger}" />

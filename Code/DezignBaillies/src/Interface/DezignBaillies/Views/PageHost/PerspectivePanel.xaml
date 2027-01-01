@@ -31,7 +31,7 @@
                                         <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="ic_fluent_edit_20_regular"
                                                 ToolTip="Edit the perspective" Click="Edit_Click"
                                                 AutomationProperties.Name="{Binding Name, StringFormat='Edit the perspective {0}'}" />
-                                        <Button Content="{Binding Name}" Style="{StaticResource Perspectives.Row}" Click="Perspective_Click" />
+                                        <Button Content="{Binding Name}" Style="{StaticResource ObjectList.Row}" Click="Perspective_Click" />
                                     </DockPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

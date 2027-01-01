@@ -70,7 +70,7 @@
         </Style.Triggers>
     </Style>
 
-    <Style x:Key="Window.MaximizeButton" TargetType="Button" BasedOn="{StaticResource Button.WindowControl}">
+    <Style x:Key="Window.MaximizeButton" TargetType="Button" BasedOn="{StaticResource Button.Icon}">
         <Setter Property="Content" Value="ic_fluent_maximize_16_regular" />
         <Setter Property="AutomationProperties.Name" Value="Maximize" />
         <Style.Triggers>

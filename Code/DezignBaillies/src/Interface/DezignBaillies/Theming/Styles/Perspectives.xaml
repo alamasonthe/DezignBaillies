@@ -70,9 +70,6 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Its content is the name of the perspective. -->
-    <Style x:Key="Perspectives.Row" TargetType="Button" BasedOn="{StaticResource ObjectList.Row}" />
-
     <Style x:Key="Perspectives.HiddenDuringEdition" TargetType="FrameworkElement">
         <Style.Triggers>
             <DataTrigger Binding="{Binding IsEditing}" Value="True">

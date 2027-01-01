@@ -63,7 +63,7 @@
                         <Button x:Name="ThemeButton" Style="{StaticResource Button.Icon}"
                                 Content="ic_fluent_heart_circle_24_regular" Margin="0,0,12,0"
                                 AutomationProperties.Name="Switch theme" Click="ThemeButton_Click" />
-                        <Button Style="{StaticResource Button.WindowControl}" Content="ic_fluent_subtract_16_regular"
+                        <Button Style="{StaticResource Button.Icon}" Content="ic_fluent_subtract_16_regular"
                                 AutomationProperties.Name="Minimize" Click="MinimizeButton_Click" />
                         <Button Style="{StaticResource Window.MaximizeButton}" Click="MaximizeButton_Click" />
                         <Button Style="{StaticResource Button.CloseWindow}" Content="ic_fluent_dismiss_16_regular"
