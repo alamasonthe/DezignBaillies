@@ -1,4 +1,5 @@
 <Project>
+  <Import Project="$(MSBuildThisFileDirectory)../SharedModuleLibraries.props" />
   <PropertyGroup>
     <ModuleDirectory>$([System.IO.Path]::GetDirectoryName('$(MSBuildProjectDirectory)'))</ModuleDirectory>
     <ModuleName>$([System.IO.Path]::GetFileName('$(ModuleDirectory)'))</ModuleName>
@@ -12,19 +13,39 @@
   </PropertyGroup>
 
   <ItemGroup Condition="Exists('$(ModuleDirectory)/module.json')">
+    <UpToDateCheckBuilt Include="@(SharedModuleLibrary->'$(ModuleOutputDirectory)/../Managed/Nuget/%(Identity).dll')" Condition="'$(UseWPF)' == 'true'" />
     <UpToDateCheckBuilt Include="$(HostModuleDirectory)\module.json" Original="$(ModuleDirectory)\module.json" />
     <UpToDateCheckBuilt Include="$(HostModuleDirectory)\$(TargetName)$(TargetExt)" Original="$(TargetPath)" />
   </ItemGroup>
 
-  <Target Name="CopyModuleToHost" AfterTargets="Build"
+  <Target Name="FindSharedModuleLibraries">
+    <ItemGroup>
+      <SharedFile Include="$(TargetDir)%(SharedModuleLibrary.Identity).dll"
+                  Condition="Exists('$(TargetDir)%(SharedModuleLibrary.Identity).dll')"
+                  RelativePath="%(SharedModuleLibrary.Identity).dll" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CopyModuleToHost" AfterTargets="Build" DependsOnTargets="FindSharedModuleLibraries"
           Condition="'$(DesignTimeBuild)' != 'true' and Exists('$(ModuleDirectory)/module.json')">
     <ItemGroup>
-      <ModuleFile Include="$(TargetDir)**/*" />
+      <ModuleFile Include="$(TargetDir)**/*" Exclude="@(SharedFile)" />
     </ItemGroup>
+    <Copy SourceFiles="@(SharedFile)" DestinationFolder="$(ModuleOutputDirectory)/../Managed/Nuget" SkipUnchangedFiles="true" />
+    <!-- Remove obsolete private copies left by a previous build. -->
+    <Delete Files="@(SharedFile->'$(HostModuleDirectory)/%(Filename)%(Extension)')" />
     <Copy SourceFiles="@(ModuleFile)" SkipUnchangedFiles="true"
           DestinationFolder="$(HostModuleDirectory)/%(RecursiveDir)" />
     <Copy SourceFiles="$(ModuleDirectory)/module.json" SkipUnchangedFiles="true"
           DestinationFolder="$(HostModuleDirectory)" />
+  </Target>
+
+  <Target Name="PublishSharedModuleLibraries" AfterTargets="ComputeFilesToPublish"
+          DependsOnTargets="FindSharedModuleLibraries" Condition="'$(ModulePublishDirectory)' != ''">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(SharedFile)" MatchOnMetadata="RelativePath" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SharedFile)" DestinationFolder="$(ModulePublishDirectory)../Managed/Nuget" SkipUnchangedFiles="true" />
   </Target>
 
   <Target Name="PublishModuleDescription" AfterTargets="Publish" Condition="'$(ModulePublishDirectory)' != ''">

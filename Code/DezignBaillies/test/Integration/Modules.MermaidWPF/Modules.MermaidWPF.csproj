@@ -18,10 +18,22 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../src/Infrastructure/ModuleProvider/ModuleProvider.csproj" />
+    <ProjectReference Include="../../../modules/DrawIOWPF/DrawIOWPF/DrawIOWPF.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../../modules/MermaidWPF/MermaidWPF/MermaidWPF.csproj" />
     <ProjectReference Include="../../../src/Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" />
     <ProjectReference Include="../../../modules/Mermaid/Mermaid/Mermaid.csproj" />
     <ProjectReference Include="../../../src/Domain/DezignBaillies.Application/DezignBaillies.Application.csproj" />
     <None Include="../../../modules/MermaidWPF/module.json" Link="module.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="CopyViewerModules" AfterTargets="Build">
+    <PropertyGroup>
+      <ViewerRoot>$(MSBuildProjectDirectory)/../../../src/Interface/DezignBaillies/bin/$(Configuration)/net10.0-windows/Modules</ViewerRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <ViewerFile Include="$(ViewerRoot)/DrawIOWPF/**/*" Module="DrawIOWPF" />
+      <ViewerFile Include="$(ViewerRoot)/MermaidWPF/**/*" Module="MermaidWPF" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ViewerFile)" DestinationFolder="$(TargetDir)Modules/%(ViewerFile.Module)/%(ViewerFile.RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
 </Project>

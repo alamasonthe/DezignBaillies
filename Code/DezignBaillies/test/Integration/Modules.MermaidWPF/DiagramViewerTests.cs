@@ -1,18 +1,22 @@
 using System.IO;
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using DezignBaillies.Application;
+using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.Diagrams;
 using DezignBaillies.Application.Structure;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Diagrams;
+using DezignBaillies.Contracts.Modules;
 using Mermaid;
 using MermaidWPF;
 using Microsoft.Web.WebView2.Wpf;
+using ModuleProvider;
 using Xunit;
 
 namespace Integration;
@@ -20,6 +24,52 @@ namespace Integration;
 [Trait("Nature", "Integration")]
 public class DiagramViewerTests
 {
+    [Fact]
+    public Task SwitchingIsolatedViewersKeepsOneWinRtRuntimeAsync() => InWindowAsync(async (window, token) =>
+    {
+        var provider = new FileModuleProvider(Path.Combine(AppContext.BaseDirectory, "Modules"),
+            new InterfaceContext { InterfaceType = InterfaceTypeEnum.Wpf }, type => Activator.CreateInstance(type)!);
+        var modules = await provider.LoadModulesAsync();
+        var viewers = modules.SelectMany(module => module.Contributions)
+            .ToDictionary(item => item.ContributionInfo.Format!, item => Assert.IsAssignableFrom<IDiagramVisualization>(item.Instance));
+        var contexts = viewers.Values.Select(viewer => AssemblyLoadContext.GetLoadContext(viewer.GetType().Assembly)!).ToList();
+        Assert.Equal(2, contexts.Distinct().Count());
+        var drawio = """<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="table1" value="Orders" vertex="1" parent="1"><mxGeometry width="120" height="40" as="geometry"/></mxCell></root></mxGraphModel>""";
+        var mermaid = "erDiagram\n    table1[\"Orders\"] {\n        int Id PK\n    }";
+        foreach (var format in new[] { "drawio", "mermaid", "drawio" })
+        {
+            var previous = window.Content as IDisposable;
+            var viewer = Assert.IsAssignableFrom<ContentControl>(
+                await viewers[format].GetViewerAsync(format == "drawio" ? drawio : mermaid));
+            window.Content = viewer;
+            previous?.Dispose();
+            await WaitForIsolatedDiagramAsync(viewer, token);
+        }
+
+        var runtimes = contexts.Select(context => context.LoadFromAssemblyName(new AssemblyName("WinRT.Runtime")));
+        Assert.Same(AssemblyLoadContext.Default, AssemblyLoadContext.GetLoadContext(Assert.Single(runtimes.Distinct())));
+    });
+
+    // The WebView2 control type is private to each module's load context.
+    private static async Task WaitForIsolatedDiagramAsync(ContentControl viewer, CancellationToken token)
+    {
+        while (true)
+        {
+            if (viewer.Content is TextBlock error)
+                Assert.Fail(error.Text);
+            var browser = viewer.Content;
+            var core = browser.GetType().GetProperty("CoreWebView2")!.GetValue(browser);
+            if (core is not null)
+            {
+                var execute = core.GetType().GetMethod("ExecuteScriptAsync", [typeof(string)])!;
+                var result = (Task<string>)execute.Invoke(core, ["!!document.querySelector('#diagram svg')"])!;
+                if (await result == "true")
+                    return;
+            }
+            await Task.Delay(50, token);
+        }
+    }
+
     [Fact]
     public Task DeclaredViewerDrawsTheGeneratedDiagramAndUpdatesItAsync() => InWindowAsync(async (window, token) =>
     {

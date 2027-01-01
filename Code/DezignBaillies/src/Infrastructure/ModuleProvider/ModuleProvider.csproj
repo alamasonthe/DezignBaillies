@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../SharedModuleLibraries.props" />
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Include="SharedModuleLibraries" Value="@(SharedModuleLibrary)" />
     <ProjectReference Include="../../Domain/DezignBaillies.Contracts/DezignBaillies.Contracts.csproj" />
   </ItemGroup>
 </Project>

@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using System.Reflection;
 using DezignBaillies.ArchitectureTests.Common;
 using Xunit;
 
@@ -7,6 +8,23 @@ namespace Architecture;
 [Trait("Nature", "Architecture")]
 public class ModuleTests
 {
+    private static HashSet<string> ApprovedSharedModuleLibraries { get; set; } = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "WinRT.Runtime"
+    };
+
+    [Fact]
+    public void OnlyApprovedLibrariesAreSharedInAdditionToContracts()
+    {
+        var provider = new ArchitectureModel().Infrastructure.Single(project => project.Assembly.GetName().Name == "ModuleProvider");
+        var names = provider.Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "SharedModuleLibraries").Value!
+            .Split(';', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.True(ApprovedSharedModuleLibraries.SetEquals(names),
+            $"Expected shared libraries: {string.Join(", ", ApprovedSharedModuleLibraries)}. Found: {string.Join(", ", names)}.");
+    }
+
     [Fact]
     public void ModulesReferenceOnlyContractsAndTheirOwnProjects()
     {

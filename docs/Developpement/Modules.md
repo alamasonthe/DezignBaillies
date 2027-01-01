@@ -148,7 +148,7 @@ flowchart TB
 ```
 
 - Les fichiers `module.json` sont cherchés dans le dossier `Modules` de l’application et dans ses sous-dossiers, puis lus par ordre de chemin.
-- Chaque module possède son propre contexte de chargement. Seul `DezignBaillies.Contracts` est partagé avec l’application. Les modules restent chargés jusqu’à la fermeture de l’application.
+- Chaque module possède son propre contexte de chargement. Il partage avec l’application `DezignBaillies.Contracts` dans `Managed/DezignBaillies` et les seules exceptions autorisées dans [les règles des modules](Architecture.md#modules). Aujourd’hui, `WinRT.Runtime.dll` est déployée une seule fois dans `Managed/Nuget` pour que les visualiseurs utilisent le même enregistrement COM. Les modules restent chargés jusqu’à la fermeture de l’application.
 - Chaque contribution est créée une fois au démarrage, puis partagée. Son constructeur peut demander les services enregistrés par Bootstrap, par exemple `IEntityFactory`.
 
 ## Règles de rejet

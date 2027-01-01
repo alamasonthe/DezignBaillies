@@ -1,0 +1,6 @@
+<Project>
+  <!-- Exact assembly names. These packages require one instance per process. -->
+  <ItemGroup>
+    <SharedModuleLibrary Include="WinRT.Runtime" />
+  </ItemGroup>
+</Project>

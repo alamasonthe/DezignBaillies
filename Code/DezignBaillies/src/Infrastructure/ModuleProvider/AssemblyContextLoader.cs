@@ -4,10 +4,15 @@ using DezignBaillies.Contracts.Modules;
 
 namespace ModuleProvider;
 
-// Isolates the assemblies of one module. Contracts stays shared with the application.
+// Only Contracts and the approved process-wide libraries are shared with the application.
 // Modules stay loaded until the application closes: a collectible context would be unloaded by the garbage collector.
 internal class AssemblyContextLoader : AssemblyLoadContext
 {
+    private static HashSet<string> SharedLibraries { get; set; } = typeof(AssemblyContextLoader).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "SharedModuleLibraries").Value!
+        .Split(';', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
     private IDictionary<string, AssemblyDependencyResolver> _resolvers
         = new Dictionary<string, AssemblyDependencyResolver>(StringComparer.OrdinalIgnoreCase);
 
@@ -24,6 +29,10 @@ internal class AssemblyContextLoader : AssemblyLoadContext
         var contracts = typeof(IModuleInfo).Assembly;
         if (AssemblyName.ReferenceMatchesDefinition(assemblyName, contracts.GetName()))
             return contracts;
+
+        // Resolve through the host even when an older installation still has a private copy.
+        if (assemblyName.Name is { } name && SharedLibraries.Contains(name))
+            return Default.LoadFromAssemblyName(assemblyName);
 
         foreach (var resolver in _resolvers.Values)
         {
