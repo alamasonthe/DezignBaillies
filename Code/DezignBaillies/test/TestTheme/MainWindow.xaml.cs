@@ -11,9 +11,14 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        ThemePicker.ItemsSource = ThemeCatalog.Themes;
-        ThemePicker.SelectedIndex = 0;
+        foreach (var theme in ThemeCatalog.Themes)
+        {
+            var button = new Button { Content = theme.Label, Tag = theme, Margin = new Thickness(6,0,0,0) };
+            button.Click += (_, _) => ChangeTheme(theme);
+            ThemeButtons.Children.Add(button);
+        }
         var current = ThemeCatalog.Themes.First();
+        ChangeTheme(current);
 
         var styles = Application.Current.Resources.MergedDictionaries[1];
         foreach (var dictionary in styles.MergedDictionaries)
@@ -34,14 +39,15 @@ public partial class MainWindow : Window
     private void AddTab(string file)
     {
         var label = file.Split('.')[0];
-        Files.Items.Add(new TabItem { Header = label, ToolTip = file, Tag = file });
+        var count = examples.Count(item => item.File == file && item.Value is Style);
+        Files.Items.Add(new TabItem { Header = $"{label} ({count})", ToolTip = file, Tag = file });
     }
 
-    private void ChangeTheme(object sender, SelectionChangedEventArgs e)
+    private void ChangeTheme(Theme theme)
     {
-        if (ThemePicker.SelectedItem is not Theme theme)
-            return;
         ThemeService.ApplyTheme(theme.Name);
+        foreach (Button button in ThemeButtons.Children)
+            button.Style = (Style)FindResource(button.Tag == theme ? "Button.PrimaryCommand" : "Button.Command");
     }
 
     private void ChangeFile(object sender, SelectionChangedEventArgs e)
@@ -54,16 +60,10 @@ public partial class MainWindow : Window
         var title = new TextBlock { Text = file, Style = (Style)FindResource("Text.DialogTitle"), Margin = new Thickness(0,0,0,14) };
         DockPanel.SetDock(title, Dock.Top);
         page.Children.Add(title);
-        var list = new WrapPanel();
+        var list = new StackPanel();
+        Grid.SetIsSharedSizeScope(list, true);
         var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        scroll.SizeChanged += (_, _) => Resize();
-        scroll.ScrollChanged += (_, change) => { if (change.ViewportWidthChange != 0) Resize(); };
-        void Resize()
-        {
-            var width = scroll.ViewportWidth;
-            if (width > 0) list.ItemWidth = Math.Floor(width / Math.Max(1, Math.Floor(width / 440)));
-        }
 
         // Styles.xaml only merges the dictionaries. Its tab links to the source files.
         if (file == "Styles.xaml")

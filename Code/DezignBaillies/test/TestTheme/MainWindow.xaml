@@ -9,9 +9,7 @@
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="Theme" Style="{StaticResource Text.Name}" Margin="0,0,12,0"/>
-                    <ComboBox x:Name="ThemePicker" Style="{StaticResource Field.FramedChoice}" Width="164"
-                              AutomationProperties.Name="Theme for all examples" DisplayMemberPath="Label"
-                              SelectionChanged="ChangeTheme"/>
+                    <StackPanel x:Name="ThemeButtons" Orientation="Horizontal"/>
                 </StackPanel>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock Text="Test Theme" Style="{StaticResource Text.PageTitle}"/>
@@ -41,8 +39,13 @@
                         <Setter.Value>
                             <ControlTemplate TargetType="TabItem">
                                 <Border Background="{TemplateBinding Background}" Margin="0,1" CornerRadius="{StaticResource Corner.Button}" Padding="12,8">
-                                    <ContentPresenter ContentSource="Header"/>
+                                    <ContentPresenter x:Name="TabLabel" ContentSource="Header"/>
                                 </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="TabLabel" Property="TextElement.FontWeight" Value="SemiBold"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Setter.Value>
                     </Setter>
@@ -52,7 +55,6 @@
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter Property="Background" Value="{DynamicResource App.Selection}"/>
-                            <Setter Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
                     </Style.Triggers>
                 </Style>
