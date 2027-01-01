@@ -17,6 +17,8 @@ public class DiagramGeneration : IDiagramGeneration
         var ids = tables.ToDictionary(table => table, table => EntityId(tableIds[table]));
         var output = new StringBuilder("erDiagram\n");
         output.AppendLine(options.Layout == DiagramLayoutEnum.Vertical ? "    direction TB" : "    direction LR");
+        if (!options.ShowTypes)
+            output.AppendLine("    %% hide-types");
 
         foreach (var table in tables)
         {

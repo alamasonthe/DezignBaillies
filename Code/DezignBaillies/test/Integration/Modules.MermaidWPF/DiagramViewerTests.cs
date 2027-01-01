@@ -113,6 +113,31 @@ public class DiagramViewerTests
         Assert.Equal("0", await ReadAsync(browser, "String(document.querySelectorAll('[data-column-id]').length)"));
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task KeysAppearBeforeNamesAndOptionalTypesAsync(bool showTypes) => InWindowAsync(async (window, token) =>
+    {
+        var content = CreateContent(ColumnDisplayEnum.All);
+        var diagram = await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds,
+            content.ColumnIds, new DiagramOptions { ShowTypes = showTypes }, "{}");
+        var viewer = await OpenAsync(window, diagram, token);
+        var browser = Assert.IsType<WebView2CompositionControl>(viewer.Content);
+        await WaitForPageAsync(viewer, browser, "document.querySelectorAll('#diagram .attribute-name').length === 3", token);
+        var layout = await ReadAsync(browser, """
+            [...document.querySelectorAll('#diagram [data-ast^="a:"]')].map(row =>
+                [...row.querySelectorAll('text')].sort((a,b) => a.getBBox().x - b.getBBox().x)
+                    .map(cell => cell.textContent).join('|')
+            ).sort().join(';')
+            """);
+        Assert.Equal(showTypes ? "FK|CustomerId|int;Name|text;PK|Id|int" : "FK|CustomerId;Name;PK|Id", layout);
+        var dividers = await ReadAsync(browser, """
+            [...document.querySelectorAll('#diagram .node .divider')].map(path =>
+                path.getAttribute('d').split('V').length - 1).join(',')
+            """);
+        Assert.Equal(showTypes ? "2,2" : "1,1", dividers);
+    });
+
     [Fact]
     public Task InvalidInputShowsAnErrorAsync() => InWindowAsync(async (window, token) =>
     {

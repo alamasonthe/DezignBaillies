@@ -95,9 +95,60 @@ async function render(diagram) {
   return svg;
 }
 
+// Keep Mermaid's table bounds and relationship anchors. Only change the grid inside each table.
+function layoutColumns(group, hideTypes) {
+  let attributes = [...group.querySelectorAll('.row-rect-odd, .row-rect-even')];
+  if (!attributes.length)
+    return;
+
+  let columns = ['attribute-keys', 'attribute-name'];
+  if (hideTypes) {
+    for (let row of attributes) {
+      row.querySelector('.attribute-type')?.remove();
+      // Without SQL types the generator's comment holds the original, unescaped column name.
+      let original = row.querySelector('.attribute-comment');
+      if (original) {
+        row.querySelector('.attribute-name').textContent = original.textContent;
+        original.remove();
+      }
+    }
+  } else {
+    columns.push('attribute-type');
+    if (group.querySelector('.attribute-comment'))
+      columns.push('attribute-comment');
+  }
+
+  let cells = columns.map(name => [...group.querySelectorAll('.' + name)]);
+  let widths = cells.map(items => items.reduce((width, item) => Math.max(width, item.getComputedTextLength()), 0));
+  let boxes = attributes.map(row => row.querySelector('rect').getBBox());
+  let { x, y, width } = boxes[0];
+  let bottom = boxes.at(-1).y + boxes.at(-1).height;
+  let lines = boxes.map(box => `M${x},${box.y}h${width}`);
+  let spare = width - widths.reduce((sum, value) => sum + value, 0);
+  let padding = Math.min(20, Math.max(0, spare / columns.length));
+  // Extra space belongs to the name. A table without a key still has an empty key column.
+  widths[1] += Math.max(0, spare - padding * columns.length);
+  for (let [index, items] of cells.entries()) {
+    if (index > 0)
+      lines.push(`M${x},${y}V${bottom}`);
+    let size = widths[index] + padding;
+    for (let item of items) {
+      item.setAttribute('x', index === 0 ? x + size / 2 : x + padding / 2);
+      item.setAttribute('text-anchor', index === 0 ? 'middle' : 'start');
+    }
+    x += size;
+  }
+  group.querySelector('.divider').setAttribute('d', lines.join(''));
+}
+
 function draw(svg, diagram) {
   container.replaceChildren(svg);
   drawing = svg;
+  if (/^[ \t]*%% column /m.test(diagram)) {
+    let hideTypes = /^[ \t]*%% hide-types[ \t]*$/m.test(diagram);
+    for (let group of svg.querySelectorAll('g.node[data-id]'))
+      layoutColumns(group, hideTypes);
+  }
   let { x, y, width, height } = svg.viewBox.baseVal;
   bounds = { x, y, width: width || 1, height: height || 1 };
   indexTables(diagram);
