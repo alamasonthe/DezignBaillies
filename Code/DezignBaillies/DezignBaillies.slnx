@@ -86,4 +86,7 @@
     <Project Path="test/Integration/Modules.PostgreSQL/Modules.PostgreSQL.csproj" />
     <Project Path="test/Integration/Modules.SqlServer/Modules.SqlServer.csproj" />
   </Folder>
+  <Folder Name="/test/Naming/">
+    <Project Path="test/Naming/DezignBaillies.NamingTests/DezignBaillies.NamingTests.csproj" />
+  </Folder>
 </Solution>

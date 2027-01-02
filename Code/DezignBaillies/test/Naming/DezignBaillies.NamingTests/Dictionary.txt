@@ -1,0 +1,17 @@
+# The validated terms, one per line. A term is added here only after its validation.
+# Its definition is in docs/Vocabulaire.
+
+# Database
+Database
+Structure
+SchemaName
+Connection
+DatabaseManagementSystem
+DatabaseObject
+DatabaseObjectType
+
+# Transverse
+Settings
+
+# Hexagonal architecture
+Repository
