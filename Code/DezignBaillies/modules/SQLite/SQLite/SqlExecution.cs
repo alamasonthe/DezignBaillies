@@ -81,6 +81,6 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
         raw.SQLITE_CANTOPEN => "The database file cannot be opened. Check that it still exists and that you can read it.",
         raw.SQLITE_BUSY or raw.SQLITE_LOCKED => "Another program is using the database file. Try again later.",
         raw.SQLITE_NOTADB or raw.SQLITE_CORRUPT => "The file is damaged, or it is not a SQLite database.",
-        _ => $"SQLite could not read the data (error {error.SqliteExtendedErrorCode}). If the database was changed, analyze it again."
+        _ => $"SQLite could not read the data (error {error.SqliteExtendedErrorCode}). If the database was changed, read its structure again."
     };
 }

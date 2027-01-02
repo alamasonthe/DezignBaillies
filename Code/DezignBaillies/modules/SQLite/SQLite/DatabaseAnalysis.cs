@@ -120,22 +120,24 @@ namespace SQLite
 
             await transaction.CommitAsync();
             var structure = _factory.CreateDatabaseStructure(tables.Values.ToList(), views, [], []);
-            foreach (var kind in Enum.GetValues<StructureKindEnum>())
-                structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+            structure.UnreadParts = [];
             if (hasUnknownExpressions)
-                structure.Readings[StructureKindEnum.ComputedColumns] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
+                AddUnreadPart(structure, StructureKindEnum.GeneratedColumns,
                     "SQLite gives the calculation of a column only inside the SQL text of its table, and some of these texts are not recognized.");
             if (hasUnknownTriggers)
-                structure.Readings[StructureKindEnum.Triggers] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
+                AddUnreadPart(structure, StructureKindEnum.Triggers,
                     "The moment and the events of some triggers are not recognized in their SQL text.");
             if (hasUnknownTexts)
             {
                 foreach (var kind in new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.SpecificDatabaseObjectProperties })
-                    structure.Readings[kind] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
+                    AddUnreadPart(structure, kind,
                         "SQLite gives some details only inside the SQL text of their table, and some of these texts are not recognized.");
             }
             return structure;
         }
+
+        private void AddUnreadPart(IDatabaseStructure structure, StructureKindEnum part, string reason) =>
+            structure.UnreadParts!.Add(_factory.CreateUnreadStructurePart(part, ReadingStateEnum.Partial, reason));
 
         private void AddTextDetails(ITable table, TableText? text)
         {

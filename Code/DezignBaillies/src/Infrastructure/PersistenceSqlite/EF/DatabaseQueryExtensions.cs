@@ -23,7 +23,6 @@ internal static class DatabaseQueryExtensions
         .Include(item => item.StoredProcedures).ThenInclude(procedure => procedure.Parameters)
         .Include(item => item.StoredProcedures).ThenInclude(procedure => procedure.Dependencies)
         .Include(item => item.Functions).ThenInclude(function => function.Dependencies)
-        .Include(item => item.Readings)
         .Include(item => item.SpecificDatabaseObjectReadings).ThenInclude(reading => reading.SpecificDatabaseObjects);
 
     // DbSet already has a method named FindAsync. The location of the application database may have changed since the database was read.

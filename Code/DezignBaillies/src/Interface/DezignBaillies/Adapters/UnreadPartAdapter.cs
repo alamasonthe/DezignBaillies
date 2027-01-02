@@ -7,15 +7,15 @@ namespace DezignBaillies.Adapters;
 /// <summary>Says in words what an analysis did not read.</summary>
 public static class UnreadPartAdapter
 {
-    public static string GetOutdatedText() => "The saved analysis is older than this feature. Analyze the database again.";
+    public static string GetOutdatedText() => "The saved structure is older than this feature. Read the structure of the database again.";
 
-    public static string GetExplanation() => "At least one analysis did not read all of them. Differences may be missing here.";
+    public static string GetExplanation() => "At least one structure was not read completely. Differences may be missing here.";
 
     public static string GetName(IUnreadPart part) => part.SpecificDatabaseObjectTypePluralName ?? part.Part switch
     {
-        StructureKindEnum.StoredProcedures => "Stored procedures",
+        StructureKindEnum.Procedures => "Stored procedures",
         StructureKindEnum.ColumnDefaults => "Default values",
-        StructureKindEnum.ComputedColumns => "Computed columns",
+        StructureKindEnum.GeneratedColumns => "Computed columns",
         StructureKindEnum.AutoIncrements => "Auto-increment columns",
         StructureKindEnum.ForeignKeyRules => "ON DELETE and ON UPDATE",
         StructureKindEnum.UniqueConstraints => "Unique constraints",
@@ -28,8 +28,8 @@ public static class UnreadPartAdapter
     /// <summary>How each analysis read this part.</summary>
     public static ComparisonPropertyDto CreateDto(IUnreadPart part, string referenceName, string comparedName)
     {
-        var reference = GetReadingText(part.Reference, part.IsReferenceOutdated);
-        var compared = GetReadingText(part.Compared, part.IsComparedOutdated);
+        var reference = GetReadingText(part.ReferenceState, part.ReferenceReason, part.IsReferenceOutdated);
+        var compared = GetReadingText(part.ComparedState, part.ComparedReason, part.IsComparedOutdated);
         return new ComparisonPropertyDto
         {
             Name = "Reading",
@@ -39,10 +39,10 @@ public static class UnreadPartAdapter
         };
     }
 
-    private static string GetReadingText(IStructureReading reading, bool isOutdated)
+    private static string GetReadingText(ReadingStateEnum state, string? ownReason, bool isOutdated)
     {
-        var reason = isOutdated ? GetOutdatedText() : reading.Reason;
-        return reading.State switch
+        var reason = isOutdated ? GetOutdatedText() : ownReason;
+        return state switch
         {
             ReadingStateEnum.Complete => "Complete",
             ReadingStateEnum.Partial => $"Partly read. {reason}".TrimEnd(),

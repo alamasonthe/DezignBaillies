@@ -19,9 +19,9 @@ public static class DatabaseAdapter
     {
         var isAnalyzed = IsAnalyzed(database, tableCounts);
         var details = new List<string> { GetSource(database.ConnectionSettings, catalog) };
-        details.Add(isAnalyzed ? StructureAdapter.GetTableText(tableCounts[database.Id!.Value]) : "Not analyzed");
+        details.Add(isAnalyzed ? StructureAdapter.GetTableText(tableCounts[database.Id!.Value]) : "Structure not read");
         if (database.LastAnalyzedAt is { } date)
-            details.Add($"Analyzed {GetLocalText(date, time.LocalTimeZone)}");
+            details.Add($"Structure read {GetLocalText(date, time.LocalTimeZone)}");
         if (database.Id is { } id && borrowedModels.TryGetValue(id, out var model))
             details.Add($"Display of {DisplayModelAdapter.GetSourceName(model)}");
 
@@ -39,7 +39,7 @@ public static class DatabaseAdapter
     public static string GetAnalysisText(DateTimeOffset date, TimeProvider time)
     {
         var local = TimeZoneInfo.ConvertTime(date, time.LocalTimeZone);
-        return $"Analyzed on {local.ToString("d", CultureInfo.CurrentCulture)} at {local.ToString("t", CultureInfo.CurrentCulture)}";
+        return $"Structure read on {local.ToString("d", CultureInfo.CurrentCulture)} at {local.ToString("t", CultureInfo.CurrentCulture)}";
     }
 
     // The regional format of Windows, without the year when it is the current one.

@@ -16,7 +16,7 @@ internal static class ObjectText
 
     // The files can be read in another country, so the month is written in letters.
     internal static string? GetAnalysisText(DateTimeOffset? date, TimeProvider time) => date is { } known
-        ? $"Analyzed on {TimeZoneInfo.ConvertTime(known, time.LocalTimeZone).ToString("d MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : null;
+        ? $"Structure read on {TimeZoneInfo.ConvertTime(known, time.LocalTimeZone).ToString("d MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : null;
 
     internal static string GetDatabaseObjectType(object item) => item switch
     {
@@ -91,11 +91,11 @@ internal static class ObjectText
     {
         var notices = new List<string>();
         if (item is IFunction)
-            notices.Add("The analysis does not read the parameters of the functions.");
+            notices.Add("The structure does not contain the parameters of the functions.");
         if (item is IDependentObject { Definition: null } or ISpecificDatabaseObject { IsDefinitionReadable: false })
             notices.Add($"The SQL text of this {databaseObjectType} cannot be read.");
         if (item is IDependentObject { Dependencies: null } source)
-            notices.Add($"What this {databaseObjectType} uses is not known. {source.DependenciesError ?? "Analyze the database again to read it."}");
+            notices.Add($"What this {databaseObjectType} uses is not known. {source.DependenciesError ?? "Read the structure of the database again to know it."}");
         return notices;
     }
 

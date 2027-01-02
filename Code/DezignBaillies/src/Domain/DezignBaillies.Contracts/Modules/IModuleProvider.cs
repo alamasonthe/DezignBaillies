@@ -2,5 +2,5 @@ namespace DezignBaillies.Contracts.Modules;
 
 public interface IModuleProvider
 {
-    Task<IList<IModuleLoadResult>> LoadModulesAsync();
+    Task<IList<IModule>> LoadModulesAsync();
 }

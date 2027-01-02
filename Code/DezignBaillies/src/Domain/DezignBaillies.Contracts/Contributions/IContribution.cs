@@ -1,3 +1,5 @@
+using DezignBaillies.Contracts.Modules;
+
 namespace DezignBaillies.Contracts.Contributions;
 
 public interface IContribution
@@ -24,4 +26,11 @@ public interface IContribution
 
     string Label { get; set; }
     string Description { get; set; }
+    ContributionLoadStatusEnum Status { get; set; }
+
+    /// <summary>The object created from the contribution class, or null when the contribution is not loaded.</summary>
+    object? Instance { get; set; }
+
+    /// <summary>Why the contribution is not loaded, or null.</summary>
+    string? ErrorMessage { get; set; }
 }

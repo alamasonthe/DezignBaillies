@@ -11,7 +11,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 {
     // These parts were already read before the readings were saved. What was not found may still have been hidden.
     private static IList<StructureKindEnum> OldParts { get; set; } =
-        [StructureKindEnum.Tables, StructureKindEnum.Views, StructureKindEnum.StoredProcedures, StructureKindEnum.Functions];
+        [StructureKindEnum.Tables, StructureKindEnum.Views, StructureKindEnum.Procedures, StructureKindEnum.Functions];
 
     private IList<IDatabaseObjectDifference> Differences { get; set; } = [];
 
@@ -31,25 +31,26 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 
     #region Readings
 
-    // An analysis answers for each part that it knows, even when it cannot read it. The part without an answer came later.
-    private static bool IsOutdated(IDatabaseStructure structure) => Enum.GetValues<StructureKindEnum>().Any(part => !structure.Readings.ContainsKey(part));
+    // The list of the unread parts is missing only when an older version saved the analysis.
+    private static bool IsOutdated(IDatabaseStructure structure) => structure.UnreadParts is null;
 
     // The first analyses had no reading. The application then only knows that they looked for the oldest parts.
-    private static (IStructureReading Reading, bool IsOutdated) GetReading(IDatabaseStructure structure, StructureKindEnum part) =>
-        structure.Readings.TryGetValue(part, out var reading) ? (reading, false)
-            : (new StructureReading { State = OldParts.Contains(part) ? ReadingStateEnum.Partial : ReadingStateEnum.NotRead }, true);
+    private static (ReadingStateEnum State, string? Reason, bool IsOutdated) GetReading(IDatabaseStructure structure, StructureKindEnum part) =>
+        structure.UnreadParts is not { } parts ? (OldParts.Contains(part) ? ReadingStateEnum.Partial : ReadingStateEnum.NotRead, null, true)
+            : parts.FirstOrDefault(item => item.Part == part) is { } unread ? (unread.State, unread.Reason, false)
+            : (ReadingStateEnum.Complete, null, false);
 
     // Each type of specific objects has its own reading. It is absent when the analysis did not know this type.
-    private static (IStructureReading Reading, bool IsOutdated) GetReading(IDatabaseStructure structure, string specificDatabaseObjectType)
+    private static (ReadingStateEnum State, string? Reason, bool IsOutdated) GetReading(IDatabaseStructure structure, string specificDatabaseObjectType)
     {
         if (structure.SpecificDatabaseObjectReadings.FirstOrDefault(item => item.SpecificDatabaseObjectType == specificDatabaseObjectType) is { } found)
-            return (found, false);
+            return (found.State, found.Reason, false);
 
         var all = GetReading(structure, StructureKindEnum.SpecificDatabaseObjects);
-        return all.Reading.State == ReadingStateEnum.NotRead ? all : (new StructureReading { State = ReadingStateEnum.NotRead }, true);
+        return all.State == ReadingStateEnum.NotRead ? all : (ReadingStateEnum.NotRead, null, true);
     }
 
-    private static (IStructureReading Reading, bool IsOutdated) GetReading(IDatabaseStructure structure, ComparableElement element) =>
+    private static (ReadingStateEnum State, string? Reason, bool IsOutdated) GetReading(IDatabaseStructure structure, ComparableElement element) =>
         element.SpecificDatabaseObjectType is { } type ? GetReading(structure, type) : GetReading(structure, element.Part);
 
     private IList<IUnreadPart> CompareReadings()
@@ -57,23 +58,25 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         var parts = Enum.GetValues<StructureKindEnum>().Select(part => CompareReadings(part, null, GetReading(reference, part), GetReading(compared, part)));
 
         // When an analysis did not read any specific object, one line tells it for all of them.
-        var hasSpecificObjects = new[] { reference, compared }.All(structure => GetReading(structure, StructureKindEnum.SpecificDatabaseObjects).Reading.State != ReadingStateEnum.NotRead);
+        var hasSpecificObjects = new[] { reference, compared }.All(structure => GetReading(structure, StructureKindEnum.SpecificDatabaseObjects).State != ReadingStateEnum.NotRead);
         var readings = hasSpecificObjects
             ? reference.SpecificDatabaseObjectReadings.Concat(compared.SpecificDatabaseObjectReadings).DistinctBy(reading => reading.SpecificDatabaseObjectType) : [];
         return parts
             .Concat(readings.Select(reading => CompareReadings(StructureKindEnum.SpecificDatabaseObjects, reading,
                 GetReading(reference, reading.SpecificDatabaseObjectType), GetReading(compared, reading.SpecificDatabaseObjectType))))
-            .Where(part => part.Reference.State != ReadingStateEnum.Complete || part.Compared.State != ReadingStateEnum.Complete).ToList();
+            .Where(part => part.ReferenceState != ReadingStateEnum.Complete || part.ComparedState != ReadingStateEnum.Complete).ToList();
     }
 
-    private static IUnreadPart CompareReadings(StructureKindEnum part, ISpecificDatabaseObjectReading? specific, (IStructureReading Reading, bool IsOutdated) first, (IStructureReading Reading, bool IsOutdated) second) =>
+    private static IUnreadPart CompareReadings(StructureKindEnum part, ISpecificDatabaseObjectReading? specific, (ReadingStateEnum State, string? Reason, bool IsOutdated) first, (ReadingStateEnum State, string? Reason, bool IsOutdated) second) =>
         new UnreadPart
         {
             Part = part,
             SpecificDatabaseObjectType = specific?.SpecificDatabaseObjectType,
             SpecificDatabaseObjectTypePluralName = specific?.SpecificDatabaseObjectTypePluralName,
-            Reference = first.Reading,
-            Compared = second.Reading,
+            ReferenceState = first.State,
+            ReferenceReason = first.Reason,
+            ComparedState = second.State,
+            ComparedReason = second.Reason,
             IsReferenceOutdated = first.IsOutdated,
             IsComparedOutdated = second.IsOutdated
         };
@@ -141,19 +144,19 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 
     private void AddMissing((ComparableElement Reference, ComparableElement Compared)? owner, ComparableElement element, DifferenceEnum state)
     {
-        var (reading, isOutdated) = GetReading(state == DifferenceEnum.OnlyInReference ? compared : reference, element);
+        var (readingState, reason, isOutdated) = GetReading(state == DifferenceEnum.OnlyInReference ? compared : reference, element);
 
         // The unread part itself is already in the result. One more line for each object would tell nothing.
-        if (reading.State == ReadingStateEnum.NotRead)
+        if (readingState == ReadingStateEnum.NotRead)
             return;
 
-        ObstacleEnum? obstacle = reading.State == ReadingStateEnum.Partial ? isOutdated ? ObstacleEnum.OutdatedAnalysis : ObstacleEnum.PartialReading
+        ObstacleEnum? obstacle = readingState == ReadingStateEnum.Partial ? isOutdated ? ObstacleEnum.OutdatedAnalysis : ObstacleEnum.PartialReading
             : !element.HasOwnName && element.Content is null ? ObstacleEnum.UnknownIdentity
             : null;
         var isReference = state == DifferenceEnum.OnlyInReference;
         var difference = CreateDifference(owner, isReference ? element : null, isReference ? null : element, obstacle is null ? state : DifferenceEnum.NotComparable);
         difference.Obstacle = obstacle;
-        difference.ReadingReason = obstacle == ObstacleEnum.PartialReading ? reading.Reason : null;
+        difference.ReadingReason = obstacle == ObstacleEnum.PartialReading ? reason : null;
         difference.Properties = element.Properties.Select(property => isReference ? CompareProperty(property, null) : CompareProperty(null, property)).ToList();
         difference.Parts = element.Children.Select(child => CreatePart(difference, child, isReference)).ToList();
         Differences.Add(difference);
@@ -257,7 +260,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 
     // Without value, a part that was not completely read may have hidden it.
     private static bool IsRead(ComparableProperty? property, IDatabaseStructure structure) => property is null
-        || (!property.IsUnreadable && (property.Value is not null || property.Part is not { } part || GetReading(structure, part).Reading.State == ReadingStateEnum.Complete));
+        || (!property.IsUnreadable && (property.Value is not null || property.Part is not { } part || GetReading(structure, part).State == ReadingStateEnum.Complete));
 
     private bool AreEqual(object? first, object? second, bool isSql) => Equals(first, second)
         || (isSql && first is string firstText && second is string secondText && normalizer.Normalize(firstText) == normalizer.Normalize(secondText));

@@ -41,10 +41,10 @@ internal static class DatabasePageChecks
         window.Show();
         var page = database.Diagram;
         await Dispatcher.Yield(DispatcherPriority.Background);
-        Assert.Contains("Select Analyze", Find<TextBlock>(page, "Message").Text);
+        Assert.Contains("Select Structure", Find<TextBlock>(page, "Message").Text);
 
         var button = Find<Button>(database, "AnalyzeButton");
-        Assert.Equal(("Analyze", "Not analyzed yet"), (button.Content, Find<TextBlock>(database, "AnalysisText").Text));
+        Assert.Equal(("Structure", "Structure not read yet"), (button.Content, Find<TextBlock>(database, "AnalysisText").Text));
         var save = Find<Button>(page, "SaveButton");
         var panel = Find<Border>(page, "TablePanel");
         Assert.Equal(Visibility.Collapsed, panel.Visibility);
@@ -54,13 +54,13 @@ internal static class DatabasePageChecks
         var types = Find<ToggleButton>(page, "TypesButton");
         Assert.Equal((false, false, false), (horizontal.IsEnabled, vertical.IsEnabled, types.IsEnabled));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal((false, "Analyzing the structure..."), (button.IsEnabled, Find<TextBlock>(database, "AnalysisText").Text));
+        Assert.Equal((false, "Reading the structure..."), (button.IsEnabled, Find<TextBlock>(database, "AnalysisText").Text));
         structure.SetResult(factory.CreateDatabaseStructure([], [], [], []));
         while (!button.IsEnabled || workspace.Diagram.Viewer is null)
             await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Same(viewer, Find<ContentPresenter>(page, "Viewer").Content);
         Assert.Equal("", Find<TextBlock>(page, "Message").Text);
-        Assert.Equal((true, "Analyze"), (save.IsEnabled, button.Content));
+        Assert.Equal((true, "Structure"), (save.IsEnabled, button.Content));
 
         Assert.Equal(Visibility.Visible, panel.Visibility);
         page.UpdateLayout();

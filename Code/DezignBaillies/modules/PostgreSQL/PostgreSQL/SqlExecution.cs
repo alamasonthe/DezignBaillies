@@ -75,7 +75,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
     // The message of PostgreSQL can contain a value of the database, for example after a failed conversion, so it is not repeated.
     private static string GetMessage(NpgsqlException error) => error.SqlState switch
     {
-        PostgresErrorCodes.UndefinedTable => "The database no longer contains this table or view. Analyze the database again.",
+        PostgresErrorCodes.UndefinedTable => "The database no longer contains this table or view. Read the structure of the database again.",
         PostgresErrorCodes.InsufficientPrivilege => "This user does not have the permission to read these data.",
         PostgresErrorCodes.ReadOnlySqlTransaction => "This view changes data when it is read, and the application refuses it.",
         PostgresErrorCodes.ObjectNotInPrerequisiteState => "This materialized view does not contain its rows yet. The database must refresh it first.",

@@ -151,7 +151,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     private bool IsAnalyzing => _isAnalyzing || (_reference is not null && _analysis.IsRunning(_reference.Database)) || (_compared is not null && _analysis.IsRunning(_compared.Database));
 
-    public string AnalyzeText => IsAnalyzing ? "Analyzing..." : "Analyze both";
+    public string AnalyzeText => IsAnalyzing ? "Reading the structure..." : "Both structures";
 
     /// <summary>Reads the two databases again.</summary>
     public async Task GetStructureAsync()
@@ -196,7 +196,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
             var old = new[] { (Item: _reference, IsOld: _result?.IsReferenceOutdated == true), (Item: _compared, IsOld: _result?.IsComparedOutdated == true) }
                 .Where(side => side.IsOld && side.Item is not null).Select(side => $"\"{side.Item!.Name}\"").ToList();
             return old.Count == 0 ? ""
-                : $"{string.Join(" and ", old)} {(old.Count == 1 ? "was" : "were")} analyzed by an older version of the application, so some differences may be missing.";
+                : $"The structure of {string.Join(" and ", old)} was read by an older version of the application, so some differences may be missing.";
         }
     }
 
@@ -207,7 +207,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     public bool IsAnalyzeShown => !IsAlertShown;
 
     public string AlertText => IsAlertShown
-        ? $"{_reference!.Name} was analyzed {_reference.ReadDateText}, {_compared!.Name} {_compared.ReadDateText}. Changes made since then are not shown. {OldAnalysisText}".TrimEnd()
+        ? $"The structure of {_reference!.Name} was read {_reference.ReadDateText}, the one of {_compared!.Name} {_compared.ReadDateText}. Changes made since then are not shown. {OldAnalysisText}".TrimEnd()
         : "";
 
     public void HideAlert()
@@ -247,7 +247,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
             if (_compared is null)
                 return $"Choose the database to compare with \"{_reference.Name}\".";
             if (new[] { _reference, _compared }.Where(item => !item.IsAnalyzed).Select(item => $"\"{item.Name}\"").ToList() is { Count: > 0 } missing)
-                return $"{string.Join(" and ", missing)} {(missing.Count == 1 ? "was" : "were")} never analyzed. Select \"Analyze both\".";
+                return $"The structure of {string.Join(" and ", missing)} was never read. Select \"Both structures\".";
             if (_isComparing)
                 return "Comparing...";
             if (_result is null)

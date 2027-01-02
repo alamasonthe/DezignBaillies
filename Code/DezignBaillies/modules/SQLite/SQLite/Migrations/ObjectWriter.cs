@@ -9,7 +9,7 @@ internal class ObjectWriter(MigrationPlan plan, MigrationScript script)
     internal void CheckAnalysis()
     {
         foreach (var (_, view) in plan.GetChanged<IView>().Where(IsTextChanged))
-            script.AddAnalysisCheck(MigrationCommand.CreateTextsCheck($"The triggers of {view.Name} are still the ones of the analysis", view.Name, view.Indexes, view.Triggers));
+            script.AddAnalysisCheck(MigrationCommand.CreateTextsCheck($"The triggers of {view.Name} are still the ones of the saved structure", view.Name, view.Indexes, view.Triggers));
     }
 
     internal void DeleteChanged()

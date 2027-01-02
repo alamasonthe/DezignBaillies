@@ -29,17 +29,16 @@ public class DatabaseStructureRepository : IDatabaseStructureRepository
     {
         await using var context = _storage.OpenContext();
         var dto = await context.Databases.AsSplitQuery().Include(item => item.Tables).Include(item => item.Views)
-            .Include(item => item.StoredProcedures).Include(item => item.Functions).Include(item => item.Readings).Include(item => item.SpecificDatabaseObjectReadings).FindSavedAsync(database, cancellationToken);
+            .Include(item => item.StoredProcedures).Include(item => item.Functions).Include(item => item.SpecificDatabaseObjectReadings).FindSavedAsync(database, cancellationToken);
 
-        // The previous objects are deleted with their content, because they no longer belong to the database. The readings too.
+        // The previous objects are deleted with their content, because they no longer belong to the database.
         dto.IsAnalyzed = true;
         dto.LastAnalyzedAt = analyzedAt;
         var adapter = new StructureDtoAdapter();
         adapter.FillObjects(dto, structure);
         dto.SpecificDatabaseObjectReadings = adapter.ToSpecificDatabaseObjectReadings(structure);
-        dto.Readings = structure.Readings
-            .Select(item => new StructureReadingDto { Kind = item.Key, State = item.Value.State, Reason = item.Value.Reason })
-            .ToList();
+        dto.UnreadParts = structure.UnreadParts?.OrderBy(item => item.Part)
+            .Select(item => new UnreadStructurePartDto { Part = item.Part, State = item.State, Reason = item.Reason }).ToList();
         StructureTextProtection.Protect(dto, _protection);
         await context.SaveChangesAsync(cancellationToken);
     }

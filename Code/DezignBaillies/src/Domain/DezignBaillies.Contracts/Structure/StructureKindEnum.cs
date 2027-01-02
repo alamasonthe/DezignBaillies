@@ -5,10 +5,10 @@ public enum StructureKindEnum
 {
     Tables,
     Views,
-    StoredProcedures,
+    Procedures,
     Functions,
     ColumnDefaults,
-    ComputedColumns,
+    GeneratedColumns,
     AutoIncrements,
     ForeignKeyRules,
     Indexes,

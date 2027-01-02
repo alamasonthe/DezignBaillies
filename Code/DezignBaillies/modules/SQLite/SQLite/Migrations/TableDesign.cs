@@ -112,7 +112,7 @@ internal class TableDesign
                 rest = rest.Replace($", {action} for {rule}", "");
         }
         return rest is "" or ", " && Columns.All(column => SqlText.GetProperty(column, PropertyNames.OnConflict) is null || GetConflict(column).Length > 0) ? null
-            : "The analysis does not tell which rule its ON CONFLICT belongs to, or this rule was not chosen. An old analysis does not tell it: analyze the databases again.";
+            : "The structure does not tell which rule its ON CONFLICT belongs to, or this rule was not chosen. An old structure does not tell it: read the structures of the databases again.";
     }
 
     #endregion

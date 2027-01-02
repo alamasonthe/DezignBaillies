@@ -1,8 +1,9 @@
 using System.IO;
 using DezignBaillies.Adapters;
-using DezignBaillies.Application.Modules;
+using DezignBaillies.Application.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
+using TestSupport;
 using Xunit;
 
 namespace Unit;
@@ -11,16 +12,16 @@ namespace Unit;
 public class ModulesAdapterTests
 {
     [Fact]
-    public void ReportShowsTheStateOfModulesAndContributions()
+    public void CatalogShowsTheStateOfModulesAndContributions()
     {
         var working = CreateModule("SQLite", null);
         working.Contributions.Add(CreateContribution("Reader", ContributionTypeEnum.DatabaseAnalysis, null));
         working.Contributions.Add(CreateContribution("", null, "Unknown type."));
         var unreadable = CreateModule("", "Unreadable manifest.");
-        unreadable.Module.FilePath = Path.Combine("Modules", "Broken", "module.json");
-        var report = new ModuleLoadReport { Modules = [working, unreadable] };
+        unreadable.FilePath = Path.Combine("Modules", "Broken", "module.json");
+        var catalog = new FeatureCatalog { Modules = [working, unreadable] };
 
-        var items = new ModulesAdapter(report).GetModules();
+        var items = new ModulesAdapter(catalog).GetModules();
 
         Assert.Equal(["Broken", "SQLite"], items.Select(item => item.Name));
         Assert.Equal(ModuleLoadStatusEnum.NotLoaded, items[0].Status);
@@ -48,7 +49,7 @@ public class ModulesAdapterTests
         contribution.Status = ContributionLoadStatusEnum.NotCompatible;
         module.Contributions.Add(contribution);
 
-        var item = Assert.Single(new ModulesAdapter(new ModuleLoadReport { Modules = [module] }).GetModules());
+        var item = Assert.Single(new ModulesAdapter(new FeatureCatalog { Modules = [module] }).GetModules());
 
         Assert.Equal(ModuleLoadStatusEnum.NotCompatible, item.Status);
         Assert.Empty(item.ErrorMessage);
@@ -57,21 +58,22 @@ public class ModulesAdapterTests
     }
 
     [Fact]
-    public void EmptyReportShowsNoModule()
+    public void EmptyCatalogShowsNoModule()
     {
-        Assert.Empty(new ModulesAdapter(new ModuleLoadReport()).GetModules());
+        Assert.Empty(new ModulesAdapter(new FeatureCatalog()).GetModules());
     }
 
-    private static ModuleResult CreateModule(string name, string? errorMessage)
+    private static ModuleStub CreateModule(string name, string? errorMessage)
     {
-        return new ModuleResult { Module = new Metadata { Name = name }, ErrorMessage = errorMessage, Status = errorMessage is null ? ModuleLoadStatusEnum.Loaded : ModuleLoadStatusEnum.NotLoaded };
+        return new ModuleStub { Name = name, ErrorMessage = errorMessage, Status = errorMessage is null ? ModuleLoadStatusEnum.Loaded : ModuleLoadStatusEnum.NotLoaded };
     }
 
-    private static ContributionResult CreateContribution(string label, ContributionTypeEnum? type, string? errorMessage)
+    private static ContributionStub CreateContribution(string label, ContributionTypeEnum? type, string? errorMessage)
     {
-        return new ContributionResult
+        return new ContributionStub
         {
-            Contribution = new Metadata { Label = label, Type = type },
+            Label = label,
+            Type = type,
             ErrorMessage = errorMessage,
             Status = GetStatus(errorMessage)
         };
@@ -79,35 +81,4 @@ public class ModulesAdapterTests
 
     private static ContributionLoadStatusEnum GetStatus(string? errorMessage) =>
         errorMessage is null ? ContributionLoadStatusEnum.Loaded : ContributionLoadStatusEnum.NotLoaded;
-
-    private class ModuleResult : IModuleLoadResult
-    {
-        public required IModule Module { get; set; }
-        public IList<IContributionLoadResult> Contributions { get; set; } = [];
-        public ModuleLoadStatusEnum Status { get; set; }
-        public string? ErrorMessage { get; set; }
-    }
-
-    private class ContributionResult : IContributionLoadResult
-    {
-        public required IContribution Contribution { get; set; }
-        public object? Instance { get; set; }
-        public ContributionLoadStatusEnum Status { get; set; }
-        public string? ErrorMessage { get; set; }
-    }
-
-    private class Metadata : IModule, IContribution
-    {
-        public string Name { get; set; } = "";
-        public string Version { get; set; } = "";
-        public string Author { get; set; } = "";
-        public string Description { get; set; } = "";
-        public string FilePath { get; set; } = "module.json";
-        public string? DiagramFormat { get; set; }
-        public string? FileExtension { get; set; }
-        public string? SqlDialect { get; set; }
-        public string Id { get; set; } = "";
-        public ContributionTypeEnum? Type { get; set; }
-        public string Label { get; set; } = "";
-    }
 }

@@ -120,8 +120,8 @@ public class ComparisonAdapterTests
     #region Obstacles
 
     [Theory]
-    [InlineData(ObstacleEnum.PartialReading, "the analysis may have missed it there. No right.")]
-    [InlineData(ObstacleEnum.OutdatedAnalysis, "Analyze the database again.")]
+    [InlineData(ObstacleEnum.PartialReading, "the reading of the structure may have missed it there. No right.")]
+    [InlineData(ObstacleEnum.OutdatedAnalysis, "Read the structure of the database again.")]
     [InlineData(ObstacleEnum.UnknownIdentity, "it cannot be recognized in the other database.")]
     [InlineData(ObstacleEnum.UnreadableContent, "At least one database does not give all its content.")]
     public void EachObstacleIsExplained(ObstacleEnum obstacle, string end) =>
@@ -130,18 +130,17 @@ public class ComparisonAdapterTests
     [Fact]
     public void EachUnreadPartHasItsName()
     {
-        var reading = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
         IUnreadPart CreatePart(StructureKindEnum part, string? type = null, string? pluralName = null) => new UnreadPart
         {
             Part = part,
             SpecificDatabaseObjectType = type,
             SpecificDatabaseObjectTypePluralName = pluralName,
-            Reference = reading,
-            Compared = reading,
+            ReferenceState = ReadingStateEnum.Complete,
+            ComparedState = ReadingStateEnum.Complete,
             IsComparedOutdated = true
         };
 
-        Assert.Equal(("Computed columns", "Views", "Aliases"), (UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.ComputedColumns)), UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.Views)),
+        Assert.Equal(("Computed columns", "Views", "Aliases"), (UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.GeneratedColumns)), UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.Views)),
             UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.SpecificDatabaseObjects, "Alias", "Aliases"))));
     }
 

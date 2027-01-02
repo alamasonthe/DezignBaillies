@@ -168,7 +168,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
         if (isKept)
             script.Add($"{GetKind(module)} {GetName(module)}: read again, because what it uses changed", $"EXEC sys.sp_refreshsqlmodule {SqlText.GetText(GetName(module))};");
         else if (plan.IsChosen(module))
-            script.AddOmission($"{GetKind(module)} {GetName(module)}: SQL Server could not evaluate it during the analysis. Check it after the script.");
+            script.AddOmission($"{GetKind(module)} {GetName(module)}: SQL Server could not evaluate it when the structure was read. Check it after the script.");
     }
 
     // SQL Server deletes the indexes of a view when it is altered.

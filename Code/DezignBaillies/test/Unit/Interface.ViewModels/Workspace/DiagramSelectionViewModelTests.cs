@@ -454,10 +454,10 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         using var workspace = await OpenAsync(1, true);
         var views = workspace.Selection.Views;
-        Assert.Equal((true, "The tables used by some views are not known. Select Analyze to read them."), (views.HasItems, views.Notice));
+        Assert.Equal((true, "The tables used by some views are not known. Select Structure to read them."), (views.HasItems, views.Notice));
         Assert.Equal("Constant Names Old Totals", string.Join(' ', views.Items.Select(item => item.Name)));
         Assert.Equal([false, true, false, true], views.Items.Select(item => item.HasTables));
-        Assert.Equal(["This view uses no table of this database.", null, "The tables used by this view are not known. Select Analyze to read them.", null],
+        Assert.Equal(["This view uses no table of this database.", null, "The tables used by this view are not known. Select Structure to read them.", null],
             views.Items.Select(item => item.Notice));
         var totals = views.Items[3];
 
@@ -546,7 +546,7 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
         Structures.Saved.Views[2].Name = "Import";
         Structures.Saved.Procedures[1].Dependencies = null;
         await AnalyzeAgainAsync(workspace);
-        Assert.Equal("The tables used by some procedures are not known. Select Analyze to read them.", procedures.Notice);
+        Assert.Equal("The tables used by some procedures are not known. Select Structure to read them.", procedures.Notice);
         Assert.Equal(["The procedure \"Import\" no longer exists, or its tables are not known. The entire database is shown."], Errors);
 
         Structures.Saved = SampleStructures.CreateChain();

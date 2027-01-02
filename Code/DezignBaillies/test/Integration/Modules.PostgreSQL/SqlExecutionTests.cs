@@ -59,7 +59,7 @@ public class SqlExecutionTests(TemporaryServer server) : IAsyncDisposable
         using var source = new CancellationTokenSource(1500);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReadAsync("shop", "SELECT pg_sleep(60)", 60, source.Token));
 
-        Assert.Contains("Analyze the database again", (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadTableAsync("shop", "public", "missing"))).Message);
+        Assert.Contains("Read the structure of the database again", (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadTableAsync("shop", "public", "missing"))).Message);
         Assert.Equal("PostgreSQL could not read the data (error 22P02).",
             (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadAsync("shop", "SELECT datname::text::integer FROM pg_database", 30, TestContext.Current.CancellationToken))).Message);
         Assert.Equal(100, (await ReadTableAsync("shop", "pg_catalog", "pg_proc")).Rows.Count);

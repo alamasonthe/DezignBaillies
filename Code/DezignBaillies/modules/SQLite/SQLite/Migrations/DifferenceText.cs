@@ -29,8 +29,8 @@ internal static class DifferenceText
     /// <summary>Why the comparison is impossible.</summary>
     internal static string GetObstacle(IDatabaseObjectDifference difference) => difference.Obstacle switch
     {
-        ObstacleEnum.PartialReading => $"It was not found in the other database, but the analysis may have missed it there. {difference.ReadingReason}".TrimEnd(),
-        ObstacleEnum.OutdatedAnalysis => "It was not found in the other database, but the analysis may have missed it there. The saved analysis is older than this feature. Analyze the database again.",
+        ObstacleEnum.PartialReading => $"It was not found in the other database, but the reading of the structure may have missed it there. {difference.ReadingReason}".TrimEnd(),
+        ObstacleEnum.OutdatedAnalysis => "It was not found in the other database, but the reading of the structure may have missed it there. The saved structure is older than this feature. Read the structure of the database again.",
         ObstacleEnum.UnknownIdentity => "It has no name of its own and its content was not read, so it cannot be recognized in the other database.",
         _ => "At least one database does not give all its content."
     };
@@ -40,9 +40,9 @@ internal static class DifferenceText
     {
         var name = part.SpecificDatabaseObjectTypePluralName ?? part.Part switch
         {
-            StructureKindEnum.StoredProcedures => "Stored procedures",
+            StructureKindEnum.Procedures => "Stored procedures",
             StructureKindEnum.ColumnDefaults => "Default values",
-            StructureKindEnum.ComputedColumns => "Computed columns",
+            StructureKindEnum.GeneratedColumns => "Computed columns",
             StructureKindEnum.AutoIncrements => "Auto-increment columns",
             StructureKindEnum.ForeignKeyRules => "ON DELETE and ON UPDATE",
             StructureKindEnum.UniqueConstraints => "Unique constraints",
@@ -51,7 +51,7 @@ internal static class DifferenceText
             StructureKindEnum.SpecificDatabaseObjectProperties => "Other details of the tables and of their columns, keys and indexes",
             _ => part.Part.ToString()
         };
-        return $"{name}: At least one analysis did not read all of them. Differences may be missing here.";
+        return $"{name}: At least one structure was not read completely. Differences may be missing here.";
     }
 
     /// <summary>A property of a table in both databases, or null where it is absent.</summary>

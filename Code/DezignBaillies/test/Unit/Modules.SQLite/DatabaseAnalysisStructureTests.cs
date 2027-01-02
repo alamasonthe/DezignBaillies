@@ -214,8 +214,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.StartsWith("CREATE TRIGGER TR_Update", trigger.Definition);
         Assert.Equal(TriggerActionTimingEnum.InsteadOf, Assert.Single(Assert.Single(structure.Views).Triggers).ActionTiming);
 
-        Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
-        Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Complete, reading.State));
+        Assert.Empty(structure.UnreadParts!);
     }
 
     [Fact]
@@ -255,7 +254,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
                 .Select(item => (item.Name, Properties: item.Item.SpecificDatabaseObjectProperties.Where(property => !property.ReplacesName).ToList()))
                 .Where(item => item.Properties.Count > 0)
                 .Select(item => $"{item.Name}: {string.Join(" | ", item.Properties.Select(property => $"{property.Name}={property.Value}"))}")), ignoreLineEndingDifferences: true);
-        Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Complete, reading.State));
+        Assert.Empty(structure.UnreadParts!);
     }
 
     [Theory]
@@ -273,7 +272,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         var trigger = Assert.Single(structure.Tables[0].Triggers);
         Assert.Equal(timing, trigger.ActionTiming);
         Assert.Equal(expected, Assert.Single(trigger.Events));
-        Assert.Equal(ReadingStateEnum.Complete, structure.Readings[StructureKindEnum.Triggers].State);
+        Assert.Empty(structure.UnreadParts!);
     }
 
     private static (string, string) GetNames((IColumn ReferencingColumn, IColumn ReferencedColumn) pair) =>

@@ -73,16 +73,17 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
     private IList<string> GetNotices()
     {
         var structure = documentation.Structure;
-        var notices = structure.Readings.Values.Where(reading => reading.State == ReadingStateEnum.Partial)
-            .Select(reading => $"The analysis could not read everything. {reading.Reason}".TrimEnd()).Distinct().ToList();
+        var notices = (structure.UnreadParts ?? []).OrderBy(reading => reading.Part).Where(reading => reading.State == ReadingStateEnum.Partial)
+            .Select(reading => $"The structure could not be read completely. {reading.Reason}".TrimEnd()).Distinct().ToList();
 
-        // A structure saved by a version that did not know these objects has no reading for them.
-        if (!structure.Readings.TryGetValue(StructureKindEnum.SpecificDatabaseObjects, out var specific) || specific.State == ReadingStateEnum.NotRead)
-            notices.Add($"The objects that only this type of database has were not read. {specific?.Reason ?? "Analyze the database again to see them."}");
+        // An older version did not save what it could not read.
+        var specific = structure.UnreadParts?.FirstOrDefault(reading => reading.Part == StructureKindEnum.SpecificDatabaseObjects);
+        if (structure.UnreadParts is null || specific?.State == ReadingStateEnum.NotRead)
+            notices.Add($"The objects that only this type of database has were not read. {specific?.Reason ?? "Read the structure of the database again to see them."}");
 
         // The same reason often hides several types of objects.
         notices.AddRange(structure.SpecificDatabaseObjectReadings.Where(reading => reading.State != ReadingStateEnum.Complete).GroupBy(reading => (reading.State, reading.Reason))
-            .Select(readings => (readings.Key.State == ReadingStateEnum.NotRead ? "These objects were not read" : "The analysis could not read everything about these objects")
+            .Select(readings => (readings.Key.State == ReadingStateEnum.NotRead ? "These objects were not read" : "Not everything could be read about these objects")
                 + $": {GetNames(readings)}. {readings.Key.Reason}".TrimEnd()));
         if (structure.TextsError is { } error)
             notices.Add(error);

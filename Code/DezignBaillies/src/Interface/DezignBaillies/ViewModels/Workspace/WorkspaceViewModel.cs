@@ -71,9 +71,9 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     public string Name => _database.Name;
 
     /// <summary>When the structure on the screen was read, or what happens to it.</summary>
-    public string AnalysisText => !CanGetStructure ? "Analyzing the structure..."
+    public string AnalysisText => !CanGetStructure ? "Reading the structure..."
         : _database.LastAnalyzedAt is { } date ? DatabaseAdapter.GetAnalysisText(date, _time)
-        : _isAnalyzed ? "" : "Not analyzed yet";
+        : _isAnalyzed ? "" : "Structure not read yet";
 
     /// <summary>The tables, the views, the stored procedures, the functions and the perspectives, and what the user chose in them.</summary>
     public DiagramSelectionViewModel Selection { get; set; }
@@ -109,7 +109,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             if (Diagram.Current is not null)
                 return "";
             if (!CanGetStructure)
-                return "The database is being analyzed...";
+                return "The structure of the database is being read...";
 
             if (Selection.HasSelection)
                 return "The diagram is being generated...";
@@ -120,15 +120,15 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
             return _isAnalyzed
                 ? "The diagram could not be shown."
-                : "This database has not been analyzed yet. Select Analyze to read its structure.";
+                : "The structure of this database has not been read yet. Select Structure to read it.";
         }
     }
 
     /// <summary>Text shown in place of the documentation.</summary>
     public string DocumentationMessage => Selection.HasStructure ? ""
-        : !CanGetStructure ? "The database is being analyzed..."
+        : !CanGetStructure ? "The structure of the database is being read..."
         : _isAnalyzed ? "The documentation could not be shown."
-        : "This database has not been analyzed yet. Select Analyze to read its structure.";
+        : "The structure of this database has not been read yet. Select Structure to read it.";
 
     #region Database
 
@@ -190,7 +190,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
             _database.LastAnalyzedAt = database.LastAnalyzedAt;
         NotifyChange();
         if (analysisError is null && await LoadAsync() is { } error)
-            Fail($"Database \"{Name}\" was analyzed, but its new diagram could not be shown: {error}");
+            Fail($"The structure of database \"{Name}\" was read, but its new diagram could not be shown: {error}");
     }
 
     private async Task<string?> LoadAsync()

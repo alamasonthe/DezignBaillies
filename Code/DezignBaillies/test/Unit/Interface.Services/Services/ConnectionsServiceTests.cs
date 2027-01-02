@@ -24,8 +24,8 @@ public class ConnectionsServiceTests
         AddAnalysis("first", "Oracle");
         Catalog.DiagramGenerators.Add("generator", new ContributionCatalogEntry<IDiagramGeneration>
         {
-            Module = new ContributionMetadataStub(),
-            Contribution = new ContributionMetadataStub { Label = "Generator" },
+            Module = new ModuleStub(),
+            Contribution = new ContributionStub { Label = "Generator" },
             Instance = null!
         });
 
@@ -121,8 +121,8 @@ public class ConnectionsServiceTests
         var analysis = new AnalysisStub();
         Catalog.DatabaseAnalyses.Add(id, new ContributionCatalogEntry<IDatabaseAnalysis>
         {
-            Module = new ContributionMetadataStub(),
-            Contribution = new ContributionMetadataStub { Id = id, Label = label },
+            Module = new ModuleStub(),
+            Contribution = new ContributionStub { Id = id, Label = label },
             Instance = analysis
         });
         return analysis;

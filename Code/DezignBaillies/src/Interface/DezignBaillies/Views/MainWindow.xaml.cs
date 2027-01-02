@@ -164,7 +164,7 @@ namespace DezignBaillies.Views
             // The panel and the comparison show the error with the database. A dialog would close the panel.
             var isAlreadyTold = isShown || (ToolHost.Content is ComparisonPage page && page.IsAbout(database));
             if (error is not null && !isAlreadyTold)
-                _messages.ShowError("Database analysis", $"Analysis of database \"{database.Name}\" failed: {error}");
+                _messages.ShowError("Structure", $"Reading the structure of database \"{database.Name}\" failed: {error}");
         }
 
         #region Open database

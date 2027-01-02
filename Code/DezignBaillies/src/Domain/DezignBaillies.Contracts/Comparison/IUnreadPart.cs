@@ -13,8 +13,10 @@ public interface IUnreadPart
     /// <summary>Title of a list of the objects of this type, or null without type.</summary>
     string? SpecificDatabaseObjectTypePluralName { get; set; }
 
-    IStructureReading Reference { get; set; }
-    IStructureReading Compared { get; set; }
+    ReadingStateEnum ReferenceState { get; set; }
+    string? ReferenceReason { get; set; }
+    ReadingStateEnum ComparedState { get; set; }
+    string? ComparedReason { get; set; }
 
     /// <summary>The analysis was saved before the application could read this part. Its reading then has no reason.</summary>
     bool IsReferenceOutdated { get; set; }

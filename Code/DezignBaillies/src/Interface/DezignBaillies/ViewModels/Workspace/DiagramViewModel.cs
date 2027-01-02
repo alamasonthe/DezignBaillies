@@ -90,7 +90,7 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
 
             var columns = dependencies.FindColumnUsages(item.Source);
             if (item.Tables?.Any(table => !columns.ContainsKey(table.Table)) == true)
-                return "The used columns are not known yet, so all the columns are shown. Select Analyze to read them.";
+                return "The used columns are not known yet, so all the columns are shown. Select Structure to read them.";
 
             return columns.Values.Count(list => list is null) switch
             {

@@ -7,8 +7,8 @@ public interface IDatabaseStructure
     IList<IProcedure> Procedures { get; set; }
     IList<IFunction> Functions { get; set; }
 
-    /// <summary>How each part was read. A part is absent when the analysis was made by a version that did not know it.</summary>
-    IDictionary<StructureKindEnum, IStructureReading> Readings { get; set; }
+    /// <summary>What the analysis did not read completely, with the reason. Empty when it read everything, null when an older version made the analysis.</summary>
+    IList<IUnreadStructurePart>? UnreadParts { get; set; }
 
     /// <summary>The objects that the domain does not describe, whatever their type.</summary>
     IList<ISpecificDatabaseObject> SpecificDatabaseObjects { get; set; }

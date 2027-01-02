@@ -70,12 +70,12 @@ public sealed class SqlTextProtectionTests : IDisposable
         var saved = (await Structures.GetAsync(database.Id!.Value))!;
 
         Assert.All(GetTexts(saved), text => Assert.True(string.IsNullOrEmpty(text)));
-        Assert.Contains("Select Analyze", saved.TextsError);
+        Assert.Contains("Select Structure", saved.TextsError);
         Assert.Equal(["Id", "Total"], saved.Tables[0].Columns.Select(column => column.Name));
         StructureKindEnum[] complete = [StructureKindEnum.Tables, StructureKindEnum.AutoIncrements, StructureKindEnum.ForeignKeyRules,
             StructureKindEnum.UniqueConstraints, StructureKindEnum.SpecificDatabaseObjects];
-        Assert.Equal(complete, saved.Readings.Where(item => item.Value.State == ReadingStateEnum.Complete).Select(item => item.Key));
-        Assert.All(saved.Readings.Where(item => !complete.Contains(item.Key)), item => Assert.Contains(saved.TextsError!, item.Value.Reason));
+        Assert.Equal(Enum.GetValues<StructureKindEnum>().Except(complete), saved.UnreadParts!.Select(item => item.Part));
+        Assert.All(saved.UnreadParts!, item => Assert.Equal((ReadingStateEnum.Partial, saved.TextsError), (item.State, item.Reason)));
         Assert.Equal(ReadingStateEnum.Partial, saved.SpecificDatabaseObjectReadings[0].State);
         Assert.False(saved.SpecificDatabaseObjects[0].IsDefinitionReadable);
         Assert.False(saved.SpecificDatabaseObjects[0].Properties[0].IsReadable);
@@ -100,7 +100,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         Assert.Null(saved.Views[0].Definition);
         Assert.NotNull(saved.TextsError);
         Assert.Equal("Secret function", saved.Functions[0].Definition);
-        Assert.Equal(ReadingStateEnum.Complete, saved.Readings[StructureKindEnum.Functions].State);
+        Assert.Equal(StructureKindEnum.Views, Assert.Single(saved.UnreadParts!).Part);
     }
 
     [Fact]
@@ -215,8 +215,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         var procedure = Factory.CreateProcedure("dbo", "Refresh", [], "Secret procédure");
         var functions = new[] { "Secret function", "", null }.Select((text, position) => Factory.CreateFunction("dbo", $"F{position}", text)).ToList();
         var structure = Factory.CreateDatabaseStructure([table], [view], [procedure], functions);
-        foreach (var kind in Enum.GetValues<StructureKindEnum>())
-            structure.Readings.Add(kind, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+        structure.UnreadParts = [];
         structure.SpecificDatabaseObjectReadings = [Factory.CreateSpecificDatabaseObjectReading("Rule", "Rules", ReadingStateEnum.Complete, null)];
         structure.SpecificDatabaseObjects = [Factory.CreateSpecificDatabaseObject("Rule", "dbo", "Rule", [Factory.CreateSpecificDatabaseObjectProperty("Condition", "Secret rule condition")], "Secret rule")];
         return structure;

@@ -47,7 +47,7 @@ public class SqlExecutionTests(TemporaryServer server)
     [Fact]
     public async Task ErrorsNeverShowAValue()
     {
-        Assert.Contains("Analyze the database again", (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadTableAsync("Shop", "dbo", "Missing"))).Message);
+        Assert.Contains("Read the structure of the database again", (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadTableAsync("Shop", "dbo", "Missing"))).Message);
         Assert.Equal("SQL Server could not read the data (error 245).",
             (await Assert.ThrowsAsync<InvalidOperationException>(() => ReadAsync("Shop", "SELECT CAST(name AS int) FROM sys.objects", 30, TestContext.Current.CancellationToken))).Message);
         var limited = new SqlExecution(new EntityFactory()).ReadAsync(server.CreateLimitedSettings("Details").ToJson(), new SqlSyntax().WriteFirstRowsQuery("dbo", "Parents", 100)!, 1000, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);

@@ -55,24 +55,22 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         ReportUnreadableDefinitions();
 
         var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), Procedures.Values.ToList(), Functions.Values.ToList());
-        foreach (var kind in Enum.GetValues<StructureKindEnum>())
-            structure.Readings.Add(kind, CreateReading(kind));
 
-        // The types are always the same. Each of them has a reading that tells how its objects were read.
-        structure.Readings[StructureKindEnum.SpecificDatabaseObjects] = factory.CreateStructureReading(ReadingStateEnum.Complete, null);
+        // The types of the specific objects are always the same. Each of them has a reading that tells how its objects were read.
+        structure.UnreadParts = Enum.GetValues<StructureKindEnum>().Where(part => part != StructureKindEnum.SpecificDatabaseObjects)
+            .Select(CreateUnreadPart).OfType<IUnreadStructurePart>().ToList();
         await new SpecificDatabaseObjectReader(connection, factory, CanSeeEverything ? null : HiddenReason).ReadAsync(structure);
         return structure;
     }
 
-    private IStructureReading CreateReading(StructureKindEnum kind)
+    private IUnreadStructurePart? CreateUnreadPart(StructureKindEnum part)
     {
         var reasons = new List<string>();
         if (!CanSeeEverything)
             reasons.Add(HiddenReason);
-        if (UnreadableTextCounts.TryGetValue(kind, out var count))
+        if (UnreadableTextCounts.TryGetValue(part, out var count))
             reasons.Add($"SQL Server does not give the text of some of them ({count}).");
-        return factory.CreateStructureReading(reasons.Count == 0 ? ReadingStateEnum.Complete : ReadingStateEnum.Partial,
-            reasons.Count == 0 ? null : string.Join(" ", reasons));
+        return reasons.Count == 0 ? null : factory.CreateUnreadStructurePart(part, ReadingStateEnum.Partial, string.Join(" ", reasons));
     }
 
     private void CountUnreadableText(StructureKindEnum kind) =>
@@ -310,7 +308,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     // Only the number 1 of the numbered procedures, a deprecated feature, is in this catalog view.
     private Task ReadProceduresAsync()
     {
-        return ReadModulesAsync(StructureKindEnum.StoredProcedures, "sys.procedures", (id, schema, name, definition, hasSqlText) =>
+        return ReadModulesAsync(StructureKindEnum.Procedures, "sys.procedures", (id, schema, name, definition, hasSqlText) =>
         {
             var procedure = factory.CreateProcedure(schema, name, [], definition);
             procedure.DependenciesError = hasSqlText ? null : "The procedure is written in .NET, so SQL Server does not know what it uses.";
@@ -413,7 +411,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 column.ColumnDefault = ExpressionText.RemoveParentheses(GetText(row, 12));
                 AddColumnProperties(column, row);
                 if (column.IsGenerated && column.GenerationExpression is null)
-                    CountUnreadableText(StructureKindEnum.ComputedColumns);
+                    CountUnreadableText(StructureKindEnum.GeneratedColumns);
                 if (row.GetInt32(11) != 0 && column.ColumnDefault is null)
                     CountUnreadableText(StructureKindEnum.ColumnDefaults);
             }

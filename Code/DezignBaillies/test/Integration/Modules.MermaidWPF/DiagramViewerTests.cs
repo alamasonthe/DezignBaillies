@@ -31,7 +31,7 @@ public class DiagramViewerTests
             new InterfaceContext { InterfaceType = InterfaceTypeEnum.Wpf }, type => Activator.CreateInstance(type)!);
         var modules = await provider.LoadModulesAsync();
         var viewers = modules.SelectMany(module => module.Contributions)
-            .ToDictionary(item => item.Contribution.DiagramFormat!, item => Assert.IsAssignableFrom<IDiagramVisualization>(item.Instance));
+            .ToDictionary(item => item.DiagramFormat!, item => Assert.IsAssignableFrom<IDiagramVisualization>(item.Instance));
         var contexts = viewers.Values.Select(viewer => AssemblyLoadContext.GetLoadContext(viewer.GetType().Assembly)!).ToList();
         Assert.Equal(2, contexts.Distinct().Count());
         var drawio = """<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="table1" value="Orders" vertex="1" parent="1"><mxGeometry width="120" height="40" as="geometry"/></mxCell></root></mxGraphModel>""";

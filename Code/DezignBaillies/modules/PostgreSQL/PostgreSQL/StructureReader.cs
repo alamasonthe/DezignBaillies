@@ -48,8 +48,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
 
         // The catalogs of PostgreSQL are visible to everyone.
         var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), Procedures.Values.ToList(), Functions.Values.ToList());
-        foreach (var kind in Enum.GetValues<StructureKindEnum>())
-            structure.Readings.Add(kind, factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+        structure.UnreadParts = [];
         await new SpecificDatabaseObjectReader(connection, factory, UserSchemaCondition, GetExtensionCondition, Tables, Views).ReadAsync(structure);
         return structure;
     }

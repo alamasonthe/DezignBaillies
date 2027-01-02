@@ -19,6 +19,8 @@ public class DatabaseDto
     /// <summary>The key of the SQL texts of the structure, protected for the user. Null when these texts are not encrypted yet.</summary>
     public string? ProtectedTextKey { get; set; }
 
+    /// <summary>What the analysis did not read completely. Null when an older version saved the analysis, empty when everything was read.</summary>
+    public IList<UnreadStructurePartDto>? UnreadParts { get; set; }
 
     // Unknown for the databases analyzed by the versions that did not save it.
     public DateTimeOffset? LastAnalyzedAt { get; set; }
@@ -37,6 +39,5 @@ public class DatabaseDto
     public IList<ViewDto> Views { get; set; } = [];
     public IList<StoredProcedureDto> StoredProcedures { get; set; } = [];
     public IList<FunctionDto> Functions { get; set; } = [];
-    public IList<StructureReadingDto> Readings { get; set; } = [];
     public IList<SpecificDatabaseObjectReadingDto> SpecificDatabaseObjectReadings { get; set; } = [];
 }

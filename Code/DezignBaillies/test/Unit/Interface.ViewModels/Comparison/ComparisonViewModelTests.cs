@@ -56,7 +56,7 @@ public class ComparisonViewModelTests
         Assert.Equal("Choose the database to compare with \"Dev\".", comparison.Message);
 
         comparison.Compared = comparison.ComparableDatabases.Single(item => item.Name == "Prod");
-        Assert.StartsWith("\"Prod\" was never analyzed.", comparison.Message);
+        Assert.StartsWith("The structure of \"Prod\" was never read.", comparison.Message);
         Assert.True(comparison.CanGetStructure);
         Assert.False(comparison.List.HasResult);
         Assert.Equal(0, Setup.Service.CallCount);
@@ -226,7 +226,7 @@ public class ComparisonViewModelTests
 
         Setup.Structures.Analysis = () => throw new InvalidOperationException("The server is stopped.");
         await comparison.GetStructureAsync();
-        Assert.Equal("The last analysis failed: The server is stopped.", comparison.Reference?.ErrorText);
+        Assert.Equal("The structure could not be read: The server is stopped.", comparison.Reference?.ErrorText);
         Assert.True(comparison.List.HasResult);
         Assert.True(comparison.CanGetStructure);
     }
@@ -240,7 +240,7 @@ public class ComparisonViewModelTests
 
         Assert.True(comparison.Details.HasDetails);
         Assert.Equal(("Triggers", "Cannot be compared"), (comparison.List.SelectedRow.Name, comparison.List.SelectedRow.Result));
-        Assert.Equal("Cannot be compared. At least one analysis did not read all of them. Differences may be missing here.", comparison.Details.Explanation);
+        Assert.Equal("Cannot be compared. At least one structure was not read completely. Differences may be missing here.", comparison.Details.Explanation);
         Assert.Equal(("Reading", "Complete", "Not read. No right."), comparison.Details.Properties.Select(item => (item.Name, item.ReferenceText, item.ComparedText)).Single());
     }
 
@@ -248,13 +248,13 @@ public class ComparisonViewModelTests
     public async Task EveryNewPairTellsWhenItWasRead()
     {
         using var comparison = await Setup.CreateWithDifferencesAsync();
-        Assert.Equal("Dev was analyzed on an unknown date, Prod on an unknown date. Changes made since then are not shown.", comparison.AlertText);
+        Assert.Equal("The structure of Dev was read on an unknown date, the one of Prod on an unknown date. Changes made since then are not shown.", comparison.AlertText);
         Assert.NotEmpty(comparison.Notice);
 
         // The same message tells that an analysis is too old.
         Setup.Service.Result!.IsComparedOutdated = true;
         await comparison.RefreshAsync();
-        Assert.EndsWith("\"Prod\" was analyzed by an older version of the application, so some differences may be missing.", comparison.AlertText);
+        Assert.EndsWith("The structure of \"Prod\" was read by an older version of the application, so some differences may be missing.", comparison.AlertText);
         Assert.Equal((true, "4 differences", ""), (comparison.List.HasResult, comparison.List.Summary, comparison.Notice));
 
         // The user decides, and is not asked again for these two databases.
@@ -267,7 +267,7 @@ public class ComparisonViewModelTests
         Setup.Structures.TableCounts[3] = 1;
         await comparison.RefreshAsync();
         comparison.Compared = comparison.ComparableDatabases.Single(item => item.Name == "Test");
-        Assert.Contains($", Test on {new DateTime(2020, 5, 12).ToShortDateString()}.", comparison.AlertText);
+        Assert.Contains($", the one of Test on {new DateTime(2020, 5, 12).ToShortDateString()}.", comparison.AlertText);
 
         // Reading again hides it, except after a failure.
         Setup.Structures.Analysis = () => throw new InvalidOperationException("Stopped.");
@@ -275,7 +275,7 @@ public class ComparisonViewModelTests
         Assert.True(comparison.IsAlertShown);
         Setup.Structures.Analysis = () => Task.FromResult<IDatabaseStructure>(new DatabaseStructure());
         await comparison.GetStructureAsync();
-        Assert.Equal((false, "Analyze both"), (comparison.IsAlertShown, comparison.AnalyzeText));
+        Assert.Equal((false, "Both structures"), (comparison.IsAlertShown, comparison.AnalyzeText));
     }
 
     [Fact]

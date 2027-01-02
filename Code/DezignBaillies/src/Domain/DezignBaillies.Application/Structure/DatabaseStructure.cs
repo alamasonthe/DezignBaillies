@@ -8,7 +8,7 @@ public class DatabaseStructure : IDatabaseStructure
     public IList<IView> Views { get; set; } = [];
     public IList<IProcedure> Procedures { get; set; } = [];
     public IList<IFunction> Functions { get; set; } = [];
-    public IDictionary<StructureKindEnum, IStructureReading> Readings { get; set; } = new Dictionary<StructureKindEnum, IStructureReading>();
+    public IList<IUnreadStructurePart>? UnreadParts { get; set; }
     public IList<ISpecificDatabaseObject> SpecificDatabaseObjects { get; set; } = [];
     public IList<ISpecificDatabaseObjectReading> SpecificDatabaseObjectReadings { get; set; } = [];
     public string? TextsError { get; set; }

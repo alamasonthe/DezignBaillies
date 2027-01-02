@@ -27,7 +27,7 @@ public sealed class DependentListViewModel(
 
             // Only an analysis older than this feature gives no reason.
             return unknown.Any(item => item.Source.DependenciesError is null)
-                ? $"The tables used by some {kind}s are not known. Select Analyze to read them."
+                ? $"The tables used by some {kind}s are not known. Select Structure to read them."
                 : $"The tables used by some {kind}s cannot be read. Point to a {kind} to see the reason.";
         }
     }

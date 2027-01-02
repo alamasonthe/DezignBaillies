@@ -34,7 +34,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         await workspace.GetStructureAsync();
 
         Assert.Same(viewer, workspace.Diagram.Viewer);
-        Assert.Equal(["Database \"Sales\" was analyzed, but its new diagram could not be shown: No viewer."], Errors);
+        Assert.Equal(["The structure of database \"Sales\" was read, but its new diagram could not be shown: No viewer."], Errors);
     }
 
     [Fact]
@@ -43,10 +43,10 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         using var workspace = await OpenAsync(1, false);
         Assert.Empty(Diagrams.Requested);
         Assert.Null(workspace.Diagram.Viewer);
-        Assert.Contains("Select Analyze", workspace.Message);
+        Assert.Contains("Select Structure", workspace.Message);
 
         var analysis = workspace.GetStructureAsync();
-        Assert.Contains("being analyzed", workspace.Message);
+        Assert.Contains("being read", workspace.Message);
         Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await analysis;
 

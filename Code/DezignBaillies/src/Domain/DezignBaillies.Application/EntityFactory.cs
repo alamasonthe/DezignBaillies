@@ -139,9 +139,9 @@ public class EntityFactory : IEntityFactory
         return new Trigger { Name = name, ActionTiming = actionTiming, Events = new List<TriggerEventEnum>(events), Definition = definition };
     }
 
-    public IStructureReading CreateStructureReading(ReadingStateEnum state, string? reason)
+    public IUnreadStructurePart CreateUnreadStructurePart(StructureKindEnum part, ReadingStateEnum state, string? reason)
     {
-        return new StructureReading { State = state, Reason = reason };
+        return new UnreadStructurePart { Part = part, State = state, Reason = reason };
     }
 
     public ISpecificDatabaseObjectReading CreateSpecificDatabaseObjectReading(string specificDatabaseObjectType, string pluralName, ReadingStateEnum state, string? reason)

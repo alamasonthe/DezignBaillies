@@ -25,9 +25,9 @@ public class DatabaseItemViewModel : INotifyPropertyChanged
     /// <summary>Why the last analysis failed, or null. The details then still describe the previous one.</summary>
     public string? AnalysisError { get; set; }
 
-    public string DetailsText => IsAnalyzing ? "Analyzing..." : Details;
-    public string ErrorText => IsAnalyzing || AnalysisError is null ? "" : $"The last analysis failed: {AnalysisError}";
-    public string AnalyzeText => IsAnalyzing ? "The analysis is running" : "Analyze: read the structure again";
+    public string DetailsText => IsAnalyzing ? "Reading the structure..." : Details;
+    public string ErrorText => IsAnalyzing || AnalysisError is null ? "" : $"The structure could not be read: {AnalysisError}";
+    public string AnalyzeText => IsAnalyzing ? "The structure is being read" : "Read the structure again";
 
     /// <summary>Whether the user is working on this database.</summary>
     public bool IsOpen { get; set; }

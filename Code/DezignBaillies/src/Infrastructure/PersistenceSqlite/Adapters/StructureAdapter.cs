@@ -36,8 +36,7 @@ internal class StructureAdapter(IEntityFactory factory)
         foreach (var function in database.Functions.Where(function => function.AreDependenciesKnown))
             _functions[function.Id].Dependencies = ToDependencies(function.Dependencies);
 
-        foreach (var reading in database.Readings.OrderBy(dto => dto.Kind))
-            structure.Readings.Add(reading.Kind, factory.CreateStructureReading(reading.State, reading.Reason));
+        structure.UnreadParts = database.UnreadParts?.Select(dto => factory.CreateUnreadStructurePart(dto.Part, dto.State, dto.Reason)).ToList();
         foreach (var reading in database.SpecificDatabaseObjectReadings.OrderBy(dto => dto.Position))
         {
             structure.SpecificDatabaseObjectReadings.Add(factory.CreateSpecificDatabaseObjectReading(reading.SpecificDatabaseObjectType, reading.SpecificDatabaseObjectTypePluralName, reading.State, reading.Reason));

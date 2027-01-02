@@ -9,15 +9,12 @@ public class CatalogService
 {
     private IModuleProvider _moduleProvider;
     private IFeatureCatalog _catalog;
-    private IModuleLoadReport _report;
     private ILogger _logger;
 
-    public CatalogService(IModuleProvider moduleProvider, IFeatureCatalog catalog,
-        IModuleLoadReport report, ILogger logger)
+    public CatalogService(IModuleProvider moduleProvider, IFeatureCatalog catalog, ILogger logger)
     {
         _moduleProvider = moduleProvider;
         _catalog = catalog;
-        _report = report;
         _logger = logger;
     }
 
@@ -29,7 +26,7 @@ public class CatalogService
             {
                 RegisterModule(module);
                 LogErrors(module);
-                _report.Modules.Add(module);
+                _catalog.Modules.Add(module);
             }
         }
         catch (Exception error)
@@ -39,12 +36,12 @@ public class CatalogService
         }
     }
 
-    private void RegisterModule(IModuleLoadResult module)
+    private void RegisterModule(IModule module)
     {
         if (module.Status != ModuleLoadStatusEnum.Loaded)
             return;
 
-        if (!IsComplete(module.Module))
+        if (!IsComplete(module))
         {
             module.Status = ModuleLoadStatusEnum.NotLoaded;
             module.ErrorMessage = "The module name or version is missing.";
@@ -54,12 +51,12 @@ public class CatalogService
         }
 
         foreach (var contribution in module.Contributions)
-            RegisterContribution(module.Module, contribution);
+            RegisterContribution(module, contribution);
 
         SetModuleStatus(module);
     }
 
-    private static void SetModuleStatus(IModuleLoadResult module)
+    private static void SetModuleStatus(IModule module)
     {
         var statuses = module.Contributions.Select(contribution => contribution.Status).ToList();
         if (statuses.Contains(ContributionLoadStatusEnum.Loaded))
@@ -75,44 +72,43 @@ public class CatalogService
         module.ErrorMessage = "The module has no working contribution.";
     }
 
-    private void RegisterContribution(IModule module, IContributionLoadResult contribution)
+    private void RegisterContribution(IModule module, IContribution contribution)
     {
         if (contribution.Status != ContributionLoadStatusEnum.Loaded)
             return;
 
-        var info = contribution.Contribution;
-        if (!IsComplete(info))
+        if (!IsComplete(contribution))
         {
             Reject(contribution, "The contribution id, label or description is missing.");
             return;
         }
 
-        if (IsRegistered(info.Id))
+        if (IsRegistered(contribution.Id))
         {
-            Reject(contribution, $"The contribution id '{info.Id}' is already used.");
+            Reject(contribution, $"The contribution id '{contribution.Id}' is already used.");
             return;
         }
 
-        if (info.Type is ContributionTypeEnum.DiagramGeneration or ContributionTypeEnum.DiagramVisualization
-            && string.IsNullOrWhiteSpace(info.DiagramFormat))
+        if (contribution.Type is ContributionTypeEnum.DiagramGeneration or ContributionTypeEnum.DiagramVisualization
+            && string.IsNullOrWhiteSpace(contribution.DiagramFormat))
         {
             Reject(contribution, "The diagram format is missing.");
             return;
         }
 
-        if (info.Type == ContributionTypeEnum.DiagramGeneration && !IsFileExtension(info.FileExtension))
+        if (contribution.Type == ContributionTypeEnum.DiagramGeneration && !IsFileExtension(contribution.FileExtension))
         {
             Reject(contribution, "The file extension is missing or contains other characters than letters and digits.");
             return;
         }
 
-        if (info.Type == ContributionTypeEnum.SqlSyntax && string.IsNullOrWhiteSpace(info.SqlDialect))
+        if (contribution.Type == ContributionTypeEnum.SqlSyntax && string.IsNullOrWhiteSpace(contribution.SqlDialect))
         {
             Reject(contribution, "The SQL dialect is missing.");
             return;
         }
 
-        switch (info.Type)
+        switch (contribution.Type)
         {
             case ContributionTypeEnum.DatabaseAnalysis:
                 AddToCatalog(_catalog.DatabaseAnalyses, module, contribution);
@@ -139,7 +135,7 @@ public class CatalogService
         !string.IsNullOrEmpty(extension) && extension.All(char.IsAsciiLetterOrDigit);
 
     private static void AddToCatalog<T>(IDictionary<string, IContributionCatalogEntry<T>> entries,
-        IModule module, IContributionLoadResult contribution)
+        IModule module, IContribution contribution)
     {
         if (contribution.Instance is not T instance)
         {
@@ -147,10 +143,10 @@ public class CatalogService
             return;
         }
 
-        entries.Add(contribution.Contribution.Id, new ContributionCatalogEntry<T>
+        entries.Add(contribution.Id, new ContributionCatalogEntry<T>
         {
             Module = module,
-            Contribution = contribution.Contribution,
+            Contribution = contribution,
             Instance = instance
         });
     }
@@ -177,20 +173,20 @@ public class CatalogService
             && !string.IsNullOrWhiteSpace(contribution.Description);
     }
 
-    private static void Reject(IContributionLoadResult contribution, string reason)
+    private static void Reject(IContribution contribution, string reason)
     {
         contribution.Instance = null;
         contribution.Status = ContributionLoadStatusEnum.NotLoaded;
         contribution.ErrorMessage = reason;
     }
 
-    private void LogErrors(IModuleLoadResult module)
+    private void LogErrors(IModule module)
     {
-        var path = module.Module.FilePath;
+        var path = module.FilePath;
 
         foreach (var contribution in module.Contributions.Where(item => item.Status == ContributionLoadStatusEnum.NotLoaded))
             _logger.Log(LogLevelEnum.Warning,
-                $"Contribution '{contribution.Contribution.Id}' not loaded from '{path}': {contribution.ErrorMessage}");
+                $"Contribution '{contribution.Id}' not loaded from '{path}': {contribution.ErrorMessage}");
 
         if (module.Status == ModuleLoadStatusEnum.NotLoaded)
             _logger.Log(LogLevelEnum.Error, $"Module not loaded from '{path}': {module.ErrorMessage}");

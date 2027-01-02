@@ -131,7 +131,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
         if (!Analysis.IsRunning(database))
             return true;
 
-        messages.ShowMessage(title, $"\"{database.Name}\" is being analyzed. Try again when the analysis ends.");
+        messages.ShowMessage(title, $"The structure of \"{database.Name}\" is being read. Try again when this ends.");
         return false;
     }
 
@@ -185,7 +185,7 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
         if (!CanChange(database, title))
             return;
 
-        var message = $"\"{database.Name}\" will be removed from this application, with its analysis. "
+        var message = $"\"{database.Name}\" will be removed from this application, with its structure. "
             + "Its perspectives and its favorites are deleted too, except those that other databases share. This cannot be undone. The database itself will not be changed.";
         if (!messages.Confirm(title, message, "Remove"))
             return;

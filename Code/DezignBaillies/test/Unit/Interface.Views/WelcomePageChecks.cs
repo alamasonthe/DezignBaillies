@@ -198,12 +198,12 @@ internal static class WelcomePageChecks
         var container = (ContentPresenter)rows.ContainerFromIndex(0);
         var row = (Grid)((Border)VisualTreeHelper.GetChild(container, 0)).Child;
         var item = list.Items[0];
-        var button = row.Children.OfType<Button>().Single(child => AutomationProperties.GetName(child) == $"Analyze {item.Name}");
+        var button = row.Children.OfType<Button>().Single(child => AutomationProperties.GetName(child) == $"Structure of {item.Name}");
         var details = item.Details;
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal((true, "Analyzing...", ""), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
-        Assert.Equal((true, "The analysis is running"), (button.IsEnabled, button.ToolTip));
+        Assert.Equal((true, "Reading the structure...", ""), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
+        Assert.Equal((true, "The structure is being read"), (button.IsEnabled, button.ToolTip));
         Assert.Single(list.Items, other => other.IsAnalyzing);
 
         // A panel opened again also shows it.
@@ -215,6 +215,6 @@ internal static class WelcomePageChecks
         panel.Show((await savedDatabases.GetDatabasesAsync()).Databases, null, null);
         Assert.Same(item, list.Items[0]);
         Assert.Same(container, rows.ContainerFromIndex(0));
-        Assert.Equal((false, details, "The last analysis failed: No password."), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
+        Assert.Equal((false, details, "The structure could not be read: No password."), (item.IsAnalyzing, item.DetailsText, item.ErrorText));
     }
 }

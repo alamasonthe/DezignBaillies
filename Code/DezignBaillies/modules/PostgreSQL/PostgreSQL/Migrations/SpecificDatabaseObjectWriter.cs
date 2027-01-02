@@ -43,7 +43,7 @@ internal class SpecificDatabaseObjectWriter(MigrationPlan plan)
         return MigrationCommand.Create($"Type {name}", kind == PropertyNames.Enumeration ? $"CREATE TYPE {name} AS ENUM ({Get(type, PropertyNames.Values)});"
             : kind == PropertyNames.Range ? $"CREATE TYPE {name} AS RANGE (SUBTYPE = {Get(type, PropertyNames.LimitType)});"
             : $"CREATE TYPE {name} AS ({Get(type, PropertyNames.Attributes)});",
-            kind == PropertyNames.Range ? new MigrationWarning("The analysis only reads the type of the limits. Check the other options of this range.") : null);
+            kind == PropertyNames.Range ? new MigrationWarning("The structure only contains the type of the limits. Check the other options of this range.") : null);
     }
 
     private static IEnumerable<MigrationCommand> ChangeType(ISpecificDatabaseObject reference, ISpecificDatabaseObject compared)

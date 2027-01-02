@@ -59,7 +59,7 @@ internal class StructureConverter(IDatabaseStructure structure)
                 new() { Property = ComparedPropertyEnum.IsNullable, Value = column.IsNullable },
                 new() { Property = ComparedPropertyEnum.ColumnDefault, Value = column.ColumnDefault, Part = StructureKindEnum.ColumnDefaults, IsSql = true },
                 CreateFlag(ComparedPropertyEnum.IsAutoIncrement, column.IsAutoIncrement, StructureKindEnum.AutoIncrements),
-                CreateFlag(ComparedPropertyEnum.IsGenerated, column.IsGenerated, StructureKindEnum.ComputedColumns)
+                CreateFlag(ComparedPropertyEnum.IsGenerated, column.IsGenerated, StructureKindEnum.GeneratedColumns)
             ]
         };
         if (column.IsGenerated)
@@ -72,7 +72,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private ComparableProperty CreateFlag(ComparedPropertyEnum property, bool value, StructureKindEnum part) => new()
     {
         Property = property,
-        Value = value || (structure.Readings.TryGetValue(part, out var reading) && reading.State != ReadingStateEnum.NotRead) ? value : null,
+        Value = value || (structure.UnreadParts is { } unread && !unread.Any(item => item.Part == part && item.State == ReadingStateEnum.NotRead)) ? value : null,
         Part = part
     };
 
@@ -234,7 +234,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private static ComparableElement Convert(IProcedure procedure)
     {
-        var element = ConvertCode(procedure, DatabaseObjectTypeEnum.Procedure, StructureKindEnum.StoredProcedures);
+        var element = ConvertCode(procedure, DatabaseObjectTypeEnum.Procedure, StructureKindEnum.Procedures);
         foreach (var (position, parameter) in procedure.Parameters.Index())
             element.Properties.Add(new() { Property = ComparedPropertyEnum.Parameter, Item = parameter, ItemName = parameter.Name, Value = (parameter.DataType, parameter.Mode, position) });
         return element;

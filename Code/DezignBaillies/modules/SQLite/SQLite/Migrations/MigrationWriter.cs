@@ -78,15 +78,15 @@ internal class MigrationWriter(IDatabaseMigration migration)
         $"Script to run on: {migration.ComparedName}",
         $"Model:            {migration.ReferenceName}",
         "",
-        $"Analysis of {migration.ComparedName}: {GetText(migration.ComparedAnalyzedAt)}",
-        $"Analysis of {migration.ReferenceName}: {GetText(migration.ReferenceAnalyzedAt)}",
-        "The script only knows what these analyses read. Back up the database, then try the script on a copy.",
+        $"Structure of {migration.ComparedName}: {GetText(migration.ComparedAnalyzedAt)}",
+        $"Structure of {migration.ReferenceName}: {GetText(migration.ReferenceAnalyzedAt)}",
+        "The script only knows what these structures contain. Back up the database, then try the script on a copy.",
         "",
         "Run the whole script at once, outside a transaction. Everything is saved at the end, or nothing.",
         "If your tool stops at the first error, run ROLLBACK or close the connection without saving. If it continues, the end of the script cancels everything.",
         "The result 'The whole script was run.' at the end tells that the changes are saved. The foreign keys are then on for this connection.",
         "SQLite can change little in a table. For the rest, the script creates the table again and copies its rows.",
-        "Such a table loses the comments of its SQL text and the names of its keys, because the analysis does not read them.",
+        "Such a table loses the comments of its SQL text and the names of its keys, because the structure does not contain them.",
         "Nothing is deleted by default: the deletions are written as comments."
     ];
 

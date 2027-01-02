@@ -1,33 +1,33 @@
 using System.IO;
+using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
 using DezignBaillies.Dtos;
 
 namespace DezignBaillies.Adapters;
 
-public class ModulesAdapter(IModuleLoadReport report)
+public class ModulesAdapter(IFeatureCatalog catalog)
 {
     public IList<ModuleDto> GetModules()
     {
-        return report.Modules
+        return catalog.Modules
             .Select(CreateModuleItem)
             .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
-    private static ModuleDto CreateModuleItem(IModuleLoadResult module)
+    private static ModuleDto CreateModuleItem(IModule module)
     {
-        var info = module.Module;
         var contributions = module.Contributions.Select(CreateContributionItem).ToList();
         var loadedCount = contributions.Count(item => item.Status == ContributionLoadStatusEnum.Loaded);
 
         return new ModuleDto
         {
-            Name = GetDisplayName(info),
-            FilePath = info.FilePath,
-            Version = info.Version,
-            Author = info.Author,
-            Description = info.Description,
+            Name = GetDisplayName(module),
+            FilePath = module.FilePath,
+            Version = module.Version,
+            Author = module.Author,
+            Description = module.Description,
             ErrorMessage = module.ErrorMessage ?? "",
             ContributionSummary = $"{loadedCount} of {contributions.Count} loaded",
             Status = module.Status,
@@ -35,26 +35,24 @@ public class ModulesAdapter(IModuleLoadReport report)
         };
     }
 
-    private static ContributionDto CreateContributionItem(IContributionLoadResult contribution)
+    private static ContributionDto CreateContributionItem(IContribution contribution)
     {
-        var info = contribution.Contribution;
-
         return new ContributionDto
         {
-            Label = string.IsNullOrWhiteSpace(info.Label) ? "Unnamed contribution" : info.Label,
-            Type = GetTypeName(info.Type),
+            Label = string.IsNullOrWhiteSpace(contribution.Label) ? "Unnamed contribution" : contribution.Label,
+            Type = GetTypeName(contribution.Type),
             ErrorMessage = contribution.ErrorMessage ?? "",
             Status = contribution.Status
         };
     }
 
     // An unreadable manifest has no name, so the folder name identifies the module.
-    private static string GetDisplayName(IModule info)
+    private static string GetDisplayName(IModule module)
     {
-        if (!string.IsNullOrWhiteSpace(info.Name))
-            return info.Name;
+        if (!string.IsNullOrWhiteSpace(module.Name))
+            return module.Name;
 
-        return Path.GetFileName(Path.GetDirectoryName(info.FilePath)) is { Length: > 0 } folder ? folder : "Unknown module";
+        return Path.GetFileName(Path.GetDirectoryName(module.FilePath)) is { Length: > 0 } folder ? folder : "Unknown module";
     }
 
     private static string GetTypeName(ContributionTypeEnum? type)

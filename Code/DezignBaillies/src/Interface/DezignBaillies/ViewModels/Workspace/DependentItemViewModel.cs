@@ -38,7 +38,7 @@ public class DependentItemViewModel : AddableItemViewModel
     public string? Notice => Tables switch
     {
         null when Source.DependenciesError is { } error => $"The tables used by this {Kind} cannot be read. {error}",
-        null => $"The tables used by this {Kind} are not known. Select Analyze to read them.",
+        null => $"The tables used by this {Kind} are not known. Select Structure to read them.",
         [] when Source is IView => "This view uses no table of this database.",
         [] => $"No table of this database was found for this {Kind}.",
         _ => null

@@ -21,7 +21,7 @@ public class AnalysisServiceTests
     {
         var (error, statuses) = await GetStructureAsync(() => Task.FromResult(CreateStructure(tables, views, procedures, functions)));
         Assert.Null(error);
-        Assert.Equal(["Analyzing database \"Sales\"...", $"Database \"Sales\" analyzed: {text}."], statuses);
+        Assert.Equal(["Reading the structure of database \"Sales\"...", $"Structure of database \"Sales\" read: {text}."], statuses);
     }
 
     [Theory]
@@ -40,7 +40,7 @@ public class AnalysisServiceTests
         }
 
         var (_, statuses) = await GetStructureAsync(() => Task.FromResult(structure));
-        Assert.Equal($"Database \"Sales\" analyzed: {text}.", statuses[^1]);
+        Assert.Equal($"Structure of database \"Sales\" read: {text}.", statuses[^1]);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class AnalysisServiceTests
     {
         var (error, statuses) = await GetStructureAsync(() => throw new InvalidOperationException("Unreadable."));
         Assert.Equal("Unreadable.", error);
-        Assert.Equal("Analysis of database \"Sales\" failed.", statuses[^1]);
+        Assert.Equal("Reading the structure of database \"Sales\" failed.", statuses[^1]);
     }
 
     [Fact]

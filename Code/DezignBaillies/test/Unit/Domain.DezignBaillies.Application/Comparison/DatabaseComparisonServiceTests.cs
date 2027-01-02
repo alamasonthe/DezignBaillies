@@ -76,7 +76,7 @@ public class DatabaseComparisonServiceTests
 
         var script = new DatabaseMigrationService(Syntaxes).WriteScript(CreateDatabase(1, "one"), CreateDatabase(2, "one"), result, result.Differences)!;
         Assert.All(script.Split('\n', StringSplitOptions.RemoveEmptyEntries), line => Assert.StartsWith("-- ", line));
-        Assert.Contains("Select Analyze", script);
+        Assert.Contains("Select Structure", script);
     }
 
     // What the application database gives when it was copied from another Windows account.
@@ -89,13 +89,13 @@ public class DatabaseComparisonServiceTests
         orders.Triggers[0].Definition = null;
         orders.Indexes[^1].Definition = orders.Indexes[^1].Columns[0].Expression = null;
         structure.Views[0].Definition = structure.Procedures[0].Definition = structure.Functions[0].Definition = null;
-        structure.TextsError = "Select Analyze to read them again.";
+        structure.TextsError = "Select Structure to read them again.";
         foreach (var part in new[]
         {
-            StructureKindEnum.Views, StructureKindEnum.StoredProcedures, StructureKindEnum.Functions, StructureKindEnum.ColumnDefaults,
-            StructureKindEnum.ComputedColumns, StructureKindEnum.CheckConstraints, StructureKindEnum.Indexes, StructureKindEnum.Triggers
+            StructureKindEnum.Views, StructureKindEnum.Procedures, StructureKindEnum.Functions, StructureKindEnum.ColumnDefaults,
+            StructureKindEnum.GeneratedColumns, StructureKindEnum.CheckConstraints, StructureKindEnum.Indexes, StructureKindEnum.Triggers
         })
-            structure.Readings[part] = Factory.CreateStructureReading(ReadingStateEnum.Partial, structure.TextsError);
+            structure.UnreadParts!.Add(Factory.CreateUnreadStructurePart(part, ReadingStateEnum.Partial, structure.TextsError));
     }
 
     #endregion
@@ -205,23 +205,18 @@ public class DatabaseComparisonServiceTests
         Assert.Equal(8, (await CompareAsync(first, second)).Differences.Count);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task SpecificDatabaseObjectPropertiesThatWereNotReadAreNotDifferent(bool isOldAnalysis)
+    [Fact]
+    public async Task SpecificDatabaseObjectPropertiesThatWereNotReadAreNotDifferent()
     {
         var (first, second) = (CreateFull(), CreateFull());
         AddProperties(first, "1");
-        if (isOldAnalysis)
-            second.Readings.Remove(StructureKindEnum.SpecificDatabaseObjectProperties);
-        else
-            second.Readings[StructureKindEnum.SpecificDatabaseObjectProperties] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, "Not yet.");
+        second.UnreadParts!.Add(Factory.CreateUnreadStructurePart(StructureKindEnum.SpecificDatabaseObjectProperties, ReadingStateEnum.NotRead, "Not yet."));
 
         foreach (var result in new[] { await CompareAsync(first, second), await CompareAsync(second, first) })
         {
             Assert.Empty(result.Differences);
             Assert.Equal(StructureKindEnum.SpecificDatabaseObjectProperties, Assert.Single(result.UnreadParts).Part);
-            Assert.Equal(isOldAnalysis, result.IsReferenceOutdated || result.IsComparedOutdated);
+            Assert.False(result.IsReferenceOutdated || result.IsComparedOutdated);
         }
 
         // Another difference of the same object shows the value as unknown.
@@ -366,15 +361,15 @@ public class DatabaseComparisonServiceTests
         var table = CreateTable("Orders", CreateColumn("Id", "int"));
         table.Indexes.Add(Factory.CreateIndex("IX_Orders", false, [Factory.CreateIndexColumn(table.Columns[0], null, false)]));
         var compared = Read([CreateTable("Orders", CreateColumn("Id", "int"))]);
-        compared.Readings[StructureKindEnum.Indexes] = Factory.CreateStructureReading(state, "Permission needed.");
+        compared.UnreadParts!.Add(Factory.CreateUnreadStructurePart(StructureKindEnum.Indexes, state, "Permission needed."));
 
         var result = await CompareAsync(Read([table]), compared);
 
         Assert.Equal(count, result.Differences.Count);
         Assert.All(result.Differences, difference => Assert.Equal(DifferenceEnum.NotComparable, difference.State));
         var part = Assert.Single(result.UnreadParts);
-        Assert.Equal((StructureKindEnum.Indexes, ReadingStateEnum.Complete), (part.Part, part.Reference.State));
-        Assert.Equal((state, "Permission needed.", false), (part.Compared.State, part.Compared.Reason, part.IsComparedOutdated));
+        Assert.Equal((StructureKindEnum.Indexes, ReadingStateEnum.Complete), (part.Part, part.ReferenceState));
+        Assert.Equal((state, "Permission needed.", false), (part.ComparedState, part.ComparedReason, part.IsComparedOutdated));
     }
 
     [Fact]
@@ -383,8 +378,8 @@ public class DatabaseComparisonServiceTests
         var reference = Read([CreateTable("Orders", CreateColumn("Id", "int"))]);
         reference.Tables[0].Columns[0].ColumnDefault = "(0)";
         var compared = Read([CreateTable("Orders", CreateColumn("Id", "bigint"))]);
-        compared.Readings[StructureKindEnum.ColumnDefaults] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
-        compared.Readings[StructureKindEnum.AutoIncrements] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
+        compared.UnreadParts!.Add(Factory.CreateUnreadStructurePart(StructureKindEnum.ColumnDefaults, ReadingStateEnum.NotRead, null));
+        compared.UnreadParts!.Add(Factory.CreateUnreadStructurePart(StructureKindEnum.AutoIncrements, ReadingStateEnum.NotRead, null));
 
         // Listed for its type only.
         var difference = Assert.Single((await CompareAsync(reference, compared)).Differences);
@@ -397,7 +392,7 @@ public class DatabaseComparisonServiceTests
     public async Task OldAnalysisDoesNotMakeObjectsMissing()
     {
         var old = Read([CreateTable("Orders")]);
-        old.Readings.Clear();
+        old.UnreadParts = null;
 
         var result = await CompareAsync(Read([CreateTable("Orders"), CreateTable("Zones")]), old);
 
@@ -408,7 +403,7 @@ public class DatabaseComparisonServiceTests
 
         // A part that the database type cannot read is not an old analysis.
         old = Read([CreateTable("Orders")]);
-        old.Readings[StructureKindEnum.SpecificDatabaseObjects] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, "Not available.");
+        old.UnreadParts!.Add(Factory.CreateUnreadStructurePart(StructureKindEnum.SpecificDatabaseObjects, ReadingStateEnum.NotRead, "Not available."));
         Assert.False((await CompareAsync(old, old)).IsReferenceOutdated);
     }
 
@@ -562,7 +557,7 @@ public class DatabaseComparisonServiceTests
 
         // The other analysis knows no kind at all: one line is enough.
         var old = Read([]);
-        old.Readings.Remove(StructureKindEnum.SpecificDatabaseObjects);
+        old.UnreadParts = [Factory.CreateUnreadStructurePart(StructureKindEnum.SpecificDatabaseObjects, ReadingStateEnum.NotRead, null)];
         result = await CompareAsync(known, old);
         Assert.Empty(result.Differences);
         Assert.Equal((StructureKindEnum.SpecificDatabaseObjects, null), (Assert.Single(result.UnreadParts).Part, result.UnreadParts[0].SpecificDatabaseObjectType));
@@ -602,8 +597,7 @@ public class DatabaseComparisonServiceTests
     private IDatabaseStructure Read(IList<ITable> tables, IList<IView>? views = null, IList<IProcedure>? procedures = null, IList<IFunction>? functions = null)
     {
         var structure = Factory.CreateDatabaseStructure(tables, views ?? [], procedures ?? [], functions ?? []);
-        foreach (var part in Enum.GetValues<StructureKindEnum>())
-            structure.Readings[part] = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
+        structure.UnreadParts = [];
         return structure;
     }
 

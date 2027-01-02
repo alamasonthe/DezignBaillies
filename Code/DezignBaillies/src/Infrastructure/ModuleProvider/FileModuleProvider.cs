@@ -9,9 +9,9 @@ public class FileModuleProvider(string rootPath, IInterfaceContext interfaceCont
 {
     private JsonSerializerOptions _jsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
-    public async Task<IList<IModuleLoadResult>> LoadModulesAsync()
+    public async Task<IList<IModule>> LoadModulesAsync()
     {
-        var modules = new List<IModuleLoadResult>();
+        var modules = new List<IModule>();
         foreach (var path in FindManifests())
             modules.Add(await LoadModuleAsync(path));
 
@@ -35,18 +35,17 @@ public class FileModuleProvider(string rootPath, IInterfaceContext interfaceCont
             .ToList();
     }
 
-    private async Task<IModuleLoadResult> LoadModuleAsync(string manifestPath)
+    private async Task<IModule> LoadModuleAsync(string manifestPath)
     {
-        var info = new Module { FilePath = manifestPath };
-        var module = new ModuleLoadResult { Module = info };
+        var module = new Module { FilePath = manifestPath };
 
         try
         {
             var manifest = await ReadManifestAsync(manifestPath);
-            info.Name = manifest.Name ?? string.Empty;
-            info.Version = manifest.Version ?? string.Empty;
-            info.Author = manifest.Author ?? string.Empty;
-            info.Description = manifest.Description ?? string.Empty;
+            module.Name = manifest.Name ?? string.Empty;
+            module.Version = manifest.Version ?? string.Empty;
+            module.Author = manifest.Author ?? string.Empty;
+            module.Description = manifest.Description ?? string.Empty;
 
             var directory = Path.GetDirectoryName(manifestPath)!;
             var context = new AssemblyContextLoader();
@@ -73,10 +72,10 @@ public class FileModuleProvider(string rootPath, IInterfaceContext interfaceCont
         return manifest;
     }
 
-    private IContributionLoadResult LoadContribution(
+    private IContribution LoadContribution(
         ContributionManifest manifest, string directory, AssemblyContextLoader context)
     {
-        var info = new Contribution
+        var contribution = new Contribution
         {
             Id = manifest.Id ?? string.Empty,
             DiagramFormat = manifest.Format,
@@ -85,12 +84,11 @@ public class FileModuleProvider(string rootPath, IInterfaceContext interfaceCont
             Label = manifest.Label ?? string.Empty,
             Description = manifest.Description ?? string.Empty
         };
-        var contribution = new ContributionLoadResult { Contribution = info };
 
         // A module is external code: any failure must stay limited to its own contribution.
         try
         {
-            info.Type = ParseName<ContributionTypeEnum>(manifest.Type, "contribution type");
+            contribution.Type = ParseName<ContributionTypeEnum>(manifest.Type, "contribution type");
 
             var contributionClass = SelectContributionClass(manifest.ContributionClasses);
             if (contributionClass is null)

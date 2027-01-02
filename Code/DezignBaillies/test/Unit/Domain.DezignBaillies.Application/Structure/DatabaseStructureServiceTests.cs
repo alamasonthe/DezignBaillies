@@ -41,19 +41,19 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     public async Task PartsThatTheModuleDoesNotDescribeAreNotRead()
     {
         Analysis.Release.Set();
-        Analysis.Readings.Add(StructureKindEnum.Tables, new StructureReading { State = ReadingStateEnum.Complete });
-        Analysis.Readings.Add(StructureKindEnum.Triggers, new StructureReading { State = ReadingStateEnum.Partial, Reason = "One is encrypted." });
+        var unread = await GetStructureAsync("Other");
+        Assert.Equal(Enum.GetValues<StructureKindEnum>(), unread.UnreadParts!.Select(item => item.Part));
+        Assert.All(unread.UnreadParts!, item => Assert.Equal((ReadingStateEnum.NotRead, "This type of database does not provide them."), (item.State, item.Reason)));
+
+        Analysis.UnreadParts = [new UnreadStructurePart { Part = StructureKindEnum.Triggers, State = ReadingStateEnum.Partial, Reason = "One is encrypted." }];
         var structure = await GetStructureAsync("Sales");
 
-        Assert.Equal(Enum.GetValues<StructureKindEnum>().Order(), structure.Readings.Keys.Order());
-        Assert.Equal((ReadingStateEnum.Complete, null), (structure.Readings[StructureKindEnum.Tables].State, structure.Readings[StructureKindEnum.Tables].Reason));
-        Assert.Equal((ReadingStateEnum.NotRead, "This type of database does not provide them."),
-            (structure.Readings[StructureKindEnum.Indexes].State, structure.Readings[StructureKindEnum.Indexes].Reason));
+        Assert.Equal(StructureKindEnum.Triggers, Assert.Single(structure.UnreadParts!).Part);
 
         // Only the parts that are not complete are explained.
         Assert.Contains(Logger.Lines, line => line.StartsWith("Information: Details of database 'Sales': indexes 0"));
         Assert.Contains("Information: Triggers of database 'Sales': partly read. One is encrypted.", Logger.Lines);
-        Assert.DoesNotContain(Logger.Lines, line => line.StartsWith("Information: Tables "));
+        Assert.DoesNotContain(Logger.Lines, line => line.StartsWith("Information: Tables of database 'Sales'"));
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 
         Repository.Structure = null;
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Service.LoadAsync(database));
-        Assert.Equal("The database has not been analyzed.", error.Message);
+        Assert.Equal("The structure of the database has not been read.", error.Message);
     }
 
     private static IDatabase CreateDatabase(string name)
@@ -160,7 +160,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
 
         public ManualResetEventSlim Release { get; set; } = new();
         public string? FailingSettings { get; set; }
-        public IDictionary<StructureKindEnum, IStructureReading> Readings { get; set; } = new Dictionary<StructureKindEnum, IStructureReading>();
+        public IList<IUnreadStructurePart>? UnreadParts { get; set; }
         public int MaximumSimultaneousCalls { get; set; }
 
         public Task<IDatabaseStructure> GetStructureAsync(IConnectionSettings settings)
@@ -178,7 +178,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
             [factory.CreateView("main", "Unread", [], null)],
             [factory.CreateProcedure("main", "Unread", [], null)],
             [factory.CreateFunction("main", "Unread", null)]);
-            structure.Readings = new Dictionary<StructureKindEnum, IStructureReading>(Readings);
+            structure.UnreadParts = UnreadParts;
             return Task.FromResult(structure);
 
         }

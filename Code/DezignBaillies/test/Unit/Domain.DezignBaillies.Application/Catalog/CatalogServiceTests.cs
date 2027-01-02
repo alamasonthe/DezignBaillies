@@ -1,5 +1,4 @@
 using DezignBaillies.Application.Catalog;
-using DezignBaillies.Application.Modules;
 using DezignBaillies.Contracts.Contributions;
 using DezignBaillies.Contracts.Modules;
 using Xunit;
@@ -11,7 +10,6 @@ namespace Unit;
 public class CatalogServiceTests
 {
     private FeatureCatalog Catalog { get; set; } = new();
-    private ModuleLoadReport Report { get; set; } = new();
     private TestLogger Logger { get; set; } = new();
 
     [Fact]
@@ -27,12 +25,12 @@ public class CatalogServiceTests
 
         var entry = Catalog.DatabaseAnalyses["analysis"];
         Assert.Same(analysis.Instance, entry.Instance);
-        Assert.Same(analysis.Contribution, entry.Contribution);
-        Assert.Same(module.Module, entry.Module);
+        Assert.Same(analysis, entry.Contribution);
+        Assert.Same(module, entry.Module);
         Assert.Same(generation.Instance, Catalog.DiagramGenerators["generation"].Instance);
         Assert.Same(visualization.Instance, Catalog.DiagramViewers["visualization"].Instance);
         Assert.Same(syntax.Instance, Catalog.SqlSyntaxes["syntax"].Instance);
-        Assert.Same(module, Assert.Single(Report.Modules));
+        Assert.Same(module, Assert.Single(Catalog.Modules));
         Assert.Null(module.ErrorMessage);
         Assert.Empty(Logger.Lines);
     }
@@ -54,8 +52,8 @@ public class CatalogServiceTests
     public async Task IncompleteContributionIsRejected(string id, string label, string description)
     {
         var broken = Create(id, DiagramGeneration, new TestDiagramGeneration());
-        broken.Contribution.Label = label;
-        broken.Contribution.Description = description;
+        broken.Label = label;
+        broken.Description = description;
 
         await CheckOnlyThisContributionIsRejectedAsync(broken);
     }
@@ -66,9 +64,9 @@ public class CatalogServiceTests
     public async Task OnlySyntaxNeedsADialect(string? dialect)
     {
         var broken = Create("broken", SqlSyntax, new TestSqlSyntax());
-        broken.Contribution.SqlDialect = dialect;
+        broken.SqlDialect = dialect;
         var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
-        analysis.Contribution.SqlDialect = dialect;
+        analysis.SqlDialect = dialect;
 
         await BuildAsync(CreateModule(broken, analysis));
 
@@ -95,11 +93,11 @@ public class CatalogServiceTests
     public async Task OnlyDiagramContributionsNeedAFormat(string? format)
     {
         var broken = Create("broken", DiagramGeneration, new TestDiagramGeneration());
-        broken.Contribution.DiagramFormat = format;
+        broken.DiagramFormat = format;
         var viewer = Create("viewer", DiagramVisualization, new TestDiagramVisualization());
-        viewer.Contribution.DiagramFormat = format;
+        viewer.DiagramFormat = format;
         var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
-        analysis.Contribution.DiagramFormat = format;
+        analysis.DiagramFormat = format;
 
         await BuildAsync(CreateModule(broken, viewer, analysis));
 
@@ -120,9 +118,9 @@ public class CatalogServiceTests
     public async Task OnlyGeneratorsNeedAFileExtension(string? extension)
     {
         var broken = Create("broken", DiagramGeneration, new TestDiagramGeneration());
-        broken.Contribution.FileExtension = extension;
+        broken.FileExtension = extension;
         var viewer = Create("viewer", DiagramVisualization, new TestDiagramVisualization());
-        viewer.Contribution.FileExtension = extension;
+        viewer.FileExtension = extension;
 
         await BuildAsync(CreateModule(broken, viewer));
 
@@ -191,8 +189,8 @@ public class CatalogServiceTests
     {
         var contribution = Create("example", DiagramGeneration, new TestDiagramGeneration());
         var module = CreateModule(contribution);
-        module.Module.Name = name;
-        module.Module.Version = version;
+        module.Name = name;
+        module.Version = version;
 
         await BuildAsync(module);
 
@@ -211,7 +209,7 @@ public class CatalogServiceTests
 
         await BuildAsync(empty, broken);
 
-        Assert.All(Report.Modules, module =>
+        Assert.All(Catalog.Modules, module =>
         {
             Assert.Equal(ModuleLoadStatusEnum.NotLoaded, module.Status);
             Assert.NotNull(module.ErrorMessage);
@@ -232,7 +230,7 @@ public class CatalogServiceTests
 
         Assert.Equal(ModuleLoadStatusEnum.Loaded, mixed.Status);
         Assert.Equal(ModuleLoadStatusEnum.NotCompatible, unusable.Status);
-        Assert.All(Report.Modules, module => Assert.Null(module.ErrorMessage));
+        Assert.All(Catalog.Modules, module => Assert.Null(module.ErrorMessage));
         Assert.Equal(ContributionLoadStatusEnum.NotCompatible, incompatible.Status);
         Assert.Null(incompatible.ErrorMessage);
         Assert.Equal("working", Assert.Single(Catalog.DiagramGenerators.Keys));
@@ -264,7 +262,7 @@ public class CatalogServiceTests
 
         Assert.Equal("Unreadable manifest.", unreadable.ErrorMessage);
         Assert.Null(working.ErrorMessage);
-        Assert.Equal([unreadable, working], Report.Modules);
+        Assert.Equal([unreadable, working], Catalog.Modules);
         Assert.True(Catalog.DiagramGenerators.ContainsKey("working"));
         Assert.Contains("Unreadable manifest.", Assert.Single(Logger.Lines));
     }
@@ -274,13 +272,13 @@ public class CatalogServiceTests
     {
         var provider = new TestModuleProvider { Error = new InvalidOperationException("Disk failure.") };
 
-        await new CatalogService(provider, Catalog, Report, Logger).BuildAsync();
+        await new CatalogService(provider, Catalog, Logger).BuildAsync();
 
-        Assert.Empty(Report.Modules);
+        Assert.Empty(Catalog.Modules);
         Assert.Contains("Disk failure.", Assert.Single(Logger.Lines));
     }
 
-    private async Task CheckOnlyThisContributionIsRejectedAsync(TestContributionResult broken)
+    private async Task CheckOnlyThisContributionIsRejectedAsync(TestContribution broken)
     {
         var module = CreateModule(
             Create("before", DatabaseAnalysis, new TestDatabaseAnalysis()),
@@ -300,23 +298,19 @@ public class CatalogServiceTests
         Assert.Contains(broken.ErrorMessage, Assert.Single(Logger.Lines));
     }
 
-    private Task BuildAsync(params IModuleLoadResult[] modules)
+    private Task BuildAsync(params IModule[] modules)
     {
         var provider = new TestModuleProvider { Modules = modules.ToList() };
-        return new CatalogService(provider, Catalog, Report, Logger).BuildAsync();
+        return new CatalogService(provider, Catalog, Logger).BuildAsync();
     }
 
-    private static TestModuleResult CreateModule(params IContributionLoadResult[] contributions)
+    private static TestModule CreateModule(params IContribution[] contributions)
     {
-        return new TestModuleResult { Contributions = contributions.ToList() };
+        return new TestModule { Contributions = contributions.ToList() };
     }
 
-    private static TestContributionResult Create(string id, ContributionTypeEnum? type, object? instance)
+    private static TestContribution Create(string id, ContributionTypeEnum? type, object? instance)
     {
-        return new TestContributionResult
-        {
-            Contribution = new TestContribution { Id = id, Type = type },
-            Instance = instance
-        };
+        return new TestContribution { Id = id, Type = type, Instance = instance };
     }
 }

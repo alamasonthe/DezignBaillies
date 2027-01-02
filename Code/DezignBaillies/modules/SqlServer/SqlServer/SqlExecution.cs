@@ -56,7 +56,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
         var permissionDenied = 229;
         var columnPermissionDenied = 230;
         if (error.Number == unknownObject)
-            return "The database no longer contains this table or view, or something that it uses. Analyze the database again.";
+            return "The database no longer contains this table or view, or something that it uses. Read the structure of the database again.";
         if (error.Number == permissionDenied || error.Number == columnPermissionDenied)
             return "This login does not have the permission to read these data.";
 

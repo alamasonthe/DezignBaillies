@@ -149,6 +149,10 @@ internal class TwentyFourthVersionMigration : MoveCreatedFor;
 internal class TwentyFifthVersionMigration : RenameSpecificDatabaseObjects;
 
 [DbContext(typeof(NextVersionDbContext))]
+[Migration("20270102181811_MoveUnreadParts")]
+internal class TwentySixthVersionMigration : MoveUnreadParts;
+
+[DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
 internal class NextVersionMigration : Migration
 {

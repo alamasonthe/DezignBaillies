@@ -44,7 +44,7 @@
                         <!-- A disabled button would lose the keyboard, and the panel of the title bar would close. A second click does nothing. -->
                         <Button x:Name="AnalyzeButton" Grid.Column="1" Style="{StaticResource Button.Icon}" Content="ic_fluent_arrow_sync_20_regular"
                                 ToolTip="{Binding AnalyzeText, Mode=OneWay}" Click="GetStructure_Click"
-                                AutomationProperties.Name="{Binding Name, StringFormat='Analyze {0}'}" />
+                                AutomationProperties.Name="{Binding Name, StringFormat='Structure of {0}'}" />
                         <Button Grid.Column="2" Style="{StaticResource Button.Icon}" Content="ic_fluent_edit_20_regular"
                                 ToolTip="Edit the connection" Click="Edit_Click"
                                 AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}" />

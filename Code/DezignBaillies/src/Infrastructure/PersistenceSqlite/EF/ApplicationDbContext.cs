@@ -20,7 +20,6 @@ public class ApplicationDbContext : DbContext
     public DbSet<UniqueConstraintColumnDto> UniqueConstraintColumns { get; set; }
     public DbSet<CheckConstraintDto> CheckConstraints { get; set; }
     public DbSet<TriggerDto> Triggers { get; set; }
-    public DbSet<StructureReadingDto> StructureReadings { get; set; }
     public DbSet<SpecificDatabaseObjectReadingDto> SpecificDatabaseObjectReadings { get; set; }
     public DbSet<SpecificDatabaseObjectDto> SpecificDatabaseObjects { get; set; }
     public DbSet<ViewDto> Views { get; set; }
@@ -161,11 +160,7 @@ public class ApplicationDbContext : DbContext
     // Everything here is deleted with its table or its view.
     private static void ConfigureDetails(ModelBuilder modelBuilder)
     {
-        var reading = modelBuilder.Entity<StructureReadingDto>();
-        modelBuilder.Entity<DatabaseDto>().HasMany(item => item.Readings).WithOne().HasForeignKey(item => item.DatabaseId);
-        reading.HasIndex(item => new { item.DatabaseId, item.Kind }).IsUnique();
-        reading.Property(item => item.Kind).HasConversion<string>();
-        reading.Property(item => item.State).HasConversion<string>();
+        modelBuilder.Entity<DatabaseDto>().Property(item => item.UnreadParts).HasConversion(new UnreadPartsConverter(), new UnreadPartsComparer());
 
         var foreignKey = modelBuilder.Entity<ForeignKeyDto>();
         foreignKey.Property(item => item.DeleteAction).HasConversion<string>();

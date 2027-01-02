@@ -4,6 +4,7 @@ namespace DezignBaillies.Application.Structure;
 
 public class Function : IFunction
 {
+    public RoutineTypeEnum RoutineType { get; set; } = RoutineTypeEnum.Function;
     public string? SchemaName { get; set; }
     public required string Name { get; set; }
     public string? Definition { get; set; }

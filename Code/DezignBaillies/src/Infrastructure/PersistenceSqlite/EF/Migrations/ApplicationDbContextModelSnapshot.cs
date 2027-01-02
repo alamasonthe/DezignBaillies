@@ -178,6 +178,9 @@ namespace PersistenceSqlite.EF.Migrations
                     b.Property<string>("ProtectedTextKey")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("UnreadParts")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DisplayModelId");
@@ -835,34 +838,6 @@ namespace PersistenceSqlite.EF.Migrations
                     b.ToTable("StoredProcedures");
                 });
 
-            modelBuilder.Entity("PersistenceSqlite.Dtos.StructureReadingDto", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<int>("DatabaseId")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Reason")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("State")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DatabaseId", "Kind")
-                        .IsUnique();
-
-                    b.ToTable("StructureReadings");
-                });
-
             modelBuilder.Entity("PersistenceSqlite.Dtos.TableDto", b =>
                 {
                     b.Property<int>("Id")
@@ -1477,15 +1452,6 @@ namespace PersistenceSqlite.EF.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("PersistenceSqlite.Dtos.StructureReadingDto", b =>
-                {
-                    b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
-                        .WithMany("Readings")
-                        .HasForeignKey("DatabaseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("PersistenceSqlite.Dtos.TableDto", b =>
                 {
                     b.HasOne("PersistenceSqlite.Dtos.DatabaseDto", null)
@@ -1585,8 +1551,6 @@ namespace PersistenceSqlite.EF.Migrations
             modelBuilder.Entity("PersistenceSqlite.Dtos.DatabaseDto", b =>
                 {
                     b.Navigation("Functions");
-
-                    b.Navigation("Readings");
 
                     b.Navigation("SpecificDatabaseObjectReadings");
 

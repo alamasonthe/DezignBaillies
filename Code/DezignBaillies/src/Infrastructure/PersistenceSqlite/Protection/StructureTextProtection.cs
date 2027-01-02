@@ -10,7 +10,7 @@ namespace PersistenceSqlite.Protection;
 internal class StructureTextProtection
 {
     private static string UnreadableReason { get; set; } =
-        "The SQL texts were saved by another Windows account or on another computer. Select Analyze to read them again.";
+        "The SQL texts were saved by another Windows account or on another computer. Select Structure to read them again.";
 
     private Func<string, string?> _change;
     private ISet<StructureKindEnum> _unreadParts = new HashSet<StructureKindEnum>();
@@ -29,17 +29,28 @@ internal class StructureTextProtection
         database.ProtectedTextKey = protectedKey;
     }
 
-    /// <summary>Decrypts the texts. The ones that cannot be read become null, and the readings tell it.</summary>
+    /// <summary>Decrypts the texts. The ones that cannot be read become null, and the unread parts tell it.</summary>
     /// <returns>Why some texts cannot be read, or null.</returns>
     internal static string? Unprotect(DatabaseDto database, ITextProtection protection)
     {
         using var cipher = SqlTextCipher.Open(protection, database.ProtectedTextKey);
         var texts = new StructureTextProtection(cipher.Decrypt);
         texts.ChangeTexts(database);
-        foreach (var reading in database.Readings.Where(reading => texts._unreadParts.Contains(reading.Kind)))
-            (reading.State, reading.Reason) = (ReadingStateEnum.Partial, AddReason(reading.Reason));
+        if (database.UnreadParts is { } parts)
+            texts.AddUnreadParts(parts);
 
         return texts._hasUnreadTexts ? UnreadableReason : null;
+    }
+
+    private void AddUnreadParts(IList<UnreadStructurePartDto> parts)
+    {
+        foreach (var kind in _unreadParts.Order())
+        {
+            var part = parts.FirstOrDefault(item => item.Part == kind);
+            if (part is null)
+                parts.Add(part = new UnreadStructurePartDto { Part = kind });
+            (part.State, part.Reason) = (ReadingStateEnum.Partial, AddReason(part.Reason));
+        }
     }
 
     private static string AddReason(string? reason) => reason is null ? UnreadableReason : $"{reason} {UnreadableReason}";
@@ -59,7 +70,7 @@ internal class StructureTextProtection
         }
         foreach (var procedure in database.StoredProcedures)
         {
-            procedure.Definition = Change(procedure.Definition, StructureKindEnum.StoredProcedures);
+            procedure.Definition = Change(procedure.Definition, StructureKindEnum.Procedures);
             procedure.DependenciesError = Change(procedure.DependenciesError);
         }
         foreach (var function in database.Functions)
@@ -79,7 +90,7 @@ internal class StructureTextProtection
         foreach (var column in table.Columns)
         {
             column.DefaultExpression = Change(column.DefaultExpression, StructureKindEnum.ColumnDefaults);
-            column.ComputedExpression = Change(column.ComputedExpression, StructureKindEnum.ComputedColumns);
+            column.ComputedExpression = Change(column.ComputedExpression, StructureKindEnum.GeneratedColumns);
             ChangeProperties(column.SpecificDatabaseObjectProperties);
         }
         foreach (var constraint in table.CheckConstraints)

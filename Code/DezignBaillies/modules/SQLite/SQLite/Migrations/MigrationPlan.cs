@@ -166,11 +166,11 @@ internal class MigrationPlan
     /// <summary>Why the analysis is not enough to create the present table again without losing something, or null.</summary>
     internal string? GetRebuildObstacle(ITable table)
     {
-        var parts = new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.ComputedColumns, StructureKindEnum.SpecificDatabaseObjectProperties, StructureKindEnum.Indexes, StructureKindEnum.Triggers };
-        if (parts.Any(part => !Compared.Readings.TryGetValue(part, out var reading) || reading.State != ReadingStateEnum.Complete)
+        var parts = new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.GeneratedColumns, StructureKindEnum.SpecificDatabaseObjectProperties, StructureKindEnum.Indexes, StructureKindEnum.Triggers };
+        if (Compared.UnreadParts is not { } unread || unread.Any(item => parts.Contains(item.Part))
             || table.Columns.Any(column => column is { IsGenerated: true, GenerationExpression: null })
             || table.ForeignKeys.Any(key => SqlText.GetProperty(key, PropertyNames.IsDeferred) is null))
-            return "The table must be created again, but its analysis did not read everything that it contains. Analyze the database again.";
+            return "The table must be created again, but the saved structure does not have everything that it contains. Read the structure of the database again.";
         if (new TableDesign(table).FindConflictProblem() is { } problem)
             return problem;
         var expressions = table.CheckConstraints.Select(constraint => constraint.CheckClause).Concat(table.Columns.Select(column => column.GenerationExpression));

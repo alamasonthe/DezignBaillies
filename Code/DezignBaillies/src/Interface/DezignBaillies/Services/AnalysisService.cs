@@ -58,14 +58,14 @@ public sealed class AnalysisService(IDatabaseStructureService structures, Status
         try
         {
             var structure = await structures.GetStructureAsync(database,
-                () => status.Show($"Analyzing database \"{database.Name}\"..."), _closing.Token);
-            status.Show($"Database \"{database.Name}\" analyzed: {StructureAdapter.GetSummary(structure)}.");
+                () => status.Show($"Reading the structure of database \"{database.Name}\"..."), _closing.Token);
+            status.Show($"Structure of database \"{database.Name}\" read: {StructureAdapter.GetSummary(structure)}.");
             return null;
         }
         catch (Exception error) when (error is not OperationCanceledException || !_closing.IsCancellationRequested)
         {
             // The analysis comes from a module, so any exception is possible.
-            status.Show($"Analysis of database \"{database.Name}\" failed.");
+            status.Show($"Reading the structure of database \"{database.Name}\" failed.");
             return error.Message;
         }
     }

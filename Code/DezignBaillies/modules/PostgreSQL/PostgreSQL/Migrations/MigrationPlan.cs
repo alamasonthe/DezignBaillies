@@ -180,7 +180,7 @@ internal class MigrationPlan
         return change switch
         {
             { Reference: ITable table, Compared: null } when SqlText.GetProperty(table, PropertyNames.Kind) == PropertyNames.ForeignTable =>
-                "It is a foreign table, and the analysis does not read its server and its options.",
+                "It is a foreign table, and the structure does not contain its server and its options.",
             { Reference: ITable table, Compared: null } => GetParentReason(table),
             { Reference: IDependentObject { Definition: null } } => "PostgreSQL does not give the SQL text of an aggregate function.",
             { Reference: IColumn reference, Compared: IColumn compared } => GetColumnObstacle(reference, compared, (ITable)change.Difference.ComparedOwner!),
@@ -373,7 +373,7 @@ internal class MigrationPlan
             var value = SqlText.Split(SqlText.GetProperty(reference, PropertyNames.Values)).Except(SqlText.Split(SqlText.GetProperty(present, PropertyNames.Values)))
                 .FirstOrDefault(value => sql.Contains($"{value}::", StringComparison.Ordinal));
             if (value is not null)
-                return IsChosen(present) ? $"It uses the new value {value} of the type {SqlText.GetName(reference.SchemaName, reference.Name)}. PostgreSQL accepts it only when this script is finished. Then analyze the database and make another script."
+                return IsChosen(present) ? $"It uses the new value {value} of the type {SqlText.GetName(reference.SchemaName, reference.Name)}. PostgreSQL accepts it only when this script is finished. Then read the structure of the database and make another script."
                     : $"It uses the value {value} of the type {SqlText.GetName(reference.SchemaName, reference.Name)}, which is missing and was not chosen.";
         }
         return null;

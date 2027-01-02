@@ -37,9 +37,9 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     {
         foreach (var change in plan.Tables.Where(change => change.IsRebuilt))
         {
-            script.AddAnalysisCheck(change.Before.CreateColumnsCheck($"The columns of {change.Before.Name} are still the ones of the analysis"));
-            script.AddAnalysisCheck(change.Before.CreatePartsCheck($"The keys of {change.Before.Name} are still the ones of the analysis"));
-            script.AddAnalysisCheck(MigrationCommand.CreateTextsCheck($"The indexes and the triggers of {change.Before.Name} are still the ones of the analysis",
+            script.AddAnalysisCheck(change.Before.CreateColumnsCheck($"The columns of {change.Before.Name} are still the ones of the saved structure"));
+            script.AddAnalysisCheck(change.Before.CreatePartsCheck($"The keys of {change.Before.Name} are still the ones of the saved structure"));
+            script.AddAnalysisCheck(MigrationCommand.CreateTextsCheck($"The indexes and the triggers of {change.Before.Name} are still the ones of the saved structure",
                 change.Before.Name, change.Before.Indexes, change.Before.Triggers));
         }
     }
@@ -53,7 +53,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             {
                 foreach (var old in removed.Where(old => !old.IsGenerated && SqlText.AreSame(old.DataType, column.DataType)))
                     script.AddInactive($"Perhaps the column {SqlText.Quote(old.Name)} of {SqlText.Quote(change.Present.Name)} was only renamed to {SqlText.Quote(column.Name)}. "
-                        + "Then run this command alone, analyze the database again, and write a new script.",
+                        + "Then run this command alone, read the structure of the database again, and write a new script.",
                         [new($"ALTER TABLE {SqlText.Quote(change.Present.Name)} RENAME COLUMN {SqlText.Quote(old.Name)} TO {SqlText.Quote(column.Name)};")]);
             }
         }

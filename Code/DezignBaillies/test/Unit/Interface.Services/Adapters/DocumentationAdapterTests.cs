@@ -71,9 +71,9 @@ public class DocumentationAdapterTests
         Assert.Equal(["The SQL text of this view cannot be read."], documentation.Chapters[1].Sheets[1].Notices);
 
         // What the analysis does not know is said, not guessed.
-        Assert.Equal(["The analysis does not read the parameters of the functions.", "What this function uses is not known. Analyze the database again to read it."],
+        Assert.Equal(["The structure does not contain the parameters of the functions.", "What this function uses is not known. Read the structure of the database again to know it."],
             documentation.Chapters[2].Sheets[0].Notices);
-        Assert.Equal(["The objects that only this type of database has were not read. Analyze the database again to see them.",
+        Assert.Equal(["The objects that only this type of database has were not read. Read the structure of the database again to see them.",
             "The tables used by 1 object are not known, so some uses may be missing."], documentation.Notices);
     }
 
@@ -94,7 +94,7 @@ public class DocumentationAdapterTests
         ISpecificDatabaseObjectReading CreateReading(string type, string pluralName, string? reason) =>
             Factory.CreateSpecificDatabaseObjectReading(type, pluralName, reason is null ? ReadingStateEnum.Complete : ReadingStateEnum.Partial, reason);
         var structure = Factory.CreateDatabaseStructure([orders, invoices], [], [], []);
-        structure.Readings[StructureKindEnum.SpecificDatabaseObjects] = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
+        structure.UnreadParts = [];
         structure.SpecificDatabaseObjectReadings = [
             CreateReading("Sequence", "Sequences", "No right."),
             CreateReading("Synonym", "Synonyms", "No right."),
@@ -113,7 +113,7 @@ public class DocumentationAdapterTests
         // The rules were read and there are none, so nothing mentions them.
         Assert.Equal(["Tables", "Sequences", "Types", "Row security policies", "Database triggers"], documentation.Chapters.Select(chapter => chapter.Title));
         Assert.Equal("2 tables, 1 sequence, 1 type, 2 row security policies, 1 database trigger", documentation.Summary);
-        Assert.Equal(["The analysis could not read everything about these objects: sequences, synonyms. No right.", "These objects were not read: extensions. Too old."], documentation.Notices);
+        Assert.Equal(["Not everything could be read about these objects: sequences, synonyms. No right.", "These objects were not read: extensions. Too old."], documentation.Notices);
 
         var sequence = Assert.Single(documentation.Chapters[1].Sheets);
         Assert.Equal(("Numbers", "sequence", "Start", "1"), (sequence.Name, sequence.DatabaseObjectType, sequence.Properties[0].Key, sequence.Properties[0].Value));

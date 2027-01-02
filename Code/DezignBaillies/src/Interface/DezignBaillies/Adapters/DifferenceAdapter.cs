@@ -66,12 +66,12 @@ public static class DifferenceAdapter
         return new ComparisonRowViewModel
         {
             UnreadPart = part,
-            Key = $"Analysis {name}",
+            Key = $"Structure {name}",
             Name = name,
             Level = 1,
             Result = result,
             State = DifferenceEnum.NotComparable,
-            Description = $"Analysis {name}, {result}"
+            Description = $"Structure {name}, {result}"
         };
     }
 
@@ -107,8 +107,8 @@ public static class DifferenceAdapter
     /// <summary>Why the object cannot be compared.</summary>
     public static string GetObstacleText(IDatabaseObjectDifference difference) => difference.Obstacle switch
     {
-        ObstacleEnum.PartialReading => $"It was not found in the other database, but the analysis may have missed it there. {difference.ReadingReason}".TrimEnd(),
-        ObstacleEnum.OutdatedAnalysis => $"It was not found in the other database, but the analysis may have missed it there. {UnreadPartAdapter.GetOutdatedText()}",
+        ObstacleEnum.PartialReading => $"It was not found in the other database, but the reading of the structure may have missed it there. {difference.ReadingReason}".TrimEnd(),
+        ObstacleEnum.OutdatedAnalysis => $"It was not found in the other database, but the reading of the structure may have missed it there. {UnreadPartAdapter.GetOutdatedText()}",
         ObstacleEnum.UnknownIdentity => "It has no name of its own and its content was not read, so it cannot be recognized in the other database.",
         _ => "At least one database does not give all its content."
     };

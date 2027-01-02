@@ -56,7 +56,7 @@ internal class SpecificDatabaseObjectWriter(MigrationPlan plan, MigrationScript 
         else if (reference.Properties.Any(property => property.Name != PropertyNames.Start && property.Value != SqlText.GetProperty(compared, property.Name)))
             script.Add($"Sequence {name}. Its next number stays the same.", $"ALTER SEQUENCE {name} {rules};");
         else
-            script.AddOmission($"Sequence {name} has another start. Only its next number matters now, and the analysis does not read it.");
+            script.AddOmission($"Sequence {name} has another start. Only its next number matters now, and the structure does not contain it.");
     }
 
     internal void WriteDeletions()

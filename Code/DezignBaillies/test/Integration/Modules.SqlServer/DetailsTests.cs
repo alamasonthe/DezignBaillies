@@ -59,7 +59,7 @@ public class DetailsTests(TemporaryServer server)
         Assert.Equal("CREATE TRIGGER dbo.TR_Both ON dbo.Children AFTER INSERT, DELETE AS SELECT 1",
             structure.Tables.Single(table => table.Name == "Children").Triggers[0].Definition);
         Assert.Equal([(StructureKindEnum.Triggers, ReadingStateEnum.Partial, "SQL Server does not give the text of some of them (1).")],
-            structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete).Select(item => (item.Key, item.Value.State, item.Value.Reason)));
+            structure.UnreadParts!.Select(item => (item.Part, item.State, item.Reason)));
     }
 
     [Fact]
@@ -134,12 +134,13 @@ public class DetailsTests(TemporaryServer server)
 
         var table = Assert.Single(structure.Tables);
         Assert.All(table.CheckConstraints, constraint => Assert.Null(constraint.CheckClause));
-        var readings = structure.Readings.Where(item => item.Key != StructureKindEnum.SpecificDatabaseObjects).Select(item => item.Value)
-            .Concat(structure.SpecificDatabaseObjectReadings).ToList();
+        Assert.Equal(Enum.GetValues<StructureKindEnum>().Where(part => part != StructureKindEnum.SpecificDatabaseObjects), structure.UnreadParts!.Select(item => item.Part));
+        var readings = structure.UnreadParts!.Select(item => (item.State, item.Reason))
+            .Concat(structure.SpecificDatabaseObjectReadings.Select(reading => (reading.State, reading.Reason))).ToList();
         Assert.All(readings, reading => Assert.Equal(ReadingStateEnum.Partial, reading.State));
         Assert.All(readings, reading => Assert.Contains("VIEW DEFINITION", reading.Reason));
-        Assert.Contains("(2)", structure.Readings[StructureKindEnum.CheckConstraints].Reason);
-        Assert.Contains("the text of some of them", structure.Readings[StructureKindEnum.ColumnDefaults].Reason);
+        Assert.Contains("(2)", structure.UnreadParts!.Single(item => item.Part == StructureKindEnum.CheckConstraints).Reason);
+        Assert.Contains("the text of some of them", structure.UnreadParts!.Single(item => item.Part == StructureKindEnum.ColumnDefaults).Reason);
     }
 
     // SQL Server ends the names that it chooses with other characters each time.

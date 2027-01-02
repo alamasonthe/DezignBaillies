@@ -381,8 +381,7 @@ public sealed class DatabaseStructureTests : IDisposable
         orders.ForeignKeys[0].UpdateRule = ReferentialActionEnum.NoAction;
 
         var structure = Factory.CreateDatabaseStructure([orders, customers, archives, notes], [names, broken, both], [start, compiled, refresh], [twice, native, getTotal]);
-        structure.Readings.Add(StructureKindEnum.Triggers, Factory.CreateStructureReading(ReadingStateEnum.Partial, "One is encrypted."));
-        structure.Readings.Add(StructureKindEnum.Indexes, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
+        structure.UnreadParts = [Factory.CreateUnreadStructurePart(StructureKindEnum.Triggers, ReadingStateEnum.Partial, "One is encrypted.")];
         AddSpecificDatabaseObjects(structure, orders, names);
         return structure;
     }
@@ -461,7 +460,7 @@ public sealed class DatabaseStructureTests : IDisposable
             DescribeTables(structure),
             .. structure.SpecificDatabaseObjects.Select(DescribeSpecificDatabaseObject),
             .. structure.SpecificDatabaseObjectReadings.Select(item => $"{item.SpecificDatabaseObjectType} {item.SpecificDatabaseObjectTypePluralName} {item.State} {item.Reason}"),
-            .. structure.Readings.OrderBy(item => item.Key).Select(item => $"{item.Key} {item.Value.State} {item.Value.Reason}"),
+            .. structure.UnreadParts?.Select(item => $"{item.Part} {item.State} {item.Reason}") ?? ["old"],
             .. structure.Views.Select(view => $"{view.SchemaName}.{view.Name} {view.Definition}"
                 + string.Concat(view.Columns.Select(column => $" {column.Name} {column.DataType} {column.IsNullable}"))
                 + DescribeIndexes(view.Indexes) + DescribeTriggers(view.Triggers) + DescribeDependencies(view)),
@@ -517,7 +516,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         await PrepareAsync();
         var structure = (await Structures.GetAsync(1))!;
-        Assert.Empty(structure.Readings);
+        Assert.Null(structure.UnreadParts);
         Assert.Empty(structure.SpecificDatabaseObjects);
         Assert.Empty(structure.SpecificDatabaseObjectReadings);
         var table = Assert.Single(structure.Tables);
@@ -527,7 +526,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         // A new analysis then completes it.
         await SaveAsync(Assert.Single(await Repository.GetAllAsync()), CreateStructure());
-        Assert.Equal(2, (await Structures.GetAsync(1))!.Readings.Count);
+        Assert.Single((await Structures.GetAsync(1))!.UnreadParts!);
     }
 
     [Fact]
@@ -605,16 +604,19 @@ public sealed class DatabaseStructureTests : IDisposable
             Read($"INSERT INTO Schemas (Id, DatabaseId, Position, Name) VALUES ({id}, {id}, 0, 'dbo')");
             Read($"INSERT INTO Views (Id, SchemaId, Position, Name, AreDependenciesKnown) VALUES ({id}, {id}, 0, 'Totals', 0)");
             Read($"INSERT INTO Triggers (ViewId, Position, Name, Timing, Events, IsEnabled) VALUES ({id}, 0, 'TR', 'After', '{events}', 1)");
-            Read($"INSERT INTO StructureReadings (DatabaseId, Kind, State) VALUES ({id}, 'SpecificProperties', 'Complete'), ({id}, 'Triggers', 'Complete')");
+            foreach (var kind in new[] { "Tables", "Views", "StoredProcedures", "Functions", "ColumnDefaults", "ComputedColumns", "AutoIncrements", "ForeignKeyRules", "Indexes",
+                "UniqueConstraints", "CheckConstraints", "Triggers", "SpecificObjects", "SpecificProperties" })
+                Read($"INSERT INTO StructureReadings (DatabaseId, Kind, State, Reason) VALUES ({id}, '{kind}', {(kind == "ComputedColumns" ? "'Partial', 'Unknown text.'" : "'Complete', NULL")})");
         }
 
         await PrepareAsync();
 
         var (changed, same) = ((await Structures.GetAsync(1))!, (await Structures.GetAsync(2))!);
         Assert.Equal([TriggerEventEnum.Insert], changed.Views[0].Triggers[0].Events);
-        Assert.Equal([StructureKindEnum.Triggers], changed.Readings.Keys);
+        Assert.Null(changed.UnreadParts);
         Assert.Equal([TriggerEventEnum.Update, TriggerEventEnum.Insert], same.Views[0].Triggers[0].Events);
-        Assert.Equal(2, same.Readings.Count);
+        Assert.Equal((StructureKindEnum.GeneratedColumns, ReadingStateEnum.Partial, "Unknown text."),
+            (Assert.Single(same.UnreadParts!).Part, same.UnreadParts![0].State, same.UnreadParts[0].Reason));
         Assert.Empty(same.Views[0].Triggers[0].SpecificDatabaseObjectProperties);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
@@ -655,8 +657,8 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal("Stock", Assert.Single(await Repository.GetAllAsync()).Name);
         Assert.Equal(Describe(CreateStructure()), Describe((await Structures.GetAsync(other.Id!.Value))!));
         // The database that remains keeps its two tables of details: two indexes, one of a view, and so on.
-        Assert.Equal((3L, 3L, 3L, 2L, 2L), (Read("SELECT COUNT(*) FROM Indexes"), Read("SELECT COUNT(*) FROM Triggers"),
-            Read("SELECT COUNT(*) FROM UniqueConstraints"), Read("SELECT COUNT(*) FROM CheckConstraints"), Read("SELECT COUNT(*) FROM StructureReadings")));
+        Assert.Equal((3L, 3L, 3L, 2L), (Read("SELECT COUNT(*) FROM Indexes"), Read("SELECT COUNT(*) FROM Triggers"),
+            Read("SELECT COUNT(*) FROM UniqueConstraints"), Read("SELECT COUNT(*) FROM CheckConstraints")));
         Assert.Equal((2L, 3L), (Read("SELECT COUNT(*) FROM SpecificDatabaseObjectReadings"), Read("SELECT COUNT(*) FROM SpecificDatabaseObjects")));
         foreach (var table in new[] { "Perspectives", "PerspectiveTables", "PerspectiveFavoriteColumns", "FavoriteColumns" })
             Assert.Equal(1L, Read($"SELECT COUNT(*) FROM {table}"));

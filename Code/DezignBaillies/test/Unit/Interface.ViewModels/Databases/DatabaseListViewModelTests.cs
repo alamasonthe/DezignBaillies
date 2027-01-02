@@ -19,7 +19,7 @@ public class DatabaseListViewModelTests
         catalog.DatabaseAnalyses.Add("sqlite", new ContributionCatalogEntry<IDatabaseAnalysis>
         {
             Module = null!,
-            Contribution = new ContributionMetadataStub { Label = "SQLite" },
+            Contribution = new ContributionStub { Label = "SQLite" },
             Instance = null!
         });
         var databases = new DatabaseServiceStub();
@@ -37,12 +37,12 @@ public class DatabaseListViewModelTests
 
         Assert.Equal(
             [
-                "New: SQLite  ·  3 tables  ·  Analyzed 29/12/2026 00:42",
-                "Old: SQLite  ·  2 tables  ·  Analyzed 01/07/2026 12:42",
+                "New: SQLite  ·  3 tables  ·  Structure read 29/12/2026 00:42",
+                "Old: SQLite  ·  2 tables  ·  Structure read 01/07/2026 12:42",
                 "Sales: SQLite  ·  0 tables",
                 "warehouse: missing.module  ·  1 table",
-                "Failed: SQLite  ·  Not analyzed",
-                "Empty: No connection  ·  Not analyzed"
+                "Failed: SQLite  ·  Structure not read",
+                "Empty: No connection  ·  Structure not read"
             ],
             items.Select(item => $"{item.Name}: {item.Details}"));
 

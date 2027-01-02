@@ -1,10 +1,13 @@
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.Contributions;
+using DezignBaillies.Contracts.Modules;
 
 namespace DezignBaillies.Application.Catalog;
 
 public class FeatureCatalog : IFeatureCatalog
 {
+    public IList<IModule> Modules { get; set; } = [];
+
     public IDictionary<string, IContributionCatalogEntry<IDatabaseAnalysis>> DatabaseAnalyses { get; set; }
         = new Dictionary<string, IContributionCatalogEntry<IDatabaseAnalysis>>();
 

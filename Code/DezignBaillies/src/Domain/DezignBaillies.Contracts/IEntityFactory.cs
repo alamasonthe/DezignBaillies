@@ -45,7 +45,7 @@ public interface IEntityFactory
 
     public ITrigger CreateTrigger(string name, TriggerActionTimingEnum? actionTiming, IList<TriggerEventEnum> events, string? definition);
 
-    public IStructureReading CreateStructureReading(ReadingStateEnum state, string? reason);
+    public IUnreadStructurePart CreateUnreadStructurePart(StructureKindEnum part, ReadingStateEnum state, string? reason);
 
     public ISpecificDatabaseObjectReading CreateSpecificDatabaseObjectReading(string specificDatabaseObjectType, string pluralName, ReadingStateEnum state, string? reason);
 

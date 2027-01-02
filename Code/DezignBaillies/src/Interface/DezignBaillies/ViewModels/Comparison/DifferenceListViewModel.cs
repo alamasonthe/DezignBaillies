@@ -103,7 +103,7 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
         var sections = shown.GroupBy(DatabaseObjectTypeAdapter.GetSectionTitle).ToList();
 
         // What was not read is not a difference: it is always shown, and never counted with them.
-        var unreadParts = (_result?.UnreadParts ?? []).Where(part => this.IsFound($"{UnreadPartAdapter.GetName(part)} Analysis")).ToList();
+        var unreadParts = (_result?.UnreadParts ?? []).Where(part => this.IsFound($"{UnreadPartAdapter.GetName(part)} Structure")).ToList();
         var openSection = GetOpenSection([.. sections.Select(section => section.Key), .. unreadParts.Take(1).Select(_ => UnreadTitle)]);
         foreach (var section in sections)
         {

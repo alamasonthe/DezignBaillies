@@ -37,7 +37,7 @@ public class DatabaseStructureService : IDatabaseStructureService
     {
         // The persistence may work synchronously, so the reading runs in the background.
         var structure = database.Id is { } id ? await Task.Run(() => _repository.GetAsync(id)) : null;
-        return structure ?? throw new InvalidOperationException("The database has not been analyzed.");
+        return structure ?? throw new InvalidOperationException("The structure of the database has not been read.");
     }
 
     public Task<IDictionary<int, int>> GetTableCountsAsync() => _repository.GetTableCountsAsync();
@@ -73,8 +73,9 @@ public class DatabaseStructureService : IDatabaseStructureService
                 dependencies.ColumnUsages.Add(table, null);
         }
 
-        foreach (var kind in Enum.GetValues<StructureKindEnum>().Where(kind => !structure.Readings.ContainsKey(kind)))
-            structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.NotRead, "This type of database does not provide them."));
+        // A module that does not say what it could not read gives no guarantee about any part.
+        structure.UnreadParts ??= Enum.GetValues<StructureKindEnum>()
+            .Select(part => _factory.CreateUnreadStructurePart(part, ReadingStateEnum.NotRead, "This type of database does not provide them.")).ToList();
 
         var analyzedAt = _time.GetUtcNow();
         await _repository.SaveAsync(database, structure, analyzedAt, cancellationToken);
@@ -109,12 +110,12 @@ public class DatabaseStructureService : IDatabaseStructureService
                 $"Specific objects of database '{database.Name}': {string.Join(", ", structure.SpecificDatabaseObjectReadings.Select(reading =>
                     $"{reading.SpecificDatabaseObjectTypePluralName} {structure.SpecificDatabaseObjects.Count(item => item.SpecificDatabaseObjectType == reading.SpecificDatabaseObjectType)}"))}.");
 
-        var readings = structure.Readings.Select(item => (Name: item.Key.ToString(), Reading: item.Value))
-            .Concat(structure.SpecificDatabaseObjectReadings.Select(reading => (Name: reading.SpecificDatabaseObjectTypePluralName, Reading: (IStructureReading)reading)));
-        foreach (var (kind, reading) in readings.Where(item => item.Reading.State != ReadingStateEnum.Complete))
+        var readings = structure.UnreadParts.OrderBy(item => item.Part).Select(item => (Name: item.Part.ToString(), item.State, item.Reason))
+            .Concat(structure.SpecificDatabaseObjectReadings.Select(reading => (Name: reading.SpecificDatabaseObjectTypePluralName, reading.State, reading.Reason)));
+        foreach (var (name, readingState, reason) in readings.Where(item => item.State != ReadingStateEnum.Complete))
         {
-            var state = reading.State == ReadingStateEnum.Partial ? "partly read" : "not read";
-            _logger.Log(LogLevelEnum.Information, $"{kind} of database '{database.Name}': {state}. {reading.Reason}");
+            var state = readingState == ReadingStateEnum.Partial ? "partly read" : "not read";
+            _logger.Log(LogLevelEnum.Information, $"{name} of database '{database.Name}': {state}. {reason}");
         }
     }
 }

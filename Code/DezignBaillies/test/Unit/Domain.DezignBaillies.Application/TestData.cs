@@ -17,6 +17,9 @@ internal class TestModule : IModule
     public string Author { get; set; } = "";
     public string Description { get; set; } = "";
     public string FilePath { get; set; } = "module.json";
+    public IList<IContribution> Contributions { get; set; } = [];
+    public ModuleLoadStatusEnum Status { get; set; }
+    public string? ErrorMessage { get; set; }
 }
 
 internal class TestContribution : IContribution
@@ -28,30 +31,17 @@ internal class TestContribution : IContribution
     public string? SqlDialect { get; set; } = "test";
     public string Label { get; set; } = "Example";
     public string Description { get; set; } = "Example contribution.";
-}
-
-internal class TestContributionResult : IContributionLoadResult
-{
-    public IContribution Contribution { get; set; } = new TestContribution();
     public ContributionLoadStatusEnum Status { get; set; }
     public object? Instance { get; set; }
     public string? ErrorMessage { get; set; }
 }
 
-internal class TestModuleResult : IModuleLoadResult
-{
-    public IModule Module { get; set; } = new TestModule();
-    public ModuleLoadStatusEnum Status { get; set; }
-    public IList<IContributionLoadResult> Contributions { get; set; } = [];
-    public string? ErrorMessage { get; set; }
-}
-
 internal class TestModuleProvider : IModuleProvider
 {
-    public IList<IModuleLoadResult> Modules { get; set; } = [];
+    public IList<IModule> Modules { get; set; } = [];
     public Exception? Error { get; set; }
 
-    public Task<IList<IModuleLoadResult>> LoadModulesAsync()
+    public Task<IList<IModule>> LoadModulesAsync()
     {
         return Error is null ? Task.FromResult(Modules) : throw Error;
     }

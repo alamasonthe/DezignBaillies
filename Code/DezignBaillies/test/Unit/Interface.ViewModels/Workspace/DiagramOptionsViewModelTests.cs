@@ -74,7 +74,7 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
         workspace.Selection.ShowTables(totals);
         workspace.Options.ColumnDisplay = used;
         Assert.Equal((true, used, DiagramColumnDisplayEnum.KeysAndUsedColumns), (used.IsAvailable, workspace.Options.ColumnDisplay, Contents.RequestedColumns[^1]));
-        Assert.Contains("Select Analyze", workspace.Diagram.ColumnsNotice);
+        Assert.Contains("Select Structure", workspace.Diagram.ColumnsNotice);
 
         // Without source, only the keys stay. The choice comes back with the next source.
         workspace.Selection.Show(workspace.Selection.Tables.Items[0]);

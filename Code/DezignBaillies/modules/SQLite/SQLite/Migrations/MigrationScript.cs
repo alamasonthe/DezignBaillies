@@ -105,7 +105,7 @@ internal class MigrationScript
             CREATE TEMPORARY TABLE migration_end
             (
                 "Nothing was changed: the foreign keys are on. Run the script outside a transaction." INTEGER NOT NULL,
-                "Nothing was changed: the database is not like its analysis. Analyze it again." INTEGER NOT NULL,
+                "Nothing was changed: the database is not like its saved structure. Read its structure again." INTEGER NOT NULL,
                 "Nothing was changed: a command failed. Look at the first error." INTEGER NOT NULL
             );
 

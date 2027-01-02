@@ -54,7 +54,7 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
     {
         var name = SqlText.GetName(table);
         if (SqlText.GetProperty(table, PropertyNames.Kind) == PropertyNames.ForeignTable)
-            return [MigrationCommand.CreateOmission($"Table {name} is a foreign table, and the analysis does not read its server and its options.")];
+            return [MigrationCommand.CreateOmission($"Table {name} is a foreign table, and the structure does not contain its server and its options.")];
 
         var parts = plan.GetParts(table);
         return

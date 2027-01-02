@@ -67,8 +67,9 @@ public class ComparisonSetup
                 new UnreadPart
                 {
                     Part = StructureKindEnum.Triggers,
-                    Reference = factory.CreateStructureReading(ReadingStateEnum.Complete, null),
-                    Compared = factory.CreateStructureReading(ReadingStateEnum.NotRead, "No right.")
+                    ReferenceState = ReadingStateEnum.Complete,
+                    ComparedState = ReadingStateEnum.NotRead,
+                    ComparedReason = "No right."
                 }
             ]
         };

@@ -265,7 +265,7 @@ public class MigrationTests : IDisposable
         Read(target, change);
         var before = Dump(target);
 
-        Assert.Contains(Run(target, script, true), error => error.Contains("Analyze it again"));
+        Assert.Contains(Run(target, script, true), error => error.Contains("Read its structure again"));
         Assert.Equal(before, Dump(target));
     }
 
@@ -282,7 +282,7 @@ public class MigrationTests : IDisposable
         Read(target, change);
         var before = Dump(target);
 
-        Assert.Contains(Run(target, script, true), error => error.Contains("Analyze it again"));
+        Assert.Contains(Run(target, script, true), error => error.Contains("Read its structure again"));
         Assert.Equal(before, Dump(target));
     }
 
@@ -310,7 +310,7 @@ public class MigrationTests : IDisposable
         var errors = Run(target, script, true);
 
         Assert.Equal(before, Dump(target));
-        Assert.Contains(errors, error => error.Contains("Analyze it again"));
+        Assert.Contains(errors, error => error.Contains("Read its structure again"));
     }
 
     [Theory]

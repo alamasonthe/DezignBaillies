@@ -22,9 +22,9 @@ public class FileModuleProviderTests
         using var services = CreateServices("Modules");
         await services.InitializeModulesAsync();
 
-        var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
+        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
         Assert.Null(module.ErrorMessage);
-        Assert.Equal("SQLite 3.x", module.Module.Name);
+        Assert.Equal("SQLite 3.x", module.Name);
 
         var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["sqlite.database-analysis"];
         Assert.Equal("SQLiteWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
@@ -159,7 +159,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("TestModules/Partial");
         await services.InitializeModulesAsync();
 
-        var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
+        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
         Assert.Null(module.ErrorMessage);
         Assert.Equal(12, module.Contributions.Count);
         CheckError(module, "partial.missing-assembly", "'Missing.dll' was not found");
@@ -184,9 +184,9 @@ public class FileModuleProviderTests
         using var services = CreateServices("TestModules");
         await services.InitializeModulesAsync();
 
-        var modules = services.GetRequiredService<IModuleLoadReport>().Modules;
+        var modules = services.GetRequiredService<IFeatureCatalog>().Modules;
         Assert.Equal(["AllTypes", "EntryPoints", "Partial", "SQLiteCore", "Unreadable", "WithoutContributions"],
-            modules.Select(module => Directory.GetParent(module.Module.FilePath)!.Name));
+            modules.Select(module => Directory.GetParent(module.FilePath)!.Name));
         Assert.All(modules.Take(4), module => Assert.Equal(ModuleLoadStatusEnum.Loaded, module.Status));
         Assert.All(modules.Skip(4), module => Assert.Equal(ModuleLoadStatusEnum.NotLoaded, module.Status));
         Assert.Contains("could not be read", modules[4].ErrorMessage);
@@ -204,7 +204,7 @@ public class FileModuleProviderTests
         Assert.Equal("Integration.WpfDiagramGeneration", generators["entry.both"].Instance.GetType().FullName);
         Assert.Equal("Integration.TestDiagramGeneration", generators["entry.generic"].Instance.GetType().FullName);
 
-        var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
+        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
         CheckError(module, "entry.unknown", "Unknown interface type 'Unknown'");
         CheckError(module, "entry.duplicate", "Several entry points use the same interface type");
         CheckError(module, "entry.empty", "list of entry points is missing");
@@ -223,8 +223,8 @@ public class FileModuleProviderTests
             Assert.Equal("Integration.TestDiagramGeneration", entry.Instance.GetType().FullName));
 
         // Its assembly does not exist: no error proves that the application did not try to open it.
-        var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
-        var incompatible = Assert.Single(module.Contributions, item => item.Contribution.Id == "entry.wpf");
+        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
+        var incompatible = Assert.Single(module.Contributions, item => item.Id == "entry.wpf");
         Assert.Equal(ContributionLoadStatusEnum.NotCompatible, incompatible.Status);
         Assert.Null(incompatible.ErrorMessage);
         Assert.Null(incompatible.Instance);
@@ -266,9 +266,9 @@ public class FileModuleProviderTests
 
     private static string GetPath(string folder) => Path.Combine(AppContext.BaseDirectory, folder);
 
-    private static void CheckError(IModuleLoadResult module, string contributionId, string expected)
+    private static void CheckError(IModule module, string contributionId, string expected)
     {
-        var contribution = Assert.Single(module.Contributions, item => item.Contribution.Id == contributionId);
+        var contribution = Assert.Single(module.Contributions, item => item.Id == contributionId);
         Assert.Equal(ContributionLoadStatusEnum.NotLoaded, contribution.Status);
         Assert.Null(contribution.Instance);
         Assert.Contains(expected, contribution.ErrorMessage);

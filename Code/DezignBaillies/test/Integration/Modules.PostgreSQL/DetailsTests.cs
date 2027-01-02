@@ -58,8 +58,7 @@ public class DetailsTests(TemporaryServer server)
             """, Describe(structure), ignoreLineEndingDifferences: true);
         Assert.Equal("CREATE TRIGGER tr_before BEFORE INSERT OR UPDATE OF label ON public.children FOR EACH ROW WHEN ((new.other_id > 1)) EXECUTE FUNCTION public.react('x')",
             structure.Tables.Single(table => table.Name == "children").Triggers[0].Definition);
-        Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
-        Assert.All(structure.Readings.Values, reading => Assert.Equal((ReadingStateEnum.Complete, null), (reading.State, reading.Reason)));
+        Assert.Equal([], structure.UnreadParts!);
 
         var limited = await Analysis.GetStructureAsync(server.CreateLimitedSettings("details").ToJson());
         Assert.Equal(Describe(structure), Describe(limited));

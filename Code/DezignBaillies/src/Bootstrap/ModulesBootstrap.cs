@@ -1,6 +1,5 @@
 using DezignBaillies.Application.Catalog;
 using DezignBaillies.Application.ModuleFeatures;
-using DezignBaillies.Application.Modules;
 using DezignBaillies.Contracts.Catalog;
 using DezignBaillies.Contracts.ModuleFeatures;
 using DezignBaillies.Contracts.Modules;
@@ -21,7 +20,6 @@ public static class ModulesBootstrap
             type => ActivatorUtilities.CreateInstance(provider, type)));
 
         services.AddSingleton<IFeatureCatalog, FeatureCatalog>();
-        services.AddSingleton<IModuleLoadReport, ModuleLoadReport>();
         services.AddSingleton<CatalogService>();
 
         services.AddSingleton<IDatabaseAnalysisService, DatabaseAnalysisService>();
