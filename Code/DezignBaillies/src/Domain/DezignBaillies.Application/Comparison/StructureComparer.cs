@@ -94,7 +94,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
             .ThenBy(item => item.Element.Part == StructureKindEnum.SpecificObjects ? types.IndexOf(item.Element.Type) : 0)
             .ThenBy(item => item.Element.SchemaName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => types.IndexOf(item.Element.Type))
-            .ThenBy(item => item.Element.ObjectType == ObjectTypeEnum.Column ? "" : item.Element.Name ?? item.Element.Content, StringComparer.OrdinalIgnoreCase);
+            .ThenBy(item => item.Element.DatabaseObjectType == DatabaseObjectTypeEnum.Column ? "" : item.Element.Name ?? item.Element.Content, StringComparer.OrdinalIgnoreCase);
 
         foreach (var (element, other, state) in elements)
         {
@@ -134,7 +134,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         return matches;
     }
 
-    private ((ObjectTypeEnum, string?), string) GetContent(ComparableElement element) => (element.Type, normalizer.Normalize(element.Content!));
+    private ((DatabaseObjectTypeEnum, string?), string) GetContent(ComparableElement element) => (element.Type, normalizer.Normalize(element.Content!));
 
     private void AddMissing((ComparableElement Reference, ComparableElement Compared)? owner, ComparableElement element, DifferenceEnum state)
     {
@@ -158,10 +158,10 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
 
     private static IDifference CreatePart(Difference owner, ComparableElement part, bool isReference) => new Difference
     {
-        ObjectType = part.ObjectType,
+        DatabaseObjectType = part.DatabaseObjectType,
         SpecificKind = part.SpecificKind,
         SchemaName = owner.SchemaName,
-        OwnerType = owner.ObjectType,
+        OwnerType = owner.DatabaseObjectType,
         OwnerName = owner.Name,
         Name = part.Name ?? "",
         State = owner.State,
@@ -206,7 +206,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
     // Only the columns of both tables count. A new column in the middle does not move the next ones.
     private static bool HasOtherOrder(ComparableElement first, ComparableElement second, IList<(ComparableElement Reference, ComparableElement Compared)> children)
     {
-        var columns = children.Where(pair => pair.Reference.ObjectType == ObjectTypeEnum.Column);
+        var columns = children.Where(pair => pair.Reference.DatabaseObjectType == DatabaseObjectTypeEnum.Column);
         var positions = columns.OrderBy(pair => first.Children.IndexOf(pair.Reference)).Select(pair => second.Children.IndexOf(pair.Compared)).ToList();
         return !positions.SequenceEqual(positions.Order());
     }
@@ -217,10 +217,10 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         var element = (first ?? second)!;
         return new Difference
         {
-            ObjectType = element.ObjectType,
+            DatabaseObjectType = element.DatabaseObjectType,
             SpecificKind = element.SpecificKind,
             SchemaName = owner?.Reference.SchemaName ?? element.SchemaName,
-            OwnerType = owner?.Reference.ObjectType,
+            OwnerType = owner?.Reference.DatabaseObjectType,
             OwnerName = owner?.Reference.Name,
             Name = element.Name ?? "",
             State = state,

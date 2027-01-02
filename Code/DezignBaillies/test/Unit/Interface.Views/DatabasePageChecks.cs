@@ -55,7 +55,7 @@ internal static class DatabasePageChecks
         Assert.Equal((false, false, false), (horizontal.IsEnabled, vertical.IsEnabled, types.IsEnabled));
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.Equal((false, "Analyzing the structure..."), (button.IsEnabled, Find<TextBlock>(database, "AnalysisText").Text));
-        structure.SetResult(factory.CreateDatabaseStructure([]));
+        structure.SetResult(factory.CreateDatabaseStructure([], [], [], []));
         while (!button.IsEnabled || workspace.Diagram.Viewer is null)
             await Dispatcher.Yield(DispatcherPriority.Background);
         Assert.Same(viewer, Find<ContentPresenter>(page, "Viewer").Content);

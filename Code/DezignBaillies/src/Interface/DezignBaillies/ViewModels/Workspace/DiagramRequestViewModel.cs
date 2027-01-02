@@ -22,7 +22,7 @@ public class DiagramRequestViewModel
     public required IDiagramContent Content { get; set; }
 
     /// <summary>The columns of the diagram by their identifier.</summary>
-    public IDictionary<string, (string SchemaName, string TableName, string ColumnName)> GetColumnNames() =>
+    public IDictionary<string, (string? SchemaName, string TableName, string ColumnName)> GetColumnNames() =>
         Content.TableIds.Keys.SelectMany(table => table.Columns, (table, column) => (Id: Content.ColumnIds[column], Name: (table.SchemaName, table.Name, column.Name)))
             .ToDictionary(item => item.Id, item => item.Name);
 

@@ -122,7 +122,7 @@ public class SqlSyntax : ISqlSyntax
         return MigrationScript.WriteCommands(new TableWriter(plan, new RebuiltObjects(plan)).GetCreation(table));
     }
 
-    public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => $"SELECT * FROM {SqlText.GetName(schemaName, name)} LIMIT {rowCount};";
+    public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => $"SELECT * FROM {SqlText.GetName(schemaName, name)} LIMIT {rowCount};";
 
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 

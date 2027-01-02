@@ -48,9 +48,9 @@ internal class MigrationPlan
 
     #region Objects
 
-    internal static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables);
+    internal static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Tables;
 
-    internal static IEnumerable<IView> GetViews(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Views);
+    internal static IEnumerable<IView> GetViews(IDatabaseStructure structure) => structure.Views;
 
     internal static bool IsVirtual(ITable table) => SqlText.GetProperty(table, PropertyNames.VirtualTable) is not null;
 

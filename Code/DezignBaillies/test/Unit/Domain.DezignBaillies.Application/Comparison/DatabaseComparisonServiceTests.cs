@@ -57,7 +57,7 @@ public class DatabaseComparisonServiceTests
     public async Task UnreadableTextsAreNeitherIdenticalNorDifferentNorInAScript(bool isReferenceUnreadable, bool isComparedUnreadable)
     {
         var (reference, compared) = (CreateFull(), CreateFull());
-        foreach (var table in new[] { reference, compared }.Select(structure => structure.Schemas[0].Tables[0]))
+        foreach (var table in new[] { reference, compared }.Select(structure => structure.Tables[0]))
         {
             var index = Factory.CreateIndex("IX_Text", false, [Factory.CreateIndexColumn(null, "lower(a)", false)]);
             index.Definition = "CREATE INDEX";
@@ -82,13 +82,13 @@ public class DatabaseComparisonServiceTests
     // What the application database gives when it was copied from another Windows account.
     private void HideTexts(IDatabaseStructure structure)
     {
-        var (schema, orders) = (structure.Schemas[0], structure.Schemas[0].Tables[0]);
+        var orders = structure.Tables[0];
         foreach (var column in orders.Columns)
             (column.DefaultExpression, column.ComputedExpression) = (null, null);
         orders.CheckConstraints[0].Expression = null;
         orders.Triggers[0].Definition = null;
         orders.Indexes[^1].Definition = orders.Indexes[^1].Columns[0].Expression = null;
-        schema.Views[0].Definition = schema.StoredProcedures[0].Definition = schema.Functions[0].Definition = null;
+        structure.Views[0].Definition = structure.StoredProcedures[0].Definition = structure.Functions[0].Definition = null;
         structure.TextsError = "Select Analyze to read them again.";
         foreach (var part in new[]
         {
@@ -109,8 +109,8 @@ public class DatabaseComparisonServiceTests
         table.PrimaryKey = Factory.CreatePrimaryKey("PK_Orders", [table.Columns[0]]);
 
         var difference = Assert.Single((await CompareAsync(Read([table]), Read([]))).Differences);
-        Assert.Equal((ObjectTypeEnum.Table, "dbo", "Orders", DifferenceEnum.OnlyInReference), (difference.ObjectType, difference.SchemaName, difference.Name, difference.State));
-        Assert.Equal([(ObjectTypeEnum.Column, "Id"), (ObjectTypeEnum.Column, "Note"), (ObjectTypeEnum.PrimaryKey, "PK_Orders")], difference.Parts.Select(part => (part.ObjectType, part.Name)));
+        Assert.Equal((DatabaseObjectTypeEnum.Table, "dbo", "Orders", DifferenceEnum.OnlyInReference), (difference.DatabaseObjectType, difference.SchemaName, difference.Name, difference.State));
+        Assert.Equal([(DatabaseObjectTypeEnum.Column, "Id"), (DatabaseObjectTypeEnum.Column, "Note"), (DatabaseObjectTypeEnum.PrimaryKey, "PK_Orders")], difference.Parts.Select(part => (part.DatabaseObjectType, part.Name)));
         Assert.Equal([table.Columns[0], table.Columns[1], table.PrimaryKey], difference.Parts.Select(part => part.ReferenceObject));
         Assert.All(difference.Parts, part => Assert.Null(part.ComparedObject));
 
@@ -170,7 +170,7 @@ public class DatabaseComparisonServiceTests
         Assert.Empty((await CompareAsync(Read(Create("History_1", "int")), Read(Create("History_2", "int")))).Differences);
 
         var difference = Assert.Single((await CompareAsync(Read(Create("History_1", "int")), Read(Create("History_2", "bigint")))).Differences);
-        Assert.Equal((ObjectTypeEnum.Column, "Id", "History_1"), (difference.ObjectType, difference.Name, difference.OwnerName));
+        Assert.Equal((DatabaseObjectTypeEnum.Column, "Id", "History_1"), (difference.DatabaseObjectType, difference.Name, difference.OwnerName));
     }
 
     [Fact]
@@ -183,8 +183,8 @@ public class DatabaseComparisonServiceTests
 
         AddProperties(second, "2");
         var differences = (await CompareAsync(first, second)).Differences;
-        Assert.Equal([ObjectTypeEnum.Table, ObjectTypeEnum.Column, ObjectTypeEnum.PrimaryKey, ObjectTypeEnum.ForeignKey, ObjectTypeEnum.UniqueConstraint, ObjectTypeEnum.CheckConstraint, ObjectTypeEnum.Index, ObjectTypeEnum.Trigger],
-            differences.Select(item => item.ObjectType).Order());
+        Assert.Equal([DatabaseObjectTypeEnum.Table, DatabaseObjectTypeEnum.Column, DatabaseObjectTypeEnum.PrimaryKey, DatabaseObjectTypeEnum.ForeignKey, DatabaseObjectTypeEnum.UniqueConstraint, DatabaseObjectTypeEnum.CheckConstraint, DatabaseObjectTypeEnum.Index, DatabaseObjectTypeEnum.Trigger],
+            differences.Select(item => item.DatabaseObjectType).Order());
         Assert.All(differences, item => Assert.Equal((ComparedPropertyEnum.Specific, "Detail", "1", "2"), item.Properties.Where(property => property.State == PropertyStateEnum.Different)
             .Select(property => (property.Property, GetSpecific(property.ReferenceItem)?.Name, GetSpecific(property.ReferenceItem)?.Value, GetSpecific(property.ComparedItem)?.Value)).Single()));
 
@@ -213,14 +213,14 @@ public class DatabaseComparisonServiceTests
         }
 
         // Another difference of the same object shows the value as unknown.
-        second.Schemas[0].Tables[0].Indexes[0].IsUnique = true;
+        second.Tables[0].Indexes[0].IsUnique = true;
         var property = Assert.Single((await CompareAsync(first, second)).Differences).Properties.Single(item => item.Property == ComparedPropertyEnum.Specific);
         Assert.Equal(("1", true, false, PropertyStateEnum.Unknown), (GetSpecific(property.ReferenceItem)?.Value, property.IsReferenceRead, property.IsComparedRead, property.State));
     }
 
     private void AddProperties(IDatabaseStructure structure, string? value)
     {
-        var table = structure.Schemas[0].Tables[0];
+        var table = structure.Tables[0];
         ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], table.Indexes[0], table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         foreach (var owner in owners)
             owner.SpecificProperties = value is null ? [] : [Factory.CreateSpecificProperty("Detail", value)];
@@ -240,7 +240,7 @@ public class DatabaseComparisonServiceTests
         }
 
         var difference = Assert.Single((await CompareAsync(Read([Create("UQ_Orders", false)]), Read([Create("UQ__1", true)]))).Differences);
-        Assert.Equal((DifferenceEnum.Different, true, ObjectTypeEnum.UniqueConstraint, "Orders"), (difference.State, difference.IsMinor, difference.ObjectType, difference.OwnerName));
+        Assert.Equal((DifferenceEnum.Different, true, DatabaseObjectTypeEnum.UniqueConstraint, "Orders"), (difference.State, difference.IsMinor, difference.DatabaseObjectType, difference.OwnerName));
 
         // Two chosen names are two objects.
         Assert.Equal(2, (await CompareAsync(Read([Create("UQ_1", false)]), Read([Create("UQ_2", false)]))).Differences.Count);
@@ -264,7 +264,7 @@ public class DatabaseComparisonServiceTests
     public async Task EachChangedDetailIsFoundOnItsObject()
     {
         var compared = CreateFull();
-        var orders = compared.Schemas[0].Tables.Single(table => table.Name == "Orders");
+        var orders = compared.Tables.Single(table => table.Name == "Orders");
         orders.Columns[1].DataType = "bigint";
         orders.Columns[2].IsNullable = false;
         orders.Columns[2].DefaultExpression = "(1)";
@@ -274,9 +274,9 @@ public class DatabaseComparisonServiceTests
         orders.Indexes[0].IsUnique = true;
         orders.CheckConstraints[0].Expression = "[Price]>1";
         orders.Triggers[0].IsEnabled = false;
-        compared.Schemas[0].Views[0].Definition = "SELECT 2";
-        compared.Schemas[0].StoredProcedures[0].Parameters[0].DataType = "bigint";
-        compared.Schemas[0].Functions[0].Definition = "RETURN 'a  b'";
+        compared.Views[0].Definition = "SELECT 2";
+        compared.StoredProcedures[0].Parameters[0].DataType = "bigint";
+        compared.Functions[0].Definition = "RETURN 'a  b'";
 
         var result = await CompareAsync(CreateFull(), compared);
 
@@ -324,10 +324,10 @@ public class DatabaseComparisonServiceTests
 
         // The new column is not another order.
         var difference = Assert.Single((await CompareAsync(Read([CreateTable("Orders", id, name)]), Read([CreateTable("Orders", id, note, name)]))).Differences);
-        Assert.Equal((ObjectTypeEnum.Column, "Note"), (difference.ObjectType, difference.Name));
+        Assert.Equal((DatabaseObjectTypeEnum.Column, "Note"), (difference.DatabaseObjectType, difference.Name));
 
         difference = Assert.Single((await CompareAsync(Read([CreateTable("Orders", id, name)]), Read([CreateTable("Orders", name, id)]))).Differences);
-        Assert.Equal((ObjectTypeEnum.Table, true, DifferenceEnum.Different), (difference.ObjectType, difference.IsMinor, difference.State));
+        Assert.Equal((DatabaseObjectTypeEnum.Table, true, DifferenceEnum.Different), (difference.DatabaseObjectType, difference.IsMinor, difference.State));
         Assert.Equal(ComparedPropertyEnum.ColumnOrder, Assert.Single(difference.Properties).Property);
     }
 
@@ -368,7 +368,7 @@ public class DatabaseComparisonServiceTests
     public async Task PropertyNotReadIsUnknownWithoutADifference()
     {
         var reference = Read([CreateTable("Orders", CreateColumn("Id", "int"))]);
-        reference.Schemas[0].Tables[0].Columns[0].DefaultExpression = "(0)";
+        reference.Tables[0].Columns[0].DefaultExpression = "(0)";
         var compared = Read([CreateTable("Orders", CreateColumn("Id", "bigint"))]);
         compared.Readings[StructureKindEnum.ColumnDefaults] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
         compared.Readings[StructureKindEnum.AutoIncrements] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
@@ -499,7 +499,7 @@ public class DatabaseComparisonServiceTests
 
         Assert.Equal([("Changed", DifferenceEnum.Different), ("New", DifferenceEnum.OnlyInCompared), ("Old", DifferenceEnum.OnlyInReference)],
             result.Differences.Select(difference => (difference.Name, difference.State)));
-        Assert.All(result.Differences, difference => Assert.Equal((ObjectTypeEnum.Specific, "Alias", "Aliases", "dbo"), (difference.ObjectType, difference.SpecificKind?.Name, difference.SpecificKind?.PluralName, difference.SchemaName)));
+        Assert.All(result.Differences, difference => Assert.Equal((DatabaseObjectTypeEnum.Specific, "Alias", "Aliases", "dbo"), (difference.DatabaseObjectType, difference.SpecificKind?.Name, difference.SpecificKind?.PluralName, difference.SchemaName)));
         Assert.Equal(("1", "2"), (GetSpecific(result.Differences[0].Properties[0].ReferenceItem)?.Value, GetSpecific(result.Differences[0].Properties[0].ComparedItem)?.Value));
         Assert.Empty(result.UnreadParts);
     }
@@ -528,12 +528,12 @@ public class DatabaseComparisonServiceTests
         var rule = CreateSpecific("Rule", "1");
         rule.Table = table;
         var structure = ReadSpecific("Alias", "Aliases", rule);
-        structure.Schemas[0].Tables.Add(table);
+        structure.Tables.Add(table);
         var other = ReadSpecific("Alias", "Aliases");
-        other.Schemas[0].Tables.Add(same);
+        other.Tables.Add(same);
 
         var difference = Assert.Single((await CompareAsync(structure, other)).Differences);
-        Assert.Equal(("Alias", "Rule", ObjectTypeEnum.Table, "Orders", DifferenceEnum.OnlyInReference),
+        Assert.Equal(("Alias", "Rule", DatabaseObjectTypeEnum.Table, "Orders", DifferenceEnum.OnlyInReference),
             (difference.SpecificKind?.Name, difference.Name, difference.OwnerType, difference.OwnerName, difference.State));
     }
 
@@ -587,7 +587,7 @@ public class DatabaseComparisonServiceTests
 
     private IDatabaseStructure Read(IList<ITable> tables, IList<IView>? views = null, IList<IStoredProcedure>? procedures = null, IList<IFunction>? functions = null)
     {
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", tables, views ?? [], procedures ?? [], functions ?? [])]);
+        var structure = Factory.CreateDatabaseStructure(tables, views ?? [], procedures ?? [], functions ?? []);
         foreach (var part in Enum.GetValues<StructureKindEnum>())
             structure.Readings[part] = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
         return structure;
@@ -659,7 +659,7 @@ public class DatabaseComparisonServiceTests
         public IList<ISqlError>? Check(string script) => null;
         public string? WriteMigration(IMigration migration) => null;
         public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => null;
-        public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => null;
+        public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => null;
     }
 
     private class RepositoryStub : IDatabaseStructureRepository

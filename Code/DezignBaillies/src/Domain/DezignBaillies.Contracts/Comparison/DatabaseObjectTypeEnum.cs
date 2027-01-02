@@ -1,7 +1,7 @@
 namespace DezignBaillies.Contracts.Comparison;
 
 /// <summary>What a compared object is. All the types of databases have these ones, except the last one.</summary>
-public enum ObjectTypeEnum
+public enum DatabaseObjectTypeEnum
 {
     Table,
     Column,

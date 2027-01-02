@@ -3,8 +3,8 @@ namespace DezignBaillies.Contracts.Structure;
 /// <summary>An object of a specific kind. Only its analysis knows what its properties mean.</summary>
 public interface ISpecificObject
 {
-    /// <summary>Empty when the object belongs to no schema.</summary>
-    string SchemaName { get; set; }
+    /// <summary>Text that precedes the name to reach the object by SQL, for example "dbo". Null when the object has none.</summary>
+    string? SchemaName { get; set; }
 
     string Name { get; set; }
 

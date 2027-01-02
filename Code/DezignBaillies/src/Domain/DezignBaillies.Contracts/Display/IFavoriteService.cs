@@ -8,8 +8,8 @@ namespace DezignBaillies.Contracts.Display;
 /// </summary>
 public interface IFavoriteService
 {
-    Task<ISet<(string SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database);
+    Task<ISet<(string? SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database);
 
     /// <summary>Saves whether a column is a favorite.</summary>
-    Task SaveAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite);
+    Task SaveAsync(IDatabase database, (string? SchemaName, string TableName, string ColumnName) column, bool isFavorite);
 }

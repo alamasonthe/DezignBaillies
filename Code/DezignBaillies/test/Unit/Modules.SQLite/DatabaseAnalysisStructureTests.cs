@@ -61,43 +61,43 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [Fact]
     public async Task ViewsAreReadWithTheirDefinition()
     {
-        var schema = await AnalyzeSchemaAsync("""
+        var structure = await AnalyzeStructureAsync("""
             CREATE TABLE Customers (Id INTEGER PRIMARY KEY, Name VARCHAR(50) NOT NULL);
             CREATE VIEW Names (Code, Label, Next) AS SELECT Id, Name, Id + 1 FROM Customers;
             CREATE VIEW [All ' names] AS SELECT * FROM Names;
             """);
 
-        Assert.Equal(["All ' names", "Names"], schema.Views.Select(view => view.Name));
-        Assert.Equal("CREATE VIEW Names (Code, Label, Next) AS SELECT Id, Name, Id + 1 FROM Customers", schema.Views[1].Definition);
+        Assert.Equal(["All ' names", "Names"], structure.Views.Select(view => view.Name));
+        Assert.Equal("CREATE VIEW Names (Code, Label, Next) AS SELECT Id, Name, Id + 1 FROM Customers", structure.Views[1].Definition);
         // SQLite does not report a type for an expression.
-        foreach (var view in schema.Views)
+        foreach (var view in structure.Views)
             Assert.Equal([("Code", "INTEGER"), ("Label", "VARCHAR(50)"), ("Next", "")], view.Columns.Select(column => (column.Name, column.DataType)));
-        Assert.Equal(["Customers"], schema.Tables.Select(table => table.Name));
-        Assert.Empty(schema.StoredProcedures);
+        Assert.Equal(["Customers"], structure.Tables.Select(table => table.Name));
+        Assert.Empty(structure.StoredProcedures);
         Assert.Empty(Logger.Messages);
     }
 
     [Fact]
     public async Task BrokenViewsAreKeptWithoutColumnsAndLogged()
     {
-        var schema = await AnalyzeSchemaAsync("""
+        var structure = await AnalyzeStructureAsync("""
             CREATE TABLE Customers (Id INTEGER);
             CREATE VIEW First AS SELECT * FROM Missing;
             CREATE VIEW Second AS SELECT Unknown FROM Customers;
             CREATE VIEW Third AS SELECT Id FROM Customers;
             """);
 
-        Assert.Equal([0, 0, 1], schema.Views.Select(view => view.Columns.Count));
-        Assert.Equal("CREATE VIEW First AS SELECT * FROM Missing", schema.Views[0].Definition);
+        Assert.Equal([0, 0, 1], structure.Views.Select(view => view.Columns.Count));
+        Assert.Equal("CREATE VIEW First AS SELECT * FROM Missing", structure.Views[0].Definition);
         Assert.Equal(2, Logger.Messages.Count);
         Assert.Contains("'First'", Logger.Messages[0]);
         Assert.Contains("'Second'", Logger.Messages[1]);
         Assert.DoesNotContain(Logger.Messages, message => message.Contains("SELECT"));
 
-        Assert.Equal([true, true, false], schema.Views.Select(view => view.Dependencies is null));
-        Assert.Contains("Missing", schema.Views[0].DependenciesError);
-        Assert.Contains("Unknown", schema.Views[1].DependenciesError);
-        Assert.Null(schema.Views[2].DependenciesError);
+        Assert.Equal([true, true, false], structure.Views.Select(view => view.Dependencies is null));
+        Assert.Contains("Missing", structure.Views[0].DependenciesError);
+        Assert.Contains("Unknown", structure.Views[1].DependenciesError);
+        Assert.Null(structure.Views[2].DependenciesError);
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [InlineData("SELECT 1", "")]
     public async Task ViewGivesTheTablesThatItUsesEvenThroughOtherViews(string sql, string expected)
     {
-        var schema = await AnalyzeSchemaAsync($"""
+        var structure = await AnalyzeStructureAsync($"""
             CREATE TABLE A (Id INTEGER, Name TEXT);
             CREATE TABLE B (Id INTEGER, Name TEXT);
             CREATE TABLE "C d.[x]" ("we ird" TEXT);
@@ -128,11 +128,11 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
             CREATE VIEW "The "" view" AS {sql};
             """);
 
-        var view = schema.Views.Single(view => view.Name == "The \" view");
+        var view = structure.Views.Single(view => view.Name == "The \" view");
         Assert.Null(view.DependenciesError);
         Assert.Equal(expected, string.Join(' ', view.Dependencies!.Tables.Select(table => table.Name).Order()));
         Assert.Empty(view.Dependencies.Views);
-        Assert.All(view.Dependencies.Tables, table => Assert.Contains(table, schema.Tables));
+        Assert.All(view.Dependencies.Tables, table => Assert.Contains(table, structure.Tables));
         Assert.Empty(Logger.Messages);
     }
 
@@ -148,10 +148,10 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [InlineData("SELECT rowid FROM B", "B()")]
     public async Task ViewGivesTheColumnsThatItUses(string sql, string expected)
     {
-        var schema = await AnalyzeSchemaAsync($"CREATE TABLE A (Id INTEGER PRIMARY KEY, Name TEXT, Size INTEGER); CREATE TABLE B (AId INTEGER, Rank INTEGER); "
+        var structure = await AnalyzeStructureAsync($"CREATE TABLE A (Id INTEGER PRIMARY KEY, Name TEXT, Size INTEGER); CREATE TABLE B (AId INTEGER, Rank INTEGER); "
             + $"CREATE VIEW Everything AS SELECT * FROM A; CREATE VIEW Tested AS {sql};");
 
-        var dependencies = schema.Views.Single(view => view.Name == "Tested").Dependencies!;
+        var dependencies = structure.Views.Single(view => view.Name == "Tested").Dependencies!;
         Assert.Equal(expected, string.Join(' ', dependencies.Tables.OrderBy(table => table.Name)
             .Select(table => $"{table.Name}({string.Join(", ", dependencies.UsedColumns[table]!.Select(column => column.Name))})")));
     }
@@ -161,8 +161,8 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [InlineData("SELECT * FROM Loop", "circularly")]
     public async Task ViewThatCannotBeCompiledGivesTheReason(string sql, string reason)
     {
-        var schema = await AnalyzeSchemaAsync($"CREATE TABLE A (Id INTEGER); CREATE VIEW Loop AS {sql};");
-        var view = Assert.Single(schema.Views);
+        var structure = await AnalyzeStructureAsync($"CREATE TABLE A (Id INTEGER); CREATE VIEW Loop AS {sql};");
+        var view = Assert.Single(structure.Views);
         Assert.Null(view.Dependencies);
         Assert.Contains(reason, view.DependenciesError);
         Assert.Contains(reason, Assert.Single(Logger.Messages));
@@ -188,30 +188,31 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
             CREATE TRIGGER TR_View INSTEAD OF INSERT ON Names BEGIN SELECT 1; END;
             """);
 
-        var schema = Assert.Single(structure.Schemas);
-        var children = schema.Tables[0];
+        Assert.All(structure.Tables, table => Assert.Null(table.SchemaName));
+        Assert.All(structure.Views, view => Assert.Null(view.SchemaName));
+        var children = structure.Tables[0];
         Assert.Equal([null, "1 + 1", null, "5", null, null], children.Columns.Select(column => column.DefaultExpression));
         Assert.Equal((true, "Quantity * 2"), (children.Columns[4].IsComputed, children.Columns[4].ComputedExpression));
-        Assert.Equal(["Id"], schema.Tables.SelectMany(table => table.Columns).Where(column => column.IsAutoIncrement).Select(column => column.Name));
-        Assert.True(schema.Tables.Single(table => table.Name == "Parents").Columns[0].IsAutoIncrement);
+        Assert.Equal(["Id"], structure.Tables.SelectMany(table => table.Columns).Where(column => column.IsAutoIncrement).Select(column => column.Name));
+        Assert.True(structure.Tables.Single(table => table.Name == "Parents").Columns[0].IsAutoIncrement);
         Assert.Equal([(ReferentialActionEnum.Restrict, ReferentialActionEnum.SetNull), (ReferentialActionEnum.Cascade, ReferentialActionEnum.SetDefault)],
             children.ForeignKeys.Select(key => (key.DeleteAction!.Value, key.UpdateAction!.Value)));
         Assert.All(children.ForeignKeys, key => Assert.True(key.IsNameGenerated));
 
         // The internal indexes of the key and of the unique constraint are not in the list.
         Assert.Equal(["Label"], Assert.Single(children.UniqueConstraints).Columns.Select(column => column.Name));
-        Assert.Equal(["Size", "Code"], Assert.Single(schema.Tables.Single(table => table.Name == "Parents").UniqueConstraints).Columns.Select(column => column.Name));
+        Assert.Equal(["Size", "Code"], Assert.Single(structure.Tables.Single(table => table.Name == "Parents").UniqueConstraints).Columns.Select(column => column.Name));
         Assert.Equal([("IX_Filtered", true, true), ("IX_Plain", false, false)], children.Indexes.Select(index => (index.Name, index.IsUnique, index.IsFiltered)));
         Assert.Equal([(null, true), ("Quantity", false)], children.Indexes[0].Columns.Select(item => (item.Column?.Name, item.IsDescending)));
         Assert.Equal([("Quantity", true)], children.Indexes[1].Columns.Select(item => (item.Column?.Name, item.IsDescending)));
         Assert.EndsWith("WHERE Quantity > 1", children.Indexes[0].Definition);
-        Assert.Empty(schema.Tables.Single(table => table.Name == "Pairs").Indexes);
+        Assert.Empty(structure.Tables.Single(table => table.Name == "Pairs").Indexes);
 
         var trigger = Assert.Single(children.Triggers);
         Assert.Equal(("TR_Update", TriggerTimingEnum.After, true), (trigger.Name, trigger.Timing, trigger.IsEnabled));
         Assert.Equal([TriggerEventEnum.Update], trigger.Events);
         Assert.StartsWith("CREATE TRIGGER TR_Update", trigger.Definition);
-        Assert.Equal(TriggerTimingEnum.InsteadOf, Assert.Single(Assert.Single(schema.Views).Triggers).Timing);
+        Assert.Equal(TriggerTimingEnum.InsteadOf, Assert.Single(Assert.Single(structure.Views).Triggers).Timing);
 
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
         Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Complete, reading.State));
@@ -231,7 +232,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
             CREATE VIRTUAL TABLE Notes USING fts5(Title, Body);
             """);
 
-        var tables = structure.Schemas[0].Tables;
+        var tables = structure.Tables;
         Assert.Equal([("not empty", "\"check\" <> ')'"), (null, "Size > (0)"), ("Both", "Id > 0 AND Size IN (1, 2)")],
             tables[0].CheckConstraints.Select(item => (item.Name, item.Expression!)));
         Assert.All(tables.Skip(1), table => Assert.Empty(table.CheckConstraints));
@@ -268,7 +269,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     {
         // SQLite writes the start of the text again, so the text to read is the saved one.
         var structure = await AnalyzeStructureAsync($"CREATE TABLE T (Id INTEGER); {start} BEGIN SELECT 1; END;");
-        var trigger = Assert.Single(structure.Schemas[0].Tables[0].Triggers);
+        var trigger = Assert.Single(structure.Tables[0].Triggers);
         Assert.Equal(timing, trigger.Timing);
         Assert.Equal(expected, Assert.Single(trigger.Events));
         Assert.Equal(ReadingStateEnum.Complete, structure.Readings[StructureKindEnum.Triggers].State);
@@ -277,9 +278,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     private static (string, string) GetNames((IColumn SourceColumn, IColumn ReferencedColumn) pair) =>
         (pair.SourceColumn.Name, pair.ReferencedColumn.Name);
 
-    private async Task<IList<ITable>> AnalyzeAsync(string sql) => (await AnalyzeSchemaAsync(sql)).Tables;
-
-    private async Task<ISchema> AnalyzeSchemaAsync(string sql) => Assert.Single((await AnalyzeStructureAsync(sql)).Schemas);
+    private async Task<IList<ITable>> AnalyzeAsync(string sql) => (await AnalyzeStructureAsync(sql)).Tables;
 
     private async Task<IDatabaseStructure> AnalyzeStructureAsync(string sql)
     {

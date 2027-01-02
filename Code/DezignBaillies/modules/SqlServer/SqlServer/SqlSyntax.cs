@@ -105,7 +105,7 @@ public class SqlSyntax : ISqlSyntax
         return script.WriteCommands();
     }
 
-    public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => $"SELECT TOP ({rowCount}) * FROM {SqlText.GetName(schemaName, name)};";
+    public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => $"SELECT TOP ({rowCount}) * FROM {SqlText.GetName(schemaName, name)};";
 
     // Without the mark at the start of the file, the tools of SQL Server read the accents wrongly.
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(true);

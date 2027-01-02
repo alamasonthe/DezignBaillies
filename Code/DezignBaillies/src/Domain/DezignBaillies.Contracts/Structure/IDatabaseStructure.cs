@@ -2,7 +2,10 @@ namespace DezignBaillies.Contracts.Structure;
 
 public interface IDatabaseStructure
 {
-    IList<ISchema> Schemas { get; set; }
+    IList<ITable> Tables { get; set; }
+    IList<IView> Views { get; set; }
+    IList<IStoredProcedure> StoredProcedures { get; set; }
+    IList<IFunction> Functions { get; set; }
 
     /// <summary>How each part was read. A part is absent when the analysis was made by a version that did not know it.</summary>
     IDictionary<StructureKindEnum, IStructureReading> Readings { get; set; }

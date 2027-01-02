@@ -15,9 +15,12 @@ internal class StructureDtoAdapter
 
     private IDictionary<IColumn, ViewColumnDto> _viewColumns = new Dictionary<IColumn, ViewColumnDto>(ReferenceEqualityComparer.Instance);
 
-    internal IList<SchemaDto> ToDtos(IDatabaseStructure structure)
+    internal void FillObjects(DatabaseDto database, IDatabaseStructure structure)
     {
-        var schemas = structure.Schemas.Select(ToSchema).ToList();
+        database.Tables = structure.Tables.Select(ToTable).ToList();
+        database.Views = structure.Views.Select(ToView).ToList();
+        database.StoredProcedures = structure.StoredProcedures.Select(ToStoredProcedure).ToList();
+        database.Functions = structure.Functions.Select(ToFunction).ToList();
 
         // A foreign key, a view, a procedure or a function can reference any object, so all of them must exist first.
         foreach (var (table, dto) in _tables)
@@ -39,8 +42,6 @@ internal class StructureDtoAdapter
             dto.AreDependenciesKnown = function.Dependencies is not null;
             dto.Dependencies = ToDependencies<FunctionDependencyDto>(function.Dependencies);
         }
-
-        return schemas;
     }
 
     // The tables and the views must exist first.
@@ -78,19 +79,6 @@ internal class StructureDtoAdapter
         IsMinor = property.IsMinor
     }).ToList();
 
-    private SchemaDto ToSchema(ISchema schema, int position)
-    {
-        return new SchemaDto
-        {
-            Position = position,
-            Name = schema.Name,
-            Tables = schema.Tables.Select(ToTable).ToList(),
-            Views = schema.Views.Select(ToView).ToList(),
-            StoredProcedures = schema.StoredProcedures.Select(ToStoredProcedure).ToList(),
-            Functions = schema.Functions.Select(ToFunction).ToList()
-        };
-    }
-
     private IList<T> ToDependencies<T>(IDependencies? dependencies, params IEnumerable<T> others) where T : DependencyDto, new()
     {
         var tables = dependencies?.Tables.Select(table => new T
@@ -113,6 +101,7 @@ internal class StructureDtoAdapter
         var dto = new ViewDto
         {
             Position = position,
+            SchemaName = view.SchemaName,
             Name = view.Name,
             Definition = view.Definition,
             DependenciesError = view.DependenciesError,
@@ -129,6 +118,7 @@ internal class StructureDtoAdapter
         var dto = new StoredProcedureDto
         {
             Position = position,
+            SchemaName = procedure.SchemaName,
             Name = procedure.Name,
             Definition = procedure.Definition,
             DependenciesError = procedure.DependenciesError,
@@ -149,6 +139,7 @@ internal class StructureDtoAdapter
         var dto = new FunctionDto
         {
             Position = position,
+            SchemaName = function.SchemaName,
             Name = function.Name,
             Definition = function.Definition,
             DependenciesError = function.DependenciesError
@@ -162,6 +153,7 @@ internal class StructureDtoAdapter
         var dto = new TableDto
         {
             Position = position,
+            SchemaName = table.SchemaName,
             Name = table.Name,
             PrimaryKeyName = table.PrimaryKey?.Name,
             IsPrimaryKeyNameGenerated = table.PrimaryKey?.IsNameGenerated,

@@ -11,7 +11,7 @@ public class SpecificObjectDto
     public int? ViewId { get; set; }
     public ViewDto? View { get; set; }
     public int Position { get; set; }
-    public required string SchemaName { get; set; }
+    public string? SchemaName { get; set; }
     public required string Name { get; set; }
 
     // The properties are always read together, so they do not need their own table.

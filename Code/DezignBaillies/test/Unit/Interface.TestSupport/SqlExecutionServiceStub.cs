@@ -14,7 +14,7 @@ public class SqlExecutionServiceStub : ISqlExecutionService
 
     public string Names => string.Join(' ', Readings.Select(reading => reading.Name));
 
-    public Task<(IQueryResult? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string schemaName, string name, CancellationToken cancellationToken)
+    public Task<(IQueryResult? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string? schemaName, string name, CancellationToken cancellationToken)
     {
         var answer = new TaskCompletionSource<(IQueryResult?, string?)>();
         cancellationToken.Register(() => answer.TrySetCanceled(cancellationToken));

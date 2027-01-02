@@ -57,7 +57,7 @@ public class DetailsTests(TemporaryServer server)
               index ix_totals unique (parent_id)
             """, Describe(structure), ignoreLineEndingDifferences: true);
         Assert.Equal("CREATE TRIGGER tr_before BEFORE INSERT OR UPDATE OF label ON public.children FOR EACH ROW WHEN ((new.other_id > 1)) EXECUTE FUNCTION public.react('x')",
-            structure.Schemas[0].Tables.Single(table => table.Name == "children").Triggers[0].Definition);
+            structure.Tables.Single(table => table.Name == "children").Triggers[0].Definition);
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
         Assert.All(structure.Readings.Values, reading => Assert.Equal((ReadingStateEnum.Complete, null), (reading.State, reading.Reason)));
 
@@ -118,12 +118,12 @@ public class DetailsTests(TemporaryServer server)
             """, DescribeSpecific(structure), ignoreLineEndingDifferences: true);
 
         // The functions that PostgreSQL created with the range type are not in the list.
-        Assert.Equal(["react", "watch"], structure.Schemas.SelectMany(schema => schema.Functions).Select(function => function.Name));
+        Assert.Equal(["react", "watch"], structure.Functions.Select(function => function.Name));
     }
 
     private static string DescribeSpecific(IDatabaseStructure structure) => string.Join("\n",
         [
-            .. structure.Schemas.SelectMany(schema => schema.Tables).SelectMany(table => new[] { ("", (ISpecificDetails?)table), (" key", table.PrimaryKey) }
+            .. structure.Tables.SelectMany(table => new[] { ("", (ISpecificDetails?)table), (" key", table.PrimaryKey) }
                 .Concat(table.Columns.Select(item => ($".{item.Name}", (ISpecificDetails?)item)))
                 .Concat(table.ForeignKeys.Select(item => ($" foreign {item.Name}", (ISpecificDetails?)item)))
                 .Concat(table.UniqueConstraints.Select(item => ($" unique {item.Name}", (ISpecificDetails?)item)))
@@ -146,7 +146,7 @@ public class DetailsTests(TemporaryServer server)
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
-            .. structure.Schemas.SelectMany(schema => schema.Tables).Select(table => string.Join("\n  ",
+            .. structure.Tables.Select(table => string.Join("\n  ",
                 [
                     $"{table.Name}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey.Name, table.PrimaryKey.IsNameGenerated)}")}",
                     .. table.Columns.Where(column => column.DefaultExpression is not null || column.IsComputed || column.IsAutoIncrement)
@@ -157,7 +157,7 @@ public class DetailsTests(TemporaryServer server)
                     .. DescribeIndexes(table.Indexes),
                     .. DescribeTriggers(table.Triggers)
                 ])),
-            .. structure.Schemas.SelectMany(schema => schema.Views).Select(view =>
+            .. structure.Views.Select(view =>
                 string.Join("\n  ", [$"view {view.Name}", .. DescribeIndexes(view.Indexes), .. DescribeTriggers(view.Triggers)]))
         ]);
 

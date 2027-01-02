@@ -10,8 +10,8 @@ public static class TableAdapter
     /// <param name="users">What uses each table.</param>
     public static IList<TableItemViewModel> CreateItems(IDatabaseStructure structure, IDictionary<ITable, string> ids, IDictionary<ITable, IList<ITableUser>> users)
     {
-        var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
-        return structure.Schemas.SelectMany(schema => schema.Tables)
+        var hasSeveralSchemas = structure.Tables.Select(table => table.SchemaName).Distinct().Count() > 1;
+        return structure.Tables
             .Select(table => new TableItemViewModel
             {
                 Table = table,

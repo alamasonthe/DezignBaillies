@@ -6,7 +6,7 @@ public class DocumentedObjectDto
     public required string Name { get; set; }
 
     /// <summary>For example "table".</summary>
-    public required string ObjectType { get; set; }
+    public required string DatabaseObjectType { get; set; }
 
     /// <summary>"Column" or "Parameter".</summary>
     public string ColumnTitle { get; set; } = "Column";

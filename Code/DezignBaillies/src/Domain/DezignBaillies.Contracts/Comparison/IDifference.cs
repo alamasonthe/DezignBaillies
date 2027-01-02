@@ -5,15 +5,15 @@ namespace DezignBaillies.Contracts.Comparison;
 /// <summary>An object that is not the same in both databases, or that cannot be compared.</summary>
 public interface IDifference
 {
-    ObjectTypeEnum ObjectType { get; set; }
+    DatabaseObjectTypeEnum DatabaseObjectType { get; set; }
 
     /// <summary>The kind of a specific object, with the names that its module gives. Null for the other objects.</summary>
     ISpecificKind? SpecificKind { get; set; }
 
-    string SchemaName { get; set; }
+    string? SchemaName { get; set; }
 
     /// <summary>The type of the table or of the view that contains the object, or null.</summary>
-    ObjectTypeEnum? OwnerType { get; set; }
+    DatabaseObjectTypeEnum? OwnerType { get; set; }
 
     string? OwnerName { get; set; }
 

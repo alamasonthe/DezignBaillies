@@ -6,7 +6,7 @@ internal class HtmlObjectDto
     /// <summary>A number, so a name never becomes an address.</summary>
     public required string Id { get; set; }
     public required string Name { get; set; }
-    public required string ObjectType { get; set; }
+    public required string DatabaseObjectType { get; set; }
     public string ColumnTitle { get; set; } = "";
     public string ColumnCountText { get; set; } = "";
     public IList<(string Name, string DataType, string Rules, bool IsKey)> Columns { get; set; } = [];

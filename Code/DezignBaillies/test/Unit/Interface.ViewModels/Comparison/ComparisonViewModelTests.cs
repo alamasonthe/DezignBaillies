@@ -72,7 +72,7 @@ public class ComparisonViewModelTests
                 "0  Tables (3) ", "1  dbo.Areas Only in Dev", "1  dbo.Orders (2) ",
                 "0  Views (1) ", "0  Not completely read (1) "
             ],
-            comparison.List.Rows.Select(row => $"{row.Level} {row.ObjectType} {row.Name}{row.CountText} {row.Result}"));
+            comparison.List.Rows.Select(row => $"{row.Level} {row.DatabaseObjectType} {row.Name}{row.CountText} {row.Result}"));
         Assert.Equal(["Only in Dev (1)", "Only in Prod (1)", "Different (2)", "Cannot be compared (0)"], comparison.List.Filters.Select(filter => filter.Text));
         Assert.Equal(("4 differences", "Some parts could not be compared: see the end of the list."), (comparison.List.Summary, comparison.Notice));
         Assert.Equal("Table dbo.Areas, Only in Dev", comparison.List.Rows[1].Description);

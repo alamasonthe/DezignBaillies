@@ -84,7 +84,7 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
 
         // The new analysis knows the columns of one table.
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        var (tables, views) = (Structures.Saved.Schemas[0].Tables, Structures.Saved.Schemas[0].Views);
+        var (tables, views) = (Structures.Saved.Tables, Structures.Saved.Views);
         views[0].Dependencies!.UsedColumns.Add(tables[0], []);
         views[1].Dependencies!.UsedColumns.Add(tables[3], null);
         Structure.SetResult(Structures.Saved);

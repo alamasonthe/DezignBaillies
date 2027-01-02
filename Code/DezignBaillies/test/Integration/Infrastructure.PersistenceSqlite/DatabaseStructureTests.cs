@@ -52,7 +52,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal(Describe(structure), Describe(saved));
 
         // The links must lead to the objects of the structure, not to copies.
-        var tables = saved.Schemas.SelectMany(schema => schema.Tables).ToList();
+        var tables = saved.Tables.ToList();
         foreach (var table in tables)
         {
             Assert.All(table.PrimaryKey?.Columns ?? [], column => Assert.Contains(column, table.Columns));
@@ -63,13 +63,13 @@ public sealed class DatabaseStructureTests : IDisposable
                 Assert.All(foreignKey.ColumnPairs, pair => Assert.Contains(pair.ReferencedColumn, foreignKey.ReferencedTable.Columns));
             }
         }
-        var views = saved.Schemas.SelectMany(schema => schema.Views).ToList();
+        var views = saved.Views.ToList();
         Assert.All(views[0].Dependencies!.Tables, table => Assert.Contains(table, tables));
         Assert.Same(views[2], Assert.Single(views[0].Dependencies!.Views));
-        var procedures = saved.Schemas.SelectMany(schema => schema.StoredProcedures).ToList();
+        var procedures = saved.StoredProcedures.ToList();
         Assert.Equal([procedures[0], procedures[2]], procedures[2].Dependencies!.StoredProcedures);
         Assert.Same(views[0], Assert.Single(procedures[2].Dependencies!.Views));
-        var functions = saved.Schemas.SelectMany(schema => schema.Functions).ToList();
+        var functions = saved.Functions.ToList();
         Assert.Equal([functions[0], functions[2]], functions[2].Dependencies!.Functions);
         Assert.Same(functions[0], Assert.Single(procedures[2].Dependencies!.Functions));
         Assert.Same(functions[2], Assert.Single(views[0].Dependencies!.Functions));
@@ -81,11 +81,11 @@ public sealed class DatabaseStructureTests : IDisposable
         var database = await AddDatabaseAsync("Sales");
         await SaveAsync(database, CreateStructure());
         var structure = CreateStructure();
-        structure.Schemas[0].Views.RemoveAt(0);
-        structure.Schemas[1].Views.RemoveAt(0);
-        structure.Schemas[1].StoredProcedures[0].Dependencies!.Views.Clear();
-        structure.Schemas[1].Functions[0].Dependencies!.Views.Clear();
-        structure.Schemas[1].StoredProcedures[0].Name = "Renamed";
+        structure.Views.RemoveAt(0);
+        structure.Views.RemoveAt(1);
+        structure.StoredProcedures[2].Dependencies!.Views.Clear();
+        structure.Functions[2].Dependencies!.Views.Clear();
+        structure.StoredProcedures[2].Name = "Renamed";
         structure.SpecificKinds[0].Objects.RemoveAt(2);
 
         await SaveAsync(database, structure, AnalyzedAt.AddDays(1));
@@ -118,7 +118,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var empty = await AddDatabaseAsync("Empty");
         var full = await AddDatabaseAsync("Full");
         var neverAnalyzed = await AddDatabaseAsync("Never analyzed");
-        await SaveAsync(empty, Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "main", [], [], [], [])]));
+        await SaveAsync(empty, Factory.CreateDatabaseStructure([], [], [], []));
         await SaveAsync(full, CreateStructure());
 
         var counts = await Structures.GetTableCountsAsync();
@@ -134,7 +134,7 @@ public sealed class DatabaseStructureTests : IDisposable
     {
         var database = await AddDatabaseAsync("Sales");
         var structure = CreateStructure();
-        structure.Schemas[1].Tables[0].Columns.Add(Factory.CreateColumn("Id", "TEXT", true));
+        structure.Tables[2].Columns.Add(Factory.CreateColumn("Id", "TEXT", true));
 
         await Assert.ThrowsAsync<DbUpdateException>(() => SaveAsync(database, structure));
 
@@ -167,6 +167,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
         Assert.Equal(4L, Read("SELECT COUNT(*) FROM Tables"));
         Assert.Equal(Describe(CreateStructure()), Describe((await Structures.GetAsync(second.Id!.Value))!));
+        Assert.Equal(0L, Read("SELECT COUNT(*) FROM sqlite_master WHERE name = 'Schemas'"));
         Assert.Null(Read("SELECT * FROM pragma_foreign_key_check"));
     }
 
@@ -210,11 +211,11 @@ public sealed class DatabaseStructureTests : IDisposable
 
         await PrepareAsync();
 
-        var schema = Assert.Single((await Structures.GetAsync(1))!.Schemas);
-        Assert.Equal("Orders", Assert.Single(schema.Tables).Name);
-        Assert.Empty(schema.Views);
-        Assert.Empty(schema.StoredProcedures);
-        Assert.Empty(schema.Functions);
+        var structure = (await Structures.GetAsync(1))!;
+        Assert.Equal("Orders", Assert.Single(structure.Tables, table => table.SchemaName == "main").Name);
+        Assert.Empty(structure.Views);
+        Assert.Empty(structure.StoredProcedures);
+        Assert.Empty(structure.Functions);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
 
@@ -236,6 +237,60 @@ public sealed class DatabaseStructureTests : IDisposable
     }
 
     [Fact]
+    public async Task SchemasOfThePreviousVersionBecomeTheNamesOfTheObjects()
+    {
+        await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options))
+        {
+            await context.Database.MigrateAsync("20261231215624_AddTriggerProperties", TestContext.Current.CancellationToken);
+        }
+        Read("""
+            INSERT INTO DisplayModels (Id, Name) VALUES (1, 'File'), (2, 'Server');
+            INSERT INTO Databases (Id, Name, ContributionId, IsAnalyzed, OwnDisplayModelId, DisplayModelId)
+            VALUES (1, 'File', 'sqlite.database-analysis', 1, 1, 1), (2, 'Server', 'other', 1, 2, 2);
+            INSERT INTO Schemas (Id, DatabaseId, Position, Name) VALUES (1, 1, 0, 'main'), (2, 2, 1, 'main'), (3, 2, 0, 'dbo');
+            INSERT INTO Tables (Id, SchemaId, Position, Name, SpecificProperties, PrimaryKeyProperties)
+            VALUES (1, 1, 0, 'Orders', '[]', '[]'), (2, 2, 0, 'Orders', '[]', '[]'), (3, 3, 1, 'Lines', '[]', '[]'), (4, 3, 0, 'Orders', '[]', '[]');
+            INSERT INTO Views (SchemaId, Position, Name, AreDependenciesKnown) VALUES (1, 0, 'Totals', 0), (3, 0, 'Totals', 0);
+            INSERT INTO StoredProcedures (SchemaId, Position, Name, AreDependenciesKnown) VALUES (3, 0, 'Refresh', 0);
+            INSERT INTO Functions (SchemaId, Position, Name, AreDependenciesKnown) VALUES (2, 0, 'GetTotal', 0);
+            INSERT INTO SpecificKinds (Id, DatabaseId, Position, Name, PluralName, State) VALUES (1, 2, 0, 'Rule', 'Rules', 'Complete');
+            INSERT INTO SpecificObjects (SpecificKindId, Position, SchemaName, Name, IsDefinitionReadable, Properties)
+            VALUES (1, 0, '', 'Alone', 1, '[]'), (1, 1, 'dbo', 'Inside', 1, '[]');
+            INSERT INTO FavoriteColumns (DisplayModelId, SchemaName, TableName, ColumnName) VALUES (1, 'main', 'Orders', 'Id'), (2, 'main', 'Orders', 'Id');
+            INSERT INTO Perspectives (Id, DisplayModelId, Name) VALUES (1, 1, 'Sales'), (2, 2, 'Sales');
+            INSERT INTO PerspectiveTables (PerspectiveId, Position, SchemaName, TableName) VALUES (1, 0, 'main', 'Orders'), (2, 0, 'main', 'Orders');
+            INSERT INTO PerspectiveFavoriteColumns (PerspectiveId, SchemaName, TableName, ColumnName) VALUES (1, 'main', 'Orders', 'Id'), (2, 'main', 'Orders', 'Id');
+            """);
+
+        await PrepareAsync();
+
+        var (file, server) = ((await Structures.GetAsync(1))!, (await Structures.GetAsync(2))!);
+        Assert.Equal([(null, "Orders")], file.Tables.Select(table => (table.SchemaName, table.Name)));
+        Assert.Equal([(null, "Totals")], file.Views.Select(view => (view.SchemaName, view.Name)));
+        Assert.Equal([("dbo", "Orders"), ("dbo", "Lines"), ("main", "Orders")], server.Tables.Select(table => (table.SchemaName, table.Name)));
+        Assert.Equal([("dbo", "Totals")], server.Views.Select(view => (view.SchemaName, view.Name)));
+        Assert.Equal([("dbo", "Refresh")], server.StoredProcedures.Select(procedure => (procedure.SchemaName, procedure.Name)));
+        Assert.Equal([("main", "GetTotal")], server.Functions.Select(function => (function.SchemaName, function.Name)));
+        Assert.Equal([(null, "Alone"), ("dbo", "Inside")], server.SpecificKinds[0].Objects.Select(item => (item.SchemaName, item.Name)));
+        Assert.Equal("-,main", Read("SELECT group_concat(IFNULL(SchemaName, '-'), ',' ORDER BY DisplayModelId) FROM FavoriteColumns"));
+        foreach (var table in new[] { "PerspectiveTables", "PerspectiveFavoriteColumns" })
+            Assert.Equal("-,main", Read($"SELECT group_concat(IFNULL(SchemaName, '-'), ',' ORDER BY PerspectiveId) FROM {table}"));
+        Assert.Equal(0L, Read("SELECT COUNT(*) FROM sqlite_master WHERE name = 'Schemas'"));
+        Assert.Null(Read("SELECT * FROM pragma_foreign_key_check"));
+        Assert.Single(Directory.GetFiles(Folder, "*.bak"));
+    }
+
+    [Fact]
+    public async Task SameNameIsRefusedTwiceWithoutSchemaName()
+    {
+        var database = await AddDatabaseAsync("File");
+        var tables = new[] { "Orders", "Orders" }.Select(name => Factory.CreateTable(null, name, [], null, [])).ToList();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => SaveAsync(database, Factory.CreateDatabaseStructure(tables, [], [], [])));
+    }
+
+    [Fact]
     public async Task ViewsAndProceduresOfThePreviousVersionsHaveUnknownTables()
     {
         await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
@@ -252,8 +307,8 @@ public sealed class DatabaseStructureTests : IDisposable
 
         await PrepareAsync();
 
-        var schema = Assert.Single((await Structures.GetAsync(1))!.Schemas);
-        var objects = new IDependentObject[] { Assert.Single(schema.Views), Assert.Single(schema.StoredProcedures) };
+        var structure = (await Structures.GetAsync(1))!;
+        var objects = new IDependentObject[] { Assert.Single(structure.Views), Assert.Single(structure.StoredProcedures) };
         Assert.Equal(["Totals", "Refresh"], objects.Select(item => item.Name));
         Assert.All(objects, item => Assert.Equal((null, null), (item.Dependencies, item.DependenciesError)));
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
@@ -324,8 +379,7 @@ public sealed class DatabaseStructureTests : IDisposable
         orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.Cascade;
         orders.ForeignKeys[0].UpdateAction = ReferentialActionEnum.NoAction;
 
-        var structure = Factory.CreateDatabaseStructure(
-            [Factory.CreateSchema(null, "main", [orders, customers], [names, broken], [start, compiled], [twice, native]), Factory.CreateSchema(null, "archive", [archives, notes], [both], [refresh], [getTotal])]);
+        var structure = Factory.CreateDatabaseStructure([orders, customers, archives, notes], [names, broken, both], [start, compiled, refresh], [twice, native, getTotal]);
         structure.Readings.Add(StructureKindEnum.Triggers, Factory.CreateStructureReading(ReadingStateEnum.Partial, "One is encrypted."));
         structure.Readings.Add(StructureKindEnum.Indexes, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
         AddSpecificObjects(structure, orders, names);
@@ -384,10 +438,10 @@ public sealed class DatabaseStructureTests : IDisposable
         sql.IsSql = true;
         sql.IsMinor = true;
         var free = Factory.CreateSpecificObject("main", "Free", [sql, hidden], "CREATE RULE");
-        var ofTable = Factory.CreateSpecificObject("", "Same", [], null);
+        var ofTable = Factory.CreateSpecificObject(null, "Same", [], null);
         ofTable.Table = table;
         ofTable.IsDefinitionReadable = false;
-        var ofView = Factory.CreateSpecificObject("", "Same", [], null);
+        var ofView = Factory.CreateSpecificObject(null, "Same", [], null);
         ofView.View = view;
         structure.SpecificKinds =
         [
@@ -408,15 +462,15 @@ public sealed class DatabaseStructureTests : IDisposable
             DescribeTables(structure),
             .. structure.SpecificKinds.Select(DescribeSpecificKind),
             .. structure.Readings.OrderBy(item => item.Key).Select(item => $"{item.Key} {item.Value.State} {item.Value.Reason}"),
-            .. structure.Schemas.SelectMany(schema => schema.Views, (schema, view) => $"{schema.Name}/{view.SchemaName}.{view.Name} {view.Definition}"
+            .. structure.Views.Select(view => $"{view.SchemaName}.{view.Name} {view.Definition}"
                 + string.Concat(view.Columns.Select(column => $" {column.Name} {column.DataType} {column.IsNullable}"))
                 + DescribeIndexes(view.Indexes) + DescribeTriggers(view.Triggers) + DescribeDependencies(view)),
-            .. structure.Schemas.SelectMany(schema => schema.StoredProcedures, (schema, procedure) =>
-                $"{schema.Name}/{procedure.SchemaName}.{procedure.Name} {procedure.Definition}"
+            .. structure.StoredProcedures.Select(procedure =>
+                $"{procedure.SchemaName}.{procedure.Name} {procedure.Definition}"
                 + string.Concat(procedure.Parameters.Select(parameter => $" {parameter.Name} {parameter.DataType} {parameter.Direction}"))
                 + DescribeDependencies(procedure)),
-            .. structure.Schemas.SelectMany(schema => schema.Functions, (schema, function) =>
-                $"{schema.Name}/{function.SchemaName}.{function.Name} {function.Definition}{DescribeDependencies(function)}")
+            .. structure.Functions.Select(function =>
+                $"{function.SchemaName}.{function.Name} {function.Definition}{DescribeDependencies(function)}")
         ]);
 
     private static string DescribeDependencies(IDependentObject source) => source.Dependencies is not { } dependencies
@@ -435,9 +489,8 @@ public sealed class DatabaseStructureTests : IDisposable
         $" trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}{DescribeProperties(trigger.SpecificProperties)}"));
 
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
-        from schema in structure.Schemas
-        from table in schema.Tables
-        select $"{schema.Name}/{table.SchemaName}.{table.Name} {table.CreatedFor}{DescribeProperties(table.SpecificProperties)}{DescribeProperties(table.PrimaryKey?.SpecificProperties ?? [])}"
+        from table in structure.Tables
+        select $"{table.SchemaName}.{table.Name} {table.CreatedFor}{DescribeProperties(table.SpecificProperties)}{DescribeProperties(table.PrimaryKey?.SpecificProperties ?? [])}"
             + $" [{string.Join(", ", table.Columns.Select(column => $"{column.Name} {column.DataType} {column.IsNullable}"
                 + $" {column.DefaultExpression} {column.IsComputed} {column.ComputedExpression} {column.IsAutoIncrement}{DescribeProperties(column.SpecificProperties)}"))}]"
             + DescribeIndexes(table.Indexes) + DescribeTriggers(table.Triggers)
@@ -466,7 +519,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var structure = (await Structures.GetAsync(1))!;
         Assert.Empty(structure.Readings);
         Assert.Empty(structure.SpecificKinds);
-        var table = Assert.Single(structure.Schemas[0].Tables);
+        var table = Assert.Single(structure.Tables);
         Assert.Null(table.PrimaryKey!.IsNameGenerated);
         Assert.Equal((null, null, null), (table.ForeignKeys[0].DeleteAction, table.ForeignKeys[0].UpdateAction, table.ForeignKeys[0].IsNameGenerated));
         Assert.Empty(table.Indexes);
@@ -498,11 +551,11 @@ public sealed class DatabaseStructureTests : IDisposable
         await PrepareAsync();
 
         var (changed, same) = ((await Structures.GetAsync(1))!, (await Structures.GetAsync(2))!);
-        Assert.Equal([TriggerEventEnum.Insert], changed.Schemas[0].Views[0].Triggers[0].Events);
+        Assert.Equal([TriggerEventEnum.Insert], changed.Views[0].Triggers[0].Events);
         Assert.Equal([StructureKindEnum.Triggers], changed.Readings.Keys);
-        Assert.Equal([TriggerEventEnum.Update, TriggerEventEnum.Insert], same.Schemas[0].Views[0].Triggers[0].Events);
+        Assert.Equal([TriggerEventEnum.Update, TriggerEventEnum.Insert], same.Views[0].Triggers[0].Events);
         Assert.Equal(2, same.Readings.Count);
-        Assert.Empty(same.Schemas[0].Views[0].Triggers[0].SpecificProperties);
+        Assert.Empty(same.Views[0].Triggers[0].SpecificProperties);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
 
@@ -547,6 +600,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal((2L, 3L), (Read("SELECT COUNT(*) FROM SpecificKinds"), Read("SELECT COUNT(*) FROM SpecificObjects")));
         foreach (var table in new[] { "Perspectives", "PerspectiveTables", "PerspectiveFavoriteColumns", "FavoriteColumns" })
             Assert.Equal(1L, Read($"SELECT COUNT(*) FROM {table}"));
+        Assert.Equal(0L, Read("SELECT COUNT(*) FROM sqlite_master WHERE name = 'Schemas'"));
         Assert.Null(Read("SELECT * FROM pragma_foreign_key_check"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => Repository.DeleteAsync(edited));
     }
@@ -567,7 +621,7 @@ public sealed class DatabaseStructureTests : IDisposable
 
     private void CheckNothingIsSaved()
     {
-        foreach (var table in new[] { "Schemas", "Tables", "Columns", "ForeignKeys", "ForeignKeyColumns", "Views", "ViewColumns", "ViewDependencies", "StoredProcedures", "ProcedureParameters", "StoredProcedureDependencies", "Functions", "FunctionDependencies" })
+        foreach (var table in new[] { "Tables", "Columns", "ForeignKeys", "ForeignKeyColumns", "Views", "ViewColumns", "ViewDependencies", "StoredProcedures", "ProcedureParameters", "StoredProcedureDependencies", "Functions", "FunctionDependencies" })
             Assert.Equal(0L, Read($"SELECT COUNT(*) FROM {table}"));
     }
 

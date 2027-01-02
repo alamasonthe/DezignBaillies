@@ -11,7 +11,7 @@ namespace Unit;
 public class PerspectiveServiceTests
 {
     private EntityFactory Factory { get; set; } = new();
-    private ISet<(string SchemaName, string TableName, string ColumnName)> NoFavorites { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
+    private ISet<(string? SchemaName, string TableName, string ColumnName)> NoFavorites { get; set; } = new HashSet<(string? SchemaName, string TableName, string ColumnName)>();
     private RepositoryStub Repository { get; set; } = new();
     private PerspectiveService Service => new(Repository, Factory);
     private IDatabase Database => Factory.CreateDatabase(1, "Sales", null, null, null);
@@ -26,7 +26,7 @@ public class PerspectiveServiceTests
         Repository.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));
         Assert.Equal(expected, Service.GetError(name, tableCount, Repository.Saved));
 
-        var tables = Enumerable.Range(0, tableCount).Select(index => ("dbo", $"T{index}")).ToList();
+        var tables = Enumerable.Range(0, tableCount).Select(index => ((string?)"dbo", $"T{index}")).ToList();
         var (perspective, error) = await Service.SaveAsync(Database, null, name, tables, NoFavorites);
         Assert.Equal(expected, error);
         Assert.Equal(expected is null, perspective is not null);
@@ -62,18 +62,20 @@ public class PerspectiveServiceTests
     [Fact]
     public void TablesAreFoundBySchemaAndNameInTheChosenOrder()
     {
-        var structure = Factory.CreateDatabaseStructure([
-            Factory.CreateSchema(1, "dbo", [Factory.CreateTable("dbo", "Orders", [], null, []), Factory.CreateTable("dbo", "Lines", [], null, [])], [], [], []),
-            Factory.CreateSchema(2, "old", [Factory.CreateTable("old", "Orders", [], null, [])], [], [], [])]);
+        var structure = Factory.CreateDatabaseStructure(
+            [Factory.CreateTable("dbo", "Orders", [], null, []), Factory.CreateTable("dbo", "Lines", [], null, []), Factory.CreateTable("old", "Orders", [], null, [])],
+            [],
+            [],
+            []);
         var perspective = Factory.CreatePerspective(1, "Billing", [("old", "Orders"), ("dbo", "Missing"), ("dbo", "Lines")]);
 
-        Assert.Equal([structure.Schemas[1].Tables[0], structure.Schemas[0].Tables[1]], Service.FindTables(structure, perspective));
+        Assert.Equal([structure.Tables[2], structure.Tables[1]], Service.FindTables(structure, perspective));
     }
 
     [Fact]
     public async Task FavoritesAreSavedWithThePerspectiveThenOneByOne()
     {
-        var favorites = new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date"), ("dbo", "Removed", "Name") };
+        var favorites = new HashSet<(string? SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date"), ("dbo", "Removed", "Name") };
         var (perspective, _) = await Service.SaveAsync(Database, null, "Billing", [("dbo", "Orders")], favorites);
         Assert.Equal(favorites, Assert.Single(Repository.Saved).FavoriteColumns);
 
@@ -102,11 +104,11 @@ public class PerspectiveServiceTests
             return Task.FromResult(true);
         }
 
-        public Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, true);
+        public Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, true);
 
-        public Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, false);
+        public Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, false);
 
-        private Task ChangeAsync(IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+        private Task ChangeAsync(IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column, bool isFavorite)
         {
             var saved = Saved.Single(item => item.Id == perspective.Id).FavoriteColumns;
             Assert.True(isFavorite ? saved.Add(column) : saved.Remove(column));

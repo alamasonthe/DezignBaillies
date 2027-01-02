@@ -473,14 +473,14 @@ public class MigrationTests : IDisposable
         {
             connection.Open();
             using var command = connection.CreateCommand();
-            foreach (var table in structure.Schemas.SelectMany(schema => schema.Tables))
+            foreach (var table in structure.Tables)
             {
                 command.CommandText = new SqlSyntax().WriteTableCreation(table, structure);
                 command.ExecuteNonQuery();
             }
         }
 
-        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.ObjectType != ObjectTypeEnum.View).Select(Describe);
+        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.DatabaseObjectType != DatabaseObjectTypeEnum.View).Select(Describe);
         Assert.All(remaining, text => Assert.StartsWith("Trigger ", text));
     }
 
@@ -511,7 +511,7 @@ public class MigrationTests : IDisposable
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
             .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
-        return $"{difference.SpecificKind?.Name ?? difference.ObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+        return $"{difference.SpecificKind?.Name ?? difference.DatabaseObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     /// <summary>The comparison only reads the structures. The identifier of a database is its position.</summary>

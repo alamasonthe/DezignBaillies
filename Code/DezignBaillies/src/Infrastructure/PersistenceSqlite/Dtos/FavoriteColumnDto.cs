@@ -5,7 +5,7 @@ public class FavoriteColumnDto
 {
     public int Id { get; set; }
     public int DisplayModelId { get; set; }
-    public required string SchemaName { get; set; }
+    public string? SchemaName { get; set; }
     public required string TableName { get; set; }
     public required string ColumnName { get; set; }
 }

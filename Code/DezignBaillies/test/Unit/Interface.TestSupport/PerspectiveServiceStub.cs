@@ -16,7 +16,7 @@ public class PerspectiveServiceStub(PerspectiveRepositoryStub repository) : IPer
     public string? GetError(string name, int tableCount, IList<IPerspective> perspectives) => Rules.GetError(name, tableCount, perspectives);
 
     public async Task<(IPerspective? Perspective, string? ErrorMessage)> SaveAsync(IDatabase database, IPerspective? previous, string name,
-        IList<(string SchemaName, string TableName)> tables, ISet<(string SchemaName, string TableName, string ColumnName)> favoriteColumns)
+        IList<(string? SchemaName, string TableName)> tables, ISet<(string? SchemaName, string TableName, string ColumnName)> favoriteColumns)
     {
         var perspective = new EntityFactory().CreatePerspective(previous?.Id, name.Trim(), tables, favoriteColumns);
         await repository.GetAllAsync(database);
@@ -24,7 +24,7 @@ public class PerspectiveServiceStub(PerspectiveRepositoryStub repository) : IPer
         return (perspective, null);
     }
 
-    public Task SaveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite) => isFavorite
+    public Task SaveFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column, bool isFavorite) => isFavorite
         ? repository.AddFavoriteAsync(database, perspective, column)
         : repository.RemoveFavoriteAsync(database, perspective, column);
 

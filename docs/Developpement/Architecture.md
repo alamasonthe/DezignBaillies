@@ -249,7 +249,7 @@ Un mot désigne une seule notion, et une notion n’a qu’un mot, dans le code,
 | Mot | Définition |
 | --- | --- |
 | `Column` | Colonne d’une table ou d’une vue. Jamais « Field », qui reste le mot d’une zone de saisie. |
-| `ObjectType` | Ce qu’est un objet de la base : table, colonne, clé primaire, vue… Une valeur de `ObjectTypeEnum`. |
+| `DatabaseObjectType` | Ce qu’est un objet de la base : table, colonne, clé primaire, vue… Une valeur de `DatabaseObjectTypeEnum`. |
 | `OwnerType` | Le type de l’objet qui en contient un autre, par exemple la table d’une colonne. Vide pour une table. |
 
 - Le mot standard des bases de données prévaut sur toute préférence.

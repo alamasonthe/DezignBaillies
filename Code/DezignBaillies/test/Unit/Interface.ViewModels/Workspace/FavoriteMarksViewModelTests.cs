@@ -108,7 +108,7 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
         var id = Factory.CreateColumn("Id", "int", false);
         var table = Factory.CreateTable("dbo", "Orders", [id, .. columns.Select(name => Factory.CreateColumn(name, "int", true))],
             Factory.CreatePrimaryKey(null, [id]), []);
-        return Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [table], [], [], [])]);
+        return Factory.CreateDatabaseStructure([table], [], [], []);
     }
 
     private static IEnumerable<(string, bool)> GetStars(ExplorableViewerStub viewer) =>
@@ -125,8 +125,8 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
     {
         var order = Factory.CreateColumn("OrderId", "int", false);
         var structure = CreateFavorites("Date", "Comment");
-        var orders = structure.Schemas[0].Tables[0];
-        structure.Schemas[0].Tables.Add(Factory.CreateTable("dbo", "Lines", [order, Factory.CreateColumn("Price", "int", true)], null,
+        var orders = structure.Tables[0];
+        structure.Tables.Add(Factory.CreateTable("dbo", "Lines", [order, Factory.CreateColumn("Price", "int", true)], null,
             [Factory.CreateForeignKey("key", orders, [(order, orders.Columns[0])])]));
         Structures.Saved = structure;
         Perspectives.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));

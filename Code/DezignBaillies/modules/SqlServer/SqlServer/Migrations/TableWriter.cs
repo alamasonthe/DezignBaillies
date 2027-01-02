@@ -27,7 +27,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         }
 
         // The rebuilt views are already deleted, and an altered view loses its indexes.
-        foreach (var view in plan.Compared.Schemas.SelectMany(schema => schema.Views).Where(view => !plan.RebuiltModules.Contains(view)))
+        foreach (var view in plan.Compared.Views.Where(view => !plan.RebuiltModules.Contains(view)))
         {
             foreach (var index in view.Indexes.Where(plan.Rebuilt.Contains).OrderBy(TableText.IsClustered))
                 script.Add($"Index {SqlText.Quote(index.Name)} of the view {SqlText.GetName(view.SchemaName, view.Name)}, created again below",
@@ -87,7 +87,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     }
 
     // The table whose history is in this one.
-    private ITable? FindHistoryOwner(ITable table) => plan.Reference.Schemas.SelectMany(schema => schema.Tables).FirstOrDefault(item =>
+    private ITable? FindHistoryOwner(ITable table) => plan.Reference.Tables.FirstOrDefault(item =>
         table.CreatedFor == $"{item.SchemaName}.{item.Name}" || SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");
 
     private void CreateTable(ITable table)
@@ -122,7 +122,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
 
     private string GetHistory(ITable table)
     {
-        var history = plan.Reference.Schemas.SelectMany(schema => schema.Tables).FirstOrDefault(item => SqlText.GetProperty(table, PropertyNames.HistoryTable) == $"{item.SchemaName}.{item.Name}");
+        var history = plan.Reference.Tables.FirstOrDefault(item => SqlText.GetProperty(table, PropertyNames.HistoryTable) == $"{item.SchemaName}.{item.Name}");
         return SqlText.GetProperty(table, PropertyNames.HistoryTable) is null ? ""
             : $" WITH (SYSTEM_VERSIONING = ON{(history is null ? "" : $" (HISTORY_TABLE = {SqlText.GetName(history)})")})";
     }
@@ -480,7 +480,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     private static string GetOwnerName(IDifference difference) => SqlText.GetName(difference.SchemaName, difference.OwnerName ?? "");
 
     private void DeleteLater(IDifference difference, string? name) =>
-        script.AddInactive($"Delete the {DifferenceText.GetObjectType(difference).ToLowerInvariant()} {SqlText.Quote(name ?? "")} of {GetOwnerName(difference)}", GetConstraintDeletion((ITable)difference.ComparedOwner!, name));
+        script.AddInactive($"Delete the {DifferenceText.GetDatabaseObjectType(difference).ToLowerInvariant()} {SqlText.Quote(name ?? "")} of {GetOwnerName(difference)}", GetConstraintDeletion((ITable)difference.ComparedOwner!, name));
 
     private void DeleteColumn(ITable table, IColumn column)
     {

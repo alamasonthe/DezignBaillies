@@ -3,7 +3,7 @@ namespace PostgreSQL.Migrations;
 /// <summary>All that the script does at once for one object, for example a table with its columns and its keys.</summary>
 internal class MigrationStep
 {
-    internal string SchemaName { get; set; } = "";
+    internal string? SchemaName { get; set; }
     internal required string Name { get; set; }
 
     /// <summary>SQL that names the other objects that must already exist.</summary>

@@ -44,8 +44,8 @@ public class ComparisonSetup
         Add("Dev", "one", true);
         Add("Prod", "one", true);
         var factory = new EntityFactory();
-        var areas = CreateDifference(ObjectTypeEnum.Table, "Areas", DifferenceEnum.OnlyInReference);
-        areas.Parts.Add(CreateDifference(ObjectTypeEnum.Column, "Id", DifferenceEnum.OnlyInReference, "Areas", factory.CreateColumn("Id", "int", false)));
+        var areas = CreateDifference(DatabaseObjectTypeEnum.Table, "Areas", DifferenceEnum.OnlyInReference);
+        areas.Parts.Add(CreateDifference(DatabaseObjectTypeEnum.Column, "Id", DifferenceEnum.OnlyInReference, "Areas", factory.CreateColumn("Id", "int", false)));
         Service.Result = new DatabaseComparison
         {
             Reference = new DatabaseStructure(),
@@ -53,12 +53,12 @@ public class ComparisonSetup
             Differences =
             [
                 areas,
-                CreateDifference(ObjectTypeEnum.Column, "Id", DifferenceEnum.Different, "Orders",
+                CreateDifference(DatabaseObjectTypeEnum.Column, "Id", DifferenceEnum.Different, "Orders",
                     factory.CreateColumn("Id", "int", false), factory.CreateColumn("Id", "bigint", false),
                     new PropertyDifference { Property = ComparedPropertyEnum.DataType, State = PropertyStateEnum.Different },
                     new PropertyDifference { Property = ComparedPropertyEnum.DefaultExpression, IsComparedRead = false, State = PropertyStateEnum.Unknown }),
-                CreateDifference(ObjectTypeEnum.Index, "IX_Orders", DifferenceEnum.OnlyInCompared, "Orders"),
-                CreateDifference(ObjectTypeEnum.View, "OrderList", DifferenceEnum.Different, null,
+                CreateDifference(DatabaseObjectTypeEnum.Index, "IX_Orders", DifferenceEnum.OnlyInCompared, "Orders"),
+                CreateDifference(DatabaseObjectTypeEnum.View, "OrderList", DifferenceEnum.Different, null,
                     factory.CreateView("dbo", "OrderList", [], "SELECT 1"), factory.CreateView("dbo", "OrderList", [], "SELECT 2"),
                     new PropertyDifference { Property = ComparedPropertyEnum.Definition, State = PropertyStateEnum.Different })
             ],
@@ -77,13 +77,13 @@ public class ComparisonSetup
         return comparison;
     }
 
-    private static Difference CreateDifference(ObjectTypeEnum type, string name, DifferenceEnum state, string? table = null, object? reference = null, object? compared = null, params IPropertyDifference[] properties) => new()
+    private static Difference CreateDifference(DatabaseObjectTypeEnum type, string name, DifferenceEnum state, string? table = null, object? reference = null, object? compared = null, params IPropertyDifference[] properties) => new()
     {
-        ObjectType = type,
+        DatabaseObjectType = type,
         SchemaName = "dbo",
         Name = name,
         State = state,
-        OwnerType = table is null ? null : ObjectTypeEnum.Table,
+        OwnerType = table is null ? null : DatabaseObjectTypeEnum.Table,
         OwnerName = table,
         ReferenceObject = reference,
         ComparedObject = compared,
@@ -110,7 +110,7 @@ public class ComparisonSetup
 
         public string? WriteMigration(IMigration migration) => null;
         public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => null;
-        public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => null;
+        public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => null;
     }
 
     private class ErrorStub : ISqlError

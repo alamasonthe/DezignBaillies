@@ -49,7 +49,7 @@ public class DatabaseExplorationService : IDatabaseExplorationService
         return visible.Where(table => IsExplorable(table, neighbors, visible, exploration)).ToList();
     }
 
-    private static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables);
+    private static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Tables;
 
     private static ILookup<ITable, ITable> GetNeighbors(IDatabaseStructure structure)
     {

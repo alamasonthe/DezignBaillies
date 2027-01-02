@@ -29,7 +29,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         using var workspace = await OpenAsync(1, true);
         var viewer = workspace.Diagram.Viewer;
         Diagrams.Error = "No viewer.";
-        Structure.SetResult(Factory.CreateDatabaseStructure([]));
+        Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
 
         await workspace.AnalyzeAsync();
 
@@ -47,7 +47,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
 
         var analysis = workspace.AnalyzeAsync();
         Assert.Contains("being analyzed", workspace.Message);
-        Structure.SetResult(Factory.CreateDatabaseStructure([]));
+        Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await analysis;
 
         Assert.Same(Diagrams.Viewer, workspace.Diagram.Viewer);
@@ -66,7 +66,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
 
         await workspace.AnalyzeAsync();
         Assert.Equal(1, Structures.CallCount);
-        Structure.SetResult(Factory.CreateDatabaseStructure([]));
+        Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await running;
 
         Assert.True(workspace.CanAnalyze);
@@ -81,7 +81,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         var first = (ViewerStub)Diagrams.Viewer;
         var diagram = new TaskCompletionSource<IDatabaseDiagram>();
         Diagrams.Opening = () => diagram.Task;
-        Structure.SetResult(Factory.CreateDatabaseStructure([]));
+        Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await workspace.AnalyzeAsync();
 
         workspace.Dispose();

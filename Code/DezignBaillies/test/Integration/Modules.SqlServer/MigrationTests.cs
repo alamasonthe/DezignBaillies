@@ -94,7 +94,7 @@ public partial class MigrationTests(TemporaryServer server)
     // An analysis saved before still has the parentheses that SQL Server adds.
     private static void AddParentheses(IDatabaseStructure structure)
     {
-        foreach (var table in structure.Schemas.SelectMany(schema => schema.Tables))
+        foreach (var table in structure.Tables)
         {
             foreach (var column in table.Columns)
             {
@@ -141,7 +141,7 @@ public partial class MigrationTests(TemporaryServer server)
             """);
 
         var syntax = new SqlSyntax();
-        var scripts = structure.Schemas.SelectMany(schema => schema.Tables).Where(table => table.CreatedFor is null).Select(table => syntax.WriteTableCreation(table, structure)!).ToList();
+        var scripts = structure.Tables.Where(table => table.CreatedFor is null).Select(table => syntax.WriteTableCreation(table, structure)!).ToList();
         Assert.All(scripts, script => Assert.Empty(syntax.Check(script)!));
 
         // A table can reference another one that does not exist yet, so its keys wait. They are at the end of its script.
@@ -172,7 +172,7 @@ public partial class MigrationTests(TemporaryServer server)
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
             .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
-        return $"{difference.SpecificKind?.Name ?? difference.ObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+        return $"{difference.SpecificKind?.Name ?? difference.DatabaseObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     private async Task<IList<string>> RunAsync(string database, string script)

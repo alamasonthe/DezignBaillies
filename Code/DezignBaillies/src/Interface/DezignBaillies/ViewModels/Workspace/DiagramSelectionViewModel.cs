@@ -36,9 +36,9 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
         _explorations = explorations;
         _contents = contents;
         _status = status;
-        Views = new DependentListViewModel("view", schema => schema.Views, dependencies);
-        StoredProcedures = new DependentListViewModel("procedure", schema => schema.StoredProcedures, dependencies);
-        Functions = new DependentListViewModel("function", schema => schema.Functions, dependencies);
+        Views = new DependentListViewModel("view", structure => structure.Views, dependencies);
+        StoredProcedures = new DependentListViewModel("procedure", structure => structure.StoredProcedures, dependencies);
+        Functions = new DependentListViewModel("function", structure => structure.Functions, dependencies);
         Tables = new TableListViewModel(contents, dependencies, [Views, StoredProcedures, Functions]);
         Perspectives = perspectives;
         Objects = new ObjectListViewModel(Tables, [Views, StoredProcedures, Functions], perspectives);
@@ -82,7 +82,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     public bool HasSource => Item is DependentItemViewModel { HasTables: true };
 
     /// <summary>Prepares what the diagram of the present choice contains.</summary>
-    public IDiagramContent CreateContent(ColumnDisplayEnum columns, ISet<(string SchemaName, string TableName, string ColumnName)>? favorites) =>
+    public IDiagramContent CreateContent(ColumnDisplayEnum columns, ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites) =>
         _contents.GetContent(Structure!, Exploration, columns, favorites, Perspectives.GetFavorites(Item), (Item as DependentItemViewModel)?.Source);
 
     #region Choices of the user

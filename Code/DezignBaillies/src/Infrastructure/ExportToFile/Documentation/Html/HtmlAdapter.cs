@@ -19,11 +19,11 @@ internal static class HtmlAdapter
             AnalysisText = ObjectText.GetAnalysisText(documentation.AnalyzedAt, time),
             AbsentText = text.GetAbsentText(),
             Notices = text.GetNotices(),
-            Chapters = chapters.Select(chapter => (chapter.Title, (IList<HtmlObjectDto>)chapter.Objects.Select(item => CreateObject(item, chapter.ObjectType, text, ids)).ToList())).ToList()
+            Chapters = chapters.Select(chapter => (chapter.Title, (IList<HtmlObjectDto>)chapter.Objects.Select(item => CreateObject(item, chapter.DatabaseObjectType, text, ids)).ToList())).ToList()
         };
     }
 
-    private static HtmlObjectDto CreateObject(object item, string objectType, DocumentationText text, Dictionary<object, string> ids)
+    private static HtmlObjectDto CreateObject(object item, string databaseObjectType, DocumentationText text, Dictionary<object, string> ids)
     {
         var columns = text.GetColumns(item);
         var details = text.GetDetails(item);
@@ -31,12 +31,12 @@ internal static class HtmlAdapter
         {
             Id = ids[item],
             Name = text.GetName(item),
-            ObjectType = objectType,
+            DatabaseObjectType = databaseObjectType,
             ColumnTitle = ObjectText.GetColumnTitle(item),
             ColumnCountText = ObjectText.GetColumnCount(item, columns.Count),
             Columns = columns,
             Properties = ObjectText.GetProperties(item),
-            Notices = ObjectText.GetNotices(item, objectType),
+            Notices = ObjectText.GetNotices(item, databaseObjectType),
             LinkLists = text.GetLinks(item).Select(list => (list.Title,
                 (IList<(string, string, string)>)list.Links.Select(link => (ids[link.Target], text.GetName(link.Target), link.Explanation)).ToList())).ToList(),
             DetailSummary = ObjectText.GetSummary(details),

@@ -79,14 +79,14 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
 
         var columns = deleted.Select(difference => difference.ComparedObject).OfType<IColumn>().ToList();
         var lostIndexes = before.Indexes.Except(after.Indexes).Select(index => index.Name).ToList();
-        script.AddInactive($"Delete from {SqlText.Quote(table.Name)}: {string.Join(", ", deleted.Select(difference => $"{DifferenceText.GetObjectType(difference).ToLowerInvariant()} {GetName(difference)}"))}"
+        script.AddInactive($"Delete from {SqlText.Quote(table.Name)}: {string.Join(", ", deleted.Select(difference => $"{DifferenceText.GetDatabaseObjectType(difference).ToLowerInvariant()} {GetName(difference)}"))}"
             + $"{(lostIndexes.Count == 0 ? "" : $", with the indexes that use these columns: {SqlText.Join(lostIndexes)}")}. To delete only a part, choose only this part in the list of the differences", commands,
             columns.Any(column => !column.IsComputed) ? new MigrationWarning($"All the values of these columns are lost: {SqlText.Join(columns.Where(column => !column.IsComputed).Select(column => column.Name))}.", true) : null,
             GetUseWarning(columns.SelectMany(column => FindUsers([table.Name, column.Name]))));
     }
 
     private void Omit(IDifference difference, string reason) =>
-        script.AddOmission($"Delete the {DifferenceText.GetObjectType(difference).ToLowerInvariant()} {GetName(difference)} of {SqlText.Quote(difference.OwnerName ?? "")}: {reason}");
+        script.AddOmission($"Delete the {DifferenceText.GetDatabaseObjectType(difference).ToLowerInvariant()} {GetName(difference)} of {SqlText.Quote(difference.OwnerName ?? "")}: {reason}");
 
     // SQLite does not give the name of all the constraints. The comparison then describes their content.
     private static string GetName(IDifference difference) => difference.ComparedObject switch

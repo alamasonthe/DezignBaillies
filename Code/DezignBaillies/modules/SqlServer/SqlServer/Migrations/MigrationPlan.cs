@@ -64,12 +64,12 @@ internal class MigrationPlan
 
     private static HashSet<object> CreateSet() => new(ReferenceEqualityComparer.Instance);
 
-    internal IEnumerable<ITable> ComparedTables => Compared.Schemas.SelectMany(schema => schema.Tables);
+    internal IEnumerable<ITable> ComparedTables => Compared.Tables;
 
     internal IEnumerable<IDependentObject> ComparedModules => GetModules(Compared);
 
     internal static IEnumerable<IDependentObject> GetModules(IDatabaseStructure structure) =>
-        structure.Schemas.SelectMany(schema => schema.Views.Concat<IDependentObject>(schema.StoredProcedures).Concat(schema.Functions));
+        structure.Views.Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions);
 
     /// <summary>The object as it must be at the end: the one of the reference when the user chose it, otherwise the present one.</summary>
     internal T GetFinal<T>(T compared) where T : class => Replacements.TryGetValue(compared, out var reference) ? (T)reference : compared;
@@ -92,7 +92,7 @@ internal class MigrationPlan
 
     // SQL Server changes the history with its table.
     internal static bool IsHistory(ITable table, IDatabaseStructure structure) => table.CreatedFor is not null
-        || structure.Schemas.SelectMany(schema => schema.Tables).Any(item => SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");
+        || structure.Tables.Any(item => SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");
 
     internal ColumnChangeEnum GetChange(IColumn reference, IColumn compared, ITable table)
     {
@@ -216,7 +216,7 @@ internal class MigrationPlan
                 Rebuilt.Add(index);
         }
 
-        foreach (var index in Compared.Schemas.SelectMany(schema => schema.Views).SelectMany(view => view.Indexes).Where(IsChosen))
+        foreach (var index in Compared.Views.SelectMany(view => view.Indexes).Where(IsChosen))
             Rebuilt.Add(index);
         foreach (var key in ComparedTables.SelectMany(table => table.ForeignKeys))
         {
@@ -274,7 +274,7 @@ internal class MigrationPlan
     #region What will exist after the script
 
     /// <summary>The columns of the same table in the reference.</summary>
-    internal IList<IColumn> GetReferenceColumns(ITable table) => Reference.Schemas.SelectMany(schema => schema.Tables)
+    internal IList<IColumn> GetReferenceColumns(ITable table) => Reference.Tables
         .FirstOrDefault(item => item.SchemaName == table.SchemaName && item.Name == table.Name)?.Columns ?? [];
 
     // Without one difference, another one can become impossible too.

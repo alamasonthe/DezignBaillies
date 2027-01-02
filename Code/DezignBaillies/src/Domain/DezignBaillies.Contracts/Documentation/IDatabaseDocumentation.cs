@@ -8,7 +8,7 @@ public interface IDatabaseDocumentation
     string DatabaseName { get; set; }
 
     /// <summary>For example "SQL Server", or null when it is not known.</summary>
-    string? DatabaseType { get; set; }
+    string? DatabaseManagementSystem { get; set; }
 
     /// <summary>When the structure was read, or null when it is not known.</summary>
     DateTimeOffset? AnalyzedAt { get; set; }

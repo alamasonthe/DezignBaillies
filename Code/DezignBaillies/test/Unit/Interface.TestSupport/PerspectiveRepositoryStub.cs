@@ -24,14 +24,14 @@ public class PerspectiveRepositoryStub : IPerspectiveRepository
         return Task.FromResult(true);
     }
 
-    public Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, true);
+    public Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, true);
 
-    public Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, false);
+    public Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column) => ChangeAsync(perspective, column, false);
 
     // The perspectives of the application are not copies, so only the requests are kept.
     public IList<(string Name, string ColumnName, bool IsFavorite)> FavoriteChanges { get; set; } = [];
 
-    private Task ChangeAsync(IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    private Task ChangeAsync(IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column, bool isFavorite)
     {
         FavoriteChanges.Add((perspective.Name, column.ColumnName, isFavorite));
         return Error is null ? Task.CompletedTask : throw new InvalidOperationException(Error);

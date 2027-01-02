@@ -61,9 +61,9 @@ internal class MigrationWriter(IMigration migration)
     // The analysis does not read the schemas themselves, only the ones of the objects.
     private void WriteSchemas(MigrationPlan plan)
     {
-        var existing = plan.Compared.Schemas.Select(schema => schema.Name).Append("dbo").ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var names = plan.Differences.Where(difference => difference.State == DifferenceEnum.OnlyInReference && difference.SchemaName.Length > 0)
-            .Select(difference => difference.SchemaName).Where(name => !existing.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase);
+        var existing = plan.ComparedTables.Select(table => table.SchemaName).Concat(plan.ComparedModules.Select(module => module.SchemaName)).Append("dbo").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = plan.Differences.Where(difference => difference.State == DifferenceEnum.OnlyInReference && difference.SchemaName is not null)
+            .Select(difference => difference.SchemaName).OfType<string>().Where(name => !existing.Contains(name)).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach (var name in names)
             Script.Add($"Schema {SqlText.Quote(name)}", $"IF SCHEMA_ID({SqlText.GetText(name)}) IS NULL EXEC ({SqlText.GetText($"CREATE SCHEMA {SqlText.Quote(name)}")});");
     }
@@ -79,8 +79,8 @@ internal class MigrationWriter(IMigration migration)
     }
 
     private static string GetName(IDifference difference) => difference.OwnerName is null
-        ? $"{DifferenceText.GetObjectType(difference)} {SqlText.GetName(difference.SchemaName, difference.Name)}"
-        : $"{DifferenceText.GetObjectType(difference)} {SqlText.Quote(difference.Name)} of {SqlText.GetName(difference.SchemaName, difference.OwnerName)}";
+        ? $"{DifferenceText.GetDatabaseObjectType(difference)} {SqlText.GetName(difference.SchemaName, difference.Name)}"
+        : $"{DifferenceText.GetDatabaseObjectType(difference)} {SqlText.Quote(difference.Name)} of {SqlText.GetName(difference.SchemaName, difference.OwnerName)}";
 
     private IList<string> GetIntroduction() =>
     [

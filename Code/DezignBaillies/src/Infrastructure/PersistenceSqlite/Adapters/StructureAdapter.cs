@@ -16,24 +16,26 @@ internal class StructureAdapter(IEntityFactory factory)
 
     internal IDatabaseStructure ToStructure(DatabaseDto database)
     {
-        var dtos = database.Schemas;
-        var schemas = dtos.OrderBy(dto => dto.Position).Select(ToSchema).ToList();
+        var structure = factory.CreateDatabaseStructure(
+            database.Tables.OrderBy(table => table.Position).Select(ToTable).ToList(),
+            database.Views.OrderBy(view => view.Position).Select(ToView).ToList(),
+            database.StoredProcedures.OrderBy(procedure => procedure.Position).Select(ToStoredProcedure).ToList(),
+            database.Functions.OrderBy(function => function.Position).Select(ToFunction).ToList());
 
         // A foreign key, a view, a procedure or a function can reference any object, so all of them must exist first.
-        foreach (var table in dtos.SelectMany(dto => dto.Tables))
+        foreach (var table in database.Tables)
         {
             foreach (var foreignKey in table.ForeignKeys.OrderBy(dto => dto.Position))
                 _tables[table.Id].ForeignKeys.Add(ToForeignKey(foreignKey));
         }
 
-        foreach (var view in dtos.SelectMany(dto => dto.Views).Where(view => view.AreDependenciesKnown))
+        foreach (var view in database.Views.Where(view => view.AreDependenciesKnown))
             _views[view.Id].Dependencies = ToDependencies(view.Dependencies);
-        foreach (var procedure in dtos.SelectMany(dto => dto.StoredProcedures).Where(procedure => procedure.AreDependenciesKnown))
+        foreach (var procedure in database.StoredProcedures.Where(procedure => procedure.AreDependenciesKnown))
             _storedProcedures[procedure.Id].Dependencies = ToDependencies(procedure.Dependencies);
-        foreach (var function in dtos.SelectMany(dto => dto.Functions).Where(function => function.AreDependenciesKnown))
+        foreach (var function in database.Functions.Where(function => function.AreDependenciesKnown))
             _functions[function.Id].Dependencies = ToDependencies(function.Dependencies);
 
-        var structure = factory.CreateDatabaseStructure(schemas);
         foreach (var reading in database.Readings.OrderBy(dto => dto.Kind))
             structure.Readings.Add(reading.Kind, factory.CreateStructureReading(reading.State, reading.Reason));
         structure.SpecificKinds = database.SpecificKinds.OrderBy(dto => dto.Position).Select(ToSpecificKind).ToList();
@@ -66,25 +68,13 @@ internal class StructureAdapter(IEntityFactory factory)
         return property;
     }
 
-    private ISchema ToSchema(SchemaDto dto)
-    {
-        var tables = dto.Tables.OrderBy(table => table.Position).Select(table => ToTable(table, dto.Name)).ToList();
-        var views = dto.Views.OrderBy(view => view.Position).Select(view => ToView(view, dto.Name)).ToList();
-        var storedProcedures = dto.StoredProcedures
-            .OrderBy(procedure => procedure.Position)
-            .Select(procedure => ToStoredProcedure(procedure, dto.Name))
-            .ToList();
-        var functions = dto.Functions.OrderBy(function => function.Position).Select(function => ToFunction(function, dto.Name)).ToList();
-        return factory.CreateSchema(dto.Id, dto.Name, tables, views, storedProcedures, functions);
-    }
-
-    private IView ToView(ViewDto dto, string schemaName)
+    private IView ToView(ViewDto dto)
     {
         var columns = dto.Columns
             .OrderBy(column => column.Position)
             .Select(ToViewColumn)
             .ToList();
-        var view = factory.CreateView(schemaName, dto.Name, columns, dto.Definition);
+        var view = factory.CreateView(dto.SchemaName, dto.Name, columns, dto.Definition);
         view.Indexes = ToIndexes(dto.Indexes);
         view.Triggers = ToTriggers(dto.Triggers);
         view.DependenciesError = dto.DependenciesError;
@@ -112,27 +102,27 @@ internal class StructureAdapter(IEntityFactory factory)
         return result;
     }
 
-    private IStoredProcedure ToStoredProcedure(StoredProcedureDto dto, string schemaName)
+    private IStoredProcedure ToStoredProcedure(StoredProcedureDto dto)
     {
         var parameters = dto.Parameters
             .OrderBy(parameter => parameter.Position)
             .Select(parameter => factory.CreateProcedureParameter(parameter.Name, parameter.DataType, parameter.Direction))
             .ToList();
-        var procedure = factory.CreateStoredProcedure(schemaName, dto.Name, parameters, dto.Definition);
+        var procedure = factory.CreateStoredProcedure(dto.SchemaName, dto.Name, parameters, dto.Definition);
         procedure.DependenciesError = dto.DependenciesError;
         _storedProcedures.Add(dto.Id, procedure);
         return procedure;
     }
 
-    private IFunction ToFunction(FunctionDto dto, string schemaName)
+    private IFunction ToFunction(FunctionDto dto)
     {
-        var function = factory.CreateFunction(schemaName, dto.Name, dto.Definition);
+        var function = factory.CreateFunction(dto.SchemaName, dto.Name, dto.Definition);
         function.DependenciesError = dto.DependenciesError;
         _functions.Add(dto.Id, function);
         return function;
     }
 
-    private ITable ToTable(TableDto dto, string schemaName)
+    private ITable ToTable(TableDto dto)
     {
         var columns = dto.Columns.OrderBy(column => column.Position).Select(ToColumn).ToList();
         var key = dto.Columns
@@ -144,7 +134,7 @@ internal class StructureAdapter(IEntityFactory factory)
         primaryKey?.IsNameGenerated = dto.IsPrimaryKeyNameGenerated;
         primaryKey?.SpecificProperties = ToSpecificProperties(dto.PrimaryKeyProperties);
 
-        var table = factory.CreateTable(schemaName, dto.Name, columns, primaryKey, []);
+        var table = factory.CreateTable(dto.SchemaName, dto.Name, columns, primaryKey, []);
         table.Indexes = ToIndexes(dto.Indexes);
         table.UniqueConstraints = dto.UniqueConstraints.OrderBy(constraint => constraint.Position).Select(ToUniqueConstraint).ToList();
         table.CheckConstraints = dto.CheckConstraints.OrderBy(constraint => constraint.Position).Select(ToCheckConstraint).ToList();

@@ -27,9 +27,8 @@ public class DiagramGeneration : IDiagramGeneration
 
     private static IList<TableBox> CreateBoxes(IDatabaseStructure structure, IDiagramOptions options)
     {
-        var showSchema = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
-        return structure.Schemas
-            .SelectMany(schema => schema.Tables)
+        var showSchema = structure.Tables.Select(table => table.SchemaName).Distinct().Count() > 1;
+        return structure.Tables
             .Select(table => new TableBox(table, showSchema ? $"{table.SchemaName}.{table.Name}" : table.Name, options))
             .ToList();
     }

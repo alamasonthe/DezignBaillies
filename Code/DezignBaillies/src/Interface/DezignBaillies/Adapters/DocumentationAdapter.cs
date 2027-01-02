@@ -14,7 +14,7 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
         var sheets = new Dictionary<object, DocumentedObjectDto>(ReferenceEqualityComparer.Instance);
         foreach (var chapter in chapters)
             foreach (var item in chapter.Objects)
-                sheets.Add(item, CreateSheet(item, chapter.ObjectType));
+                sheets.Add(item, CreateSheet(item, chapter.DatabaseObjectType));
         foreach (var (item, sheet) in sheets)
             sheet.LinkLists = GetLinks(item).Select(list => KeyValuePair.Create(list.Title,
                 (IList<DocumentedLinkDto>)list.Links.Select(link => new DocumentedLinkDto { Target = sheets[link.Target], Explanation = link.Explanation }).ToList())).ToList();
@@ -28,14 +28,14 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
         };
     }
 
-    private DocumentedObjectDto CreateSheet(object item, string objectType)
+    private DocumentedObjectDto CreateSheet(object item, string databaseObjectType)
     {
         var sheet = new DocumentedObjectDto
         {
             Name = GetName(item),
-            ObjectType = objectType,
+            DatabaseObjectType = databaseObjectType,
             Properties = DocumentedObjectAdapter.GetProperties(item),
-            Notices = DocumentedObjectAdapter.GetNotices(item, objectType),
+            Notices = DocumentedObjectAdapter.GetNotices(item, databaseObjectType),
             SqlText = DocumentedObjectAdapter.GetSqlText(item)
         };
         DocumentedObjectAdapter.TakeColumns(sheet, item, documentation.UniqueColumns);
@@ -46,25 +46,25 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
     #region Database
 
     /// <summary>For example "SQL Server, 312 tables, 82 views".</summary>
-    private string GetSummary(IList<(string Title, string ObjectType, IList<object> Objects)> chapters)
+    private string GetSummary(IList<(string Title, string DatabaseObjectType, IList<object> Objects)> chapters)
     {
-        var counts = chapters.Select(chapter => chapter.Objects.Count == 1 ? $"1 {chapter.ObjectType}" : $"{chapter.Objects.Count} {DocumentedObjectAdapter.Uncapitalize(chapter.Title)}")
+        var counts = chapters.Select(chapter => chapter.Objects.Count == 1 ? $"1 {chapter.DatabaseObjectType}" : $"{chapter.Objects.Count} {DocumentedObjectAdapter.Uncapitalize(chapter.Title)}")
             .DefaultIfEmpty("no object");
-        return string.Join(", ", documentation.DatabaseType is { } type ? counts.Prepend(type) : counts);
+        return string.Join(", ", documentation.DatabaseManagementSystem is { } type ? counts.Prepend(type) : counts);
     }
 
     /// <summary>All the objects of each type, in the order of their names. A type without object is absent.</summary>
-    private IList<(string Title, string ObjectType, IList<object> Objects)> GetChapters()
+    private IList<(string Title, string DatabaseObjectType, IList<object> Objects)> GetChapters()
     {
-        var schemas = documentation.Structure.Schemas;
-        IList<(string Title, string ObjectType, IEnumerable<object> Objects)> chapters = [
-            ("Tables", "table", schemas.SelectMany(schema => schema.Tables)),
-            ("Views", "view", schemas.SelectMany(schema => schema.Views)),
-            ("Procedures", "procedure", schemas.SelectMany(schema => schema.StoredProcedures)),
-            ("Functions", "function", schemas.SelectMany(schema => schema.Functions)),
+        var structure = documentation.Structure;
+        IList<(string Title, string DatabaseObjectType, IEnumerable<object> Objects)> chapters = [
+            ("Tables", "table", structure.Tables),
+            ("Views", "view", structure.Views),
+            ("Procedures", "procedure", structure.StoredProcedures),
+            ("Functions", "function", structure.Functions),
             .. documentation.Structure.SpecificKinds.Select(kind => (kind.PluralName, DocumentedObjectAdapter.Uncapitalize(kind.Name), (IEnumerable<object>)kind.Objects))];
         return chapters
-            .Select(chapter => (chapter.Title, chapter.ObjectType, Objects: (IList<object>)chapter.Objects
+            .Select(chapter => (chapter.Title, chapter.DatabaseObjectType, Objects: (IList<object>)chapter.Objects
                 .OrderBy(GetName, StringComparer.InvariantCultureIgnoreCase).ThenBy(GetName, StringComparer.Ordinal).ToList()))
             .Where(chapter => chapter.Objects.Count > 0).ToList();
     }
@@ -113,7 +113,7 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
         _ => ""
     };
 
-    private string GetName(string schemaName, string name) => documentation.HasSeveralSchemas && schemaName.Length > 0 ? $"{schemaName}.{name}" : name;
+    private string GetName(string? schemaName, string name) => documentation.HasSeveralSchemas && schemaName is not null ? $"{schemaName}.{name}" : name;
 
     private static object? GetOwner(ISpecificObject item) => (object?)item.Table ?? item.View;
 
@@ -127,12 +127,12 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
             links.Add(("Tables that need it", documentation.References[table].GroupBy(reference => reference.Source, reference => reference.ForeignKey)
                 .Select(keys => ((object)keys.Key, DocumentedObjectAdapter.GetKeyText(keys)))));
             links.Add(("Used in SQL by", documentation.Users[table]
-                .Select(user => ((object)user.Source, DocumentedObjectAdapter.GetObjectType(user.Source) + (user.Through is { } through ? $", through {GetName(through)}" : "")))));
+                .Select(user => ((object)user.Source, DocumentedObjectAdapter.GetDatabaseObjectType(user.Source) + (user.Through is { } through ? $", through {GetName(through)}" : "")))));
         }
         if (item is IDependentObject { Dependencies: { } used })
-            links.Add(("Uses", used.Tables.Concat<object>(used.Views).Concat(used.StoredProcedures).Concat(used.Functions).Select(target => (target, DocumentedObjectAdapter.GetObjectType(target)))));
+            links.Add(("Uses", used.Tables.Concat<object>(used.Views).Concat(used.StoredProcedures).Concat(used.Functions).Select(target => (target, DocumentedObjectAdapter.GetDatabaseObjectType(target)))));
         if (item is ISpecificObject specific && GetOwner(specific) is { } owner)
-            links.Add(("Belongs to", [(owner, DocumentedObjectAdapter.GetObjectType(owner))]));
+            links.Add(("Belongs to", [(owner, DocumentedObjectAdapter.GetDatabaseObjectType(owner))]));
         if (item is ITable or IView)
             links.AddRange(documentation.Structure.SpecificKinds.Select(kind => (kind.PluralName, kind.Objects.Where(part => GetOwner(part) == item).Select(part => ((object)part, "")))));
 

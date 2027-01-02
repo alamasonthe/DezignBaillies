@@ -21,8 +21,8 @@ public class DiagramContentService : IDiagramContentService
         GetTables(structure).Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
 
     public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
-        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null,
+        ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null,
         IDependentObject? source = null)
     {
         var ids = GetTableIds(structure);
@@ -47,14 +47,14 @@ public class DiagramContentService : IDiagramContentService
         };
     }
 
-    private static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables);
+    private static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Tables;
 
     private static Dictionary<ColumnMarkEnum, IDictionary<string, bool>> GetMarks(Dictionary<ITable, ITable> copies, Dictionary<IColumn, string> columnIds,
-        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
+        ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
     {
         var marks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
-        void Add(ColumnMarkEnum mark, IEnumerable<KeyValuePair<ITable, ITable>> tables, ISet<(string SchemaName, string TableName, string ColumnName)> marked)
+        void Add(ColumnMarkEnum mark, IEnumerable<KeyValuePair<ITable, ITable>> tables, ISet<(string? SchemaName, string TableName, string ColumnName)> marked)
         {
             var columns = tables.SelectMany(item => item.Value.Columns.Where(column => !IsKey(item.Key, column)),
                     (item, column) => (Id: columnIds[column], IsMarked: marked.Contains(GetName(item.Key, column))))
@@ -70,7 +70,7 @@ public class DiagramContentService : IDiagramContentService
         return marks;
     }
 
-    private static (string SchemaName, string TableName, string ColumnName) GetName(ITable table, IColumn column) => (table.SchemaName, table.Name, column.Name);
+    private static (string? SchemaName, string TableName, string ColumnName) GetName(ITable table, IColumn column) => (table.SchemaName, table.Name, column.Name);
 
     // A foreign key toward a table that is not shown is still a key.
     private static bool IsKey(ITable table, IColumn column) => table.PrimaryKey?.Columns.Contains(column) == true
@@ -78,8 +78,8 @@ public class DiagramContentService : IDiagramContentService
 
     // The tables are copied, because their foreign keys reference the other copies and the columns not shown are removed.
     private Dictionary<ITable, ITable> CopyTables(ISet<ITable> tables, ColumnDisplayEnum columns,
-        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective, IDependentObject? source)
+        ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective, IDependentObject? source)
     {
         var usedTables = source is null ? [] : _dependencies.FindTables(source) ?? [];
         var usedColumns = source is null ? new Dictionary<ITable, IList<IColumn>?>() : _dependencies.FindUsedColumns(source);
@@ -115,10 +115,6 @@ public class DiagramContentService : IDiagramContentService
 
     private IDatabaseStructure CreateSubset(IDatabaseStructure structure, Dictionary<ITable, ITable> copies)
     {
-        return _factory.CreateDatabaseStructure(structure.Schemas
-            .Select(schema => _factory.CreateSchema(schema.Id, schema.Name,
-                schema.Tables.Where(copies.ContainsKey).Select(table => copies[table]).ToList(), [], [], []))
-            .Where(schema => schema.Tables.Count > 0)
-            .ToList());
+        return _factory.CreateDatabaseStructure(structure.Tables.Where(copies.ContainsKey).Select(table => copies[table]).ToList(), [], [], []);
     }
 }

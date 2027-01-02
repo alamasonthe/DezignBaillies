@@ -35,7 +35,7 @@ public class FileModuleProviderTests
         var settings = analysis.CreateConnectionSettings("sqlite.database-analysis");
         settings.ConnectionSettingsJson = """{"DatabaseFilePath":":memory:"}""";
         Assert.True((await analysis.TryConnectionAsync(settings)).Success);
-        Assert.Equal("main", Assert.Single((await analysis.ExtractStructureAsync(settings)).Schemas).Name);
+        Assert.Empty((await analysis.ExtractStructureAsync(settings)).Tables);
     }
 
     [Fact]
@@ -85,9 +85,9 @@ public class FileModuleProviderTests
         var parents = factory.CreateTable("main", "Parents", [id], factory.CreatePrimaryKey(null, [id]), []);
         var parentId = factory.CreateColumn("ParentId", "INTEGER", false);
         var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
-        var structure = factory.CreateDatabaseStructure([factory.CreateSchema(null, "main", [parents, children], [], [], [])]);
+        var structure = factory.CreateDatabaseStructure([parents, children], [], [], []);
 
-        var content = services.GetRequiredService<IDiagramContentService>().GetContent(structure, null, ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = services.GetRequiredService<IDiagramContentService>().GetContent(structure, null, ColumnDisplayEnum.All, new HashSet<(string? SchemaName, string TableName, string ColumnName)>());
         var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, content, new DiagramOptions());
         Assert.StartsWith("<mxfile>", diagram);
         Assert.Contains("table2.1", diagram);
@@ -111,7 +111,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("TestModules/AllTypes");
         await services.InitializeModulesAsync();
 
-        var structure = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>().CreateDatabaseStructure([]);
+        var structure = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>().CreateDatabaseStructure([], [], [], []);
         var generation = services.GetRequiredService<IDiagramGenerationService>();
         var visualization = services.GetRequiredService<IDiagramVisualizationService>();
 
@@ -137,7 +137,7 @@ public class FileModuleProviderTests
         // The module that knows the connection also runs the queries. It refuses these empty settings itself.
         var factory = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>();
         var database = factory.CreateDatabase(1, "Sales", null, factory.CreateConnectionSettings(analysisId, "{}"), null);
-        var (_, error) = await services.GetRequiredService<ISqlExecutionService>().ReadFirstRowsAsync(database, "main", "Orders", TestContext.Current.CancellationToken);
+        var (_, error) = await services.GetRequiredService<ISqlExecutionService>().ReadFirstRowsAsync(database, null, "Orders", TestContext.Current.CancellationToken);
         Assert.NotNull(error);
         Assert.DoesNotContain("modules", error);
 
@@ -242,7 +242,7 @@ public class FileModuleProviderTests
         settings.ConnectionSettingsJson = """{"DatabaseFilePath":":memory:"}""";
 
         Assert.True((await analysis.TryConnectionAsync(settings)).Success);
-        Assert.Equal("main", Assert.Single((await analysis.ExtractStructureAsync(settings)).Schemas).Name);
+        Assert.Empty((await analysis.ExtractStructureAsync(settings)).Tables);
         Assert.Null(analysis.GetConnectionPage(settings, null!));
     }
 

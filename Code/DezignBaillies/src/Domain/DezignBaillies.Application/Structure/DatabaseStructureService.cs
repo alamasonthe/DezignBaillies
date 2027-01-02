@@ -62,9 +62,7 @@ public class DatabaseStructureService : IDatabaseStructureService
         var structure = await _analysis.ExtractStructureAsync(settings);
 
         // Without a reason, the user would be invited to analyze again, which would change nothing.
-        var objects = structure.Schemas.SelectMany(schema => schema.Views
-            .Concat<IDependentObject>(schema.StoredProcedures)
-            .Concat(schema.Functions));
+        var objects = structure.Views.Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions);
         foreach (var item in objects.Where(item => item.Dependencies is null))
             item.DependenciesError ??= "This type of database does not provide them.";
 
@@ -88,8 +86,8 @@ public class DatabaseStructureService : IDatabaseStructureService
     // The log tells what was read, to understand an analysis afterwards.
     private void LogDetails(IDatabase database, IDatabaseStructure structure)
     {
-        var tables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
-        var views = structure.Schemas.SelectMany(schema => schema.Views).ToList();
+        var tables = structure.Tables;
+        var views = structure.Views;
         var columns = tables.SelectMany(table => table.Columns).ToList();
         var actions = tables.SelectMany(table => table.ForeignKeys)
             .Count(key => key.DeleteAction is not (null or ReferentialActionEnum.NoAction) || key.UpdateAction is not (null or ReferentialActionEnum.NoAction));

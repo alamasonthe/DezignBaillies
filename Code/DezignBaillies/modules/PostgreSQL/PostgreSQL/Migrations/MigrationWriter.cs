@@ -36,7 +36,8 @@ internal class MigrationWriter(IMigration migration)
     // The analysis does not read the schemas themselves, only the ones of the objects.
     private static IEnumerable<MigrationCommand> GetSchemas(MigrationPlan plan)
     {
-        var existing = plan.Compared.Schemas.Select(schema => schema.Name).Append("public").ToHashSet();
+        var existing = MigrationPlan.GetTables(plan.Compared).Select(table => table.SchemaName)
+            .Concat(MigrationPlan.GetViews(plan.Compared).Concat(MigrationPlan.GetRoutines(plan.Compared)).Select(module => module.SchemaName)).Append("public").ToHashSet();
         var extensions = plan.GetNew<ISpecificObject>().Where(item => item.Table is null && item.View is null).Select(item => SqlText.GetProperty(item, PropertyNames.Schema));
         return plan.Changes.Where(change => change.Compared is null).Select(change => change.Difference.SchemaName).Concat(extensions).OfType<string>()
             .Where(name => name.Length > 0 && !name.StartsWith("pg_", StringComparison.Ordinal) && !existing.Contains(name)).Distinct()

@@ -82,11 +82,9 @@ public class DiagramGenerationTests
 
     private Task<string> GenerateAsync(IList<ITable> tables, DiagramOptions? options = null)
     {
-        var schemas = tables.GroupBy(table => table.SchemaName)
-            .Select(group => Factory.CreateSchema(null, group.Key, group.ToList(), [], [], [])).ToList();
         var ids = tables.Index().ToDictionary(pair => pair.Item, pair => $"table{pair.Index + 1}");
         var columns = tables.SelectMany(table => table.Columns).Index()
             .ToDictionary(pair => pair.Item, pair => $"column{pair.Index + 1}");
-        return new DiagramGeneration().GenerateDiagramAsync(Factory.CreateDatabaseStructure(schemas), ids, columns, options ?? new(), "{}");
+        return new DiagramGeneration().GenerateDiagramAsync(Factory.CreateDatabaseStructure(tables, [], [], []), ids, columns, options ?? new(), "{}");
     }
 }

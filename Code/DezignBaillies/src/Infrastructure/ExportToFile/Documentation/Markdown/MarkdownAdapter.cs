@@ -22,23 +22,23 @@ internal static class MarkdownAdapter
             AnalysisText = ObjectText.GetAnalysisText(documentation.AnalyzedAt, time),
             AbsentText = text.GetAbsentText(),
             Notices = text.GetNotices(),
-            Chapters = chapters.Select(chapter => (chapter.Title, (IList<MarkdownObjectDto>)chapter.Objects.Select(item => CreateObject(item, chapter.ObjectType, text, paths)).ToList())).ToList()
+            Chapters = chapters.Select(chapter => (chapter.Title, (IList<MarkdownObjectDto>)chapter.Objects.Select(item => CreateObject(item, chapter.DatabaseObjectType, text, paths)).ToList())).ToList()
         };
     }
 
-    private static MarkdownObjectDto CreateObject(object item, string objectType, DocumentationText text, Dictionary<object, string> paths)
+    private static MarkdownObjectDto CreateObject(object item, string databaseObjectType, DocumentationText text, Dictionary<object, string> paths)
     {
         var columns = text.GetColumns(item);
         return new MarkdownObjectDto
         {
             Path = paths[item],
             Name = text.GetName(item),
-            ObjectType = objectType,
+            DatabaseObjectType = databaseObjectType,
             ColumnTitle = ObjectText.GetColumnTitle(item),
             ColumnCountText = ObjectText.GetColumnCount(item, columns.Count),
             Columns = columns,
             Properties = ObjectText.GetProperties(item),
-            Notices = ObjectText.GetNotices(item, objectType),
+            Notices = ObjectText.GetNotices(item, databaseObjectType),
             LinkLists = text.GetLinks(item).Select(list => (list.Title,
                 (IList<(string, string, string)>)list.Links.Select(link => (paths[link.Target], text.GetName(link.Target), link.Explanation)).ToList())).ToList(),
             Details = text.GetDetails(item),

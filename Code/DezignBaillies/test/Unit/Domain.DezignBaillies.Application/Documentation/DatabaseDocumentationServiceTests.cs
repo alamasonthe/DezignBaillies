@@ -29,11 +29,11 @@ public class DatabaseDocumentationServiceTests
 
         var (known, unknown) = (Factory.CreateView("dbo", "Known", [], null), Factory.CreateView("dbo", "Unknown", [], null));
         known.Dependencies = Factory.CreateDependencies([customer], [], [], []);
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", [customer, order], [known, unknown], [], [])]);
+        var structure = Factory.CreateDatabaseStructure([customer, order], [known, unknown], [], []);
         var date = new DateTimeOffset(2026, 3, 9, 22, 5, 0, TimeSpan.Zero);
 
         var documentation = Service.Create(Factory.CreateDatabase(1, "Shop", null, null, date), "SQLite", structure);
-        Assert.Equal(("Shop", "SQLite", date), (documentation.DatabaseName, documentation.DatabaseType, documentation.AnalyzedAt));
+        Assert.Equal(("Shop", "SQLite", date), (documentation.DatabaseName, documentation.DatabaseManagementSystem, documentation.AnalyzedAt));
         Assert.Same(structure, documentation.Structure);
         Assert.Equal([(customer, customer.ForeignKeys[0]), (order, order.ForeignKeys[0])], documentation.References[customer]);
         Assert.Empty(documentation.References[order]);
@@ -46,12 +46,12 @@ public class DatabaseDocumentationServiceTests
     [Fact]
     public void SpecificObjectsCountAmongTheSchemas()
     {
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "a", [Factory.CreateTable("a", "Item", [], null, [])], [], [], [])]);
+        var structure = Factory.CreateDatabaseStructure([Factory.CreateTable("a", "Item", [], null, [])], [], [], []);
         bool HasSeveralSchemas() => Service.Create(Factory.CreateDatabase(1, "Shop", null, null, null), null, structure).HasSeveralSchemas;
-        void AddSequence(string schemaName) => structure.SpecificKinds.Add(Factory.CreateSpecificKind("Sequence", "Sequences",
+        void AddSequence(string? schemaName) => structure.SpecificKinds.Add(Factory.CreateSpecificKind("Sequence", "Sequences",
             Factory.CreateStructureReading(ReadingStateEnum.Complete, null), [Factory.CreateSpecificObject(schemaName, "Numbers", [], null)]));
 
-        AddSequence("");
+        AddSequence(null);
         Assert.False(HasSeveralSchemas());
         AddSequence("b");
         Assert.True(HasSeveralSchemas());

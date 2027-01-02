@@ -14,6 +14,6 @@ internal class ObjectChange(IDifference difference)
     internal object? Compared { get; set; } = difference.ComparedObject;
 
     internal string Name => Difference.OwnerName is null
-        ? $"{DifferenceText.GetObjectType(Difference)} {SqlText.GetName(Difference.SchemaName, Difference.Name)}"
-        : $"{DifferenceText.GetObjectType(Difference)} {SqlText.Quote(Difference.Name)} of {SqlText.GetName(Difference.SchemaName, Difference.OwnerName)}";
+        ? $"{DifferenceText.GetDatabaseObjectType(Difference)} {SqlText.GetName(Difference.SchemaName, Difference.Name)}"
+        : $"{DifferenceText.GetDatabaseObjectType(Difference)} {SqlText.Quote(Difference.Name)} of {SqlText.GetName(Difference.SchemaName, Difference.OwnerName)}";
 }

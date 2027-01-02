@@ -24,8 +24,6 @@ internal class InvoiceSample
                 [(Tables[source].Columns[0], Tables[target].Columns[0])]));
         }
 
-        Structure = Factory.CreateDatabaseStructure([
-            Factory.CreateSchema(1, "dbo", [.. Tables.Values], [Factory.CreateView("dbo", "Totals", [], null)], [], []),
-            Factory.CreateSchema(2, "empty", [], [], [], [])]);
+        Structure = Factory.CreateDatabaseStructure([.. Tables.Values], [Factory.CreateView("dbo", "Totals", [], null)], [], []);
     }
 }

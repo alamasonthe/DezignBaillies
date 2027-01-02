@@ -32,9 +32,9 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Assert.Same(structure, Repository.Saved["Sales"]);
 
         // This module gives neither the tables of its view and its procedure, nor a reason.
-        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].Views).DependenciesError);
-        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].StoredProcedures).DependenciesError);
-        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Schemas[0].Functions).DependenciesError);
+        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Views).DependenciesError);
+        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.StoredProcedures).DependenciesError);
+        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Functions).DependenciesError);
     }
 
     [Fact]
@@ -174,8 +174,10 @@ public sealed class DatabaseStructureServiceTests : IDisposable
             var factory = new EntityFactory();
             ITable CreateTable(string name) => factory.CreateTable("main", name, [], null, []);
             var structure = factory.CreateDatabaseStructure(
-                [factory.CreateSchema(null, "main", [CreateTable("A")], [factory.CreateView("main", "Unread", [], null)],
-                    [factory.CreateStoredProcedure("main", "Unread", [], null)], [factory.CreateFunction("main", "Unread", null)]), factory.CreateSchema(null, "other", [CreateTable("B")], [], [], [])]);
+            [CreateTable("A"), CreateTable("B")],
+            [factory.CreateView("main", "Unread", [], null)],
+            [factory.CreateStoredProcedure("main", "Unread", [], null)],
+            [factory.CreateFunction("main", "Unread", null)]);
             structure.Readings = new Dictionary<StructureKindEnum, IStructureReading>(Readings);
             return Task.FromResult(structure);
 

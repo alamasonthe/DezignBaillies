@@ -34,7 +34,7 @@ public class ModuleLoadingTests
 
         Assert.Null(await visualization.GetViewerAsync(SQLiteId, "diagram"));
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-            await generation.GenerateDiagramAsync(SQLiteId, new DiagramContent { Structure = factory.CreateDatabaseStructure([]) }, new DiagramOptions()));
+            await generation.GenerateDiagramAsync(SQLiteId, new DiagramContent { Structure = factory.CreateDatabaseStructure([], [], [], []) }, new DiagramOptions()));
     }
 
     [Fact]
@@ -57,9 +57,8 @@ public class ModuleLoadingTests
         Assert.True(valid.Success);
         Assert.Null(valid.ErrorMessage);
 
-        var schema = Assert.Single((await service.ExtractStructureAsync(settings)).Schemas);
-        Assert.Equal("main", schema.Name);
-        Assert.Empty(schema.Tables);
+        var structure = await service.ExtractStructureAsync(settings);
+        Assert.Empty(structure.Tables);
 
         settings.ConnectionSettingsJson = JsonSerializer.Serialize(new { DatabaseFilePath = GetType().Assembly.Location });
         var failed = await service.TryConnectionAsync(settings);

@@ -8,10 +8,10 @@ internal class StructureConverter(IDatabaseStructure structure)
 {
     internal IList<ComparableElement> Convert() => ConvertCommonObjects().Concat(ConvertSpecificObjects(item => item.Table is null && item.View is null)).ToList();
 
-    private IEnumerable<ComparableElement> ConvertCommonObjects() => structure.Schemas.SelectMany(schema => schema.Tables.Select(Convert)
-        .Concat(schema.Views.Select(Convert))
-        .Concat(schema.StoredProcedures.Select(Convert))
-        .Concat(schema.Functions.Select(function => ConvertCode(function, ObjectTypeEnum.Function, StructureKindEnum.Functions))));
+    private IEnumerable<ComparableElement> ConvertCommonObjects() => structure.Tables.Select(Convert)
+        .Concat(structure.Views.Select(Convert))
+        .Concat(structure.StoredProcedures.Select(Convert))
+        .Concat(structure.Functions.Select(function => ConvertCode(function, DatabaseObjectTypeEnum.Function, StructureKindEnum.Functions)));
 
     #region Tables
 
@@ -20,7 +20,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var element = new ComparableElement
         {
             Source = table,
-            ObjectType = ObjectTypeEnum.Table,
+            DatabaseObjectType = DatabaseObjectTypeEnum.Table,
             Part = StructureKindEnum.Tables,
             SchemaName = table.SchemaName,
             Name = table.Name,
@@ -48,7 +48,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var element = new ComparableElement
         {
             Source = column,
-            ObjectType = ObjectTypeEnum.Column,
+            DatabaseObjectType = DatabaseObjectTypeEnum.Column,
             Part = StructureKindEnum.Tables,
             Name = column.Name,
             Properties =
@@ -82,7 +82,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(IPrimaryKey key) => new()
     {
         Source = key,
-        ObjectType = ObjectTypeEnum.PrimaryKey,
+        DatabaseObjectType = DatabaseObjectTypeEnum.PrimaryKey,
         Part = StructureKindEnum.Tables,
         Name = key.Name,
         HasOwnName = false,
@@ -92,11 +92,12 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private static ComparableElement Convert(IForeignKey key)
     {
-        var referenced = $"{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name} ({GetNames(key.ColumnPairs.Select(pair => pair.ReferencedColumn))})";
+        var table = key.ReferencedTable;
+        var referenced = $"{(table.SchemaName is null ? table.Name : $"{table.SchemaName}.{table.Name}")} ({GetNames(key.ColumnPairs.Select(pair => pair.ReferencedColumn))})";
         return new()
         {
             Source = key,
-            ObjectType = ObjectTypeEnum.ForeignKey,
+            DatabaseObjectType = DatabaseObjectTypeEnum.ForeignKey,
             Part = StructureKindEnum.Tables,
             Name = key.Name,
             HasOwnName = key.IsNameGenerated != true,
@@ -116,7 +117,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(IUniqueConstraint constraint) => new()
     {
         Source = constraint,
-        ObjectType = ObjectTypeEnum.UniqueConstraint,
+        DatabaseObjectType = DatabaseObjectTypeEnum.UniqueConstraint,
         Part = StructureKindEnum.UniqueConstraints,
         Name = constraint.Name,
         HasOwnName = constraint.Name is not null && constraint.IsNameGenerated != true,
@@ -127,7 +128,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(ICheckConstraint constraint) => new()
     {
         Source = constraint,
-        ObjectType = ObjectTypeEnum.CheckConstraint,
+        DatabaseObjectType = DatabaseObjectTypeEnum.CheckConstraint,
         Part = StructureKindEnum.CheckConstraints,
         Name = constraint.Name,
         HasOwnName = constraint.Name is not null && constraint.IsNameGenerated != true,
@@ -162,7 +163,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var element = new ComparableElement
         {
             Source = index,
-            ObjectType = ObjectTypeEnum.Index,
+            DatabaseObjectType = DatabaseObjectTypeEnum.Index,
             Part = StructureKindEnum.Indexes,
             Name = index.Name,
             HasOwnName = hasOwnName,
@@ -196,7 +197,7 @@ internal class StructureConverter(IDatabaseStructure structure)
     private static ComparableElement Convert(ITrigger trigger) => new()
     {
         Source = trigger,
-        ObjectType = ObjectTypeEnum.Trigger,
+        DatabaseObjectType = DatabaseObjectTypeEnum.Trigger,
         Part = StructureKindEnum.Triggers,
         Name = trigger.Name,
         Properties =
@@ -219,7 +220,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private ComparableElement Convert(IView view)
     {
-        var element = ConvertCode(view, ObjectTypeEnum.View, StructureKindEnum.Views);
+        var element = ConvertCode(view, DatabaseObjectTypeEnum.View, StructureKindEnum.Views);
 
         // Without column, the database could not evaluate the view.
         element.Properties.Add(new() { Property = ComparedPropertyEnum.Columns, Value = view.Columns.Count, IsUnreadable = view.Columns.Count == 0 });
@@ -232,16 +233,16 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private static ComparableElement Convert(IStoredProcedure procedure)
     {
-        var element = ConvertCode(procedure, ObjectTypeEnum.StoredProcedure, StructureKindEnum.StoredProcedures);
+        var element = ConvertCode(procedure, DatabaseObjectTypeEnum.StoredProcedure, StructureKindEnum.StoredProcedures);
         foreach (var (position, parameter) in procedure.Parameters.Index())
             element.Properties.Add(new() { Property = ComparedPropertyEnum.Parameter, Item = parameter, ItemName = parameter.Name, Value = (parameter.DataType, parameter.Direction, position) });
         return element;
     }
 
-    private static ComparableElement ConvertCode(IDependentObject source, ObjectTypeEnum type, StructureKindEnum part) => new()
+    private static ComparableElement ConvertCode(IDependentObject source, DatabaseObjectTypeEnum type, StructureKindEnum part) => new()
     {
         Source = source,
-        ObjectType = type,
+        DatabaseObjectType = type,
         Part = part,
         SchemaName = source.SchemaName,
         Name = source.Name,
@@ -260,7 +261,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         var element = new ComparableElement
         {
             Source = source,
-            ObjectType = ObjectTypeEnum.Specific,
+            DatabaseObjectType = DatabaseObjectTypeEnum.Specific,
             SpecificKind = kind,
             Part = StructureKindEnum.SpecificObjects,
             SchemaName = source.SchemaName,

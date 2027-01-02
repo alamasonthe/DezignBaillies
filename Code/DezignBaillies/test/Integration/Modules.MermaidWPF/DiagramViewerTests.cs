@@ -136,7 +136,7 @@ public class DiagramViewerTests
     public Task KeysAppearBeforeNamesAndOptionalTypesAsync(bool showTypes) => InWindowAsync(async (window, token) =>
     {
         var content = CreateContent(ColumnDisplayEnum.All);
-        var customers = content.Structure.Schemas.Single().Tables[0];
+        var customers = content.Structure.Tables[0];
         customers.Columns[1].DataType = "nvarchar(50)";
         var factory = new EntityFactory();
         var active = factory.CreateColumn("Active", "bit", false);
@@ -185,10 +185,9 @@ public class DiagramViewerTests
         var customers = factory.CreateTable("sales", "Customers", [id, name], factory.CreatePrimaryKey(null, [id]), []);
         var orders = factory.CreateTable("sales", "Orders", [owner], null,
             [factory.CreateForeignKey("Buyer", customers, [(owner, id)])]);
-        var schema = factory.CreateSchema(null, "sales", [customers, orders], [], [], []);
         var service = new DiagramContentService(factory, new DatabaseExplorationService(), new ObjectDependencyService());
-        return service.GetContent(factory.CreateDatabaseStructure([schema]), null, display,
-            new HashSet<(string, string, string)> { ("sales", "Customers", "Name") });
+        return service.GetContent(factory.CreateDatabaseStructure([customers, orders], [], [], []), null, display,
+            new HashSet<(string?, string, string)> { ("sales", "Customers", "Name") });
     }
 
     private static Task<string> GenerateAsync(IDiagramContent content) =>

@@ -47,14 +47,14 @@ internal class ModuleText
     internal string? GetOldName(string name) => Name is null || SqlText.AreSame(Name.BaseIdentifier.Value, name) ? null : Name.BaseIdentifier.Value;
 
     /// <param name="targetSchemaName">Schema of the table or of the view of a trigger, or null.</param>
-    internal string Write(bool isAlter, string schemaName, string name, string? targetSchemaName = null)
+    internal string Write(bool isAlter, string? schemaName, string name, string? targetSchemaName = null)
     {
         var text = Text;
 
         // From the end, so that the positions of the other parts do not move.
         if (Target is { SchemaIdentifier: null } && targetSchemaName is not null && !SqlText.AreSame(targetSchemaName, DefaultSchema))
             text = Replace(text, Target, SqlText.GetName(targetSchemaName, Target.BaseIdentifier.Value));
-        if (Name is not null && (!SqlText.AreSame(Name.BaseIdentifier.Value, name) || (schemaName.Length > 0 && !SqlText.AreSame(Name.SchemaIdentifier?.Value ?? DefaultSchema, schemaName))))
+        if (Name is not null && (!SqlText.AreSame(Name.BaseIdentifier.Value, name) || (schemaName is not null && !SqlText.AreSame(Name.SchemaIdentifier?.Value ?? DefaultSchema, schemaName))))
             text = Replace(text, Name, SqlText.GetName(schemaName, name));
         if (isAlter)
             text = $"{text[..CreateStart]}ALTER{text[(CreateStart + "CREATE".Length)..]}";

@@ -27,7 +27,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             factory.CreateStructureReading(reason is null ? ReadingStateEnum.Complete : ReadingStateEnum.Partial, reason), objects);
     }
 
-    private ISpecificObject Create(string schemaName, string name, params IList<ISpecificProperty> properties) =>
+    private ISpecificObject Create(string? schemaName, string name, params IList<ISpecificProperty> properties) =>
         factory.CreateSpecificObject(schemaName, name, properties, null);
 
     private ISpecificProperty CreateProperty(string name, string? value) => factory.CreateSpecificProperty(name, value);
@@ -215,7 +215,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         {
             if (!triggers.TryGetValue(row.GetInt32(0), out var trigger))
             {
-                trigger = Create("", row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(!row.GetBoolean(2))));
+                trigger = Create(null, row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(!row.GetBoolean(2))));
                 trigger.Definition = row.IsDBNull(3) ? null : row.GetString(3);
                 trigger.IsDefinitionReadable = trigger.Definition is not null;
                 triggers.Add(row.GetInt32(0), trigger);
@@ -240,7 +240,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         {
             if (!functions.TryGetValue(row.GetInt32(0), out var function))
             {
-                function = Create("", row.GetString(1),
+                function = Create(null, row.GetString(1),
                     CreateProperty(PropertyNames.DataType, ColumnTypeText.Read(row, 3)),
                     CreateProperty("A limit belongs to", row.GetBoolean(2) ? "The next partition (RIGHT)" : "The previous partition (LEFT)"));
                 functions.Add(row.GetInt32(0), function);
@@ -279,7 +279,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         {
             if (!schemes.TryGetValue(row.GetInt32(0), out var scheme))
             {
-                scheme = Create("", row.GetString(1), CreateProperty("Partition function", row.GetString(2)));
+                scheme = Create(null, row.GetString(1), CreateProperty("Partition function", row.GetString(2)));
                 schemes.Add(row.GetInt32(0), scheme);
             }
             AddOrComplete(scheme, "Filegroups", row.GetString(3));

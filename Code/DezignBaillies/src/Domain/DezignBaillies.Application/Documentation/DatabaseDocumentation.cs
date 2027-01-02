@@ -6,7 +6,7 @@ namespace DezignBaillies.Application.Documentation;
 public class DatabaseDocumentation : IDatabaseDocumentation
 {
     public required string DatabaseName { get; set; }
-    public string? DatabaseType { get; set; }
+    public string? DatabaseManagementSystem { get; set; }
     public DateTimeOffset? AnalyzedAt { get; set; }
     public required IDatabaseStructure Structure { get; set; }
     public bool HasSeveralSchemas { get; set; }

@@ -85,7 +85,7 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     /// Favorite columns of the edited perspective. They are saved or forgotten with its other changes.
     /// The ones of a removed table stay, because this table may return.
     /// </summary>
-    public ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
+    public ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns { get; set; } = new HashSet<(string? SchemaName, string TableName, string ColumnName)>();
 
     /// <summary>What prevents the perspective from being saved, or what just happened to it.</summary>
     public string Message => _notice ?? GetError() ?? "";
@@ -135,7 +135,7 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     public void Open(PerspectiveItemViewModel item) => Opened?.Invoke(item);
 
     /// <summary>The tables and the favorite columns of the perspective being edited, otherwise of the given one. Null when the item is not a perspective.</summary>
-    public (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? GetFavorites(ListItemViewModel? item) =>
+    public (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? GetFavorites(ListItemViewModel? item) =>
         IsEditing ? (GetTableNames(), FavoriteColumns)
         : item is PerspectiveItemViewModel { Perspective: var perspective } ? (perspective.Tables, perspective.FavoriteColumns)
         : null;
@@ -220,7 +220,7 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     }
 
     /// <summary>Changes a favorite column of the edited perspective.</summary>
-    public void MarkFavorite((string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    public void MarkFavorite((string? SchemaName, string TableName, string ColumnName) column, bool isFavorite)
     {
         if (isFavorite)
             FavoriteColumns.Add(column);
@@ -232,7 +232,7 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
 
     /// <summary>Saves at once a favorite column of a perspective that is not edited.</summary>
     /// <returns>The reason of the failure, or null when the choice is saved.</returns>
-    public async Task<string?> SaveFavoriteAsync(IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    public async Task<string?> SaveFavoriteAsync(IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column, bool isFavorite)
     {
         try
         {
@@ -307,10 +307,10 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
     }
 
     /// <summary>Tables of the edited perspective, by schema and name.</summary>
-    public IList<(string SchemaName, string TableName)> GetTableNames() =>
+    public IList<(string? SchemaName, string TableName)> GetTableNames() =>
         Tables.Select(table => (table.SchemaName, table.TableName)).ToList();
 
-    private PerspectiveTableViewModel CreateTable(string schemaName, string tableName)
+    private PerspectiveTableViewModel CreateTable(string? schemaName, string tableName)
     {
         var table = _allTables.FirstOrDefault(item => item.Table.SchemaName == schemaName && item.Table.Name == tableName);
         var isOnlySchema = _allTables.All(item => item.Table.SchemaName == schemaName);
@@ -319,7 +319,7 @@ public sealed class PerspectivesViewModel(IDatabase database, IPerspectiveServic
             SchemaName = schemaName,
             TableName = tableName,
             Table = table,
-            Name = table?.Name ?? (isOnlySchema ? tableName : $"{schemaName}.{tableName}")
+            Name = table?.Name ?? (isOnlySchema || schemaName is null ? tableName : $"{schemaName}.{tableName}")
         };
     }
 

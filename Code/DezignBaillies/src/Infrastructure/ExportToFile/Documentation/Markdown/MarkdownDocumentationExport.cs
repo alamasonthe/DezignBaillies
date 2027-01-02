@@ -50,7 +50,7 @@ internal class MarkdownDocumentationExport(TimeProvider time) : IExport<IDatabas
 
     private static string WriteObject(MarkdownIndexDto index, MarkdownObjectDto item)
     {
-        var facts = item.ColumnCountText.Length == 0 ? item.ObjectType : $"{item.ObjectType}, {item.ColumnCountText}";
+        var facts = item.ColumnCountText.Length == 0 ? item.DatabaseObjectType : $"{item.DatabaseObjectType}, {item.ColumnCountText}";
         var text = new StringBuilder($"# {MarkdownText.Escape(item.Name)}\n\n");
         text.Append($"{MarkdownText.Escape(ObjectText.Capitalize(facts))} of {CreateLink(index.DatabaseName, $"../{IndexName}")}\n");
         AddNotices(text, item.Notices);

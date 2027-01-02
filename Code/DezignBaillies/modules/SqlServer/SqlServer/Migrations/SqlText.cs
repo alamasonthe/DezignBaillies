@@ -8,7 +8,7 @@ internal static class SqlText
     internal static string Quote(string name) => $"[{name.Replace("]", "]]")}]";
 
     /// <summary>The schema is empty for the objects that belong to no schema.</summary>
-    internal static string GetName(string schemaName, string name) => schemaName.Length == 0 ? Quote(name) : $"{Quote(schemaName)}.{Quote(name)}";
+    internal static string GetName(string? schemaName, string name) => schemaName is null ? Quote(name) : $"{Quote(schemaName)}.{Quote(name)}";
 
     internal static string GetName(ITable table) => GetName(table.SchemaName, table.Name);
 

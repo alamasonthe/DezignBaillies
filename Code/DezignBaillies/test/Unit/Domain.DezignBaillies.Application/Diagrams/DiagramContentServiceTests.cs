@@ -14,7 +14,7 @@ public class DiagramContentServiceTests
     private InvoiceSample Sample { get; set; } = new();
     private IDictionary<string, ITable> Tables => Sample.Tables;
     private IDatabaseStructure Structure => Sample.Structure;
-    private ISet<(string SchemaName, string TableName, string ColumnName)> Favorites { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
+    private ISet<(string? SchemaName, string TableName, string ColumnName)> Favorites { get; set; } = new HashSet<(string? SchemaName, string TableName, string ColumnName)>();
 
     [Theory]
     [InlineData("Invoice", "InvoiceLine Invoice Customer", "InvoiceLine-Invoice Invoice-Customer")]
@@ -24,19 +24,19 @@ public class DiagramContentServiceTests
     public void TableIsShownWithItsDirectNeighborsInBothDirections(string start, string tables, string keys)
     {
         var result = CreateContents().GetContent(Structure, CreateService().Start(Tables[start]), ColumnDisplayEnum.All, Favorites).Structure;
-        var schema = Assert.Single(result.Schemas);
-        Assert.Equal((1, "dbo", 0), (schema.Id, schema.Name, schema.Views.Count));
-        Assert.Equal(tables, string.Join(' ', schema.Tables.Select(table => table.Name)));
+        Assert.All(result.Tables, table => Assert.Equal("dbo", table.SchemaName));
+        Assert.Empty(result.Views);
+        Assert.Equal(tables, string.Join(' ', result.Tables.Select(table => table.Name)));
 
         // The other foreign keys stay too, so their columns are marked.
-        Assert.All(schema.Tables, table => Assert.Equal(Tables[table.Name].ForeignKeys.Count, table.ForeignKeys.Count));
-        var links = schema.Tables.SelectMany(table => table.ForeignKeys)
-            .Where(key => schema.Tables.Any(table => table.Name == key.ReferencedTable.Name)).ToList();
+        Assert.All(result.Tables, table => Assert.Equal(Tables[table.Name].ForeignKeys.Count, table.ForeignKeys.Count));
+        var links = result.Tables.SelectMany(table => table.ForeignKeys)
+            .Where(key => result.Tables.Any(table => table.Name == key.ReferencedTable.Name)).ToList();
         Assert.Equal(keys, string.Join(' ', links.Select(key => key.Name)));
 
         // A generator finds the box of a referenced table with this object.
-        Assert.All(links, key => Assert.Contains(key.ReferencedTable, schema.Tables));
-        Assert.All(schema.Tables, table => Assert.Same(Tables[table.Name].Columns[0], Assert.Single(table.Columns)));
+        Assert.All(links, key => Assert.Contains(key.ReferencedTable, result.Tables));
+        Assert.All(result.Tables, table => Assert.Same(Tables[table.Name].Columns[0], Assert.Single(table.Columns)));
     }
 
     [Fact]
@@ -65,9 +65,9 @@ public class DiagramContentServiceTests
 
         // Tables chosen without their neighbors.
         content = CreateContents().GetContent(Structure, CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]]), ColumnDisplayEnum.All, Favorites);
-        var schema = Assert.Single(content.Structure.Schemas);
-        Assert.Equal("Invoice Customer Log", string.Join(' ', schema.Tables.Select(table => table.Name)));
-        Assert.Equal("Invoice-Customer", Assert.Single(schema.Tables.SelectMany(table => table.ForeignKeys), key => schema.Tables.Contains(key.ReferencedTable)).Name);
+        var structure = content.Structure;
+        Assert.Equal("Invoice Customer Log", string.Join(' ', structure.Tables.Select(table => table.Name)));
+        Assert.Equal("Invoice-Customer", Assert.Single(structure.Tables.SelectMany(table => table.ForeignKeys), key => structure.Tables.Contains(key.ReferencedTable)).Name);
     }
 
     [Theory]
@@ -78,7 +78,7 @@ public class DiagramContentServiceTests
         var exploration = isExplored ? CreateService().Start(Tables["Customer"]) : null;
         var shown = CreateContents().GetContent(Structure, exploration, ColumnDisplayEnum.All, Favorites);
         var hidden = CreateContents().GetContent(Structure, exploration, ColumnDisplayEnum.None, Favorites);
-        static IList<ITable> GetTables(IDiagramContent content) => content.Structure.Schemas.SelectMany(schema => schema.Tables).ToList();
+        static IList<ITable> GetTables(IDiagramContent content) => content.Structure.Tables.ToList();
         static IEnumerable<string> GetLinks(IDiagramContent content) => GetTables(content)
             .SelectMany(table => table.ForeignKeys.Where(key => content.TableIds.ContainsKey(key.ReferencedTable)),
                 (table, key) => $"{content.TableIds[table]} {content.TableIds[key.ReferencedTable]} {key.ColumnPairs.Count}");
@@ -102,7 +102,7 @@ public class DiagramContentServiceTests
     public void OnlyKeysAndLinkedColumnsAreShown(string? start, string expected)
     {
         var structure = CreateKeys();
-        var tables = structure.Schemas.Single().Tables;
+        var tables = structure.Tables;
         var exploration = start is null ? null : CreateService().Start(tables.Single(table => table.Name == start));
         var shown = CreateContents().GetContent(structure, exploration, ColumnDisplayEnum.Keys, Favorites);
         Assert.Equal(expected, GetColumns(shown));
@@ -119,7 +119,7 @@ public class DiagramContentServiceTests
     public void FavoritesAreShownWithTheKeysAndCanBeMarked(ColumnDisplayEnum columns, string expected, string marks)
     {
         // A key, a column of another schema and a column that disappeared change nothing.
-        Favorites = new HashSet<(string, string, string)> { ("dbo", "Line", "Price"), ("dbo", "Customer", "Name"), ("dbo", "Order", "Id"),
+        Favorites = new HashSet<(string?, string, string)> { ("dbo", "Line", "Price"), ("dbo", "Customer", "Name"), ("dbo", "Order", "Id"),
             ("old", "Order", "Date"), ("dbo", "Order", "Removed") };
         var content = CreateContents().GetContent(CreateKeys(), null, columns, Favorites);
         Assert.Equal(expected, GetColumns(content));
@@ -136,8 +136,8 @@ public class DiagramContentServiceTests
     public void FavoritesOfThePerspectiveConcernOnlyItsTables(ColumnDisplayEnum columns, string expected, string marks)
     {
         // Note is favorite, but it left the perspective.
-        Favorites = new HashSet<(string, string, string)> { ("dbo", "Customer", "Name") };
-        var favorites = new HashSet<(string, string, string)> { ("dbo", "Line", "Price"), ("dbo", "Note", "Text") };
+        Favorites = new HashSet<(string?, string, string)> { ("dbo", "Customer", "Name") };
+        var favorites = new HashSet<(string?, string, string)> { ("dbo", "Line", "Price"), ("dbo", "Note", "Text") };
         var content = CreateContents().GetContent(CreateKeys(), null, columns, Favorites, ([("dbo", "Line"), ("dbo", "Product"), ("dbo", "Gone")], favorites));
         Assert.Equal(expected, GetColumns(content));
         Assert.Equal(marks, content.ColumnMarks.TryGetValue(ColumnMarkEnum.PerspectiveFavorite, out var ids)
@@ -151,7 +151,7 @@ public class DiagramContentServiceTests
     public void UsedColumnsAreShownWithTheKeysEvenThroughOtherObjects()
     {
         var structure = CreateKeys();
-        var tables = structure.Schemas.Single().Tables.ToDictionary(table => table.Name);
+        var tables = structure.Tables.ToDictionary(table => table.Name);
         IView Create(params (string Table, string[]? Columns)[] used)
         {
             var view = Factory.CreateView("dbo", "View", [], null);
@@ -183,12 +183,12 @@ public class DiagramContentServiceTests
     public void ColumnKeepsItsIdInAllTheContents()
     {
         var structure = CreateKeys();
-        var line = structure.Schemas.Single().Tables[1];
+        var line = structure.Tables[1];
         foreach (var columns in Enum.GetValues<ColumnDisplayEnum>())
             Assert.Equal("table2.4", CreateContents().GetContent(structure, CreateService().Start(line), columns, Favorites).ColumnIds[line.Columns[3]]);
     }
 
-    private static string GetColumns(IDiagramContent content) => string.Join(" | ", content.Structure.Schemas.Single().Tables
+    private static string GetColumns(IDiagramContent content) => string.Join(" | ", content.Structure.Tables
         .Select(table => $"{table.Name}: {string.Join(", ", table.Columns.Select(column => column.Name))}".Trim()));
 
     private IDatabaseStructure CreateKeys()
@@ -210,7 +210,7 @@ public class DiagramContentServiceTests
         Link(order, 2, customer, 0);
         Link(line, 0, order, 0);
         Link(line, 3, product, 2);
-        return Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [order, line, product, customer, note], [], [], [])]);
+        return Factory.CreateDatabaseStructure([order, line, product, customer, note], [], [], []);
     }
 
     private static DatabaseExplorationService CreateService() => new();

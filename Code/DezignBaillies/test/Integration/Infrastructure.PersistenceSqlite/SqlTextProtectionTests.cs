@@ -58,7 +58,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         Assert.Null(saved.TextsError);
 
         // An empty text is not a missing text.
-        Assert.Equal(["", null], saved.Schemas[0].Functions.Skip(1).Select(function => function.Definition));
+        Assert.Equal(["", null], saved.Functions.Skip(1).Select(function => function.Definition));
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class SqlTextProtectionTests : IDisposable
 
         Assert.All(GetTexts(saved), text => Assert.True(string.IsNullOrEmpty(text)));
         Assert.Contains("Select Analyze", saved.TextsError);
-        Assert.Equal(["Id", "Total"], saved.Schemas[0].Tables[0].Columns.Select(column => column.Name));
+        Assert.Equal(["Id", "Total"], saved.Tables[0].Columns.Select(column => column.Name));
         StructureKindEnum[] complete = [StructureKindEnum.Tables, StructureKindEnum.AutoIncrements, StructureKindEnum.ForeignKeyRules,
             StructureKindEnum.UniqueConstraints, StructureKindEnum.SpecificObjects];
         Assert.Equal(complete, saved.Readings.Where(item => item.Value.State == ReadingStateEnum.Complete).Select(item => item.Key));
@@ -97,9 +97,9 @@ public sealed class SqlTextProtectionTests : IDisposable
 
         var saved = (await Structures.GetAsync(database.Id!.Value))!;
 
-        Assert.Null(saved.Schemas[0].Views[0].Definition);
+        Assert.Null(saved.Views[0].Definition);
         Assert.NotNull(saved.TextsError);
-        Assert.Equal("Secret function", saved.Schemas[0].Functions[0].Definition);
+        Assert.Equal("Secret function", saved.Functions[0].Definition);
         Assert.Equal(ReadingStateEnum.Complete, saved.Readings[StructureKindEnum.Functions].State);
     }
 
@@ -120,9 +120,9 @@ public sealed class SqlTextProtectionTests : IDisposable
         {
             var saved = (await Structures.GetAsync(id))!;
             Assert.Null(saved.TextsError);
-            Assert.Equal($"Secret default {id}", saved.Schemas[0].Tables[0].Columns[0].DefaultExpression);
-            Assert.Equal([$"Secret property {id}", null], saved.Schemas[0].Tables[0].Columns[0].SpecificProperties.Select(property => property.Value));
-            Assert.Equal($"Secret view {id}", saved.Schemas[0].Views[0].Definition);
+            Assert.Equal($"Secret default {id}", saved.Tables[0].Columns[0].DefaultExpression);
+            Assert.Equal([$"Secret property {id}", null], saved.Tables[0].Columns[0].SpecificProperties.Select(property => property.Value));
+            Assert.Equal($"Secret view {id}", saved.Views[0].Definition);
             var item = saved.SpecificKinds[0].Objects[0];
             Assert.Equal(($"Secret object {id}", $"Secret condition {id}"), (item.Definition, item.Properties[0].Value));
         }
@@ -152,7 +152,7 @@ public sealed class SqlTextProtectionTests : IDisposable
 
         Assert.Empty(FindTexts("Secret"));
         foreach (var id in new[] { 1, 2 })
-            Assert.Equal($"Secret view {id}", (await Structures.GetAsync(id))!.Schemas[0].Views[0].Definition);
+            Assert.Equal($"Secret view {id}", (await Structures.GetAsync(id))!.Views[0].Definition);
         Assert.Single(GetCopies());
     }
 
@@ -170,7 +170,7 @@ public sealed class SqlTextProtectionTests : IDisposable
 
             // The application works all the same.
             Assert.Null(await PrepareAsync());
-            Assert.Equal("Secret view 1", (await Structures.GetAsync(1))!.Schemas[0].Views[0].Definition);
+            Assert.Equal("Secret view 1", (await Structures.GetAsync(1))!.Views[0].Definition);
         }
         Assert.Single(Logger.Messages, message => message.Contains("next start"));
 
@@ -214,7 +214,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         view.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Insert], "Secret view trigger"));
         var procedure = Factory.CreateStoredProcedure("dbo", "Refresh", [], "Secret procédure");
         var functions = new[] { "Secret function", "", null }.Select((text, position) => Factory.CreateFunction("dbo", $"F{position}", text)).ToList();
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", [table], [view], [procedure], functions)]);
+        var structure = Factory.CreateDatabaseStructure([table], [view], [procedure], functions);
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
         structure.SpecificKinds = [Factory.CreateSpecificKind("Rule", "Rules", Factory.CreateStructureReading(ReadingStateEnum.Complete, null),
@@ -224,7 +224,7 @@ public sealed class SqlTextProtectionTests : IDisposable
 
     private static IList<string?> GetTexts(IDatabaseStructure structure)
     {
-        var (table, view) = (structure.Schemas[0].Tables[0], structure.Schemas[0].Views[0]);
+        var (table, view) = (structure.Tables[0], structure.Views[0]);
         var index = table.Indexes[0];
         ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         var rule = structure.SpecificKinds[0].Objects[0];
@@ -232,8 +232,8 @@ public sealed class SqlTextProtectionTests : IDisposable
         [
             table.Columns[0].DefaultExpression, table.Columns[1].ComputedExpression, table.CheckConstraints[0].Expression, table.Triggers[0].Definition,
             index.Columns[0].Expression, index.FilterExpression, index.Definition, .. owners.Select(owner => owner.SpecificProperties[0].Value),
-            view.Definition, view.DependenciesError, view.Triggers[0].Definition, structure.Schemas[0].StoredProcedures[0].Definition,
-            .. structure.Schemas[0].Functions.Select(function => function.Definition), rule.Properties[0].Value, rule.Definition
+            view.Definition, view.DependenciesError, view.Triggers[0].Definition, structure.StoredProcedures[0].Definition,
+            .. structure.Functions.Select(function => function.Definition), rule.Properties[0].Value, rule.Definition
         ];
     }
 

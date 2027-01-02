@@ -14,7 +14,7 @@ public class FavoriteMarksViewModel : INotifyPropertyChanged
     private DiagramOptionsViewModel _options;
     private DiagramViewModel _diagram;
     private DiagramService _diagrams;
-    private HashSet<(IPerspective? Perspective, (string SchemaName, string TableName, string ColumnName) Column)> _savingMarks = [];
+    private HashSet<(IPerspective? Perspective, (string? SchemaName, string TableName, string ColumnName) Column)> _savingMarks = [];
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -36,7 +36,7 @@ public class FavoriteMarksViewModel : INotifyPropertyChanged
     }
 
     /// <summary>The favorite columns of the database, or null when they are not known.</summary>
-    public ISet<(string SchemaName, string TableName, string ColumnName)>? Columns { get; set; }
+    public ISet<(string? SchemaName, string TableName, string ColumnName)>? Columns { get; set; }
 
     /// <summary>The favorites are chosen where they matter, if the viewer can show them. The choice of the option stays.</summary>
     public bool CanShowFavorites => CanMark && Columns is not null;
@@ -68,7 +68,7 @@ public class FavoriteMarksViewModel : INotifyPropertyChanged
         && _options.ColumnDisplay.Display is not (ColumnDisplayEnum.Keys or ColumnDisplayEnum.None);
 
     // The columns that have a mark, in the diagram shown at this moment.
-    private ISet<(string SchemaName, string TableName, string ColumnName)>? GetMarkedColumns(ColumnMarkEnum mark) =>
+    private ISet<(string? SchemaName, string TableName, string ColumnName)>? GetMarkedColumns(ColumnMarkEnum mark) =>
         mark == ColumnMarkEnum.Favorite ? Columns : _selection.Perspectives.GetFavorites(_diagram.Item)?.FavoriteColumns;
 
     // The mark changes at once. It comes back when the change cannot be saved.
@@ -98,8 +98,8 @@ public class FavoriteMarksViewModel : INotifyPropertyChanged
     }
 
     /// <returns>False when the same mark is already being saved.</returns>
-    private async Task<bool> SaveMarkAsync(IPerspective? perspective, (string SchemaName, string TableName, string ColumnName) column, bool isMarked,
-        ISet<(string SchemaName, string TableName, string ColumnName)> markedColumns)
+    private async Task<bool> SaveMarkAsync(IPerspective? perspective, (string? SchemaName, string TableName, string ColumnName) column, bool isMarked,
+        ISet<(string? SchemaName, string TableName, string ColumnName)> markedColumns)
     {
         if (!_savingMarks.Add((perspective, column)))
             return false;

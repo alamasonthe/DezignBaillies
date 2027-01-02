@@ -11,7 +11,7 @@ internal static partial class SqlText
     internal static string Quote(string name) => $"\"{name.Replace("\"", "\"\"")}\"";
 
     /// <summary>The schema is empty for the objects that belong to no schema.</summary>
-    internal static string GetName(string schemaName, string name) => schemaName.Length == 0 ? Quote(name) : $"{Quote(schemaName)}.{Quote(name)}";
+    internal static string GetName(string? schemaName, string name) => schemaName is null ? Quote(name) : $"{Quote(schemaName)}.{Quote(name)}";
 
     internal static string GetName(ITable table) => GetName(table.SchemaName, table.Name);
 
@@ -53,8 +53,8 @@ internal static partial class SqlText
         ?? properties.FirstOrDefault(property => PropertyNames.OldNames.TryGetValue(name, out var oldName) && property.Name == oldName))?.Value;
 
     /// <summary>PostgreSQL adds quotation marks only to the names that need them, so both forms are searched.</summary>
-    internal static bool Mentions(string? sql, string schemaName, string name) => sql is not null
-        && GetForms(name).Any(form => schemaName.Length == 0 ? ContainsWord(sql, form, false) : GetForms(schemaName).Any(schema => ContainsWord(sql, $"{schema}.{form}", false)));
+    internal static bool Mentions(string? sql, string? schemaName, string name) => sql is not null
+        && GetForms(name).Any(form => schemaName is null ? ContainsWord(sql, form, false) : GetForms(schemaName).Any(schema => ContainsWord(sql, $"{schema}.{form}", false)));
 
     /// <summary>The name of a column can be alone or after the one of its table.</summary>
     internal static bool MentionsColumn(string? sql, string name) => sql is not null && GetForms(name).Any(form => ContainsWord(sql, form, true));

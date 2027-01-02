@@ -18,10 +18,10 @@ public interface IPerspectiveRepository
     Task<bool> UpdateAsync(IDatabase database, IPerspective perspective);
 
     /// <summary>Saves a favorite column of a saved perspective. Nothing happens when it is already saved.</summary>
-    Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column);
+    Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column);
 
     /// <summary>Removes a favorite column of a perspective. Nothing happens when it is not saved.</summary>
-    Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column);
+    Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column);
 
     /// <summary>Deletes a perspective. Nothing happens when it no longer exists.</summary>
     Task DeleteAsync(IDatabase database, IPerspective perspective);

@@ -39,11 +39,11 @@ public sealed class DocumentationViewModel(IDatabase database, DocumentationServ
     public bool IsSheetShown => Sheet is not null;
 
     /// <summary>What the sheet describes, for example "table, 12 columns".</summary>
-    public string SheetFacts => Sheet is null ? "" : string.Join(", ", new[] { Sheet.ObjectType, Sheet.ColumnCountText }.Where(text => text.Length > 0));
+    public string SheetFacts => Sheet is null ? "" : string.Join(", ", new[] { Sheet.DatabaseObjectType, Sheet.ColumnCountText }.Where(text => text.Length > 0));
 
     public string TechnicalDetailsTitle => $"Technical details: {Sheet?.TechnicalDetailsText}";
 
-    public string SqlTitle => $"SQL of the {Sheet?.ObjectType}";
+    public string SqlTitle => $"SQL of the {Sheet?.DatabaseObjectType}";
 
     public bool HasTechnicalDetails => Sheet?.TechnicalDetails.Count > 0;
 
@@ -119,7 +119,7 @@ public sealed class DocumentationViewModel(IDatabase database, DocumentationServ
         _items = chapters.SelectMany(chapter => chapter.Items).ToList();
         foreach (var list in new[] { Objects, Chapters })
             list.Take(chapters.Select(chapter => (chapter.Title, (IList<ListItemViewModel>)chapter.Items.ToList<ListItemViewModel>())).ToList());
-        Show(_items.FirstOrDefault(item => item.Sheet.ObjectType == Sheet?.ObjectType && item.Name == Sheet.Name)?.Sheet);
+        Show(_items.FirstOrDefault(item => item.Sheet.DatabaseObjectType == Sheet?.DatabaseObjectType && item.Name == Sheet.Name)?.Sheet);
     }
 
     #region Export

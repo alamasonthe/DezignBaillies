@@ -65,8 +65,7 @@ public class SqlSyntax : ISqlSyntax
 
     public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => TableCreationWriter.Write(table);
 
-    // The only schema is the file itself.
-    public string? WriteFirstRowsQuery(string schemaName, string name, int rowCount) => $"SELECT * FROM {SqlText.Quote(schemaName)}.{SqlText.Quote(name)} LIMIT {rowCount};";
+    public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => $"SELECT * FROM {SqlText.Quote(name)} LIMIT {rowCount};";
 
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 

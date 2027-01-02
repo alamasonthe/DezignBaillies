@@ -21,7 +21,7 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
         Assert.False(workspace.CanAnalyze);
         Assert.Same(first, workspace.Diagram.Viewer);
 
-        Structure.SetResult(Factory.CreateDatabaseStructure([]));
+        Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await analysis;
 
         Assert.True(workspace.CanAnalyze);
@@ -132,7 +132,7 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
     public async Task SqlTextFollowsTheDiagram()
     {
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        Structures.Saved.Schemas[0].Views[0].Definition = "CREATE VIEW Totals";
+        Structures.Saved.Views[0].Definition = "CREATE VIEW Totals";
         using var workspace = await OpenAsync(1, true);
         Assert.Equal((null, true, false), (workspace.Diagram.SqlSource?.Name, workspace.Panels.Tables.IsShown, workspace.Panels.Sql.IsShown));
 

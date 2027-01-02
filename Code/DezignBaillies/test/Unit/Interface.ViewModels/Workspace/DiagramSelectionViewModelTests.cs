@@ -12,7 +12,7 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
     public async Task OneKindIsOpenAndASearchOpensAllOfThem()
     {
         var storage = Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        storage.Schemas[0].Functions.Clear();
+        storage.Functions.Clear();
         using var workspace = await OpenAsync(1, true);
         var objects = workspace.Selection.Objects;
         string Write() => string.Join(", ", objects.Rows.Select(row => $"{row.Name}{(row.Level == 0 ? $" ({row.CountText})" : "")}"));
@@ -63,12 +63,11 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
     [Fact]
     public async Task SchemaIsShownWhenThereAreSeveral()
     {
-        Structures.Saved = Factory.CreateDatabaseStructure([
-            .. SampleStructures.CreateStructure("Orders").Schemas, Factory.CreateSchema(null, "empty", [], [], [], [])]);
+        Structures.Saved = SampleStructures.CreateStructure("Orders");
         using var single = await OpenAsync(1, true);
         Assert.Equal("Orders", GetNames(single));
 
-        Structures.Saved.Schemas[1].Tables.Add(Factory.CreateTable("empty", "Orders", [], null, []));
+        Structures.Saved.Tables.Add(Factory.CreateTable("empty", "Orders", [], null, []));
         using var several = await OpenAsync(1, true);
         Assert.Equal("dbo.Orders empty.Orders", GetNames(several));
     }
@@ -378,7 +377,7 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
         workspace.Selection.ShowTables(totals);
         Assert.Equal(("Table1 Table4", true), (Contents.Explored[^1], totals.IsSelected));
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        Structures.Saved.Schemas[0].StoredProcedures.RemoveAt(0);
+        Structures.Saved.StoredProcedures.RemoveAt(0);
         Structure.SetResult(Structures.Saved);
         await workspace.AnalyzeAsync();
         Assert.Equal("[Views], Names, Totals, through Names", GetUsers(workspace));
@@ -401,7 +400,7 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
     {
         Defaults.IsLarge = isLarge;
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        Structures.Saved.Schemas[0].Views[2].Definition = "SELECT 1";
+        Structures.Saved.Views[2].Definition = "SELECT 1";
         using var workspace = await OpenAsync(1, true);
         var constant = workspace.Selection.Views.Items[0];
         workspace.Selection.ShowTables(constant);
@@ -417,7 +416,7 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
         await workspace.AnalyzeAsync();
         Assert.Equal(("Constant", null, false), (workspace.Diagram.SqlSource?.Name, workspace.Diagram.Current, workspace.Selection.IsEntireDatabase));
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        Structures.Saved.Schemas[0].Views[2].Dependencies!.Tables.Add(Structures.Saved.Schemas[0].Tables[1]);
+        Structures.Saved.Views[2].Dependencies!.Tables.Add(Structures.Saved.Tables[1]);
         await workspace.AnalyzeAsync();
         Assert.Equal(("Constant", "Table2"), (workspace.Diagram.SqlSource?.Name, Contents.Explored[^1]));
         Assert.Empty(Errors);
@@ -487,7 +486,7 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
     public async Task UnreadableViewGivesItsReasonInsteadOfAnotherAnalysis()
     {
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        var views = Structures.Saved.Schemas[0].Views;
+        var views = Structures.Saved.Views;
         views[3].DependenciesError = "no such table: Gone";
         using var workspace = await OpenAsync(1, true);
         Assert.Equal("The tables used by some views cannot be read. Point to a view to see the reason.", workspace.Selection.Views.Notice);
@@ -508,8 +507,8 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
 
         // The same view now uses another table.
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        var schema = Structures.Saved.Schemas[0];
-        schema.Views[0].Dependencies!.Tables.Add(schema.Tables[4]);
+        var structure = Structures.Saved;
+        structure.Views[0].Dependencies!.Tables.Add(structure.Tables[4]);
         await AnalyzeAgainAsync(workspace);
         Assert.Equal(["Table1", "Table4", "Table5"], GetVisible(workspace));
         Assert.Equal((true, "Sales - Totals"), (workspace.Selection.Views.Items[3].IsSelected, workspace.Diagram.Name));
@@ -544,8 +543,8 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
 
         // A view with the same name is another object.
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        Structures.Saved.Schemas[0].Views[2].Name = "Import";
-        Structures.Saved.Schemas[0].StoredProcedures[1].Dependencies = null;
+        Structures.Saved.Views[2].Name = "Import";
+        Structures.Saved.StoredProcedures[1].Dependencies = null;
         await AnalyzeAgainAsync(workspace);
         Assert.Equal("The tables used by some procedures are not known. Select Analyze to read them.", procedures.Notice);
         Assert.Equal(["The procedure \"Import\" no longer exists, or its tables are not known. The entire database is shown."], Errors);
@@ -578,7 +577,7 @@ public sealed class DiagramSelectionViewModelTests : WorkspaceTestBase
 
         // A procedure with the same name is another object.
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        Structures.Saved.Schemas[0].StoredProcedures[1].Name = "GetTotal";
+        Structures.Saved.StoredProcedures[1].Name = "GetTotal";
         await AnalyzeAgainAsync(workspace);
         Assert.Equal(["Table3"], GetVisible(workspace));
         Assert.True(functions.Items[0].IsSelected);

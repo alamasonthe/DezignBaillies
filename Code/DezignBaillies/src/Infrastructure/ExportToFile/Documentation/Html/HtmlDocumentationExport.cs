@@ -86,7 +86,7 @@ internal class HtmlDocumentationExport(TimeProvider time) : IExport<IDatabaseDoc
 
     private static void AddObject(StringBuilder page, HtmlObjectDto item)
     {
-        var facts = item.ColumnCountText.Length == 0 ? item.ObjectType : $"{item.ObjectType}, {item.ColumnCountText}";
+        var facts = item.ColumnCountText.Length == 0 ? item.DatabaseObjectType : $"{item.DatabaseObjectType}, {item.ColumnCountText}";
         page.Append($"<article id=\"{item.Id}\">\n<div class=\"heading\"><h2>{Encode(item.Name)}</h2><span class=\"muted\">{Encode(facts)}</span></div>\n");
         foreach (var notice in item.Notices)
             page.Append($"<p class=\"notice\">{Encode(notice)}</p>\n");
@@ -102,7 +102,7 @@ internal class HtmlDocumentationExport(TimeProvider time) : IExport<IDatabaseDoc
         }
         // HTML ignores a line break just after the tag, so the one of the text stays.
         if (item.SqlText.Length > 0)
-            page.Append($"<details class=\"details\"><summary>SQL of the {Encode(item.ObjectType)}</summary>\n<pre>\n{Encode(item.SqlText)}</pre></details>\n");
+            page.Append($"<details class=\"details\"><summary>SQL of the {Encode(item.DatabaseObjectType)}</summary>\n<pre>\n{Encode(item.SqlText)}</pre></details>\n");
         page.Append("</article>\n");
     }
 

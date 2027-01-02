@@ -6,7 +6,7 @@ internal class MarkdownObjectDto
     /// <summary>The file, from the exported folder.</summary>
     public required string Path { get; set; }
     public required string Name { get; set; }
-    public required string ObjectType { get; set; }
+    public required string DatabaseObjectType { get; set; }
     public string ColumnTitle { get; set; } = "";
     public string ColumnCountText { get; set; } = "";
     public IList<(string Name, string DataType, string Rules, bool IsKey)> Columns { get; set; } = [];

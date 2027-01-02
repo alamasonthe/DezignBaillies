@@ -8,12 +8,13 @@ public static class DependentObjectAdapter
 {
     /// <param name="findTables">Gives the tables that an object uses, or null when they are not known.</param>
     /// <param name="tables">The rows of the tables of the same structure.</param>
-    public static IList<DependentItemViewModel> CreateItems(IDatabaseStructure structure, Func<ISchema, IEnumerable<IDependentObject>> getObjects,
+    public static IList<DependentItemViewModel> CreateItems(IDatabaseStructure structure, Func<IDatabaseStructure, IEnumerable<IDependentObject>> getObjects,
         Func<IDependentObject, IList<ITable>?> findTables, IList<TableItemViewModel> tables)
     {
         var items = tables.ToDictionary(item => item.Table);
-        var hasSeveralSchemas = structure.Schemas.Count(schema => schema.Tables.Count > 0 || getObjects(schema).Any()) > 1;
-        return structure.Schemas.SelectMany(getObjects)
+        var objects = getObjects(structure).ToList();
+        var hasSeveralSchemas = structure.Tables.Select(table => table.SchemaName).Concat(objects.Select(source => source.SchemaName)).Distinct().Count() > 1;
+        return objects
             .Select(source => new DependentItemViewModel
             {
                 Source = source,

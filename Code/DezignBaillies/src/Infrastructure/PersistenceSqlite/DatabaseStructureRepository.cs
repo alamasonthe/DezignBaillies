@@ -28,14 +28,14 @@ public class DatabaseStructureRepository : IDatabaseStructureRepository
         CancellationToken cancellationToken)
     {
         await using var context = _storage.OpenContext();
-        var dto = await context.Databases.AsSplitQuery().Include(item => item.Schemas).Include(item => item.Readings)
-            .Include(item => item.SpecificKinds).FindSavedAsync(database, cancellationToken);
+        var dto = await context.Databases.AsSplitQuery().Include(item => item.Tables).Include(item => item.Views)
+            .Include(item => item.StoredProcedures).Include(item => item.Functions).Include(item => item.Readings).Include(item => item.SpecificKinds).FindSavedAsync(database, cancellationToken);
 
-        // The previous schemas are deleted with their content, because they no longer belong to the database. The readings and the specific kinds too.
+        // The previous objects are deleted with their content, because they no longer belong to the database. The readings and the specific kinds too.
         dto.IsAnalyzed = true;
         dto.LastAnalyzedAt = analyzedAt;
         var adapter = new StructureDtoAdapter();
-        dto.Schemas = adapter.ToDtos(structure);
+        adapter.FillObjects(dto, structure);
         dto.SpecificKinds = adapter.ToSpecificKinds(structure);
         dto.Readings = structure.Readings
             .Select(item => new StructureReadingDto { Kind = item.Key, State = item.Value.State, Reason = item.Value.Reason })
@@ -66,7 +66,7 @@ public class DatabaseStructureRepository : IDatabaseStructureRepository
         await using var context = _storage.OpenContext();
         return await context.Databases
             .Where(dto => dto.IsAnalyzed)
-            .Select(dto => new { dto.Id, Count = dto.Schemas.SelectMany(schema => schema.Tables).Count() })
+            .Select(dto => new { dto.Id, Count = dto.Tables.Count() })
             .ToDictionaryAsync(item => item.Id, item => item.Count);
     }
 }

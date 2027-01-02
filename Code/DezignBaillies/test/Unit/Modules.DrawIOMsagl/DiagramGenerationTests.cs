@@ -59,7 +59,7 @@ public class DiagramGenerationTests
     public async Task ArrowStartsAtTheReferencedColumnEvenOutsideThePrimaryKey()
     {
         var structure = TestStructure.Create("Countries: Id, Code", "Customers: Id, CountryCode");
-        var (countries, customers) = (structure.Schemas[0].Tables[0], structure.Schemas[0].Tables[1]);
+        var (countries, customers) = (structure.Tables[0], structure.Tables[1]);
         customers.ForeignKeys.Add(new EntityFactory().CreateForeignKey("FK", countries, [(customers.Columns[1], countries.Columns[1])]));
 
         var link = Assert.Single(GetLinks(GetCells(await GenerateAsync(structure))));
@@ -118,7 +118,7 @@ public class DiagramGenerationTests
     [Fact]
     public async Task TableKeepsItsIdWhenTheOthersAreHidden()
     {
-        var content = Contents.GetContent(Shop, Exploration.Start(Shop.Schemas[0].Tables[5]), ColumnDisplayEnum.All, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = Contents.GetContent(Shop, Exploration.Start(Shop.Tables[5]), ColumnDisplayEnum.All, new HashSet<(string? SchemaName, string TableName, string ColumnName)>());
         var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}"));
 
         Assert.Equal([("table1", "Countries"), ("table5", "Lines"), ("table6", "Products")],
@@ -210,7 +210,7 @@ public class DiagramGenerationTests
     public async Task ForeignKeyTowardATableOutsideTheDiagramIsMarkedWithoutLink(ColumnDisplayEnum columns)
     {
         var structure = TestStructure.Create("Customers: Id", "Orders: Id, CustomerId > Customers");
-        var content = Contents.GetContent(structure, Exploration.Start([structure.Schemas[0].Tables[1]]), columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = Contents.GetContent(structure, Exploration.Start([structure.Tables[1]]), columns, new HashSet<(string? SchemaName, string TableName, string ColumnName)>());
         var cells = GetCells(await new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}"));
         Assert.Single(GetTables(cells));
         Assert.Equal(["PK", "FK"], cells.Where(cell => Get(cell, "id").EndsWith(".key")).Select(cell => Get(cell, "value")));
@@ -272,7 +272,7 @@ public class DiagramGenerationTests
     public async Task CompositeKeyHasOneLink()
     {
         var structure = TestStructure.Create("Parents: A, B", "Children: Id, A, B");
-        var (parents, children) = (structure.Schemas[0].Tables[0], structure.Schemas[0].Tables[1]);
+        var (parents, children) = (structure.Tables[0], structure.Tables[1]);
         children.ForeignKeys.Add(new EntityFactory().CreateForeignKey("FK", parents,
             [(children.Columns[1], parents.Columns[0]), (children.Columns[2], parents.Columns[1])]));
 
@@ -300,8 +300,7 @@ public class DiagramGenerationTests
     {
         var factory = new EntityFactory();
         var structure = factory.CreateDatabaseStructure(
-            [.. new[] { "main", "archive" }.Select(schema => factory.CreateSchema(null, schema,
-                [factory.CreateTable(schema, "Orders", [], null, [])], [], [], []))]);
+            [factory.CreateTable("main", "Orders", [], null, []), factory.CreateTable("archive", "Orders", [], null, [])], [], [], []);
 
         Assert.Equal(["main.Orders", "archive.Orders"],
             GetTables(GetCells(await GenerateAsync(structure))).Select(cell => Get(cell, "value")));
@@ -314,10 +313,10 @@ public class DiagramGenerationTests
         var structure = TestStructure.Create("Orders: Id");
         var expected = await GenerateAsync(structure);
 
-        structure.Schemas[0].Views.Add(factory.CreateView("main", "Names", [factory.CreateColumn("Id", "int", false)], "SELECT 1"));
-        structure.Schemas.Add(factory.CreateSchema(null, "reports", [], [factory.CreateView("reports", "Totals", [], null)],
-            [factory.CreateStoredProcedure("reports", "Refresh", [], null)],
-            [factory.CreateFunction("reports", "GetTotal", null)]));
+        structure.Views.Add(factory.CreateView("main", "Names", [factory.CreateColumn("Id", "int", false)], "SELECT 1"));
+        structure.Views.Add(factory.CreateView("reports", "Totals", [], null));
+        structure.StoredProcedures.Add(factory.CreateStoredProcedure("reports", "Refresh", [], null));
+        structure.Functions.Add(factory.CreateFunction("reports", "GetTotal", null));
 
         Assert.Equal(expected, await GenerateAsync(structure));
     }
@@ -326,13 +325,13 @@ public class DiagramGenerationTests
     public async Task EmptyStructureGivesAnEmptyDiagram()
     {
         Assert.Equal(2, GetCells(await GenerateAsync(TestStructure.Create())).Count);
-        Assert.Equal(2, GetCells(await GenerateAsync(new EntityFactory().CreateDatabaseStructure([]))).Count);
+        Assert.Equal(2, GetCells(await GenerateAsync(new EntityFactory().CreateDatabaseStructure([], [], [], []))).Count);
     }
 
     private static Task<string> GenerateAsync(IDatabaseStructure structure, string settings = "{}", IDiagramOptions? options = null,
         ColumnDisplayEnum columns = ColumnDisplayEnum.All)
     {
-        var content = Contents.GetContent(structure, null, columns, new HashSet<(string SchemaName, string TableName, string ColumnName)>());
+        var content = Contents.GetContent(structure, null, columns, new HashSet<(string? SchemaName, string TableName, string ColumnName)>());
         return new DiagramGeneration().GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, options ?? new DiagramOptions(), settings);
     }
 

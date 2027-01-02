@@ -5,10 +5,10 @@ namespace DezignBaillies.Application.Comparison;
 
 public class Difference : IDifference
 {
-    public ObjectTypeEnum ObjectType { get; set; }
+    public DatabaseObjectTypeEnum DatabaseObjectType { get; set; }
     public ISpecificKind? SpecificKind { get; set; }
-    public string SchemaName { get; set; } = "";
-    public ObjectTypeEnum? OwnerType { get; set; }
+    public string? SchemaName { get; set; }
+    public DatabaseObjectTypeEnum? OwnerType { get; set; }
     public string? OwnerName { get; set; }
     public string Name { get; set; } = "";
     public DifferenceEnum State { get; set; }

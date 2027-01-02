@@ -18,8 +18,8 @@ public class DiagramContentServiceStub : IDiagramContentService
     public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) => Rules.GetTableIds(structure);
 
     public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
-        ISet<(string SchemaName, string TableName, string ColumnName)>? favorites,
-        (IList<(string SchemaName, string TableName)> Tables, ISet<(string SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective,
+        ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
+        (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective,
         IDependentObject? source)
     {
         RequestedColumns.Add(columns);

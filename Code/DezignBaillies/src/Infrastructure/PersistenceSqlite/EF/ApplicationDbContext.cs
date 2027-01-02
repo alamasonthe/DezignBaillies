@@ -7,8 +7,9 @@ namespace PersistenceSqlite.EF;
 
 public class ApplicationDbContext : DbContext
 {
+    private static string NoSchemaFilter { get; set; } = "SchemaName IS NULL";
+
     public DbSet<DatabaseDto> Databases { get; set; }
-    public DbSet<SchemaDto> Schemas { get; set; }
     public DbSet<TableDto> Tables { get; set; }
     public DbSet<ColumnDto> Columns { get; set; }
     public DbSet<ForeignKeyDto> ForeignKeys { get; set; }
@@ -79,17 +80,13 @@ public class ApplicationDbContext : DbContext
         perspective.HasIndex(item => new { item.DisplayModelId, item.Name }).IsUnique();
         perspective.HasOne<DisplayModelDto>().WithMany().HasForeignKey(item => item.DisplayModelId);
         perspective.HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.PerspectiveId);
-        modelBuilder.Entity<PerspectiveTableDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName }).IsUnique();
         perspective.HasMany(item => item.FavoriteColumns).WithOne().HasForeignKey(item => item.PerspectiveId);
-        modelBuilder.Entity<PerspectiveFavoriteColumnDto>().HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
 
         var favorite = modelBuilder.Entity<FavoriteColumnDto>();
         favorite.HasOne<DisplayModelDto>().WithMany().HasForeignKey(item => item.DisplayModelId);
-        favorite.HasIndex(item => new { item.DisplayModelId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
 
         // Deleting a database also deletes its whole structure.
-        database.HasMany(item => item.Schemas).WithOne().HasForeignKey(item => item.DatabaseId);
-        modelBuilder.Entity<SchemaDto>().HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.SchemaId);
+        database.HasMany(item => item.Tables).WithOne().HasForeignKey(item => item.DatabaseId);
         modelBuilder.Entity<TableDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.TableId);
         modelBuilder.Entity<TableDto>().HasMany(item => item.ForeignKeys).WithOne().HasForeignKey(item => item.TableId);
         modelBuilder.Entity<ForeignKeyDto>().HasOne(item => item.ReferencedTable).WithMany();
@@ -97,7 +94,8 @@ public class ApplicationDbContext : DbContext
         ConfigureDetails(modelBuilder);
         ConfigureSpecificObjects(modelBuilder);
         ConfigureSpecificProperties(modelBuilder);
-        modelBuilder.Entity<SchemaDto>().HasMany(item => item.Views).WithOne().HasForeignKey(item => item.SchemaId);
+        ConfigureUniqueNames(modelBuilder);
+        database.HasMany(item => item.Views).WithOne().HasForeignKey(item => item.DatabaseId);
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.ViewId);
         var viewDependency = modelBuilder.Entity<ViewDependencyDto>();
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Dependencies).WithOne().HasForeignKey(item => item.ViewId);
@@ -105,7 +103,7 @@ public class ApplicationDbContext : DbContext
         viewDependency.HasOne(item => item.ReferencedView).WithMany().HasForeignKey(item => item.ReferencedViewId).OnDelete(DeleteBehavior.Cascade);
         viewDependency.HasOne(item => item.ReferencedFunction).WithMany().HasForeignKey(item => item.ReferencedFunctionId).OnDelete(DeleteBehavior.Cascade);
         viewDependency.HasIndex(item => new { item.ViewId, item.Position }).IsUnique();
-        modelBuilder.Entity<SchemaDto>().HasMany(item => item.StoredProcedures).WithOne().HasForeignKey(item => item.SchemaId);
+        database.HasMany(item => item.StoredProcedures).WithOne().HasForeignKey(item => item.DatabaseId);
         modelBuilder.Entity<StoredProcedureDto>().HasMany(item => item.Parameters).WithOne().HasForeignKey(item => item.StoredProcedureId);
         var procedureDependency = modelBuilder.Entity<StoredProcedureDependencyDto>();
         modelBuilder.Entity<StoredProcedureDto>().HasMany(item => item.Dependencies).WithOne().HasForeignKey(item => item.StoredProcedureId);
@@ -115,7 +113,7 @@ public class ApplicationDbContext : DbContext
             .HasForeignKey(item => item.ReferencedStoredProcedureId).OnDelete(DeleteBehavior.Cascade);
         procedureDependency.HasOne(item => item.ReferencedFunction).WithMany().HasForeignKey(item => item.ReferencedFunctionId).OnDelete(DeleteBehavior.Cascade);
         procedureDependency.HasIndex(item => new { item.StoredProcedureId, item.Position }).IsUnique();
-        modelBuilder.Entity<SchemaDto>().HasMany(item => item.Functions).WithOne().HasForeignKey(item => item.SchemaId);
+        database.HasMany(item => item.Functions).WithOne().HasForeignKey(item => item.DatabaseId);
         var functionDependency = modelBuilder.Entity<FunctionDependencyDto>();
         modelBuilder.Entity<FunctionDto>().HasMany(item => item.Dependencies).WithOne().HasForeignKey(item => item.FunctionId);
         functionDependency.HasOne(item => item.ReferencedTable).WithMany().HasForeignKey(item => item.ReferencedTableId).OnDelete(DeleteBehavior.Cascade);
@@ -126,16 +124,38 @@ public class ApplicationDbContext : DbContext
         // A readable text that does not depend on the order of the enumeration.
         modelBuilder.Entity<ProcedureParameterDto>().Property(item => item.Direction).HasConversion<string>();
 
-        modelBuilder.Entity<SchemaDto>().HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique();
-        modelBuilder.Entity<TableDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
         modelBuilder.Entity<ColumnDto>().HasIndex(item => new { item.TableId, item.Name }).IsUnique();
         modelBuilder.Entity<ForeignKeyDto>().HasIndex(item => new { item.TableId, item.Name }).IsUnique();
         modelBuilder.Entity<ForeignKeyColumnDto>().HasIndex(item => new { item.ForeignKeyId, item.Position }).IsUnique();
-        modelBuilder.Entity<ViewDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
         modelBuilder.Entity<ViewColumnDto>().HasIndex(item => new { item.ViewId, item.Name }).IsUnique();
-        modelBuilder.Entity<StoredProcedureDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
-        modelBuilder.Entity<FunctionDto>().HasIndex(item => new { item.SchemaId, item.Name }).IsUnique();
         modelBuilder.Entity<ProcedureParameterDto>().HasIndex(item => new { item.StoredProcedureId, item.Name }).IsUnique();
+    }
+
+    // In a unique index, SQLite accepts the same name several times when the schema name is null. The second index refuses it.
+    private static void ConfigureUniqueNames(ModelBuilder modelBuilder)
+    {
+        var table = modelBuilder.Entity<TableDto>();
+        table.HasIndex(item => new { item.DatabaseId, item.SchemaName, item.Name }).IsUnique();
+        table.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique().HasFilter(NoSchemaFilter);
+        var view = modelBuilder.Entity<ViewDto>();
+        view.HasIndex(item => new { item.DatabaseId, item.SchemaName, item.Name }).IsUnique();
+        view.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique().HasFilter(NoSchemaFilter);
+        var procedure = modelBuilder.Entity<StoredProcedureDto>();
+        procedure.HasIndex(item => new { item.DatabaseId, item.SchemaName, item.Name }).IsUnique();
+        procedure.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique().HasFilter(NoSchemaFilter);
+        var function = modelBuilder.Entity<FunctionDto>();
+        function.HasIndex(item => new { item.DatabaseId, item.SchemaName, item.Name }).IsUnique();
+        function.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique().HasFilter(NoSchemaFilter);
+
+        var favorite = modelBuilder.Entity<FavoriteColumnDto>();
+        favorite.HasIndex(item => new { item.DisplayModelId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
+        favorite.HasIndex(item => new { item.DisplayModelId, item.TableName, item.ColumnName }).IsUnique().HasFilter(NoSchemaFilter);
+        var perspectiveTable = modelBuilder.Entity<PerspectiveTableDto>();
+        perspectiveTable.HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName }).IsUnique();
+        perspectiveTable.HasIndex(item => new { item.PerspectiveId, item.TableName }).IsUnique().HasFilter(NoSchemaFilter);
+        var perspectiveFavorite = modelBuilder.Entity<PerspectiveFavoriteColumnDto>();
+        perspectiveFavorite.HasIndex(item => new { item.PerspectiveId, item.SchemaName, item.TableName, item.ColumnName }).IsUnique();
+        perspectiveFavorite.HasIndex(item => new { item.PerspectiveId, item.TableName, item.ColumnName }).IsUnique().HasFilter(NoSchemaFilter);
     }
 
     // Everything here is deleted with its table or its view.

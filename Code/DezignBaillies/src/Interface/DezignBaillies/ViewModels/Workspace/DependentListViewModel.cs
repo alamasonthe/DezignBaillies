@@ -5,7 +5,7 @@ namespace DezignBaillies.ViewModels.Workspace;
 
 /// <summary>The views, the stored procedures or the functions of an opened database. The user chooses one to see its tables.</summary>
 public sealed class DependentListViewModel(
-    string kind, Func<ISchema, IEnumerable<IDependentObject>> getObjects, IObjectDependencyService dependencies)
+    string kind, Func<IDatabaseStructure, IEnumerable<IDependentObject>> getObjects, IObjectDependencyService dependencies)
 {
     /// <summary>All the objects, whatever the search.</summary>
     public IList<DependentItemViewModel> Items { get; set; } = [];

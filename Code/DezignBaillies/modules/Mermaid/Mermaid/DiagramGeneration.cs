@@ -13,8 +13,8 @@ public class DiagramGeneration : IDiagramGeneration
     public Task<string> GenerateDiagramAsync(IDatabaseStructure structure, IDictionary<ITable, string> tableIds,
         IDictionary<IColumn, string> columnIds, IDiagramOptions options, string settingsJson)
     {
-        var tables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
-        var qualify = structure.Schemas.Count(schema => schema.Tables.Count > 0) > 1;
+        var tables = structure.Tables;
+        var qualify = structure.Tables.Select(table => table.SchemaName).Distinct().Count() > 1;
         var ids = tables.ToDictionary(table => table, table => EntityId(tableIds[table]));
         var output = new StringBuilder("erDiagram\n");
         output.AppendLine(options.Layout == DiagramLayoutEnum.Vertical ? "    direction TB" : "    direction LR");

@@ -59,8 +59,7 @@ public class DocumentationAdapterTests
         inner.Dependencies = Factory.CreateDependencies([first], [outer], [], []);
         outer.Dependencies = Factory.CreateDependencies([], [inner], [], []);
         var function = Factory.CreateFunction("b", "Unknown", "SELECT 2");
-        var documentation = Create("SQLite", Factory.CreateDatabaseStructure([
-            Factory.CreateSchema(null, "a", [first], [inner, outer], [], []), Factory.CreateSchema(null, "b", [second], [], [], [function])]));
+        var documentation = Create("SQLite", Factory.CreateDatabaseStructure([first, second], [inner, outer], [], [function]));
 
         Assert.Equal("SQLite, 2 tables, 2 views, 1 function", documentation.Summary);
         Assert.Equal(["Tables", "Views", "Functions"], documentation.Chapters.Select(chapter => chapter.Title));
@@ -86,15 +85,15 @@ public class DocumentationAdapterTests
         hidden.IsReadable = false;
         ISpecificObject CreatePolicy(ITable table)
         {
-            var policy = Factory.CreateSpecificObject("", "own_rows", [hidden], null);
+            var policy = Factory.CreateSpecificObject(null, "own_rows", [hidden], null);
             policy.Table = table;
             return policy;
         }
-        var trigger = Factory.CreateSpecificObject("", "Audit", [], null);
+        var trigger = Factory.CreateSpecificObject(null, "Audit", [], null);
         trigger.IsDefinitionReadable = false;
         ISpecificKind CreateKind(string name, string pluralName, string? reason, params IList<ISpecificObject> objects) => Factory.CreateSpecificKind(name, pluralName,
             Factory.CreateStructureReading(reason is null ? ReadingStateEnum.Complete : ReadingStateEnum.Partial, reason), objects);
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", [orders, invoices], [], [], [])]);
+        var structure = Factory.CreateDatabaseStructure([orders, invoices], [], [], []);
         structure.Readings[StructureKindEnum.SpecificObjects] = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
         structure.SpecificKinds = [
             CreateKind("Sequence", "Sequences", "No right.", Factory.CreateSpecificObject("dbo", "Numbers", [Factory.CreateSpecificProperty("Start", "1")], null)),
@@ -112,7 +111,7 @@ public class DocumentationAdapterTests
         Assert.Equal("None in this database: rules", documentation.AbsentText);
 
         var sequence = Assert.Single(documentation.Chapters[1].Sheets);
-        Assert.Equal(("Numbers", "sequence", "Start", "1"), (sequence.Name, sequence.ObjectType, sequence.Properties[0].Key, sequence.Properties[0].Value));
+        Assert.Equal(("Numbers", "sequence", "Start", "1"), (sequence.Name, sequence.DatabaseObjectType, sequence.Properties[0].Key, sequence.Properties[0].Value));
         var policies = documentation.Chapters[3].Sheets;
         Assert.Equal(["own_rows on Invoices", "own_rows on Orders"], policies.Select(sheet => sheet.Name));
         Assert.Equal("Belongs to: Orders table", GetLinks(policies[1]));
@@ -145,10 +144,10 @@ public class DocumentationAdapterTests
         Assert.Equal("no object", documentation.Summary);
     }
 
-    private DocumentationDto Create(IList<ITable> tables) => Create(null, Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", tables, [], [], [])]));
+    private DocumentationDto Create(IList<ITable> tables) => Create(null, Factory.CreateDatabaseStructure(tables, [], [], []));
 
-    private DocumentationDto Create(string? databaseType, IDatabaseStructure structure) =>
-        new DocumentationAdapter(Service.Create(Factory.CreateDatabase(1, "Shop", null, null, null), databaseType, structure)).CreateDto();
+    private DocumentationDto Create(string? databaseManagementSystem, IDatabaseStructure structure) =>
+        new DocumentationAdapter(Service.Create(Factory.CreateDatabase(1, "Shop", null, null, null), databaseManagementSystem, structure)).CreateDto();
 
     private static string GetLinks(DocumentedObjectDto sheet) => string.Join("; ", sheet.LinkLists.Select(list =>
         $"{list.Key}: {string.Join(", ", list.Value.Select(link => $"{link.Target.Name} {link.Explanation}"))}"));

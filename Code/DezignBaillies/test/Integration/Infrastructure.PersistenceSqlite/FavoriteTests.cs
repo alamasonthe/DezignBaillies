@@ -45,7 +45,7 @@ public sealed class FavoriteTests : IDisposable
         await Favorites.AddAsync(database, ("sales", "O'Reilly; DROP TABLE x", "Name"));
 
         // The table disappears, then returns.
-        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([], [], [], []), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
         Assert.Equal([("dbo", "Orders", "Date"), ("sales", "O'Reilly; DROP TABLE x", "Name")], (await Favorites.GetAllAsync(database)).Order());
     }
 

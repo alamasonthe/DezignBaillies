@@ -60,7 +60,7 @@ public class SqlExecutionTests : IDisposable
     [Fact]
     public async Task EndlessQueryStops()
     {
-        var query = new SqlSyntax().WriteFirstRowsQuery("main", "Endless", 100)!;
+        var query = new SqlSyntax().WriteFirstRowsQuery(null, "Endless", 100)!;
         await Assert.ThrowsAsync<TimeoutException>(() => Task.Run(() => ReadAsync(query, 0.3, TestContext.Current.CancellationToken)));
 
         using var source = new CancellationTokenSource(300);
@@ -77,7 +77,7 @@ public class SqlExecutionTests : IDisposable
         Directory.CreateDirectory(Folder);
     }
 
-    private Task<IQueryResult> ReadTableAsync(string name) => ReadAsync(new SqlSyntax().WriteFirstRowsQuery("main", name, 100)!, 30, TestContext.Current.CancellationToken);
+    private Task<IQueryResult> ReadTableAsync(string name) => ReadAsync(new SqlSyntax().WriteFirstRowsQuery(null, name, 100)!, 30, TestContext.Current.CancellationToken);
 
     private Task<IQueryResult> ReadAsync(string query, double seconds, CancellationToken cancellationToken) =>
         new SqlExecution(new EntityFactory()).ReadAsync(new ConnectionSettings { DatabaseFilePath = FilePath }.ToJson(), query, 1000, TimeSpan.FromSeconds(seconds), cancellationToken);

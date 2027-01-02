@@ -89,7 +89,7 @@ namespace SQLite
                 while (await reader.ReadAsync())
                 {
                     var name = reader.GetString(0);
-                    var table = _factory.CreateTable("main", name, [], null, []);
+                    var table = _factory.CreateTable(null, name, [], null, []);
                     tables.Add(name, table);
                     var sql = reader.IsDBNull(4) ? "" : reader.GetString(4);
                     if (reader.GetBoolean(1))
@@ -119,8 +119,7 @@ namespace SQLite
             var hasUnknownTexts = texts.Values.Any(text => text is null);
 
             await transaction.CommitAsync();
-            var schema = _factory.CreateSchema(null, "main", tables.Values.ToList(), views, [], []);
-            var structure = _factory.CreateDatabaseStructure([schema]);
+            var structure = _factory.CreateDatabaseStructure(tables.Values.ToList(), views, [], []);
             foreach (var kind in Enum.GetValues<StructureKindEnum>())
                 structure.Readings.Add(kind, _factory.CreateStructureReading(ReadingStateEnum.Complete, null));
             if (hasUnknownExpressions)
@@ -241,7 +240,7 @@ namespace SQLite
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
-                    views.Add(_factory.CreateView("main", reader.GetString(0), [], reader.GetString(1)));
+                    views.Add(_factory.CreateView(null, reader.GetString(0), [], reader.GetString(1)));
             }
 
             foreach (var view in views)

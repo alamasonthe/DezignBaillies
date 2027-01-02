@@ -34,9 +34,8 @@ public class ModuleTests
         var customers = factory.CreateTable("sales", "Customers", [id], factory.CreatePrimaryKey(null, [id]), []);
         var orders = factory.CreateTable("sales", "Orders", [owner], null,
             [factory.CreateForeignKey("Buyer", customers, [(owner, id)])]);
-        var schema = factory.CreateSchema(null, "sales", [customers, orders], [], [], []);
         var service = new DiagramContentService(factory, new DatabaseExplorationService(), new ObjectDependencyService());
-        var content = service.GetContent(factory.CreateDatabaseStructure([schema]), null, display, null);
+        var content = service.GetContent(factory.CreateDatabaseStructure([customers, orders], [], [], []), null, display, null);
 
         var text = await generator.GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}");
 

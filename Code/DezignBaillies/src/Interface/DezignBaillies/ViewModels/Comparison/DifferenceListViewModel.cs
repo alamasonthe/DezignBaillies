@@ -88,7 +88,7 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
     protected override IList<ComparisonRowViewModel> CreateRows()
     {
         var rows = new List<ComparisonRowViewModel>();
-        bool IsFound(IDifference difference) => this.IsFound($"{DifferenceAdapter.GetOwnerName(difference)} {DifferenceAdapter.GetName(difference)} {ObjectTypeAdapter.GetName(difference)}");
+        bool IsFound(IDifference difference) => this.IsFound($"{DifferenceAdapter.GetOwnerName(difference)} {DifferenceAdapter.GetName(difference)} {DatabaseObjectTypeAdapter.GetName(difference)}");
 
         var differences = _result?.Differences ?? [];
         var found = differences.Where(IsFound).ToList();
@@ -100,7 +100,7 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
         var shown = found.Where(difference => Filters.First(filter => filter.State == difference.State).IsShown).ToList();
         _shownCount = shown.Count;
         _hiddenCount = found.Count - shown.Count;
-        var sections = shown.GroupBy(ObjectTypeAdapter.GetSectionTitle).ToList();
+        var sections = shown.GroupBy(DatabaseObjectTypeAdapter.GetSectionTitle).ToList();
 
         // What was not read is not a difference: it is always shown, and never counted with them.
         var unreadParts = (_result?.UnreadParts ?? []).Where(part => this.IsFound($"{UnreadPartAdapter.GetName(part)} Analysis")).ToList();

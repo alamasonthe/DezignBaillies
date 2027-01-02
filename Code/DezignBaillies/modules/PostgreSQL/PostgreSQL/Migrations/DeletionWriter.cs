@@ -81,7 +81,7 @@ internal class DeletionWriter(MigrationPlan plan)
     }
 
     // The deletion can be tried alone, without the ones that come before it.
-    private string GetUsers(string schemaName, string name)
+    private string GetUsers(string? schemaName, string name)
     {
         var users = MigrationPlan.GetTables(plan.Compared).Select(table => (Source: (object)table, Name: SqlText.GetName(table)))
             .Concat(MigrationPlan.GetViews(plan.Compared).Concat(MigrationPlan.GetRoutines(plan.Compared)).Select(module => (Source: (object)module, Name: SqlText.GetName(module.SchemaName, module.Name))))
@@ -89,7 +89,7 @@ internal class DeletionWriter(MigrationPlan plan)
         return users.Count == 0 ? "" : $". Used here by {string.Join(", ", users)}: delete or change them first";
     }
 
-    private MigrationStep CreateStep(object source, string schemaName, string name, string description, string sql, MigrationWarning? warning = null) => new()
+    private MigrationStep CreateStep(object source, string? schemaName, string name, string description, string sql, MigrationWarning? warning = null) => new()
     {
         SchemaName = schemaName,
         Name = name,

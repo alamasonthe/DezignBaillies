@@ -47,27 +47,11 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         await ReadDependenciesAsync();
 
         // The catalogs of PostgreSQL are visible to everyone.
-        var structure = factory.CreateDatabaseStructure(CreateSchemas());
+        var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), StoredProcedures.Values.ToList(), Functions.Values.ToList());
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, factory.CreateStructureReading(ReadingStateEnum.Complete, null));
         structure.SpecificKinds = await new SpecificObjectReader(connection, factory, UserSchemaCondition, GetExtensionCondition, Tables, Views).ReadAsync();
         return structure;
-    }
-
-    private IList<ISchema> CreateSchemas()
-    {
-        var tables = Tables.Values.ToLookup(table => table.SchemaName);
-        var views = Views.Values.ToLookup(view => view.SchemaName);
-        var storedProcedures = StoredProcedures.Values.ToLookup(procedure => procedure.SchemaName);
-        var functions = Functions.Values.ToLookup(function => function.SchemaName);
-
-        return tables.Select(schema => schema.Key)
-            .Union(views.Select(schema => schema.Key))
-            .Union(storedProcedures.Select(schema => schema.Key))
-            .Union(functions.Select(schema => schema.Key))
-            .Select(name => factory.CreateSchema(null, name,
-                tables[name].ToList(), views[name].ToList(), storedProcedures[name].ToList(), functions[name].ToList()))
-            .ToList();
     }
 
     // Tables, partitioned tables with their partitions, and foreign tables.

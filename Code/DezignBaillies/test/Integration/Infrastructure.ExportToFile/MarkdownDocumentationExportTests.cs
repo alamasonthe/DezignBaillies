@@ -36,7 +36,7 @@ public sealed class MarkdownDocumentationExportTests : IDisposable
     public async Task ExportReplacesOnlyItsOwnFiles()
     {
         var documentation = new DatabaseDocumentationService(new ObjectDependencyService()).Create(Factory.CreateDatabase(1, "Shop", null, null, null), null,
-            Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", [CreateTable("Order")], [], [], [])]));
+            Factory.CreateDatabaseStructure([CreateTable("Order")], [], [], []));
         var service = new ExportService(TimeProvider.System);
         var (index, other) = (Path.Combine(Folder, "index.md"), Path.Combine(Folder, "mine.md"));
         await File.WriteAllTextAsync(index, "old", TestContext.Current.CancellationToken);
@@ -72,9 +72,9 @@ public sealed class MarkdownDocumentationExportTests : IDisposable
         Assert.StartsWith("# a \\# b\n", (await CreateAsync(table))[1].Text);
         Assert.Contains("| Column | Type | Rules |\n| --- | --- | --- |\n| **x\\|y** | \\<b\\> | Primary key, default \\`a\\` \\| \\*b\\* \\\\ |\n", (await CreateAsync(table))[1].Text);
 
-        var structure = Factory.CreateDatabaseStructure([]);
+        var structure = Factory.CreateDatabaseStructure([], [], [], []);
         structure.SpecificKinds.Add(Factory.CreateSpecificKind("Type", "Types", Factory.CreateStructureReading(ReadingStateEnum.Complete, null),
-            [Factory.CreateSpecificObject("", "State", [Factory.CreateSpecificProperty("Values", "'a|b',\n'c'")], "SELECT '```'\r\nFROM a\r\n")]));
+            [Factory.CreateSpecificObject(null, "State", [Factory.CreateSpecificProperty("Values", "'a|b',\n'c'")], "SELECT '```'\r\nFROM a\r\n")]));
         var text = (await CreateAsync(structure))[1].Text;
         Assert.Contains("| Property | Value |\n| --- | --- |\n| Values | 'a\\|b', 'c' |\n", text);
         Assert.EndsWith("````sql\nSELECT '```'\nFROM a\n````\n", text);
@@ -83,7 +83,7 @@ public sealed class MarkdownDocumentationExportTests : IDisposable
     private ITable CreateTable(string name, string columnName = "Id", string dataType = "int") => Factory.CreateTable("dbo", name, [Factory.CreateColumn(columnName, dataType, false)], null, []);
 
     private Task<IList<(string RelativePath, string Text)>> CreateAsync(params ITable[] tables) =>
-        CreateAsync(Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", tables, [], [], [])]));
+        CreateAsync(Factory.CreateDatabaseStructure(tables, [], [], []));
 
     // Each call has its own folder, which does not exist before the export. The index is the first file.
     private async Task<IList<(string RelativePath, string Text)>> CreateAsync(IDatabaseStructure structure)

@@ -49,7 +49,7 @@ public static class DifferenceAdapter
         Difference = difference,
         Differences = [difference],
         Key = GetTitle(difference),
-        ObjectType = ObjectTypeAdapter.GetName(difference),
+        DatabaseObjectType = DatabaseObjectTypeAdapter.GetName(difference),
         Name = GetName(difference),
         Level = 2,
         Result = GetResultText(difference, GetShortStateText(difference.State, reference, compared)),
@@ -80,7 +80,7 @@ public static class DifferenceAdapter
     #region Texts
 
     /// <summary>Finds the row of an object again, from the object itself or from one of its parts.</summary>
-    public static string GetObjectKey(IDifference any) => $"{ObjectTypeAdapter.GetOwnerName(any)} {GetOwnerName(any)}";
+    public static string GetObjectKey(IDifference any) => $"{DatabaseObjectTypeAdapter.GetOwnerName(any)} {GetOwnerName(any)}";
 
     private static string GetResultText(IDifference difference, string stateText) =>
         stateText + (difference.IsMinor ? " (minor)" : "");
@@ -89,19 +89,19 @@ public static class DifferenceAdapter
     public static string GetOwnerName(IDifference difference)
     {
         var name = difference.OwnerName ?? GetName(difference);
-        return difference.SchemaName.Length == 0 ? name : $"{difference.SchemaName}.{name}";
+        return difference.SchemaName is null ? name : $"{difference.SchemaName}.{name}";
     }
 
     public static string GetTitle(IDifference difference) => difference.OwnerName is null
-        ? $"{ObjectTypeAdapter.GetName(difference)} {GetOwnerName(difference)}"
-        : $"{ObjectTypeAdapter.GetName(difference)} {GetName(difference)} of {GetOwnerName(difference)}";
+        ? $"{DatabaseObjectTypeAdapter.GetName(difference)} {GetOwnerName(difference)}"
+        : $"{DatabaseObjectTypeAdapter.GetName(difference)} {GetName(difference)} of {GetOwnerName(difference)}";
 
     /// <summary>The content of a constraint replaces the name that the database does not give.</summary>
     public static string GetName(IDifference difference) => difference.Name.Length > 0 ? difference.Name : (difference.ReferenceObject ?? difference.ComparedObject) switch
     {
         IUniqueConstraint constraint => $"({string.Join(", ", constraint.Columns.Select(column => column.Name))})",
         ICheckConstraint constraint => constraint.Expression ?? "(no name)",
-        _ => ObjectTypeAdapter.GetName(difference)
+        _ => DatabaseObjectTypeAdapter.GetName(difference)
     };
 
     /// <summary>Why the object cannot be compared.</summary>

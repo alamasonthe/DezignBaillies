@@ -31,7 +31,7 @@ public class DiagramService(IDatabaseStructureService structures, IDefaultDispla
         diagrams.CreateOptions(layout, showTypes, marks);
 
     /// <returns>The favorite columns of a database, or the reason of the failure.</returns>
-    public async Task<(ISet<(string SchemaName, string TableName, string ColumnName)>? Favorites, string? Error)> LoadFavoritesAsync(IDatabase database)
+    public async Task<(ISet<(string? SchemaName, string TableName, string ColumnName)>? Favorites, string? Error)> LoadFavoritesAsync(IDatabase database)
     {
         try
         {
@@ -45,7 +45,7 @@ public class DiagramService(IDatabaseStructureService structures, IDefaultDispla
     }
 
     /// <returns>The reason of the failure, or null when the choice is saved.</returns>
-    public async Task<string?> SaveFavoriteAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite)
+    public async Task<string?> SaveFavoriteAsync(IDatabase database, (string? SchemaName, string TableName, string ColumnName) column, bool isFavorite)
     {
         try
         {

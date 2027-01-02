@@ -203,7 +203,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
     {
         var (model, target) = (await server.CreateDatabaseFromAsync("MigrationModel"), await server.CreateDatabaseFromAsync("MigrationModel"));
         var structure = await new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(server.CreateSettings(model).ToJson());
-        var tables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
+        var tables = structure.Tables.ToList();
         var names = string.Join(", ", tables.Select(table => $"\"{table.SchemaName}\".\"{table.Name.Replace("\"", "\"\"")}\""));
         await server.ExecuteAsync(target, $"DROP TABLE {names} CASCADE");
 
@@ -213,7 +213,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         var output = await server.RunSqlAsync(target, string.Join('\n', lines.Where(line => !line.Contains(" FOREIGN KEY ")).Concat(lines.Where(line => line.Contains(" FOREIGN KEY ")))), false);
         Assert.Equal("", GetErrors(output));
 
-        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.ObjectType is not (ObjectTypeEnum.View or ObjectTypeEnum.Function or ObjectTypeEnum.StoredProcedure)).Select(Describe);
+        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.DatabaseObjectType is not (DatabaseObjectTypeEnum.View or DatabaseObjectTypeEnum.Function or DatabaseObjectTypeEnum.StoredProcedure)).Select(Describe);
         Assert.All(remaining, text => Assert.Matches("^(Trigger|Rule|Row security policy) .*: OnlyInReference$", text));
     }
 
@@ -244,7 +244,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
     // An analysis saved before still has the parentheses that PostgreSQL adds to the operations. The defaults of the model are values and functions, without any.
     private static void AddParentheses(IDatabaseStructure structure)
     {
-        foreach (var table in structure.Schemas.SelectMany(schema => schema.Tables))
+        foreach (var table in structure.Tables)
         {
             foreach (var column in table.Columns)
                 column.ComputedExpression = Add(column.ComputedExpression);
@@ -283,7 +283,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
             .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
-        return $"{difference.SpecificKind?.Name ?? difference.ObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+        return $"{difference.SpecificKind?.Name ?? difference.DatabaseObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     private async Task<string> ReadAsync(string database, string query)

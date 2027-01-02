@@ -32,11 +32,11 @@ public class AnalysisServiceTests
         var factory = new EntityFactory();
         var structure = CreateStructure(1, 1, 0, 0);
         for (var index = 0; index < ofTable; index++)
-            structure.Schemas[0].Tables[0].Indexes.Add(factory.CreateIndex($"I{index}", false, []));
+            structure.Tables[0].Indexes.Add(factory.CreateIndex($"I{index}", false, []));
         for (var index = 0; index < ofView; index++)
         {
-            structure.Schemas[0].Views[0].Indexes.Add(factory.CreateIndex($"I{index}", false, []));
-            structure.Schemas[0].Views[0].Triggers.Add(factory.CreateTrigger($"R{index}", null, [], null));
+            structure.Views[0].Indexes.Add(factory.CreateIndex($"I{index}", false, []));
+            structure.Views[0].Triggers.Add(factory.CreateTrigger($"R{index}", null, [], null));
         }
 
         var (_, statuses) = await AnalyzeAsync(() => Task.FromResult(structure));
@@ -72,11 +72,11 @@ public class AnalysisServiceTests
     private static IDatabaseStructure CreateStructure(int tables, int views, int storedProcedures, int functions)
     {
         var factory = new EntityFactory();
-        return factory.CreateDatabaseStructure([factory.CreateSchema(null, "main",
+        return factory.CreateDatabaseStructure(
             [.. Enumerable.Range(0, tables).Select(index => factory.CreateTable("main", $"T{index}", [], null, []))],
             [.. Enumerable.Range(0, views).Select(index => factory.CreateView("main", $"V{index}", [], null))],
             [.. Enumerable.Range(0, storedProcedures).Select(index => factory.CreateStoredProcedure("main", $"P{index}", [], null))],
-            [.. Enumerable.Range(0, functions).Select(index => factory.CreateFunction("main", $"F{index}", null))])]);
+            [.. Enumerable.Range(0, functions).Select(index => factory.CreateFunction("main", $"F{index}", null))]);
     }
 
     private static async Task<(string? Error, IList<string> Statuses)> AnalyzeAsync(Func<Task<IDatabaseStructure>> analysis)

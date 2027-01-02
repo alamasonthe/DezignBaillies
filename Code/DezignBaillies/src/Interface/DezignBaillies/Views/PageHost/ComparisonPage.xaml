@@ -28,7 +28,7 @@
                                   AutomationProperties.Name="{Binding Name, StringFormat='Put {0} in the script', Mode=OneWay}" />
                         <TextBlock x:Name="SectionCount" DockPanel.Dock="Right" Text="{Binding Count, Mode=OneWay}" Style="{StaticResource Text.Detail}"
                                    VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed" />
-                        <TextBlock Text="{Binding ObjectType, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="0,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+                        <TextBlock Text="{Binding DatabaseObjectType, Mode=OneWay}" Style="{StaticResource Text.Detail}" Margin="0,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False" />
                         <TextBlock x:Name="Name" Style="{StaticResource Text.Body}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"><Run Text="{Binding Name, Mode=OneWay}" /><Run x:Name="ObjectCount" Text="{Binding CountText, Mode=OneWay}" /></TextBlock>
                     </DockPanel>
                     <DockPanel Grid.Column="1" Margin="8,0,0,0" IsHitTestVisible="False">
@@ -247,7 +247,7 @@
                                                         <ColumnDefinition Width="36*" />
                                                         <ColumnDefinition Width="36*" />
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock x:Name="Name" Style="{StaticResource Text.Error}" Margin="{StaticResource Spacing.TableCell}"><Run Text="{Binding ObjectType, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
+                                                    <TextBlock x:Name="Name" Style="{StaticResource Text.Error}" Margin="{StaticResource Spacing.TableCell}"><Run Text="{Binding DatabaseObjectType, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Name, Mode=OneWay}" /></TextBlock>
                                                     <TextBlock x:Name="Reference" Grid.Column="1" Text="{Binding ReferenceSummary}" Style="{StaticResource Text.Error}" Margin="{StaticResource Spacing.TableCell}" />
                                                     <TextBlock x:Name="Compared" Grid.Column="2" Text="{Binding ComparedSummary}" Style="{StaticResource Text.Error}" Margin="{StaticResource Spacing.TableCell}" />
                                                 </Grid>

@@ -72,7 +72,7 @@ public class PerspectiveRepository : IPerspectiveRepository
         return await SaveAsync(context);
     }
 
-    public async Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column)
+    public async Task AddFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column)
     {
         await using var context = await OpenContextAsync(database, perspective);
         var dto = CreateFavorite(column);
@@ -83,7 +83,7 @@ public class PerspectiveRepository : IPerspectiveRepository
         await SaveAsync(context);
     }
 
-    public async Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column)
+    public async Task RemoveFavoriteAsync(IDatabase database, IPerspective perspective, (string? SchemaName, string TableName, string ColumnName) column)
     {
         await using var context = await OpenContextAsync(database, perspective);
         await context.PerspectiveFavoriteColumns
@@ -130,7 +130,7 @@ public class PerspectiveRepository : IPerspectiveRepository
     private static IList<PerspectiveFavoriteColumnDto> CreateFavorites(IPerspective perspective) =>
         perspective.FavoriteColumns.Select(CreateFavorite).ToList();
 
-    private static PerspectiveFavoriteColumnDto CreateFavorite((string SchemaName, string TableName, string ColumnName) column) =>
+    private static PerspectiveFavoriteColumnDto CreateFavorite((string? SchemaName, string TableName, string ColumnName) column) =>
         new() { SchemaName = column.SchemaName, TableName = column.TableName, ColumnName = column.ColumnName };
 
     // Every change is saved in one transaction.

@@ -7,15 +7,15 @@ namespace SqlServer.Migrations;
 internal static class DifferenceText
 {
     /// <summary>For example "Primary key".</summary>
-    internal static string GetObjectType(IDifference difference) => difference.ObjectType switch
+    internal static string GetDatabaseObjectType(IDifference difference) => difference.DatabaseObjectType switch
     {
-        ObjectTypeEnum.PrimaryKey => "Primary key",
-        ObjectTypeEnum.ForeignKey => "Foreign key",
-        ObjectTypeEnum.UniqueConstraint => "Unique constraint",
-        ObjectTypeEnum.CheckConstraint => "Check constraint",
-        ObjectTypeEnum.StoredProcedure => "Stored procedure",
-        ObjectTypeEnum.Specific => difference.SpecificKind!.Name,
-        _ => difference.ObjectType.ToString()
+        DatabaseObjectTypeEnum.PrimaryKey => "Primary key",
+        DatabaseObjectTypeEnum.ForeignKey => "Foreign key",
+        DatabaseObjectTypeEnum.UniqueConstraint => "Unique constraint",
+        DatabaseObjectTypeEnum.CheckConstraint => "Check constraint",
+        DatabaseObjectTypeEnum.StoredProcedure => "Stored procedure",
+        DatabaseObjectTypeEnum.Specific => difference.SpecificKind!.Name,
+        _ => difference.DatabaseObjectType.ToString()
     };
 
     /// <summary>Why the comparison is impossible.</summary>

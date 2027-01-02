@@ -13,18 +13,14 @@ public interface IEntityFactory
 
     public IConnectionSettings CreateConnectionSettings(string contributionId, string? connectionSettingsJson);
 
-    public IDatabaseStructure CreateDatabaseStructure(IList<ISchema> schemas);
-
-    public ISchema CreateSchema(
-        int? id,
-        string name,
+    public IDatabaseStructure CreateDatabaseStructure(
         IList<ITable> tables,
         IList<IView> views,
         IList<IStoredProcedure> storedProcedures,
         IList<IFunction> functions);
 
     public ITable CreateTable(
-        string schemaName,
+        string? schemaName,
         string name,
         IList<IColumn> columns,
         IPrimaryKey? primaryKey,
@@ -53,11 +49,11 @@ public interface IEntityFactory
 
     public ISpecificKind CreateSpecificKind(string name, string pluralName, IStructureReading reading, IList<ISpecificObject> objects);
 
-    public ISpecificObject CreateSpecificObject(string schemaName, string name, IList<ISpecificProperty> properties, string? definition);
+    public ISpecificObject CreateSpecificObject(string? schemaName, string name, IList<ISpecificProperty> properties, string? definition);
 
     public ISpecificProperty CreateSpecificProperty(string name, string? value);
 
-    public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition);
+    public IView CreateView(string? schemaName, string name, IList<IColumn> columns, string? definition);
 
     public IDependencies CreateDependencies(
         IList<ITable> tables,
@@ -66,16 +62,16 @@ public interface IEntityFactory
         IList<IFunction> functions);
 
     public IStoredProcedure CreateStoredProcedure(
-        string schemaName,
+        string? schemaName,
         string name,
         IList<IProcedureParameter> parameters,
         string? definition);
 
-    public IFunction CreateFunction(string schemaName, string name, string? definition);
+    public IFunction CreateFunction(string? schemaName, string name, string? definition);
 
     /// <summary>Without favorite columns, the last value is null.</summary>
-    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables,
-        ISet<(string SchemaName, string TableName, string ColumnName)>? favoriteColumns = null);
+    public IPerspective CreatePerspective(int? id, string name, IList<(string? SchemaName, string TableName)> tables,
+        ISet<(string? SchemaName, string TableName, string ColumnName)>? favoriteColumns = null);
 
     /// <param name="owner">The database created with this model, or null when it was removed.</param>
     /// <param name="databases">The databases that use this model.</param>

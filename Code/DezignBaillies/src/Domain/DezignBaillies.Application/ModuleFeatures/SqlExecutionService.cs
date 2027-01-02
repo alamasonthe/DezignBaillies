@@ -15,7 +15,7 @@ public class SqlExecutionService(IFeatureCatalog catalog, ISqlSyntaxService synt
 
     public TimeSpan MaximumDuration { get; set; } = TimeSpan.FromSeconds(30);
 
-    public async Task<(IQueryResult? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string schemaName, string name, CancellationToken cancellationToken)
+    public async Task<(IQueryResult? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string? schemaName, string name, CancellationToken cancellationToken)
     {
         if (database.ConnectionSettings is not { ConnectionSettingsJson: { } json } settings)
             return (null, "The connection settings are missing or cannot be read with this Windows account. Edit the connection to enter them again.");

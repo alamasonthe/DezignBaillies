@@ -22,7 +22,7 @@ public class DefaultDisplayService : IDefaultDisplayService
     public async Task<bool> IsLargeAsync(IDatabaseStructure structure)
     {
         var limit = await GetNumberAsync(FullDiagramTableLimitKey) ?? DefaultFullDiagramTableLimit;
-        return structure.Schemas.Sum(schema => schema.Tables.Count) > limit;
+        return structure.Tables.Count > limit;
     }
 
     public async Task<ColumnDisplayEnum> GetDefaultColumnDisplayAsync() =>

@@ -71,7 +71,7 @@ internal class MigrationWriter(IMigration migration)
     }
 
     private static string GetName(IDifference difference) =>
-        $"{DifferenceText.GetObjectType(difference)} {SqlText.Quote(DifferenceText.GetName(difference))}{(difference.OwnerName is null ? "" : $" of {SqlText.Quote(difference.OwnerName)}")}";
+        $"{DifferenceText.GetDatabaseObjectType(difference)} {SqlText.Quote(DifferenceText.GetName(difference))}{(difference.OwnerName is null ? "" : $" of {SqlText.Quote(difference.OwnerName)}")}";
 
     private IList<string> GetIntroduction() =>
     [

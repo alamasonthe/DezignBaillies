@@ -46,7 +46,7 @@ public sealed class PerspectiveTests : IDisposable
         Assert.True(await Perspectives.AddAsync(database, perspective));
         Assert.NotNull(perspective.Id);
 
-        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([], [], [], []), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
 
         var saved = Assert.Single(await Perspectives.GetAllAsync(database));
         Assert.Equal((perspective.Id, "Billing"), (saved.Id, saved.Name));
@@ -68,7 +68,7 @@ public sealed class PerspectiveTests : IDisposable
     public async Task FavoritesOfAPerspectiveSurviveItsChangesAndANewAnalysis()
     {
         var database = await AddDatabaseAsync("Sales");
-        var billing = Factory.CreatePerspective(null, "Billing", [("dbo", "Orders")], new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date") });
+        var billing = Factory.CreatePerspective(null, "Billing", [("dbo", "Orders")], new HashSet<(string? SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date") });
         var stock = Factory.CreatePerspective(null, "Stock", [("dbo", "Orders")]);
         await Perspectives.AddAsync(database, billing);
         await Perspectives.AddAsync(database, stock);
@@ -77,7 +77,7 @@ public sealed class PerspectiveTests : IDisposable
         await Perspectives.AddFavoriteAsync(database, billing, ("dbo", "Orders", "O'Reilly; DROP TABLE x"));
         await Perspectives.AddFavoriteAsync(database, billing, ("dbo", "Orders", "Date"));
         await Perspectives.RemoveFavoriteAsync(database, stock, ("dbo", "Orders", "Date"));
-        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([]), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
+        await Structures.SaveAsync(database, Factory.CreateDatabaseStructure([], [], [], []), DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
         var saved = await Perspectives.GetAllAsync(database);
         Assert.Equal([("dbo", "Orders", "Date"), ("dbo", "Orders", "O'Reilly; DROP TABLE x")], saved.Single(item => item.Name == "Billing").FavoriteColumns.Order());
         Assert.Empty(saved.Single(item => item.Name == "Stock").FavoriteColumns);
@@ -85,7 +85,7 @@ public sealed class PerspectiveTests : IDisposable
         // The table leaves the perspective, not its favorite.
         await Perspectives.RemoveFavoriteAsync(database, billing, ("dbo", "Orders", "O'Reilly; DROP TABLE x"));
         await Perspectives.UpdateAsync(database, Factory.CreatePerspective(billing.Id, "Invoices", [("dbo", "Lines")],
-            new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date"), ("dbo", "Lines", "Price") }));
+            new HashSet<(string? SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date"), ("dbo", "Lines", "Price") }));
         Assert.Equal([("dbo", "Lines", "Price"), ("dbo", "Orders", "Date")],
             (await Perspectives.GetAllAsync(database)).Single(item => item.Name == "Invoices").FavoriteColumns.Order());
 
@@ -110,7 +110,7 @@ public sealed class PerspectiveTests : IDisposable
         Assert.False(await Perspectives.UpdateAsync(database, Factory.CreatePerspective(billing.Id, "STOCK", [("dbo", "Other")])));
         Assert.Equal(billing.Tables, (await GetAsync(billing.Id)).Tables);
 
-        IList<(string, string)> tables = [("dbo", "Lines"), ("dbo", "Payments"), ("dbo", "Orders")];
+        IList<(string?, string)> tables = [("dbo", "Lines"), ("dbo", "Payments"), ("dbo", "Orders")];
         Assert.True(await Perspectives.UpdateAsync(database, Factory.CreatePerspective(billing.Id, "BILLING", tables)));
         var saved = await GetAsync(billing.Id);
         Assert.Equal("BILLING", saved.Name);

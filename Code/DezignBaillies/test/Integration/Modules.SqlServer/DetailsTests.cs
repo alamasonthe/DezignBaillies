@@ -57,7 +57,7 @@ public class DetailsTests(TemporaryServer server)
               trigger TR_View InsteadOf Update
             """, Describe(structure), ignoreLineEndingDifferences: true);
         Assert.Equal("CREATE TRIGGER dbo.TR_Both ON dbo.Children AFTER INSERT, DELETE AS SELECT 1",
-            structure.Schemas[0].Tables.Single(table => table.Name == "Children").Triggers[0].Definition);
+            structure.Tables.Single(table => table.Name == "Children").Triggers[0].Definition);
         Assert.Equal([(StructureKindEnum.Triggers, ReadingStateEnum.Partial, "SQL Server does not give the text of some of them (1).")],
             structure.Readings.Where(item => item.Value.State != ReadingStateEnum.Complete).Select(item => (item.Key, item.Value.State, item.Value.Reason)));
     }
@@ -121,8 +121,8 @@ public class DetailsTests(TemporaryServer server)
             Rates: Period columns=Started, Ended | History table=dbo.OldRates
             Rates key: Index kind=Clustered
             IX_Totals: Index kind=Clustered | Enabled=Yes
-            """, string.Join("\n", structure.Schemas.SelectMany(schema => schema.Tables).SelectMany(DescribeProperties)
-                .Concat(structure.Schemas.SelectMany(schema => schema.Views).SelectMany(view => view.Indexes).Select(index => DescribeProperties(index.Name, index)))), ignoreLineEndingDifferences: true);
+            """, string.Join("\n", structure.Tables.SelectMany(DescribeProperties)
+                .Concat(structure.Views.SelectMany(view => view.Indexes).Select(index => DescribeProperties(index.Name, index)))), ignoreLineEndingDifferences: true);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class DetailsTests(TemporaryServer server)
     {
         var structure = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("Details").ToJson());
 
-        var table = Assert.Single(structure.Schemas.SelectMany(schema => schema.Tables));
+        var table = Assert.Single(structure.Tables);
         Assert.All(table.CheckConstraints, constraint => Assert.Null(constraint.Expression));
         var readings = structure.Readings.Where(item => item.Key != StructureKindEnum.SpecificObjects).Select(item => item.Value)
             .Concat(structure.SpecificKinds.Select(kind => kind.Reading)).ToList();
@@ -164,7 +164,7 @@ public class DetailsTests(TemporaryServer server)
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
-            .. structure.Schemas.SelectMany(schema => schema.Tables).Select(table => string.Join("\n  ",
+            .. structure.Tables.Select(table => string.Join("\n  ",
                 [
                     $"{GetName(table)}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey.Name, table.PrimaryKey.IsNameGenerated)}")}",
                     .. table.Columns.Where(column => column.DefaultExpression is not null || column.IsComputed || column.IsAutoIncrement)
@@ -175,7 +175,7 @@ public class DetailsTests(TemporaryServer server)
                     .. DescribeIndexes(table.Indexes).Select(text => text.Replace(table.Name, GetName(table))),
                     .. DescribeTriggers(table.Triggers)
                 ])),
-            .. structure.Schemas.SelectMany(schema => schema.Views).Select(view =>
+            .. structure.Views.Select(view =>
                 string.Join("\n  ", [$"view {view.Name}", .. DescribeIndexes(view.Indexes), .. DescribeTriggers(view.Triggers)]))
         ]);
 

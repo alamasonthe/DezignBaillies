@@ -35,23 +35,14 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IDatabaseStructure CreateDatabaseStructure(IList<ISchema> schemas)
-    {
-        return new DatabaseStructure { Schemas = new List<ISchema>(schemas) };
-    }
-
-    public ISchema CreateSchema(
-        int? id,
-        string name,
+    public IDatabaseStructure CreateDatabaseStructure(
         IList<ITable> tables,
         IList<IView> views,
         IList<IStoredProcedure> storedProcedures,
         IList<IFunction> functions)
     {
-        return new Schema
+        return new DatabaseStructure
         {
-            Id = id,
-            Name = name,
             Tables = new List<ITable>(tables),
             Views = new List<IView>(views),
             StoredProcedures = new List<IStoredProcedure>(storedProcedures),
@@ -60,7 +51,7 @@ public class EntityFactory : IEntityFactory
     }
 
     public ITable CreateTable(
-        string schemaName,
+        string? schemaName,
         string name,
         IList<IColumn> columns,
         IPrimaryKey? primaryKey,
@@ -158,7 +149,7 @@ public class EntityFactory : IEntityFactory
         return new SpecificKind { Name = name, PluralName = pluralName, Reading = reading, Objects = new List<ISpecificObject>(objects) };
     }
 
-    public ISpecificObject CreateSpecificObject(string schemaName, string name, IList<ISpecificProperty> properties, string? definition)
+    public ISpecificObject CreateSpecificObject(string? schemaName, string name, IList<ISpecificProperty> properties, string? definition)
     {
         return new SpecificObject { SchemaName = schemaName, Name = name, Properties = new List<ISpecificProperty>(properties), Definition = definition };
     }
@@ -168,7 +159,7 @@ public class EntityFactory : IEntityFactory
         return new SpecificProperty { Name = name, Value = value };
     }
 
-    public IView CreateView(string schemaName, string name, IList<IColumn> columns, string? definition)
+    public IView CreateView(string? schemaName, string name, IList<IColumn> columns, string? definition)
     {
         return new View
         {
@@ -180,7 +171,7 @@ public class EntityFactory : IEntityFactory
     }
 
     public IStoredProcedure CreateStoredProcedure(
-        string schemaName,
+        string? schemaName,
         string name,
         IList<IProcedureParameter> parameters,
         string? definition)
@@ -194,20 +185,20 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IFunction CreateFunction(string schemaName, string name, string? definition)
+    public IFunction CreateFunction(string? schemaName, string name, string? definition)
     {
         return new Function { SchemaName = schemaName, Name = name, Definition = definition };
     }
 
-    public IPerspective CreatePerspective(int? id, string name, IList<(string SchemaName, string TableName)> tables,
-        ISet<(string SchemaName, string TableName, string ColumnName)>? favoriteColumns = null)
+    public IPerspective CreatePerspective(int? id, string name, IList<(string? SchemaName, string TableName)> tables,
+        ISet<(string? SchemaName, string TableName, string ColumnName)>? favoriteColumns = null)
     {
         return new Perspective
         {
             Id = id,
             Name = name,
-            Tables = new List<(string SchemaName, string TableName)>(tables),
-            FavoriteColumns = new HashSet<(string SchemaName, string TableName, string ColumnName)>(favoriteColumns ?? new HashSet<(string SchemaName, string TableName, string ColumnName)>())
+            Tables = new List<(string? SchemaName, string TableName)>(tables),
+            FavoriteColumns = new HashSet<(string? SchemaName, string TableName, string ColumnName)>(favoriteColumns ?? new HashSet<(string? SchemaName, string TableName, string ColumnName)>())
         };
     }
 

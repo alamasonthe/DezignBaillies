@@ -167,7 +167,7 @@ public class PerspectivesViewModelTests
     public async Task FavoritesBelongToTheEdition()
     {
         Repository.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders"), ("dbo", "Lines")],
-            new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date") }));
+            new HashSet<(string? SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date") }));
         var perspectives = await CreateAsync(CreateTables("Orders", "Lines"));
         perspectives.Edit(perspectives.Items[0]);
         Assert.False(perspectives.HasChanges);

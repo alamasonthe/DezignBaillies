@@ -11,7 +11,7 @@ internal class ComparableElement
     /// <summary>The object of the structure that this element describes.</summary>
     public required object Source { get; set; }
 
-    public ObjectTypeEnum ObjectType { get; set; }
+    public DatabaseObjectTypeEnum DatabaseObjectType { get; set; }
 
     /// <summary>Null when the object is not specific.</summary>
     public ISpecificKind? SpecificKind { get; set; }
@@ -19,7 +19,7 @@ internal class ComparableElement
     /// <summary>The part of the analysis that reads the objects of this type.</summary>
     public StructureKindEnum Part { get; set; }
 
-    public string SchemaName { get; set; } = "";
+    public string? SchemaName { get; set; }
 
     /// <summary>Null when the database does not give it.</summary>
     public string? Name { get; set; }
@@ -34,7 +34,7 @@ internal class ComparableElement
     public IList<ComparableElement> Children { get; set; } = [];
 
     /// <summary>Only two objects of the same type can be the same one. Both databases have their own list of specific kinds, so only the names of the kinds can be equal.</summary>
-    public (ObjectTypeEnum, string?) Type => (ObjectType, SpecificKind?.Name);
+    public (DatabaseObjectTypeEnum, string?) Type => (DatabaseObjectType, SpecificKind?.Name);
 }
 
 internal class ComparableProperty

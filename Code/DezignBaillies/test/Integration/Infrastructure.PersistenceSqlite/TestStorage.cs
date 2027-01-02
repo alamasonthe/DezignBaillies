@@ -133,6 +133,14 @@ internal class TwentiethVersionMigration : ProtectSqlTexts;
 internal class TwentyFirstVersionMigration : AddTriggerProperties;
 
 [DbContext(typeof(NextVersionDbContext))]
+[Migration("20270102125104_AddSchemaNames")]
+internal class TwentySecondVersionMigration : AddSchemaNames;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20270102125305_RemoveSchemas")]
+internal class TwentyThirdVersionMigration : RemoveSchemas;
+
+[DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
 internal class NextVersionMigration : Migration
 {

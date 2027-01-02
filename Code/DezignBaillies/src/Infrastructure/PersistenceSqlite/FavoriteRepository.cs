@@ -15,7 +15,7 @@ public class FavoriteRepository : IFavoriteRepository
         _storage = storage;
     }
 
-    public async Task<ISet<(string SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database)
+    public async Task<ISet<(string? SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database)
     {
         await using var context = _storage.OpenContext();
         var modelId = await context.GetDisplayModelIdAsync(database);
@@ -23,7 +23,7 @@ public class FavoriteRepository : IFavoriteRepository
         return dtos.Select(dto => (dto.SchemaName, dto.TableName, dto.ColumnName)).ToHashSet();
     }
 
-    public async Task AddAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column)
+    public async Task AddAsync(IDatabase database, (string? SchemaName, string TableName, string ColumnName) column)
     {
         await using var context = _storage.OpenContext();
         context.FavoriteColumns.Add(new FavoriteColumnDto
@@ -43,7 +43,7 @@ public class FavoriteRepository : IFavoriteRepository
         }
     }
 
-    public async Task RemoveAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column)
+    public async Task RemoveAsync(IDatabase database, (string? SchemaName, string TableName, string ColumnName) column)
     {
         await using var context = _storage.OpenContext();
         var modelId = await context.GetDisplayModelIdAsync(database);

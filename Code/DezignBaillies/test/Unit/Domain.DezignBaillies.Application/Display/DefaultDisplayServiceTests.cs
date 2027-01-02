@@ -26,8 +26,7 @@ public class DefaultDisplayServiceTests
 
         // The tables of every schema are counted.
         var tables = Enumerable.Range(1, tableCount).Select(index => Factory.CreateTable("dbo", $"Table{index}", [], null, [])).ToList();
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", tables.Take(1).ToList(), [], [], []),
-            Factory.CreateSchema(null, "sales", tables.Skip(1).ToList(), [], [], [])]);
+        var structure = Factory.CreateDatabaseStructure([.. tables.Take(1), .. tables.Skip(1)], [], [], []);
         Assert.Equal(expected, await CreateService().IsLargeAsync(structure));
     }
 

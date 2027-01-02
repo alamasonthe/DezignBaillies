@@ -36,7 +36,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             view sales.totals: year smallint?, total numeric?
             procedure sales.add_order: code sales.code Input, number integer InputOutput, $3 integer Input, $4 numeric Input, state sales.state Output
             """, Describe(structure), ignoreLineEndingDifferences: true);
-        Assert.Equal("pk_orders", structure.Schemas.Single(schema => schema.Name == "sales").Tables.Single(table => table.Name == "orders").PrimaryKey!.Name);
+        Assert.Equal("pk_orders", structure.Tables.Single(table => table.SchemaName == "sales" && table.Name == "orders").PrimaryKey!.Name);
         Assert.Contains("'fk_extension' of table 'uses_extension' ignored", Assert.Single(Logger.Messages));
     }
 
@@ -81,7 +81,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             """, DescribeLinks(sources.Where(item => item.Dependencies is not null)), ignoreLineEndingDifferences: true);
 
         // The links lead to the objects of the structure.
-        Assert.All(sources.SelectMany(item => item.Dependencies?.Tables ?? []), table => Assert.Contains(table, structure.Schemas.SelectMany(schema => schema.Tables)));
+        Assert.All(sources.SelectMany(item => item.Dependencies?.Tables ?? []), table => Assert.Contains(table, structure.Tables));
         Assert.All(sources.SelectMany(item => item.Dependencies?.Functions ?? []), function => Assert.Contains(function, sources));
 
         // The view of the information schema.
@@ -265,8 +265,8 @@ public class DatabaseAnalysisTests(TemporaryServer server)
         return errorMessage!;
     }
 
-    private static IList<IDependentObject> GetSources(IDatabaseStructure structure) => structure.Schemas
-        .SelectMany(schema => schema.Views.Concat<IDependentObject>(schema.StoredProcedures).Concat(schema.Functions)).ToList();
+    private static IList<IDependentObject> GetSources(IDatabaseStructure structure) => structure.Views
+        .Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions).ToList();
 
     // Tables; views; procedures; functions.
     private static string DescribeLinks(IEnumerable<IDependentObject> sources) => string.Join("\n", sources
@@ -277,22 +277,22 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             GetNames(source.Dependencies.Functions.Select(used => (used.SchemaName, used.Name))))).TrimEnd(' ', ';'))
         .Order(StringComparer.Ordinal));
 
-    private static string DescribeColumns(IDatabaseStructure structure) => string.Join("\n", structure.Schemas
-        .SelectMany(schema => schema.Views.Concat<IDependentObject>(schema.StoredProcedures).Concat(schema.Functions))
+    private static string DescribeColumns(IDatabaseStructure structure) => string.Join("\n", structure.Views
+        .Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions)
         .Where(source => source.Dependencies?.Tables.Count > 0)
         .Select(source => $"{source.SchemaName}.{source.Name}: " + string.Join(", ", source.Dependencies!.Tables
             .Select(table => $"{table.Name}({(source.Dependencies.UsedColumns[table] is { } columns ? string.Join(", ", columns.Select(column => column.Name)) : "?")})")
             .Order(StringComparer.Ordinal)))
         .Order(StringComparer.Ordinal));
 
-    private static string GetNames(IEnumerable<(string Schema, string Name)> items) =>
+    private static string GetNames(IEnumerable<(string? Schema, string Name)> items) =>
         string.Join(", ", items.Select(item => $"{item.Schema}.{item.Name}").Order(StringComparer.Ordinal));
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
             DescribeTables(structure),
-            .. structure.Schemas.SelectMany(schema => schema.Views).Select(view => $"view {view.SchemaName}.{view.Name}: {Describe(view.Columns)}"),
-            .. structure.Schemas.SelectMany(schema => schema.StoredProcedures)
+            .. structure.Views.Select(view => $"view {view.SchemaName}.{view.Name}: {Describe(view.Columns)}"),
+            .. structure.StoredProcedures
                 .OrderBy(procedure => procedure.SchemaName)
                 .Select(procedure => $"procedure {procedure.SchemaName}.{procedure.Name}: "
                     + string.Join(", ", procedure.Parameters.Select(parameter => $"{parameter.Name} {parameter.DataType} {parameter.Direction}")))
@@ -302,9 +302,8 @@ public class DatabaseAnalysisTests(TemporaryServer server)
         string.Join(", ", columns.Select(column => $"{column.Name} {column.DataType}{(column.IsNullable ? "?" : "")}"));
 
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
-        from schema in structure.Schemas
-        from table in schema.Tables
-        select $"{schema.Name}.{table.Name}: "
+        from table in structure.Tables
+        select $"{table.SchemaName}.{table.Name}: "
             + Describe(table.Columns)
             + (table.PrimaryKey is null ? "" : $"; key {string.Join(", ", table.PrimaryKey.Columns.Select(column => column.Name))}")
             + string.Concat(table.ForeignKeys.Select(key => $"\n  {key.Name} -> {key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"

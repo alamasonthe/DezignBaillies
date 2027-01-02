@@ -69,17 +69,17 @@ public class ComparisonAdapterTests
         table.PrimaryKey = Factory.CreatePrimaryKey(null, [table.Columns[0]]);
         var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.After, [], null);
         trigger.SpecificProperties.Add(Factory.CreateSpecificProperty("Other event", "START"));
-        Difference CreatePart(ObjectTypeEnum type, string name, object part) => new() { ObjectType = type, Name = name, State = DifferenceEnum.OnlyInCompared, ComparedObject = part };
+        Difference CreatePart(DatabaseObjectTypeEnum type, string name, object part) => new() { DatabaseObjectType = type, Name = name, State = DifferenceEnum.OnlyInCompared, ComparedObject = part };
         var difference = new Difference
         {
-            ObjectType = ObjectTypeEnum.Table,
+            DatabaseObjectType = DatabaseObjectTypeEnum.Table,
             Name = "Orders",
             State = DifferenceEnum.OnlyInCompared,
             ComparedObject = table,
             Parts =
             [
-                CreatePart(ObjectTypeEnum.Column, "Id", table.Columns[0]), CreatePart(ObjectTypeEnum.PrimaryKey, "", table.PrimaryKey),
-                CreatePart(ObjectTypeEnum.UniqueConstraint, "", Factory.CreateUniqueConstraint(null, [table.Columns[0]])), CreatePart(ObjectTypeEnum.Trigger, "TR", trigger)
+                CreatePart(DatabaseObjectTypeEnum.Column, "Id", table.Columns[0]), CreatePart(DatabaseObjectTypeEnum.PrimaryKey, "", table.PrimaryKey),
+                CreatePart(DatabaseObjectTypeEnum.UniqueConstraint, "", Factory.CreateUniqueConstraint(null, [table.Columns[0]])), CreatePart(DatabaseObjectTypeEnum.Trigger, "TR", trigger)
             ]
         };
 

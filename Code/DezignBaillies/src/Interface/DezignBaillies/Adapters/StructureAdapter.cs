@@ -10,11 +10,11 @@ public static class StructureAdapter
     /// <summary>What an analysis found. Only the tables are mentioned when there are none.</summary>
     public static string GetSummary(IDatabaseStructure structure)
     {
-        var views = structure.Schemas.Sum(schema => schema.Views.Count);
-        var storedProcedures = structure.Schemas.Sum(schema => schema.StoredProcedures.Count);
-        var functions = structure.Schemas.Sum(schema => schema.Functions.Count);
+        var views = structure.Views.Count;
+        var storedProcedures = structure.StoredProcedures.Count;
+        var functions = structure.Functions.Count;
 
-        var summary = GetTableText(structure.Schemas.Sum(schema => schema.Tables.Count));
+        var summary = GetTableText(structure.Tables.Count);
         if (views > 0)
             summary += $", {GetCountText(views, "view")}";
         if (storedProcedures > 0)
@@ -22,8 +22,8 @@ public static class StructureAdapter
         if (functions > 0)
             summary += $", {GetCountText(functions, "function")}";
 
-        var allTables = structure.Schemas.SelectMany(schema => schema.Tables).ToList();
-        var allViews = structure.Schemas.SelectMany(schema => schema.Views).ToList();
+        var allTables = structure.Tables;
+        var allViews = structure.Views;
         var indexes = allTables.Sum(table => table.Indexes.Count) + allViews.Sum(view => view.Indexes.Count);
         var triggers = allTables.Sum(table => table.Triggers.Count) + allViews.Sum(view => view.Triggers.Count);
         if (indexes > 0)

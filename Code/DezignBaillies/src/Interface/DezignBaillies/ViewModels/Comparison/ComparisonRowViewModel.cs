@@ -42,7 +42,7 @@ public class ComparisonRowViewModel : INotifyPropertyChanged, ISectionRowViewMod
     public string Key { get; set; } = "";
 
     /// <summary>What the part is, in words. Empty for the other lines, because their section tells it.</summary>
-    public string ObjectType { get; set; } = "";
+    public string DatabaseObjectType { get; set; } = "";
 
     public required string Name { get; set; }
 

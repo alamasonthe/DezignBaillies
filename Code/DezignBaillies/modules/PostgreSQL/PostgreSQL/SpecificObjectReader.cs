@@ -26,7 +26,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
     private ISpecificKind CreateKind(string name, string pluralName, IList<ISpecificObject> objects) =>
         factory.CreateSpecificKind(name, pluralName, factory.CreateStructureReading(ReadingStateEnum.Complete, null), objects);
 
-    private ISpecificObject Create(string schemaName, string name, params IEnumerable<ISpecificProperty?> properties) =>
+    private ISpecificObject Create(string? schemaName, string name, params IEnumerable<ISpecificProperty?> properties) =>
         factory.CreateSpecificObject(schemaName, name, properties.OfType<ISpecificProperty>().ToList(), null);
 
     private ISpecificProperty CreateProperty(string name, string? value, bool isMinor = false)
@@ -139,7 +139,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         FROM pg_constraint c
         WHERE c.contype = 'x' AND c.conparentid = 0
         ORDER BY c.conrelid, c.conname
-        """, row => Create("", row.GetString(1), CreateSql(PropertyNames.Condition, row.GetString(2))));
+        """, row => Create(null, row.GetString(1), CreateSql(PropertyNames.Condition, row.GetString(2))));
 
     // The query of a view is also a rule, which is always named "_RETURN".
     private Task<IList<ISpecificObject>> ReadRulesAsync() => ReadOwnedAsync("""
@@ -149,7 +149,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         ORDER BY r.ev_class, r.rulename
         """, row =>
     {
-        var rule = Create("", row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(row.GetBoolean(2))));
+        var rule = Create(null, row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(row.GetBoolean(2))));
         rule.Definition = row.GetString(3);
         return rule;
     });
@@ -159,7 +159,7 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
             (SELECT string_agg(CASE k.id WHEN 0 THEN 'Everyone' ELSE pg_get_userbyid(k.id)::text END, ', ' ORDER BY pg_get_userbyid(k.id)) FROM unnest(p.polroles) AS k(id))
         FROM pg_policy p
         ORDER BY p.polrelid, p.polname
-        """, row => Create("", row.GetString(1),
+        """, row => Create(null, row.GetString(1),
         CreateProperty(PropertyNames.Statements, row.GetString(3) switch { "r" => "SELECT", "a" => "INSERT", "w" => "UPDATE", "d" => "DELETE", _ => PropertyNames.AllStatements }),
         CreateProperty(PropertyNames.Roles, GetText(row, 6)),
         CreateProperty(PropertyNames.SeveralPolicies, row.GetBoolean(2) ? PropertyNames.Permissive : PropertyNames.Restrictive),
@@ -174,14 +174,14 @@ internal class SpecificObjectReader(NpgsqlConnection connection, IEntityFactory 
         SELECT o.extname::text, o.extversion, n.nspname::text
         FROM pg_extension o JOIN pg_namespace n ON n.oid = o.extnamespace
         ORDER BY o.extname
-        """, row => Create("", row.GetString(0), CreateProperty(PropertyNames.Version, row.GetString(1)), CreateProperty(PropertyNames.Schema, row.GetString(2))));
+        """, row => Create(null, row.GetString(0), CreateProperty(PropertyNames.Version, row.GetString(1)), CreateProperty(PropertyNames.Schema, row.GetString(2))));
 
     private Task<IList<ISpecificObject>> ReadEventTriggersAsync() => ReadAsync($"""
         SELECT o.evtname::text, o.evtevent::text, o.evtfoid::regprocedure::text, o.evtenabled <> 'D', array_to_string(o.evttags, ', ')
         FROM pg_event_trigger o
         WHERE {getExtensionCondition("pg_event_trigger")}
         ORDER BY o.evtname
-        """, row => Create("", row.GetString(0),
+        """, row => Create(null, row.GetString(0),
         CreateProperty(PropertyNames.Event, row.GetString(1)),
         CreateSql(PropertyNames.Function, row.GetString(2)),
         CreateProperty(PropertyNames.Enabled, GetText(row.GetBoolean(3))),

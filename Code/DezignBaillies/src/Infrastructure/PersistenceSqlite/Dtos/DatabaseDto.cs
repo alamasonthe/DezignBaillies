@@ -33,7 +33,10 @@ public class DatabaseDto
     // The one of the perspectives and favorites that the user sees. It can be the one of another database.
     public int DisplayModelId { get; set; }
     public DisplayModelDto? DisplayModel { get; set; }
-    public IList<SchemaDto> Schemas { get; set; } = [];
+    public IList<TableDto> Tables { get; set; } = [];
+    public IList<ViewDto> Views { get; set; } = [];
+    public IList<StoredProcedureDto> StoredProcedures { get; set; } = [];
+    public IList<FunctionDto> Functions { get; set; } = [];
     public IList<StructureReadingDto> Readings { get; set; } = [];
     public IList<SpecificKindDto> SpecificKinds { get; set; } = [];
 }

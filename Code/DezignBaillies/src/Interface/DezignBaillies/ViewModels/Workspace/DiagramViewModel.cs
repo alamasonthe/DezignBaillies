@@ -72,7 +72,7 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
             if (Current is null)
                 return "";
 
-            var count = ShownRequest!.Content.Structure.Schemas.Sum(schema => schema.Tables.Count);
+            var count = ShownRequest!.Content.Structure.Tables.Count;
             var missing = Item is PerspectiveItemViewModel item
                 ? item.Perspective.Tables.Count - perspectives.FindTables(ShownRequest.Structure, item).Count
                 : 0;

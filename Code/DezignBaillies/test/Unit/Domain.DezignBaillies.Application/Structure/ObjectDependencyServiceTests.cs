@@ -72,21 +72,20 @@ public class ObjectDependencyServiceTests
     [Fact]
     public void UsersOfATableAreFoundByTheShortestWay()
     {
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", [], [], [], [])]);
-        var schema = structure.Schemas[0];
+        var structure = Factory.CreateDatabaseStructure([], [], [], []);
         string? Find(string table) => CreateService().FindUsers(structure).TryGetValue(Tables[table], out var users)
             ? string.Join(", ", users.Select(user => user.Through is null ? user.Source.Name : $"{user.Source.Name} through {user.Through.Name}"))
             : null;
 
         var getCountry = Factory.CreateFunction("dbo", "GetCountry", null);
         getCountry.Dependencies = Factory.CreateDependencies([Tables["Country"]], [], [], []);
-        schema.Functions.Add(getCountry);
+        structure.Functions.Add(getCountry);
         var customers = Factory.CreateView("dbo", "Customers", [], null);
         customers.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [], [], [getCountry]);
-        schema.Views.Add(customers);
+        structure.Views.Add(customers);
         var import = Factory.CreateStoredProcedure("dbo", "Import", [], null);
         import.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [customers], [], []);
-        schema.StoredProcedures.Add(import);
+        structure.StoredProcedures.Add(import);
 
         // A direct use wins over a use through another object, which is the one named by the source.
         Assert.Equal("Customers, Import", Find("Customer"));
@@ -101,7 +100,7 @@ public class ObjectDependencyServiceTests
         getCountry.Dependencies.Views.Add(customers);
         Assert.Equal("Customers, Import, GetCountry through Customers", Find("Customer"));
         var old = Factory.CreateView("dbo", "Old", [], null);
-        schema.Views.Add(old);
+        structure.Views.Add(old);
         customers.Dependencies.Views.Add(old);
         Assert.Equal("Customers, Import, GetCountry through Customers", Find("Customer"));
     }

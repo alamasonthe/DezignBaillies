@@ -23,8 +23,8 @@ public static class PropertyDifferenceAdapter
     }
 
     // A table has only one primary key, so its type is enough when it has no name.
-    private static string GetPartName(IDifference part) => part.ObjectType == ObjectTypeEnum.PrimaryKey && part.Name.Length == 0
-        ? ObjectTypeAdapter.GetName(part) : $"{ObjectTypeAdapter.GetName(part)} {DifferenceAdapter.GetName(part)}";
+    private static string GetPartName(IDifference part) => part.DatabaseObjectType == DatabaseObjectTypeEnum.PrimaryKey && part.Name.Length == 0
+        ? DatabaseObjectTypeAdapter.GetName(part) : $"{DatabaseObjectTypeAdapter.GetName(part)} {DifferenceAdapter.GetName(part)}";
 
     private static ComparisonPropertyDto CreateDto(string name, string reference, string compared, bool isDifferent, string referenceName, string comparedName) => new()
     {
@@ -57,7 +57,7 @@ public static class PropertyDifferenceAdapter
 
     // The definition of an index is short, so it is with the other properties.
     private static bool IsLongText(IPropertyDifference property, IDifference difference) =>
-        property.Property == ComparedPropertyEnum.Definition && difference.ObjectType != ObjectTypeEnum.Index;
+        property.Property == ComparedPropertyEnum.Definition && difference.DatabaseObjectType != DatabaseObjectTypeEnum.Index;
 
     private static bool HasLongText(IDifference difference) => (GetDefinition(difference.ReferenceObject) ?? GetDefinition(difference.ComparedObject)) is not null;
 
@@ -257,7 +257,7 @@ public static class PropertyDifferenceAdapter
     private static string GetReferencedColumns(IForeignKey key)
     {
         var table = key.ReferencedTable;
-        return $"{(table.SchemaName.Length == 0 ? table.Name : $"{table.SchemaName}.{table.Name}")} ({GetNames(key.ColumnPairs.Select(pair => pair.ReferencedColumn))})";
+        return $"{(table.SchemaName is null ? table.Name : $"{table.SchemaName}.{table.Name}")} ({GetNames(key.ColumnPairs.Select(pair => pair.ReferencedColumn))})";
     }
 
     private static string GetColumns(IIndex index) => string.Join(", ", index.Columns

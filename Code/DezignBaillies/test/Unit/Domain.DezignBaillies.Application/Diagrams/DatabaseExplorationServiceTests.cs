@@ -70,13 +70,13 @@ public class DatabaseExplorationServiceTests
         // The new analysis creates other objects, and Invoice no longer exists.
         var country = Factory.CreateTable("dbo", "Country", [], null, []);
         var customer = Factory.CreateTable("dbo", "Customer", [], null, [Factory.CreateForeignKey("key", country, [])]);
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [country, customer], [], [], [])]);
+        var structure = Factory.CreateDatabaseStructure([country, customer], [], [], []);
         var renewed = CreateService().Renew(structure, exploration);
 
         Assert.NotNull(renewed);
         Assert.Same(country, Assert.Single(renewed.StartTables));
         Assert.Equal([country, customer], renewed.ExpandedTables);
-        Assert.Null(CreateService().Renew(Factory.CreateDatabaseStructure([]), exploration));
+        Assert.Null(CreateService().Renew(Factory.CreateDatabaseStructure([], [], [], []), exploration));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class DatabaseExplorationServiceTests
 
         // The other tables stay when one of them no longer exists.
         var log = Factory.CreateTable("dbo", "Log", [], null, []);
-        var renewed = CreateService().Renew(Factory.CreateDatabaseStructure([Factory.CreateSchema(1, "dbo", [log], [], [], [])]), exploration);
+        var renewed = CreateService().Renew(Factory.CreateDatabaseStructure([log], [], [], []), exploration);
         Assert.Same(log, Assert.Single(renewed!.StartTables));
     }
 
@@ -119,7 +119,7 @@ public class DatabaseExplorationServiceTests
         exploration = service.ChangeTables(Structure, exploration, [], [Tables["Invoice"]])!;
         Assert.Equal("Invoice", GetNames(service.Renew(Structure, exploration)!));
         Assert.Null(service.ChangeTables(Structure, exploration, [], []));
-        Assert.Null(service.Renew(Factory.CreateDatabaseStructure([]), exploration));
+        Assert.Null(service.Renew(Factory.CreateDatabaseStructure([], [], [], []), exploration));
     }
 
     private IExploration Toggle(IExploration exploration, string table)

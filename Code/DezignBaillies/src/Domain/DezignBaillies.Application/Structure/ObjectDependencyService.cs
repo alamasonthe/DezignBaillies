@@ -23,7 +23,7 @@ public class ObjectDependencyService : IObjectDependencyService
     public IDictionary<ITable, IList<ITableUser>> FindUsers(IDatabaseStructure structure)
     {
         var users = new Dictionary<ITable, IList<ITableUser>>();
-        foreach (var source in structure.Schemas.SelectMany(GetDependentObjects))
+        foreach (var source in GetDependentObjects(structure))
         {
             var found = new HashSet<ITable>();
             foreach (var (used, through) in FindUsedObjects(source))
@@ -40,8 +40,8 @@ public class ObjectDependencyService : IObjectDependencyService
         return users;
     }
 
-    private static IEnumerable<IDependentObject> GetDependentObjects(ISchema schema) =>
-        schema.Views.Concat<IDependentObject>(schema.StoredProcedures).Concat(schema.Functions);
+    private static IEnumerable<IDependentObject> GetDependentObjects(IDatabaseStructure structure) =>
+        structure.Views.Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions);
 
     // Gives the source, then the objects that it uses, the nearest ones first, with the object used by the source to reach them.
     // Each object is read once, so objects that call each other do not block.

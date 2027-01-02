@@ -52,22 +52,22 @@ internal class MigrationPlan
 
     #region Structures
 
-    internal static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables);
+    internal static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Tables;
 
-    internal static IEnumerable<IView> GetViews(IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Views);
+    internal static IEnumerable<IView> GetViews(IDatabaseStructure structure) => structure.Views;
 
     /// <summary>The functions and the procedures.</summary>
     internal static IEnumerable<IDependentObject> GetRoutines(IDatabaseStructure structure) =>
-        structure.Schemas.SelectMany(schema => schema.Functions.Concat<IDependentObject>(schema.StoredProcedures));
+        structure.Functions.Concat<IDependentObject>(structure.StoredProcedures);
 
     internal static IEnumerable<ISpecificObject> GetSpecificObjects(IDatabaseStructure structure, string kind) =>
         structure.SpecificKinds.Where(item => item.Name == kind).SelectMany(item => item.Objects);
 
     // The names that PostgreSQL writes with their schema.
-    private static IEnumerable<(string SchemaName, string Name)> GetNames(IDatabaseStructure structure) => GetNames(GetTables(structure).Concat<object>(GetViews(structure))
+    private static IEnumerable<(string? SchemaName, string Name)> GetNames(IDatabaseStructure structure) => GetNames(GetTables(structure).Concat<object>(GetViews(structure))
         .Concat(GetRoutines(structure)).Concat(GetSpecificObjects(structure, KindNames.Sequence)).Concat(GetSpecificObjects(structure, KindNames.Type)));
 
-    private static IEnumerable<(string SchemaName, string Name)> GetNames(IEnumerable<object> objects) => objects.Select(source => source switch
+    private static IEnumerable<(string? SchemaName, string Name)> GetNames(IEnumerable<object> objects) => objects.Select(source => source switch
     {
         ITable table => (table.SchemaName, table.Name),
         IView view => (view.SchemaName, view.Name),

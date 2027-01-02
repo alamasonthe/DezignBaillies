@@ -48,27 +48,24 @@ internal class StructureTextProtection
 
     private void ChangeTexts(DatabaseDto database)
     {
-        foreach (var schema in database.Schemas)
+        foreach (var table in database.Tables)
+            ChangeTable(table);
+        foreach (var view in database.Views)
         {
-            foreach (var table in schema.Tables)
-                ChangeTable(table);
-            foreach (var view in schema.Views)
-            {
-                view.Definition = Change(view.Definition, StructureKindEnum.Views);
-                view.DependenciesError = Change(view.DependenciesError);
-                ChangeIndexes(view.Indexes);
-                ChangeTriggers(view.Triggers);
-            }
-            foreach (var procedure in schema.StoredProcedures)
-            {
-                procedure.Definition = Change(procedure.Definition, StructureKindEnum.StoredProcedures);
-                procedure.DependenciesError = Change(procedure.DependenciesError);
-            }
-            foreach (var function in schema.Functions)
-            {
-                function.Definition = Change(function.Definition, StructureKindEnum.Functions);
-                function.DependenciesError = Change(function.DependenciesError);
-            }
+            view.Definition = Change(view.Definition, StructureKindEnum.Views);
+            view.DependenciesError = Change(view.DependenciesError);
+            ChangeIndexes(view.Indexes);
+            ChangeTriggers(view.Triggers);
+        }
+        foreach (var procedure in database.StoredProcedures)
+        {
+            procedure.Definition = Change(procedure.Definition, StructureKindEnum.StoredProcedures);
+            procedure.DependenciesError = Change(procedure.DependenciesError);
+        }
+        foreach (var function in database.Functions)
+        {
+            function.Definition = Change(function.Definition, StructureKindEnum.Functions);
+            function.DependenciesError = Change(function.DependenciesError);
         }
 
         foreach (var kind in database.SpecificKinds)

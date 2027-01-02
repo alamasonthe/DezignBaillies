@@ -32,7 +32,7 @@ public sealed class HtmlDocumentationExportTests : IDisposable
         table.CheckConstraints.Add(Factory.CreateCheckConstraint(Trap, Trap));
         var view = Factory.CreateView("dbo", "View", [], $"\r\n  SELECT 1\r\n{Trap}");
         view.Dependencies = Factory.CreateDependencies([table], [], [], []);
-        var structure = Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "dbo", [table], [view], [], [])]);
+        var structure = Factory.CreateDatabaseStructure([table], [view], [], []);
         structure.TextsError = Trap;
         structure.SpecificKinds.Add(Factory.CreateSpecificKind("Sequence", "Sequences", Factory.CreateStructureReading(ReadingStateEnum.Complete, null),
             [Factory.CreateSpecificObject("dbo", "Numbers", [Factory.CreateSpecificProperty(Trap, Trap)], null)]));
@@ -60,7 +60,7 @@ public sealed class HtmlDocumentationExportTests : IDisposable
             foreach (var target in tables)
                 table.ForeignKeys.Add(Factory.CreateForeignKey("FK", target, [(table.Columns[0], target.Columns[0])]));
 
-        var page = await CreateAsync("Shop", Factory.CreateDatabaseStructure([Factory.CreateSchema(null, "a", tables, [], [], [])]));
+        var page = await CreateAsync("Shop", Factory.CreateDatabaseStructure(tables, [], [], []));
         Assert.DoesNotMatch("https?:", page);
         Assert.DoesNotMatch("(src|url)\\s*[=(]", page);
         var ids = Regex.Matches(page, "id=\"([^\"]+)\"").Select(match => match.Groups[1].Value).ToList();
@@ -72,7 +72,7 @@ public sealed class HtmlDocumentationExportTests : IDisposable
     [Fact]
     public async Task FailureKeepsTheExistingFile()
     {
-        var (first, second) = (CreateDocumentation("First", Factory.CreateDatabaseStructure([])), CreateDocumentation("Second", Factory.CreateDatabaseStructure([])));
+        var (first, second) = (CreateDocumentation("First", Factory.CreateDatabaseStructure([], [], [], [])), CreateDocumentation("Second", Factory.CreateDatabaseStructure([], [], [], [])));
         await ExportAsync(first);
 
         var text = await File.ReadAllBytesAsync(FilePath, TestContext.Current.CancellationToken);
@@ -93,8 +93,8 @@ public sealed class HtmlDocumentationExportTests : IDisposable
     public async Task ObjectWithoutExportWritesNothing()
     {
         var service = new ExportService(TimeProvider.System);
-        Assert.False(await service.ExportAsync(Factory.CreateDatabaseStructure([]), ExportFormatEnum.Html, FilePath));
-        Assert.False(await service.ExportAsync(CreateDocumentation("Shop", Factory.CreateDatabaseStructure([])), (ExportFormatEnum)99, FilePath));
+        Assert.False(await service.ExportAsync(Factory.CreateDatabaseStructure([], [], [], []), ExportFormatEnum.Html, FilePath));
+        Assert.False(await service.ExportAsync(CreateDocumentation("Shop", Factory.CreateDatabaseStructure([], [], [], [])), (ExportFormatEnum)99, FilePath));
         Assert.Empty(Directory.GetFileSystemEntries(Folder));
     }
 
@@ -102,7 +102,7 @@ public sealed class HtmlDocumentationExportTests : IDisposable
     public async Task FileAndFolderNeverReplaceEachOther()
     {
         var service = new ExportService(TimeProvider.System);
-        var documentation = CreateDocumentation("Shop", Factory.CreateDatabaseStructure([]));
+        var documentation = CreateDocumentation("Shop", Factory.CreateDatabaseStructure([], [], [], []));
         var error = await Assert.ThrowsAsync<IOException>(() => service.ExportAsync(documentation, ExportFormatEnum.Html, Folder));
         Assert.Equal($"\"{Folder}\" is a folder, not a file.", error.Message);
 

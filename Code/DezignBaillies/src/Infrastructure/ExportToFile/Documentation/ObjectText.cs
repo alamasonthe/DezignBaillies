@@ -18,7 +18,7 @@ internal static class ObjectText
     internal static string? GetAnalysisText(DateTimeOffset? date, TimeProvider time) => date is { } known
         ? $"Analyzed on {TimeZoneInfo.ConvertTime(known, time.LocalTimeZone).ToString("d MMMM yyyy 'at' HH:mm", CultureInfo.InvariantCulture)}" : null;
 
-    internal static string GetObjectType(object item) => item switch
+    internal static string GetDatabaseObjectType(object item) => item switch
     {
         ITable => "table",
         IView => "view",
@@ -87,15 +87,15 @@ internal static class ObjectText
     internal static string GetSqlText(object item) => (item as IDependentObject)?.Definition ?? (item as ISpecificObject)?.Definition ?? "";
 
     /// <summary>What the analysis could not read about an object.</summary>
-    internal static IList<string> GetNotices(object item, string objectType)
+    internal static IList<string> GetNotices(object item, string databaseObjectType)
     {
         var notices = new List<string>();
         if (item is IFunction)
             notices.Add("The analysis does not read the parameters of the functions.");
         if (item is IDependentObject { Definition: null } or ISpecificObject { IsDefinitionReadable: false })
-            notices.Add($"The SQL text of this {objectType} cannot be read.");
+            notices.Add($"The SQL text of this {databaseObjectType} cannot be read.");
         if (item is IDependentObject { Dependencies: null } source)
-            notices.Add($"What this {objectType} uses is not known. {source.DependenciesError ?? "Analyze the database again to read it."}");
+            notices.Add($"What this {databaseObjectType} uses is not known. {source.DependenciesError ?? "Analyze the database again to read it."}");
         return notices;
     }
 

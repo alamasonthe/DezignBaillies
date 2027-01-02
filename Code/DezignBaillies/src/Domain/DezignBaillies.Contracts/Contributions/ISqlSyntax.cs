@@ -46,7 +46,7 @@ public interface ISqlSyntax
 
     /// <summary>Writes the query that reads the first rows of a table or of a view, in the order that the database chooses.</summary>
     /// <returns>Null when this contribution cannot write such a query.</returns>
-    string? WriteFirstRowsQuery(string schemaName, string name, int rowCount);
+    string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount);
 
     /// <summary>Encoding of a script file that the usual tools of this dialect read correctly.</summary>
     Encoding ScriptEncoding { get; set; }

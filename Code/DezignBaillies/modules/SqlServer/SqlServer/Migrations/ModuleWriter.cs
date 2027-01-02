@@ -47,7 +47,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
             WriteWithUsed(function);
     }
 
-    private static bool IsUsedByTables(IDependentObject function, IDatabaseStructure structure) => structure.Schemas.SelectMany(schema => schema.Tables)
+    private static bool IsUsedByTables(IDependentObject function, IDatabaseStructure structure) => structure.Tables
         .SelectMany(table => table.Columns.SelectMany(column => new[] { column.DefaultExpression, column.ComputedExpression }).Concat(table.CheckConstraints.Select(item => item.Expression)))
         .Any(expression => expression?.Contains($"{GetName(function)}(", StringComparison.OrdinalIgnoreCase) == true);
 
@@ -199,7 +199,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
         }
 
         var owners = plan.ComparedTables.Select(table => (Owner: (object)table, table.SchemaName, table.Name, table.Triggers))
-            .Concat(plan.Compared.Schemas.SelectMany(schema => schema.Views).Select(view => (Owner: (object)view, view.SchemaName, view.Name, view.Triggers)));
+            .Concat(plan.Compared.Views.Select(view => (Owner: (object)view, view.SchemaName, view.Name, view.Triggers)));
         foreach (var (owner, schemaName, name, triggers) in owners)
         {
             foreach (var trigger in plan.GetNew<ITrigger>(owner))
@@ -212,7 +212,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
             WriteDatabaseTrigger((ISpecificObject)difference.ReferenceObject!, difference.ComparedObject as ISpecificObject);
     }
 
-    private void WriteTrigger(ITrigger trigger, ITrigger? compared, string schemaName, string ownerName)
+    private void WriteTrigger(ITrigger trigger, ITrigger? compared, string? schemaName, string ownerName)
     {
         var name = SqlText.GetName(schemaName, trigger.Name);
         WriteTrigger($"Trigger {name} on {ownerName}", trigger.Definition, compared?.Definition, compared is not null, schemaName, trigger.Name);
@@ -222,13 +222,13 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
 
     private void WriteDatabaseTrigger(ISpecificObject trigger, ISpecificObject? compared)
     {
-        WriteTrigger($"Database trigger {SqlText.Quote(trigger.Name)}", trigger.Definition, compared?.Definition, compared is not null, "", trigger.Name);
+        WriteTrigger($"Database trigger {SqlText.Quote(trigger.Name)}", trigger.Definition, compared?.Definition, compared is not null, null, trigger.Name);
         var isEnabled = SqlText.GetProperty(trigger, PropertyNames.Enabled) != "No";
         if (isEnabled != (compared is null || SqlText.GetProperty(compared, PropertyNames.Enabled) != "No"))
             WriteState(SqlText.Quote(trigger.Name), "DATABASE", isEnabled, trigger.Definition is null && compared is null);
     }
 
-    private void WriteTrigger(string description, string? definition, string? oldDefinition, bool exists, string schemaName, string name)
+    private void WriteTrigger(string description, string? definition, string? oldDefinition, bool exists, string? schemaName, string name)
     {
         if (exists && definition == oldDefinition)
             return;

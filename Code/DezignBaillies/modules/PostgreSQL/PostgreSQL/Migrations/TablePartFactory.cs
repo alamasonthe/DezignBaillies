@@ -135,7 +135,7 @@ internal class TablePartFactory(IDatabaseStructure structure)
 
     #region Indexes, triggers, rules and policies
 
-    private static TablePart CreateIndex(IIndex index, string schemaName, string ownerName, bool isPartitioned)
+    private static TablePart CreateIndex(IIndex index, string? schemaName, string ownerName, bool isPartitioned)
     {
         // For a partitioned table, PostgreSQL writes ONLY, which would create an index that nobody can use.
         var definition = index.Definition!;

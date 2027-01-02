@@ -6,11 +6,11 @@ namespace DezignBaillies.Contracts.Persistence;
 public interface IFavoriteRepository
 {
     /// <summary>Returns the favorite columns of a database, even the ones that no longer exist in it.</summary>
-    Task<ISet<(string SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database);
+    Task<ISet<(string? SchemaName, string TableName, string ColumnName)>> GetAllAsync(IDatabase database);
 
     /// <summary>Saves a favorite column. Nothing happens when it is already saved.</summary>
-    Task AddAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column);
+    Task AddAsync(IDatabase database, (string? SchemaName, string TableName, string ColumnName) column);
 
     /// <summary>Removes a favorite column. Nothing happens when it is not saved.</summary>
-    Task RemoveAsync(IDatabase database, (string SchemaName, string TableName, string ColumnName) column);
+    Task RemoveAsync(IDatabase database, (string? SchemaName, string TableName, string ColumnName) column);
 }
