@@ -8,39 +8,39 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class DisplaySettingsViewModelTests
 {
-    private DisplayModelStorageStub Storage { get; set; } = new();
+    private DisplayModelRepositoryStub Repository { get; set; } = new();
 
     [Fact]
     public async Task ChoiceIsAppliedOnlyWhenItIsSaved()
     {
-        var sales = Storage.Add(1, "Sales");
-        Storage.Add(2, "Archives");
-        var settings = new DisplaySettingsViewModel(Storage.CreateService());
+        var sales = Repository.Add(1, "Sales");
+        Repository.Add(2, "Archives");
+        var settings = new DisplaySettingsViewModel(Repository.CreateService());
         await settings.LoadAsync("test", sales);
         Assert.Equal(["Its own", "Same as Archives"], settings.Items.Select(item => item.Name));
         Assert.Equal((true, false, "Its own"), (settings.HasChoice, settings.IsChanged, settings.Selected!.Name));
 
         settings.Selected = settings.Items[1];
         Assert.True(settings.IsChanged);
-        Assert.Equal(1, Storage.Find(sales).Id);
+        Assert.Equal(1, Repository.Find(sales).Id);
         Assert.Null(await settings.SaveAsync(sales));
-        Assert.Equal(2, Storage.Find(sales).Id);
+        Assert.Equal(2, Repository.Find(sales).Id);
 
-        Storage.Error = "The database is locked.";
+        Repository.Error = "The database is locked.";
         Assert.Equal("The database is locked.", await settings.SaveAsync(sales));
     }
 
     [Fact]
     public async Task NewDatabaseAndRemovedSourceAreNamed()
     {
-        var sales = Storage.Add(1, "Sales");
-        var archives = Storage.Add(2, "Archives");
-        await Storage.UseAsync(sales, Storage.Models[1]);
-        Storage.Models[1].Owner = null;
-        Storage.Models[1].Databases = [sales];
-        Storage.Models.Add(new EntityFactory().CreateDisplayModel(3, "Stock", archives, [sales]));
+        var sales = Repository.Add(1, "Sales");
+        var archives = Repository.Add(2, "Archives");
+        await Repository.UseAsync(sales, Repository.Models[1]);
+        Repository.Models[1].Owner = null;
+        Repository.Models[1].Databases = [sales];
+        Repository.Models.Add(new EntityFactory().CreateDisplayModel(3, "Stock", archives, [sales]));
 
-        var settings = new DisplaySettingsViewModel(Storage.CreateService());
+        var settings = new DisplaySettingsViewModel(Repository.CreateService());
         await settings.LoadAsync("test", null);
         Assert.Equal(["Its own", "Same as Archives (removed)", "Own settings of Stock"], settings.Items.Select(item => item.Name));
         Assert.False(settings.IsChanged);

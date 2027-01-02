@@ -2,7 +2,7 @@ using DezignBaillies.Contracts.CrossCutting;
 
 namespace TestSupport;
 
-public class SettingsStorageStub : ISettingsStorage
+public class SettingsRepositoryStub : ISettingsRepository
 {
     public IList<string> Writes { get; set; } = [];
     public IDictionary<string, string> Values { get; set; } = new Dictionary<string, string>();

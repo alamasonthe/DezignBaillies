@@ -3,7 +3,7 @@ using DezignBaillies.Contracts.Databases;
 namespace DezignBaillies.Contracts.Persistence;
 
 /// <summary>The databases that the user added to the application, with their connection. It says nothing about where they are saved.</summary>
-public interface IDatabaseStorage
+public interface IDatabaseRepository
 {
     Task<IList<IDatabase>> GetAllAsync();
 

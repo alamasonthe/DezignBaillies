@@ -9,7 +9,7 @@ using DezignBaillies.Theming.Services;
 
 namespace DezignBaillies.Services;
 
-public class UserPreferencesService(ISettingsStorage storage, IPathService paths, IFeatureCatalog? catalog = null)
+public class UserPreferencesService(ISettingsRepository repository, IPathService paths, IFeatureCatalog? catalog = null)
 {
     private static string ThemeKey { get; set; } = "Theme";
     private static string DatabasePathKey { get; set; } = "DatabasePath";
@@ -20,7 +20,7 @@ public class UserPreferencesService(ISettingsStorage storage, IPathService paths
 
     public async Task<EditedPreferenceDto> LoadThemeAsync()
     {
-        var name = await storage.GetSetting(ThemeKey) ?? ThemeService.CurrentTheme;
+        var name = await repository.GetSetting(ThemeKey) ?? ThemeService.CurrentTheme;
         var theme = ThemeCatalog.Resolve(name);
         return new EditedPreferenceDto { Key = ThemeKey, InitialValue = theme.Name, Value = theme.Name };
     }
@@ -43,13 +43,13 @@ public class UserPreferencesService(ISettingsStorage storage, IPathService paths
 
     public async Task<EditedPreferenceDto> LoadDiagramEngineAsync()
     {
-        var format = await storage.GetSetting(DiagramEngineKey) ?? string.Empty;
+        var format = await repository.GetSetting(DiagramEngineKey) ?? string.Empty;
         return new EditedPreferenceDto { Key = DiagramEngineKey, InitialValue = format, Value = format };
     }
 
     public async Task<EditedPreferenceDto> LoadDatabasePathAsync()
     {
-        var path = (await storage.GetSetting(DatabasePathKey) ?? string.Empty).Trim();
+        var path = (await repository.GetSetting(DatabasePathKey) ?? string.Empty).Trim();
         return new EditedPreferenceDto { Key = DatabasePathKey, InitialValue = path, Value = path };
     }
 
@@ -70,16 +70,16 @@ public class UserPreferencesService(ISettingsStorage storage, IPathService paths
                !paths.FolderExists(path) && FindDatabaseFolder(path) is not null;
     }
 
-    public Task<bool> SaveThemeAsync(string name) => storage.SaveSetting(ThemeKey, name);
+    public Task<bool> SaveThemeAsync(string name) => repository.SaveSetting(ThemeKey, name);
 
     /// <summary>Reads the saved values into these panels. A missing or invalid value keeps the present one.</summary>
     public async Task LoadPanelsAsync(IList<PanelPreferenceDto> panels)
     {
         foreach (var panel in panels)
         {
-            if (int.TryParse(await storage.GetSetting(GetWidthKey(panel)), CultureInfo.InvariantCulture, out var width))
+            if (int.TryParse(await repository.GetSetting(GetWidthKey(panel)), CultureInfo.InvariantCulture, out var width))
                 panel.Width = width;
-            if (bool.TryParse(await storage.GetSetting(GetOpenKey(panel)), out var isOpen))
+            if (bool.TryParse(await repository.GetSetting(GetOpenKey(panel)), out var isOpen))
                 panel.IsOpen = isOpen;
         }
     }
@@ -88,8 +88,8 @@ public class UserPreferencesService(ISettingsStorage storage, IPathService paths
     {
         foreach (var panel in panels)
         {
-            await storage.SaveSetting(GetWidthKey(panel), panel.Width.ToString(CultureInfo.InvariantCulture));
-            await storage.SaveSetting(GetOpenKey(panel), panel.IsOpen ? "true" : "false");
+            await repository.SaveSetting(GetWidthKey(panel), panel.Width.ToString(CultureInfo.InvariantCulture));
+            await repository.SaveSetting(GetOpenKey(panel), panel.IsOpen ? "true" : "false");
         }
     }
 
@@ -101,7 +101,7 @@ public class UserPreferencesService(ISettingsStorage storage, IPathService paths
     {
         foreach (var preference in preferences.Where(item => item.Value != item.InitialValue))
         {
-            if (!await storage.SaveSetting(preference.Key, preference.Value))
+            if (!await repository.SaveSetting(preference.Key, preference.Value))
                 return preference;
 
             preference.InitialValue = preference.Value;

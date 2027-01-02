@@ -7,11 +7,11 @@ using DezignBaillies.Contracts.Structure;
 namespace TestSupport;
 
 // The real rules, without the reading in the background.
-public class PerspectiveServiceStub(PerspectiveStorageStub storage) : IPerspectiveService
+public class PerspectiveServiceStub(PerspectiveRepositoryStub repository) : IPerspectiveService
 {
-    private PerspectiveService Rules { get; set; } = new(storage, new EntityFactory());
+    private PerspectiveService Rules { get; set; } = new(repository, new EntityFactory());
 
-    public Task<IList<IPerspective>> GetAllAsync(IDatabase database) => storage.GetAllAsync(database);
+    public Task<IList<IPerspective>> GetAllAsync(IDatabase database) => repository.GetAllAsync(database);
 
     public string? GetError(string name, int tableCount, IList<IPerspective> perspectives) => Rules.GetError(name, tableCount, perspectives);
 
@@ -19,16 +19,16 @@ public class PerspectiveServiceStub(PerspectiveStorageStub storage) : IPerspecti
         IList<(string SchemaName, string TableName)> tables, ISet<(string SchemaName, string TableName, string ColumnName)> favoriteColumns)
     {
         var perspective = new EntityFactory().CreatePerspective(previous?.Id, name.Trim(), tables, favoriteColumns);
-        await storage.GetAllAsync(database);
-        await (previous is null ? storage.AddAsync(database, perspective) : storage.UpdateAsync(database, perspective));
+        await repository.GetAllAsync(database);
+        await (previous is null ? repository.AddAsync(database, perspective) : repository.UpdateAsync(database, perspective));
         return (perspective, null);
     }
 
     public Task SaveFavoriteAsync(IDatabase database, IPerspective perspective, (string SchemaName, string TableName, string ColumnName) column, bool isFavorite) => isFavorite
-        ? storage.AddFavoriteAsync(database, perspective, column)
-        : storage.RemoveFavoriteAsync(database, perspective, column);
+        ? repository.AddFavoriteAsync(database, perspective, column)
+        : repository.RemoveFavoriteAsync(database, perspective, column);
 
-    public Task DeleteAsync(IDatabase database, IPerspective perspective) => storage.DeleteAsync(database, perspective);
+    public Task DeleteAsync(IDatabase database, IPerspective perspective) => repository.DeleteAsync(database, perspective);
 
     public IList<ITable> FindTables(IDatabaseStructure structure, IPerspective perspective) => Rules.FindTables(structure, perspective);
 }

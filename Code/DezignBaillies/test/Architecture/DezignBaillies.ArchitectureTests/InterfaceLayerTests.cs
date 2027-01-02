@@ -59,7 +59,7 @@ public class InterfaceLayerTests
 
     [Fact]
     public void INT_007_Views_DoNotCallTheDomain() =>
-        AssertUsers("Views", target => IsContract(target) && (target.Name.EndsWith("Service", StringComparison.Ordinal) || target.Name.EndsWith("Storage", StringComparison.Ordinal)));
+        AssertUsers("Views", target => IsContract(target) && (target.Name.EndsWith("Service", StringComparison.Ordinal) || target.Name.EndsWith("Storage", StringComparison.Ordinal) || target.Name.EndsWith("Repository", StringComparison.Ordinal)));
 
     [Fact]
     public void INT_008_Theming_DoesNotKnowTheApplication() =>

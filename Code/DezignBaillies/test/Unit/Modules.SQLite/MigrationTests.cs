@@ -491,7 +491,7 @@ public class MigrationTests : IDisposable
     private static async Task<IDatabaseComparison> CompareAsync(string reference, string compared)
     {
         var factory = new EntityFactory();
-        var structures = new StructureStorageStub();
+        var structures = new StructureRepositoryStub();
         foreach (var path in new[] { reference, compared })
             structures.Saved.Add(await new DatabaseAnalysis(factory, new TestLogger()).ExtractStructureAsync(new ConnectionSettings { DatabaseFilePath = path }.ToJson()));
         return (await new DatabaseComparisonService(structures, new SyntaxServiceStub()).CompareAsync(
@@ -515,7 +515,7 @@ public class MigrationTests : IDisposable
     }
 
     /// <summary>The comparison only reads the structures. The identifier of a database is its position.</summary>
-    private class StructureStorageStub : IDatabaseStructureStorage
+    private class StructureRepositoryStub : IDatabaseStructureRepository
     {
         public IList<IDatabaseStructure> Saved { get; set; } = [];
 

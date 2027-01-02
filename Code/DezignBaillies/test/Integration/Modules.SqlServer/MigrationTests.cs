@@ -114,7 +114,7 @@ public partial class MigrationTests(TemporaryServer server)
     {
         var factory = new EntityFactory();
         var analysis = new DatabaseAnalysis(factory, new TestLogger());
-        var structures = new StructureStorageStub();
+        var structures = new StructureRepositoryStub();
         foreach (var name in new[] { reference, compared })
             structures.Saved.Add(await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson()));
         if (isReferenceOld)
@@ -214,7 +214,7 @@ public partial class MigrationTests(TemporaryServer server)
     }
 
     /// <summary>The comparison only reads the structures. The identifier of a database is its position.</summary>
-    private class StructureStorageStub : IDatabaseStructureStorage
+    private class StructureRepositoryStub : IDatabaseStructureRepository
     {
         public IList<IDatabaseStructure> Saved { get; set; } = [];
 

@@ -3,8 +3,8 @@ using DezignBaillies.Contracts.Structure;
 
 namespace DezignBaillies.Contracts.Persistence;
 
-/// <summary>The structures read by the analyses. They are deleted with their database, by <see cref="IDatabaseStorage"/>.</summary>
-public interface IDatabaseStructureStorage
+/// <summary>The structures read by the analyses. They are deleted with their database, by <see cref="IDatabaseRepository"/>.</summary>
+public interface IDatabaseStructureRepository
 {
     /// <summary>Replaces the structure of a database and the date of its analysis, completely or not at all.</summary>
     Task SaveAsync(IDatabase database, IDatabaseStructure structure, DateTimeOffset analyzedAt, CancellationToken cancellationToken);

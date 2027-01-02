@@ -6,11 +6,11 @@ using PersistenceSqlite.EF;
 
 namespace PersistenceSqlite;
 
-public class FavoriteStorage : IFavoriteStorage
+public class FavoriteRepository : IFavoriteRepository
 {
     private ApplicationStorage _storage;
 
-    public FavoriteStorage(ApplicationStorage storage)
+    public FavoriteRepository(ApplicationStorage storage)
     {
         _storage = storage;
     }

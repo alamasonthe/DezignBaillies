@@ -9,7 +9,7 @@ namespace Unit;
 public class DefaultDisplayServiceTests
 {
     private EntityFactory Factory { get; set; } = new();
-    private TestSettingsStorage Settings { get; set; } = new();
+    private TestSettingsRepository Settings { get; set; } = new();
 
     [Theory]
     [InlineData(null, 50, false)]

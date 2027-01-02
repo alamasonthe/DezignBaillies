@@ -17,16 +17,16 @@ public sealed class FavoriteTests : IDisposable
     private string Folder { get; set; } = Path.Combine(Path.GetTempPath(), $"DezignBaillies_{Guid.NewGuid():N}");
     private string DatabasePath => Path.Combine(Folder, "application.db");
     private ServiceProvider Services { get; set; }
-    private IFavoriteStorage Favorites => Services.GetRequiredService<IFavoriteStorage>();
-    private IDatabaseStorage Databases => Services.GetRequiredService<IDatabaseStorage>();
-    private IDatabaseStructureStorage Structures => Services.GetRequiredService<IDatabaseStructureStorage>();
+    private IFavoriteRepository Favorites => Services.GetRequiredService<IFavoriteRepository>();
+    private IDatabaseRepository Databases => Services.GetRequiredService<IDatabaseRepository>();
+    private IDatabaseStructureRepository Structures => Services.GetRequiredService<IDatabaseStructureRepository>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public FavoriteTests()
     {
         Directory.CreateDirectory(Folder);
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsStorage>(new TestSettings { DatabasePath = DatabasePath });
+        services.AddSingleton<ISettingsRepository>(new TestSettings { DatabasePath = DatabasePath });
         services.AddSingleton<ILogger, TestLogger>();
         Services = services.BuildServiceProvider();
     }

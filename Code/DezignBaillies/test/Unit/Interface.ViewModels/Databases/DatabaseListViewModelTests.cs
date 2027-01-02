@@ -32,7 +32,7 @@ public class DatabaseListViewModelTests
         var structures = new DatabaseStructureServiceStub { TableCounts = new Dictionary<int, int> { [1] = 1, [2] = 0, [4] = 2, [5] = 3 } };
 
         using var analysis = new AnalysisService(structures, new StatusService());
-        var list = new DatabaseListViewModel(databases, structures, new DisplayModelStorageStub().CreateService(), catalog, new ParisTime(), analysis, new LoggerStub());
+        var list = new DatabaseListViewModel(databases, structures, new DisplayModelRepositoryStub().CreateService(), catalog, new ParisTime(), analysis, new LoggerStub());
         var items = (await list.LoadAsync()).Databases;
 
         Assert.Equal(
@@ -61,7 +61,7 @@ public class DatabaseListViewModelTests
         using var analysis = new AnalysisService(structures, new StatusService());
 
         // Without service, the reading fails with a technical error.
-        var list = new DatabaseListViewModel(null!, structures, new DisplayModelStorageStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis, logger);
+        var list = new DatabaseListViewModel(null!, structures, new DisplayModelRepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis, logger);
         var (databases, error) = await list.LoadAsync();
 
         Assert.Empty(databases);

@@ -31,7 +31,7 @@ public sealed class StoredJsonConnectionsExportTests : IDisposable
             var settings = factory.CreateConnectionSettings("postgresql.database-analysis",
                 """{"Password":"FictionalExportPassword","Port":5432}""");
             var database = factory.CreateDatabase(null, "Sales", null, settings, null);
-            Assert.True(await services.GetRequiredService<IDatabaseStorage>().AddAsync(database));
+            Assert.True(await services.GetRequiredService<IDatabaseRepository>().AddAsync(database));
         }
 
         using (var restarted = CreateServices(databasePath))
@@ -51,7 +51,7 @@ public sealed class StoredJsonConnectionsExportTests : IDisposable
     private static ServiceProvider CreateServices(string path)
     {
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsStorage>(new TestSettings { DatabasePath = path });
+        services.AddSingleton<ISettingsRepository>(new TestSettings { DatabasePath = path });
         services.AddSingleton<ILogger, TestLogger>();
         return services.BuildServiceProvider();
     }

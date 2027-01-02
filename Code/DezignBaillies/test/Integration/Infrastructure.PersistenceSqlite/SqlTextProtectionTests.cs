@@ -23,14 +23,14 @@ public sealed class SqlTextProtectionTests : IDisposable
     private TestProtection Protection { get; set; } = new();
     private TestLogger Logger { get; set; } = new();
     private ServiceProvider Services { get; set; }
-    private IDatabaseStructureStorage Structures => Services.GetRequiredService<IDatabaseStructureStorage>();
+    private IDatabaseStructureRepository Structures => Services.GetRequiredService<IDatabaseStructureRepository>();
     private IEntityFactory Factory => Services.GetRequiredService<IEntityFactory>();
 
     public SqlTextProtectionTests()
     {
         Directory.CreateDirectory(Folder);
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsStorage>(new TestSettings { DatabasePath = DatabasePath });
+        services.AddSingleton<ISettingsRepository>(new TestSettings { DatabasePath = DatabasePath });
         services.AddSingleton<ILogger>(Logger);
         services.AddSingleton<ITextProtection>(Protection);
         Services = services.BuildServiceProvider();
@@ -185,7 +185,7 @@ public sealed class SqlTextProtectionTests : IDisposable
     {
         Assert.Null(await PrepareAsync());
         var database = Factory.CreateDatabase(null, "Sales", null, null, null);
-        Assert.True(await Services.GetRequiredService<IDatabaseStorage>().AddAsync(database));
+        Assert.True(await Services.GetRequiredService<IDatabaseRepository>().AddAsync(database));
         await Structures.SaveAsync(database, structure, DateTimeOffset.UtcNow, TestContext.Current.CancellationToken);
         return database;
     }

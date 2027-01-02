@@ -20,7 +20,7 @@ public abstract class WorkspaceTestBase : IDisposable
     protected DefaultDisplayServiceStub Defaults { get; set; } = new();
     protected TaskCompletionSource<IDatabaseStructure> Structure { get; set; } = new();
     protected AnalysisService Analysis { get; set; }
-    protected PerspectiveStorageStub Perspectives { get; set; } = new();
+    protected PerspectiveRepositoryStub Perspectives { get; set; } = new();
     protected FavoriteServiceStub Favorites { get; set; } = new();
     protected SqlExecutionServiceStub Executions { get; set; } = new();
     protected ExportServiceStub Exports { get; set; } = new();
@@ -100,7 +100,7 @@ public abstract class WorkspaceTestBase : IDisposable
         public void Dispose() => DisposeCount++;
     }
 
-    protected DisplayModelStorageStub Models { get; set; } = new();
+    protected DisplayModelRepositoryStub Models { get; set; } = new();
 
     protected static string GetNames(WorkspaceViewModel workspace) => string.Join(' ', workspace.Selection.Tables.Items.Select(item => item.Name));
 

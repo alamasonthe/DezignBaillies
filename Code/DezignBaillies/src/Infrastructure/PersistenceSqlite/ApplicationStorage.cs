@@ -7,7 +7,7 @@ namespace PersistenceSqlite;
 
 public class ApplicationStorage : IApplicationStorage
 {
-    private ISettingsStorage _settings;
+    private ISettingsRepository _settings;
     private ITextProtection _protection;
     private ILogger _logger;
     private SemaphoreSlim _preparation = new(1);
@@ -17,7 +17,7 @@ public class ApplicationStorage : IApplicationStorage
 
     public TimeSpan UpdateTimeout { get; set; } = TimeSpan.FromSeconds(15);
 
-    public ApplicationStorage(ISettingsStorage settings, ITextProtection protection, ILogger logger)
+    public ApplicationStorage(ISettingsRepository settings, ITextProtection protection, ILogger logger)
     {
         _settings = settings;
         _protection = protection;

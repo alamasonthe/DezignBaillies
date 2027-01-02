@@ -19,10 +19,10 @@ public class DatabaseDiagramService : IDatabaseDiagramService
     private IFeatureCatalog _catalog;
     private IDiagramGenerationService _generation;
     private IDiagramVisualizationService _visualization;
-    private ISettingsStorage _settings;
+    private ISettingsRepository _settings;
 
     public DatabaseDiagramService(IFeatureCatalog catalog, IDiagramGenerationService generation,
-        IDiagramVisualizationService visualization, ISettingsStorage settings)
+        IDiagramVisualizationService visualization, ISettingsRepository settings)
     {
         _catalog = catalog;
         _generation = generation;

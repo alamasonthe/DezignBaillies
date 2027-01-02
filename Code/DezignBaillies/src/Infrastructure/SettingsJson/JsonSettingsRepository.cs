@@ -4,7 +4,7 @@ using System.Reflection;
 
 namespace SettingsJson;
 
-public class JsonSettingsStorage : ISettingsStorage
+public class JsonSettingsRepository : ISettingsRepository
 {
     private string ApplicationName { get; set; } =
         Assembly.GetEntryAssembly()?.GetName().Name ?? Process.GetCurrentProcess().ProcessName;
@@ -13,11 +13,11 @@ public class JsonSettingsStorage : ISettingsStorage
 
     public string SettingsFilePath => SettingsFile.SettingsFilePath;
 
-    public JsonSettingsStorage() : this(string.Empty)
+    public JsonSettingsRepository() : this(string.Empty)
     {
     }
 
-    public JsonSettingsStorage(string settingsFilePath)
+    public JsonSettingsRepository(string settingsFilePath)
     {
         SettingsFile = new SettingsFile(ApplicationName, settingsFilePath);
     }

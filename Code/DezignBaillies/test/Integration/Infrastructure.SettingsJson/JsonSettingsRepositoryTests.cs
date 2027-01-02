@@ -14,35 +14,35 @@ public class SettingsFilesCollection { }
 
 [Collection("Settings files")]
 [Trait("Nature", "Integration")]
-public sealed class JsonSettingsStorageTests : IDisposable
+public sealed class JsonSettingsRepositoryTests : IDisposable
 {
     private string DefaultPath { get; set; } = Path.Combine(AppContext.BaseDirectory, "settings.json");
     private string CustomPath { get; set; } = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.json");
     private string? CustomDirectory { get; set; }
     private bool CreatedDefaults { get; set; }
 
-    public JsonSettingsStorageTests()
+    public JsonSettingsRepositoryTests()
     {
         Assert.False(File.Exists(DefaultPath), "The test output directory already contains settings.json.");
     }
 
     [Fact]
-    public async Task JsonSettingsStorage_SavesAndReadsApplicationModuleAndSection()
+    public async Task JsonSettingsRepository_SavesAndReadsApplicationModuleAndSection()
     {
         var services = new ServiceCollection();
         services.Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsStorage>(new JsonSettingsStorage(CustomPath));
+        services.AddSingleton<ISettingsRepository>(new JsonSettingsRepository(CustomPath));
         using var provider = services.BuildServiceProvider();
-        var storage = provider.GetRequiredService<ISettingsStorage>();
+        var repository = provider.GetRequiredService<ISettingsRepository>();
 
-        Assert.True(await storage.SaveSetting("theme", "dark"));
-        Assert.True(await storage.SaveSetting("Editor", "theme", "light"));
-        Assert.True(await storage.SaveJsonSectionSettings("Layout", """{"size":12}"""));
+        Assert.True(await repository.SaveSetting("theme", "dark"));
+        Assert.True(await repository.SaveSetting("Editor", "theme", "light"));
+        Assert.True(await repository.SaveJsonSectionSettings("Layout", """{"size":12}"""));
 
-        Assert.Equal("dark", await storage.GetSetting("theme"));
-        Assert.Equal("light", await storage.GetSetting("Editor", "theme"));
-        Assert.Null(await storage.GetSetting("Editor", "missing"));
-        var section = await storage.GetJsonSectionSettings("Layout");
+        Assert.Equal("dark", await repository.GetSetting("theme"));
+        Assert.Equal("light", await repository.GetSetting("Editor", "theme"));
+        Assert.Null(await repository.GetSetting("Editor", "missing"));
+        var section = await repository.GetJsonSectionSettings("Layout");
         Assert.NotNull(section);
         Assert.Equal(12, JsonNode.Parse(section)?["size"]?.GetValue<int>());
     }
@@ -51,16 +51,16 @@ public sealed class JsonSettingsStorageTests : IDisposable
     public async Task DatabasePath_ExpandsEnvironmentVariablesAfterUserOverride()
     {
         WriteDefaults("""{"Example":{"DatabasePath":"%TEMP%/default.db"}}""");
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
         var temp = Environment.GetEnvironmentVariable("TEMP") ?? "%TEMP%";
 
-        Assert.Equal($"{temp}/default.db", await storage.GetSetting("Example", "DatabasePath"));
-        Assert.True(await storage.SaveSetting("Example", "DatabasePath", "%TEMP%/custom.db"));
-        Assert.Equal($"{temp}/custom.db", await storage.GetSetting("Example", "DatabasePath"));
-        Assert.True(await storage.SaveSetting("DatabasePath", "%TEMP%/app.db"));
-        Assert.Equal($"{temp}/app.db", await storage.GetSetting("DatabasePath"));
-        Assert.True(await storage.SaveSetting("Label", "%TEMP%"));
-        Assert.Equal("%TEMP%", await storage.GetSetting("Label"));
+        Assert.Equal($"{temp}/default.db", await repository.GetSetting("Example", "DatabasePath"));
+        Assert.True(await repository.SaveSetting("Example", "DatabasePath", "%TEMP%/custom.db"));
+        Assert.Equal($"{temp}/custom.db", await repository.GetSetting("Example", "DatabasePath"));
+        Assert.True(await repository.SaveSetting("DatabasePath", "%TEMP%/app.db"));
+        Assert.Equal($"{temp}/app.db", await repository.GetSetting("DatabasePath"));
+        Assert.True(await repository.SaveSetting("Label", "%TEMP%"));
+        Assert.Equal("%TEMP%", await repository.GetSetting("Label"));
         Assert.Contains("%TEMP%/app.db", await File.ReadAllTextAsync(CustomPath, TestContext.Current.CancellationToken));
     }
 
@@ -70,17 +70,17 @@ public sealed class JsonSettingsStorageTests : IDisposable
     public async Task GetJsonSectionSettings_InvalidDefaultJson_PropagatesJsonException()
     {
         WriteDefaults("{");
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
 
-        await Assert.ThrowsAnyAsync<JsonException>(() => storage.GetJsonSectionSettings("Editor"));
+        await Assert.ThrowsAnyAsync<JsonException>(() => repository.GetJsonSectionSettings("Editor"));
     }
 
     [Fact]
     public async Task GetJsonSectionSettings_NoFiles_ReturnsNull()
     {
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
 
-        Assert.Null(await storage.GetJsonSectionSettings("Editor"));
+        Assert.Null(await repository.GetJsonSectionSettings("Editor"));
     }
 
     [Fact]
@@ -113,24 +113,24 @@ public sealed class JsonSettingsStorageTests : IDisposable
     {
         WriteDefaults(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Shipped", "settings.json"), TestContext.Current.CancellationToken));
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
         var defaults = """{"TableSpacing":80,"LinkStyle":"Orthogonal","RoundedCorners":true,"LineJumps":"Arc"}""";
-        Assert.Equal(defaults, await storage.GetJsonSectionSettings("drawio"));
+        Assert.Equal(defaults, await repository.GetJsonSectionSettings("drawio"));
 
         await File.WriteAllTextAsync(CustomPath, """{"drawio":{"TableSpacing":120}}""", TestContext.Current.CancellationToken);
 
-        Assert.Equal(defaults.Replace("80", "120"), await storage.GetJsonSectionSettings("drawio"));
+        Assert.Equal(defaults.Replace("80", "120"), await repository.GetJsonSectionSettings("drawio"));
     }
 
     [Fact]
     public async Task GetJsonSectionSettings_FileChanges_ReloadsOnNextRead()
     {
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
         WriteDefaults("""{"Editor":{"size":12}}""");
-        var before = await storage.GetJsonSectionSettings("Editor");
+        var before = await repository.GetJsonSectionSettings("Editor");
 
         await File.WriteAllTextAsync(CustomPath, """{"Editor":{"size":16}}""", TestContext.Current.CancellationToken);
-        var after = await storage.GetJsonSectionSettings("Editor");
+        var after = await repository.GetJsonSectionSettings("Editor");
 
         Assert.Equal(12, JsonNode.Parse(before!)!["size"]!.GetValue<int>());
         Assert.Equal(16, JsonNode.Parse(after!)!["size"]!.GetValue<int>());
@@ -183,13 +183,13 @@ public sealed class JsonSettingsStorageTests : IDisposable
 
     private async Task<bool> SaveEditorAsync(string payload = """{"theme":"dark"}""")
     {
-        var hostPath = new JsonSettingsStorage().SettingsFilePath;
+        var hostPath = new JsonSettingsRepository().SettingsFilePath;
         Assert.False(File.Exists(hostPath), "Refusing to overwrite existing test host settings.");
         try
         {
-            var storage = new JsonSettingsStorage(CustomPath);
-            var saved = await storage.SaveJsonSectionSettings("Editor", payload);
-            Assert.False(File.Exists(hostPath), "The storage wrote to the test host profile.");
+            var repository = new JsonSettingsRepository(CustomPath);
+            var saved = await repository.SaveJsonSectionSettings("Editor", payload);
+            Assert.False(File.Exists(hostPath), "The repository wrote to the test host profile.");
             return saved;
         }
         finally
@@ -217,9 +217,9 @@ public sealed class JsonSettingsStorageTests : IDisposable
     {
         WriteDefaults("""{"Editor":{"theme":"light"}}""");
         await File.WriteAllTextAsync(CustomPath, """{"Editor":{"theme":"dark"}}""", TestContext.Current.CancellationToken);
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
 
-        Assert.Equal("dark", await storage.GetSetting("Editor", "theme"));
+        Assert.Equal("dark", await repository.GetSetting("Editor", "theme"));
     }
 
     [Fact]
@@ -227,9 +227,9 @@ public sealed class JsonSettingsStorageTests : IDisposable
     {
         WriteDefaults("""{"Editor":{"theme":"light","font":"Arial"}}""");
         await File.WriteAllTextAsync(CustomPath, """{"Editor":{"theme":"dark"}}""", TestContext.Current.CancellationToken);
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
 
-        Assert.Equal("Arial", await storage.GetSetting("Editor", "font"));
+        Assert.Equal("Arial", await repository.GetSetting("Editor", "font"));
     }
 
     [Fact]
@@ -242,9 +242,9 @@ public sealed class JsonSettingsStorageTests : IDisposable
             [appName] = new JsonObject { ["theme"] = "dark" }
         };
         WriteDefaults(settings.ToJsonString());
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
 
-        Assert.Equal("dark", await storage.GetSetting("theme"));
+        Assert.Equal("dark", await repository.GetSetting("theme"));
     }
 
     [Fact]
@@ -252,9 +252,9 @@ public sealed class JsonSettingsStorageTests : IDisposable
     {
         WriteDefaults("""{"Editor":{"theme":"light"}}""");
         await File.WriteAllTextAsync(CustomPath, "{", TestContext.Current.CancellationToken);
-        var storage = new JsonSettingsStorage(CustomPath);
+        var repository = new JsonSettingsRepository(CustomPath);
 
-        await Assert.ThrowsAnyAsync<JsonException>(() => storage.GetSetting("Editor", "theme"));
+        await Assert.ThrowsAnyAsync<JsonException>(() => repository.GetSetting("Editor", "theme"));
     }
 
     #endregion
@@ -311,14 +311,14 @@ public sealed class JsonSettingsStorageTests : IDisposable
 
     private async Task<bool> SaveThemeAsync(bool useApplicationSection = false)
     {
-        var storage = new JsonSettingsStorage(CustomPath);
-        var hostPath = new JsonSettingsStorage().SettingsFilePath;
+        var repository = new JsonSettingsRepository(CustomPath);
+        var hostPath = new JsonSettingsRepository().SettingsFilePath;
         Assert.False(File.Exists(hostPath), "Refusing to overwrite existing test host settings.");
         try
         {
             var saved = useApplicationSection
-                ? await storage.SaveSetting("theme", "dark")
-                : await storage.SaveSetting("Editor", "theme", "dark");
+                ? await repository.SaveSetting("theme", "dark")
+                : await repository.SaveSetting("Editor", "theme", "dark");
             Assert.False(File.Exists(hostPath), "SaveSetting wrote to the test host profile instead of the custom path.");
             return saved;
         }
@@ -343,7 +343,7 @@ public sealed class JsonSettingsStorageTests : IDisposable
 
     private async Task AssertEditorAsync(string expected)
     {
-        var actual = await new JsonSettingsStorage(CustomPath).GetJsonSectionSettings("Editor");
+        var actual = await new JsonSettingsRepository(CustomPath).GetJsonSectionSettings("Editor");
 
         Assert.NotNull(actual);
         Assert.True(JsonNode.DeepEquals(JsonNode.Parse(expected), JsonNode.Parse(actual)),

@@ -4,7 +4,7 @@ using DezignBaillies.Contracts.Display;
 namespace DezignBaillies.Contracts.Persistence;
 
 /// <summary>The perspectives belong to the display model that the database uses.</summary>
-public interface IPerspectiveStorage
+public interface IPerspectiveRepository
 {
     /// <summary>Returns the perspectives of a database with their tables and their favorite columns.</summary>
     Task<IList<IPerspective>> GetAllAsync(IDatabase database);

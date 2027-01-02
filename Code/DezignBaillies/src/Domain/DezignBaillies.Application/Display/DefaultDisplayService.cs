@@ -12,9 +12,9 @@ public class DefaultDisplayService : IDefaultDisplayService
     private static string ColumnDisplayKey { get; set; } = "ColumnDisplay";
     private static int DefaultFullDiagramTableLimit { get; set; } = 50;
 
-    private ISettingsStorage _settings;
+    private ISettingsRepository _settings;
 
-    public DefaultDisplayService(ISettingsStorage settings)
+    public DefaultDisplayService(ISettingsRepository settings)
     {
         _settings = settings;
     }

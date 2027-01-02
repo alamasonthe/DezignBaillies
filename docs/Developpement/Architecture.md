@@ -104,7 +104,7 @@ Le projet `DezignBaillies` est lui-même un adaptateur du domaine. Il ne contien
 - **INT-004** — Un adaptateur ne dépend ni des services, ni des vues, ni du thème, ni de WPF. Il ne garde que ce que son constructeur reçoit.
 - **INT-005** — Un service ne dépend ni des vues ni des view models.
 - **INT-006** — Un view model ne dépend ni des vues, ni du thème, ni de WPF. Seul le type `GridLength` est autorisé : c’est la largeur d’une colonne, pas un contrôle.
-- **INT-007** — Une vue n’appelle ni un service ni un stockage du domaine.
+- **INT-007** — Une vue n’appelle ni un service, ni un repository, ni un stockage du domaine.
 - **INT-008** — Le thème ne dépend d’aucun autre dossier.
 - **INT-009** — Le suffixe d’une classe est celui de son dossier, et réciproquement.
 - **INT-010** — Seule la classe `App` est à la racine.
@@ -194,14 +194,14 @@ Le projet qui contient l’implémentation détermine qui doit l’associer à s
 | CMP-002 | Domain                          | Bootstrap                                               |
 | CMP-003 | Infrastructure                  | Bootstrap                                               |
 
-Pour lire et enregistrer les paramètres, les classes consommatrices demandent `DezignBaillies.Contracts.CrossCutting.ISettingsStorage`
-dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.JsonSettingsStorage`.
+Pour lire et enregistrer les paramètres, les classes consommatrices demandent `DezignBaillies.Contracts.CrossCutting.ISettingsRepository`
+dans leur constructeur. Bootstrap associe ce contrat à `SettingsJson.JsonSettingsRepository`.
 L’interface WPF peut enregistrer sa propre fenêtre `MainWindow`. Elle ne peut
 ni instancier ni enregistrer les services de paramètres.
 
-Un contrat qui conserve des données se termine par `Storage`. Il ne dit pas où : base, fichier ou API.
+Un contrat qui donne accès aux objets conservés se termine par `Repository`. Il ne dit pas où ils sont : base, fichier ou API. `IApplicationStorage`, qui prépare l’emplacement des données, et `ITextFileStorage`, qui écrit un fichier texte, gardent le suffixe `Storage`.
 
-Bootstrap associe `IApplicationStorage`, `IDatabaseStorage` et `IDatabaseStructureStorage` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `ITextFileStorage` et `IPathService` au projet `TextFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
+Bootstrap associe `IApplicationStorage`, `IDatabaseRepository` et `IDatabaseStructureRepository` au projet `PersistenceSqlite`, décrit dans [Base de données de l’application](Persistance.md), et `ITextFileStorage` et `IPathService` au projet `TextFiles`. L’interface passe par `IDatabaseService`, qui contrôle les noms.
 
 ## Analyse d’une base
 

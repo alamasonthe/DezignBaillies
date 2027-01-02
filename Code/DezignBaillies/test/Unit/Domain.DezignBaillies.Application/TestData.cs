@@ -69,7 +69,7 @@ internal class TestLogger : ILogger
     }
 }
 
-internal class TestSettingsStorage : ISettingsStorage
+internal class TestSettingsRepository : ISettingsRepository
 {
     public IDictionary<string, string> Sections { get; set; } = new Dictionary<string, string>();
     public IDictionary<string, string> Values { get; set; } = new Dictionary<string, string>();

@@ -11,13 +11,13 @@ using PersistenceSqlite.Protection;
 
 namespace PersistenceSqlite;
 
-public class DatabaseStructureStorage : IDatabaseStructureStorage
+public class DatabaseStructureRepository : IDatabaseStructureRepository
 {
     private ApplicationStorage _storage;
     private IEntityFactory _factory;
     private ITextProtection _protection;
 
-    public DatabaseStructureStorage(ApplicationStorage storage, IEntityFactory factory, ITextProtection protection)
+    public DatabaseStructureRepository(ApplicationStorage storage, IEntityFactory factory, ITextProtection protection)
     {
         _storage = storage;
         _factory = factory;

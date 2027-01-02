@@ -9,7 +9,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class DatabaseServiceTests
 {
-    private StorageStub Storage { get; set; } = new();
+    private RepositoryStub Repository { get; set; } = new();
     private ConnectionSettings Settings { get; set; } =
         new() { ContributionId = "sqlite", ConnectionSettingsJson = "{}" };
 
@@ -41,7 +41,7 @@ public class DatabaseServiceTests
         Assert.Null(await CreateService().UpdateAsync(database, " sales ", settings));
         Assert.Equal(("sales", settings), (database.Name, database.ConnectionSettings));
 
-        Storage.IsDuplicate = true;
+        Repository.IsDuplicate = true;
         Assert.Contains("another instance", await CreateService().UpdateAsync(database, "Other", settings));
         Assert.Equal("sales", database.Name);
     }
@@ -52,10 +52,10 @@ public class DatabaseServiceTests
         var database = await AddAsync(1, "Sales");
         database.LastOpenedAt = null;
         await CreateService().SaveOpeningAsync(database);
-        Assert.Equal((Now, Now), (database.LastOpenedAt, Storage.OpenedAt));
+        Assert.Equal((Now, Now), (database.LastOpenedAt, Repository.OpenedAt));
 
         await CreateService().RemoveAsync(database);
-        Assert.Empty(Storage.Databases);
+        Assert.Empty(Repository.Databases);
     }
 
     private async Task<IDatabase> AddAsync(int id, string name)
@@ -71,7 +71,7 @@ public class DatabaseServiceTests
     public async Task EmptyNameIsRefused(string name)
     {
         Assert.Equal((null, "Enter a name."), await CreateService().AddAsync(name, Settings));
-        Assert.Empty(Storage.Databases);
+        Assert.Empty(Repository.Databases);
     }
 
     [Theory]
@@ -82,13 +82,13 @@ public class DatabaseServiceTests
         await CreateService().AddAsync("été", Settings);
 
         Assert.Equal((null, $"The name '{name.Trim()}' is already used."), await CreateService().AddAsync(name, Settings));
-        Assert.Single(Storage.Databases);
+        Assert.Single(Repository.Databases);
     }
 
     [Fact]
     public async Task NameSavedInTheMeantimeIsRefused()
     {
-        Storage.IsDuplicate = true;
+        Repository.IsDuplicate = true;
         var (database, error) = await CreateService().AddAsync("Sales", Settings);
         Assert.Null(database);
         Assert.Contains("another instance", error);
@@ -101,7 +101,7 @@ public class DatabaseServiceTests
         Assert.Equal("sales-2", (await CreateService().GetNamingAsync()).Propose("sales"));
     }
 
-    private DatabaseService CreateService() => new(Storage, new EntityFactory(), new FixedTime());
+    private DatabaseService CreateService() => new(Repository, new EntityFactory(), new FixedTime());
 
     private class FixedTime : TimeProvider
     {
@@ -110,7 +110,7 @@ public class DatabaseServiceTests
 
     private static DateTimeOffset Now => new(2026, 12, 29, 14, 0, 0, TimeSpan.Zero);
 
-    private class StorageStub : IDatabaseStorage
+    private class RepositoryStub : IDatabaseRepository
     {
         public IList<IDatabase> Databases { get; set; } = [];
         public bool IsDuplicate { get; set; }

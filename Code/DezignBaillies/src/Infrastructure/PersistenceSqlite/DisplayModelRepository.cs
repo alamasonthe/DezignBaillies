@@ -8,12 +8,12 @@ using PersistenceSqlite.Dtos;
 
 namespace PersistenceSqlite;
 
-public class DisplayModelStorage : IDisplayModelStorage
+public class DisplayModelRepository : IDisplayModelRepository
 {
     private ApplicationStorage _storage;
     private IEntityFactory _factory;
 
-    public DisplayModelStorage(ApplicationStorage storage, IEntityFactory factory)
+    public DisplayModelRepository(ApplicationStorage storage, IEntityFactory factory)
     {
         _storage = storage;
         _factory = factory;

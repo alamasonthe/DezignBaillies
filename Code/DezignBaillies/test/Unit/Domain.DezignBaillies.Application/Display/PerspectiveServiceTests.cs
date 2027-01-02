@@ -12,8 +12,8 @@ public class PerspectiveServiceTests
 {
     private EntityFactory Factory { get; set; } = new();
     private ISet<(string SchemaName, string TableName, string ColumnName)> NoFavorites { get; set; } = new HashSet<(string SchemaName, string TableName, string ColumnName)>();
-    private StorageStub Storage { get; set; } = new();
-    private PerspectiveService Service => new(Storage, Factory);
+    private RepositoryStub Repository { get; set; } = new();
+    private PerspectiveService Service => new(Repository, Factory);
     private IDatabase Database => Factory.CreateDatabase(1, "Sales", null, null, null);
 
     [Theory]
@@ -23,20 +23,20 @@ public class PerspectiveServiceTests
     [InlineData("Stock", 1, null)]
     public async Task InvalidPerspectiveIsRefusedWithAReason(string name, int tableCount, string? expected)
     {
-        Storage.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));
-        Assert.Equal(expected, Service.GetError(name, tableCount, Storage.Saved));
+        Repository.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));
+        Assert.Equal(expected, Service.GetError(name, tableCount, Repository.Saved));
 
         var tables = Enumerable.Range(0, tableCount).Select(index => ("dbo", $"T{index}")).ToList();
         var (perspective, error) = await Service.SaveAsync(Database, null, name, tables, NoFavorites);
         Assert.Equal(expected, error);
         Assert.Equal(expected is null, perspective is not null);
-        Assert.Equal(expected is null ? 2 : 1, Storage.Saved.Count);
+        Assert.Equal(expected is null ? 2 : 1, Repository.Saved.Count);
     }
 
     [Fact]
     public async Task NameUsedByAnotherInstanceIsExplained()
     {
-        Storage.IsNameTaken = true;
+        Repository.IsNameTaken = true;
         var (perspective, error) = await Service.SaveAsync(Database, null, "Billing", [("dbo", "Orders")], NoFavorites);
         Assert.Null(perspective);
         Assert.Equal("The name 'Billing' has just been used by another instance of the application.", error);
@@ -46,17 +46,17 @@ public class PerspectiveServiceTests
     public async Task ReplacedPerspectiveKeepsItsIdentity()
     {
         var billing = Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]);
-        Storage.Saved.Add(billing);
-        Storage.Saved.Add(Factory.CreatePerspective(2, "Stock", [("dbo", "Items")]));
+        Repository.Saved.Add(billing);
+        Repository.Saved.Add(Factory.CreatePerspective(2, "Stock", [("dbo", "Items")]));
 
         Assert.Equal("The name 'stock' is already used.", (await Service.SaveAsync(Database, billing, "stock", billing.Tables, NoFavorites)).ErrorMessage);
         var (perspective, error) = await Service.SaveAsync(Database, billing, " BILLING ", [("dbo", "Lines")], NoFavorites);
         Assert.Null(error);
         Assert.Equal((1, "BILLING"), (perspective!.Id, perspective.Name));
-        Assert.Equal(["BILLING", "Stock"], Storage.Saved.Select(item => item.Name));
+        Assert.Equal(["BILLING", "Stock"], Repository.Saved.Select(item => item.Name));
 
         await Service.DeleteAsync(Database, perspective);
-        Assert.Equal("Stock", Assert.Single(Storage.Saved).Name);
+        Assert.Equal("Stock", Assert.Single(Repository.Saved).Name);
     }
 
     [Fact]
@@ -75,14 +75,14 @@ public class PerspectiveServiceTests
     {
         var favorites = new HashSet<(string SchemaName, string TableName, string ColumnName)> { ("dbo", "Orders", "Date"), ("dbo", "Removed", "Name") };
         var (perspective, _) = await Service.SaveAsync(Database, null, "Billing", [("dbo", "Orders")], favorites);
-        Assert.Equal(favorites, Assert.Single(Storage.Saved).FavoriteColumns);
+        Assert.Equal(favorites, Assert.Single(Repository.Saved).FavoriteColumns);
 
         await Service.SaveFavoriteAsync(Database, perspective!, ("dbo", "Orders", "Total"), true);
         await Service.SaveFavoriteAsync(Database, perspective!, ("dbo", "Orders", "Date"), false);
-        Assert.Equal([("dbo", "Orders", "Total"), ("dbo", "Removed", "Name")], Storage.Saved[0].FavoriteColumns.Order());
+        Assert.Equal([("dbo", "Orders", "Total"), ("dbo", "Removed", "Name")], Repository.Saved[0].FavoriteColumns.Order());
     }
 
-    private class StorageStub : IPerspectiveStorage
+    private class RepositoryStub : IPerspectiveRepository
     {
         public IList<IPerspective> Saved { get; set; } = [];
         public bool IsNameTaken { get; set; }

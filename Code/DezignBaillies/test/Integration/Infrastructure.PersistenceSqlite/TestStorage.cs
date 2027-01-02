@@ -10,7 +10,7 @@ using TextProtectionDpapi;
 
 namespace Integration;
 
-internal class TestSettings : ISettingsStorage
+internal class TestSettings : ISettingsRepository
 {
     public string? DatabasePath { get; set; }
 
@@ -35,7 +35,7 @@ internal class TestLogger : ILogger
 }
 
 // Behaves like the next version of the application, which adds a column.
-internal class NextVersionStorage(ISettingsStorage settings) : ApplicationStorage(settings, new TextProtection(), new TestLogger())
+internal class NextVersionStorage(ISettingsRepository settings) : ApplicationStorage(settings, new TextProtection(), new TestLogger())
 {
     protected override ApplicationDbContext CreateContext(string path)
     {

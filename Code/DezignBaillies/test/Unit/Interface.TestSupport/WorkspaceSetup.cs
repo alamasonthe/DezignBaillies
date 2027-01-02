@@ -21,9 +21,9 @@ public class WorkspaceSetup
     public DatabaseDiagramServiceStub Diagrams { get; set; } = new();
     public DiagramContentServiceStub Contents { get; set; } = new();
     public DefaultDisplayServiceStub Defaults { get; set; } = new();
-    public PerspectiveStorageStub Perspectives { get; set; } = new();
+    public PerspectiveRepositoryStub Perspectives { get; set; } = new();
     public FavoriteServiceStub Favorites { get; set; } = new();
-    public DisplayModelStorageStub Models { get; set; } = new();
+    public DisplayModelRepositoryStub Models { get; set; } = new();
     public SqlExecutionServiceStub Executions { get; set; } = new();
     public ExportServiceStub Exports { get; set; } = new();
     public PathServiceStub Paths { get; set; } = new();

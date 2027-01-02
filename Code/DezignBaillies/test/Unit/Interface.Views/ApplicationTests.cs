@@ -31,7 +31,7 @@ public class ApplicationTests
         using var bindingErrors = new BindingErrorListener();
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
         DezignBaillies.App.AddInterface(services);
-        services.AddSingleton<ISettingsStorage>(new SettingsStorageStub());
+        services.AddSingleton<ISettingsRepository>(new SettingsRepositoryStub());
         services.AddSingleton<IDatabaseStructureService>(new DatabaseStructureServiceStub());
         services.AddSingleton<IDatabaseComparisonService>(new DatabaseComparisonServiceStub());
         using var provider = services.BuildServiceProvider();

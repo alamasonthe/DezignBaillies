@@ -35,7 +35,7 @@ public class ComparisonSetup
     public ComparisonViewModel Create()
     {
         var analysis = new AnalysisService(Structures, Status);
-        var databases = new DatabaseListViewModel(Databases, Structures, new DisplayModelStorageStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis, new LoggerStub());
+        var databases = new DatabaseListViewModel(Databases, Structures, new DisplayModelRepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis, new LoggerStub());
         return new ComparisonViewModel(Service, databases, analysis, new SyntaxServiceStub(), Migrations, new MigrationScriptViewModel(Scripts, Status), Status);
     }
 

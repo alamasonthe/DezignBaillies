@@ -53,7 +53,7 @@ public class ModuleFeatureServicesTests
         var selected = new TestDiagramGeneration();
         Add(Catalog.DiagramGenerators, "other", other);
         Add(Catalog.DiagramGenerators, "selected", selected);
-        var service = new DiagramGenerationService(Catalog, new TestSettingsStorage());
+        var service = new DiagramGenerationService(Catalog, new TestSettingsRepository());
         var structure = new DatabaseStructure();
 
         Assert.Equal("diagram", await service.GenerateDiagramAsync("selected", new DiagramContent { Structure = structure }, new DiagramOptions()));
@@ -74,7 +74,7 @@ public class ModuleFeatureServicesTests
         Add(Catalog.DiagramGenerators, "second-engine", second, "drawio");
         Add(Catalog.DiagramGenerators, "other-format", other, "mermaid");
         var json = "{\"TableSpacing\":80}";
-        var service = new DiagramGenerationService(Catalog, new TestSettingsStorage { Sections = { ["drawio"] = json } });
+        var service = new DiagramGenerationService(Catalog, new TestSettingsRepository { Sections = { ["drawio"] = json } });
 
         foreach (var id in Catalog.DiagramGenerators.Keys)
             await service.GenerateDiagramAsync(id, new DiagramContent { Structure = new DatabaseStructure() }, new DiagramOptions());

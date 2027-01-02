@@ -37,24 +37,24 @@ public sealed class ApplicationStorageTests : IDisposable
         using (var services = CreateServices())
         {
             Assert.Null(await PrepareAsync(services));
-            Assert.Empty(await GetStorage(services).GetAllAsync());
+            Assert.Empty(await GetRepository(services).GetAllAsync());
 
             var factory = services.GetRequiredService<IEntityFactory>();
             var database = factory.CreateDatabase(null, "Sales", "Main database",
                 factory.CreateConnectionSettings("sqlite.database-analysis", json), null);
-            Assert.True(await GetStorage(services).AddAsync(database));
+            Assert.True(await GetRepository(services).AddAsync(database));
             Assert.NotNull(database.Id);
         }
 
         using var restarted = CreateServices();
         Assert.Null(await PrepareAsync(restarted));
-        var saved = Assert.Single(await GetStorage(restarted).GetAllAsync());
+        var saved = Assert.Single(await GetRepository(restarted).GetAllAsync());
         Assert.Equal(1, saved.Id);
         Assert.Equal("Sales", saved.Name);
         Assert.Equal("Main database", saved.Description);
         Assert.Equal("sqlite.database-analysis", saved.ConnectionSettings?.ContributionId);
         Assert.Equal(json, saved.ConnectionSettings?.ConnectionSettingsJson);
-        Assert.Null(await restarted.GetRequiredService<IDatabaseStructureStorage>().GetAsync(1));
+        Assert.Null(await restarted.GetRequiredService<IDatabaseStructureRepository>().GetAsync(1));
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class ApplicationStorageTests : IDisposable
         using var services = CreateServices();
         await PrepareAsync(services);
         var factory = services.GetRequiredService<IEntityFactory>();
-        await GetStorage(services).AddAsync(factory.CreateDatabase(null, "Sales", null,
+        await GetRepository(services).AddAsync(factory.CreateDatabase(null, "Sales", null,
             factory.CreateConnectionSettings("module", "{\"Password\":\"MySecret\"}"), null));
 
         Assert.DoesNotContain("MySecret", await File.ReadAllTextAsync(DatabasePath, TestContext.Current.CancellationToken));
@@ -77,12 +77,12 @@ public sealed class ApplicationStorageTests : IDisposable
         var factory = services.GetRequiredService<IEntityFactory>();
         foreach (var name in new[] { "First", "Second" })
         {
-            await GetStorage(services).AddAsync(factory.CreateDatabase(null, name, null,
+            await GetRepository(services).AddAsync(factory.CreateDatabase(null, name, null,
                 factory.CreateConnectionSettings("module", "{}"), null));
         }
         Execute(DatabasePath, "UPDATE Databases SET ProtectedConnectionSettings = 'AAAA' WHERE Name = 'First'");
 
-        var databases = await GetStorage(services).GetAllAsync();
+        var databases = await GetRepository(services).GetAllAsync();
 
         // The type of the database is still known, so the user can enter the settings again.
         var unreadable = databases.Single(database => database.Name == "First").ConnectionSettings!;
@@ -128,7 +128,7 @@ public sealed class ApplicationStorageTests : IDisposable
 
         Assert.Equal(before, await File.ReadAllBytesAsync(DatabasePath, TestContext.Current.CancellationToken));
         Assert.Empty(GetCopies());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => GetStorage(services).GetAllAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => GetRepository(services).GetAllAsync());
     }
 
     [Fact]
@@ -174,7 +174,7 @@ public sealed class ApplicationStorageTests : IDisposable
 
         Settings.DatabasePath = validPath;
         Assert.Null(await PrepareAsync(services));
-        Assert.Empty(await GetStorage(services).GetAllAsync());
+        Assert.Empty(await GetRepository(services).GetAllAsync());
     }
 
     [Fact]
@@ -182,13 +182,13 @@ public sealed class ApplicationStorageTests : IDisposable
     {
         using var services = CreateServices();
         await PrepareAsync(services);
-        Assert.True(await GetStorage(services).AddAsync(CreateDatabase(services, "Sales")));
+        Assert.True(await GetRepository(services).AddAsync(CreateDatabase(services, "Sales")));
 
         var duplicate = CreateDatabase(services, "SALES");
-        Assert.False(await GetStorage(services).AddAsync(duplicate));
+        Assert.False(await GetRepository(services).AddAsync(duplicate));
 
         Assert.Null(duplicate.Id);
-        Assert.Single(await GetStorage(services).GetAllAsync());
+        Assert.Single(await GetRepository(services).GetAllAsync());
     }
 
     [Fact]
@@ -202,7 +202,7 @@ public sealed class ApplicationStorageTests : IDisposable
     private ServiceProvider CreateServices()
     {
         var services = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf);
-        services.AddSingleton<ISettingsStorage>(Settings);
+        services.AddSingleton<ISettingsRepository>(Settings);
         services.AddSingleton<ILogger, TestLogger>();
         return services.BuildServiceProvider();
     }
@@ -212,14 +212,14 @@ public sealed class ApplicationStorageTests : IDisposable
         using var services = CreateServices();
         Assert.Null(await PrepareAsync(services));
         if (name is not null)
-            Assert.True(await GetStorage(services).AddAsync(CreateDatabase(services, name)));
+            Assert.True(await GetRepository(services).AddAsync(CreateDatabase(services, name)));
     }
 
     private static Task<string?> PrepareAsync(IServiceProvider services) =>
         services.GetRequiredService<IApplicationStorage>().PrepareAsync();
 
-    private static IDatabaseStorage GetStorage(IServiceProvider services) =>
-        services.GetRequiredService<IDatabaseStorage>();
+    private static IDatabaseRepository GetRepository(IServiceProvider services) =>
+        services.GetRequiredService<IDatabaseRepository>();
 
     private static IDatabase CreateDatabase(IServiceProvider services, string name)
     {

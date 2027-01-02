@@ -341,10 +341,10 @@ internal static class DatabasePageChecks
     // The application adds the choice below the page of the module.
     private static async Task CheckDisplaySettingsAsync()
     {
-        var storage = new DisplayModelStorageStub();
-        var sales = storage.Add(1, "Sales");
-        storage.Add(2, "Archives");
-        var settings = new DisplaySettingsViewModel(storage.CreateService());
+        var repository = new DisplayModelRepositoryStub();
+        var sales = repository.Add(1, "Sales");
+        repository.Add(2, "Archives");
+        var settings = new DisplaySettingsViewModel(repository.CreateService());
         await settings.LoadAsync("test", sales);
         var panel = new DisplaySettingsPanel(settings);
         var dialog = new ModalDialog("Edit connection", new TextBlock()) { Footer = panel };
