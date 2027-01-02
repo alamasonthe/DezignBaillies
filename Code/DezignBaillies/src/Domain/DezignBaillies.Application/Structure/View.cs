@@ -4,7 +4,7 @@ namespace DezignBaillies.Application.Structure;
 
 public class View : IView
 {
-    public required string? SchemaName { get; set; }
+    public string? SchemaName { get; set; }
     public required string Name { get; set; }
     public IList<IColumn> Columns { get; set; } = [];
     public IList<IIndex> Indexes { get; set; } = [];
