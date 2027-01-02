@@ -23,15 +23,15 @@ Une source écrite `VUE` ou `VUE.COLONNE` est une vue de l’ISO/IEC 9075-11, d�
 
 | Terme | Définition | Source |
 | --- | --- | --- |
-| `Table` | Objet d’une base, composé de colonnes, qui contient les données. | [`TABLES.TABLE_NAME`](../References/InformationSchema.md#tables) |
-| `Column` | Élément d’une table ou d’une vue, avec un nom et un type de données. | [`COLUMNS.COLUMN_NAME`](../References/InformationSchema.md#columns) |
+| `Table` | « A table is a collection of rows having one or more columns » : un ensemble de lignes qui ont une ou plusieurs colonnes. | (ISO/IEC 9075-2:1999, 4.16) |
+| `Column` | « A column has a name and a declared type » : une colonne a un nom et un type déclaré. La norme réserve `field` aux types de ligne. | (ISO/IEC 9075-2:1999, 4.15) |
 | `OrdinalPosition` | Rang de la colonne dans sa table. Le premier est 1. | [`COLUMNS.ORDINAL_POSITION`](../References/InformationSchema.md#columns) |
-| `DataType` | Type de données d’une colonne ou d’un paramètre. | [`COLUMNS.DATA_TYPE`](../References/InformationSchema.md#columns) |
-| `IsNullable` | Indique si la colonne peut être sans valeur. | [`COLUMNS.IS_NULLABLE`](../References/InformationSchema.md#columns) |
-| `ColumnDefault` | Expression qui donne la valeur par défaut de la colonne. | [`COLUMNS.COLUMN_DEFAULT`](../References/InformationSchema.md#columns) |
-| `IsIdentity` | Indique si la colonne est une colonne d’identité. | [`COLUMNS.IS_IDENTITY`](../References/InformationSchema.md#columns) |
-| `IsGenerated` | Indique si la colonne est générée à partir d’une expression. | [`COLUMNS.IS_GENERATED`](../References/InformationSchema.md#columns) |
-| `GenerationExpression` | Expression d’une colonne générée. | [`COLUMNS.GENERATION_EXPRESSION`](../References/InformationSchema.md#columns) |
+| `DataType` | « Data type of the column » : type de données de la colonne. | (PostgreSQL 18, Information Schema, columns ; vue de l’ISO/IEC 9075-11, COLUMNS.DATA_TYPE) |
+| `IsNullable` | « `YES` if the column is possibly nullable, `NO` if it is known not nullable » : indique si la colonne peut être sans valeur. | (PostgreSQL 18, Information Schema, columns ; vue de l’ISO/IEC 9075-11, COLUMNS.IS_NULLABLE) |
+| `ColumnDefault` | « Default expression of the column » : expression qui donne la valeur par défaut de la colonne. | (PostgreSQL 18, Information Schema, columns ; vue de l’ISO/IEC 9075-11, COLUMNS.COLUMN_DEFAULT) |
+| `IsAutoIncrement` | « generated automatically from an implicit sequence » : indique si la base numérote elle-même la colonne pour chaque nouvelle ligne. | (PostgreSQL 18, Identity Columns) |
+| `IsGenerated` | « If the column is a generated column, then `ALWAYS`, else `NEVER` » : indique si la colonne est générée à partir d’une expression. | (PostgreSQL 18, Information Schema, columns ; vue de l’ISO/IEC 9075-11, COLUMNS.IS_GENERATED) |
+| `GenerationExpression` | « If the column is a generated column, then the generation expression, else null » : expression d’une colonne générée. | (PostgreSQL 18, Information Schema, columns ; vue de l’ISO/IEC 9075-11, COLUMNS.GENERATION_EXPRESSION) |
 
 ## Clés et contraintes
 
@@ -39,7 +39,7 @@ Une source écrite `VUE` ou `VUE.COLONNE` est une vue de l’ISO/IEC 9075-11, d�
 | --- | --- | --- |
 | `Constraint` | Règle qui porte un nom et que les données d’une table respectent. | [`TABLE_CONSTRAINTS`](../References/InformationSchema.md#table_constraints) |
 | `ConstraintType` | Type d’une contrainte : `PrimaryKey`, `ForeignKey`, `UniqueConstraint` ou `CheckConstraint`. | [`TABLE_CONSTRAINTS.CONSTRAINT_TYPE`](../References/InformationSchema.md#table_constraints) |
-| `PrimaryKey` | Contrainte sur les colonnes qui identifient une ligne de la table. | [`TABLE_CONSTRAINTS.CONSTRAINT_TYPE`](../References/InformationSchema.md#table_constraints) |
+| `PrimaryKey` | « A special case of a unique constraint defined on a table or other relation that also guarantees that all of the attributes within the primary key do not have null values » : contrainte d’unicité dont les colonnes ne peuvent pas être sans valeur. | (PostgreSQL 18, Glossary, Primary key) |
 | `ForeignKey` | Contrainte qui relie des colonnes d’une table à une clé primaire ou à une contrainte d’unicité. | [`REFERENTIAL_CONSTRAINTS`](../References/InformationSchema.md#referential_constraints) |
 | `UniqueConstraint` | Contrainte qui interdit deux lignes avec les mêmes valeurs dans ses colonnes. | [`TABLE_CONSTRAINTS.CONSTRAINT_TYPE`](../References/InformationSchema.md#table_constraints) |
 | `CheckConstraint` | Contrainte qui impose une condition. | [`CHECK_CONSTRAINTS`](../References/InformationSchema.md#check_constraints) |

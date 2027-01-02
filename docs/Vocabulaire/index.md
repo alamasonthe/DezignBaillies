@@ -24,18 +24,7 @@ Les termes de la catégorie Database viennent de deux normes :
 
 Une notion absente de ces normes, par exemple l’index, prend le terme d’un moteur de base de données. La source nomme alors ce moteur.
 
-La construction des noms suit une troisième norme :
-
-- **ISO/IEC 11179-5:2015, Naming principles.** Elle demande à une convention de nommage d’écrire ses règles, notamment sémantiques, syntaxiques et lexicales. La règle sémantique de la solution est la suivante : chaque partie d’un nom est un terme défini dans ce vocabulaire.
-
-Les règles lexicales de la solution fixent l’écriture d’un nom :
-
-- Un type, une propriété, une méthode ou un événement commence par une majuscule : `DatabaseStructure`.
-- Un paramètre ou une variable commence par une minuscule : `tableId`.
-- Un champ privé commence par un souligné, puis une minuscule : `_settings`.
-- Une interface commence par `I`, et un type générique par `T`.
-- Une énumération se termine par `Enum`.
-- Une méthode asynchrone que l’on peut attendre se termine par `Async`.
+La construction des noms suit une troisième norme, **ISO/IEC 11179-5:2015, Naming principles**. Les règles sémantiques, syntaxiques et lexicales de la solution sont décrites dans [Nommage](../Developpement/Tests/Naming/index.md).
 
 ### Une notion, un mot
 
