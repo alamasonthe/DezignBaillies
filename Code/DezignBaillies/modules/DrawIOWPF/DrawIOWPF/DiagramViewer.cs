@@ -14,7 +14,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
     private string _diagram;
     private bool _isReady;
     private IList<string>? _selectedTables;
-    private IDictionary<ColumnMarkEnum, IDictionary<string, bool>> _columnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
+    private IDictionary<DiagramColumnMarkEnum, IDictionary<string, bool>> _columnMarks = new Dictionary<DiagramColumnMarkEnum, IDictionary<string, bool>>();
 
     // This control draws like the rest of WPF, so the application can dim it and draw above it.
     // Its transparent background avoids a white flash before the page is ready. Nothing can be dropped into the page.
@@ -58,7 +58,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
 
     public event Action<string>? TableDragged;
 
-    public IDictionary<ColumnMarkEnum, IDictionary<string, bool>> ColumnMarks
+    public IDictionary<DiagramColumnMarkEnum, IDictionary<string, bool>> ColumnMarks
     {
         get => _columnMarks;
         set
@@ -68,7 +68,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
         }
     }
 
-    public event Action<ColumnMarkEnum, string>? MarkClicked;
+    public event Action<DiagramColumnMarkEnum, string>? MarkClicked;
 
     // The colors of the page, not the ones of this control.
     private static DependencyProperty PageBackgroundProperty { get; set; } =
@@ -182,7 +182,7 @@ internal sealed class DiagramViewer : ContentControl, IExplorableViewer, IMarkab
                 TableClicked?.Invoke(id);
                 break;
 
-            case ["marked", var mark] when mark.Split(' ', 2) is [var kind, var id] && Enum.TryParse<ColumnMarkEnum>(kind, out var value)
+            case ["marked", var mark] when mark.Split(' ', 2) is [var kind, var id] && Enum.TryParse<DiagramColumnMarkEnum>(kind, out var value)
                 && ColumnMarks.TryGetValue(value, out var columns) && columns.ContainsKey(id):
                 MarkClicked?.Invoke(value, id);
                 break;

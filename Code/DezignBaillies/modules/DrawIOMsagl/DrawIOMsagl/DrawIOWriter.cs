@@ -77,7 +77,7 @@ internal class DrawIOWriter(DrawIOSettings settings)
         return new XElement("mxCell", new XAttribute("id", id), new XAttribute("style", GetLinkStyle(link)),
             new XAttribute("edge", "1"), new XAttribute("parent", PageId),
             new XAttribute("source", GetEndId(link.Target, link.TargetColumn, tableIds, columnIds)),
-            new XAttribute("target", GetEndId(link.Source, link.SourceColumn, tableIds, columnIds)), geometry);
+            new XAttribute("target", GetEndId(link.Source, link.ReferencingColumn, tableIds, columnIds)), geometry);
     }
 
     private static string GetEndId(TableBox box, IColumn? column, IDictionary<ITable, string> tableIds, IDictionary<IColumn, string> columnIds) =>
@@ -97,7 +97,7 @@ internal class DrawIOWriter(DrawIOSettings settings)
             : $"jumpStyle={settings.LineJumps.ToString().ToLowerInvariant()};jumpSize=10;";
         return string.Create(CultureInfo.InvariantCulture,
             $"{path}{corners}{jumps}endArrow=classic;exitX={GetSide(link.ArrivesOnRight)};exitY={GetHeight(link.Target, link.TargetColumn, link.TargetTitleShare)};"
-            + $"entryX={GetSide(link.LeavesFromRight)};entryY={GetHeight(link.Source, link.SourceColumn, link.SourceTitleShare)};");
+            + $"entryX={GetSide(link.LeavesFromRight)};entryY={GetHeight(link.Source, link.ReferencingColumn, link.SourceTitleShare)};");
     }
 
     private static int GetSide(bool isRight) => isRight ? 1 : 0;

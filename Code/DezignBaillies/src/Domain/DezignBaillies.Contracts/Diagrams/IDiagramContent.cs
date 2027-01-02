@@ -25,7 +25,7 @@ public interface IDiagramContent
     /// For each kind of mark, the ids of the shown columns that can have it, and whether each column is marked.
     /// The keys are always shown, so they cannot be marked. A kind without any column is absent.
     /// </summary>
-    IDictionary<ColumnMarkEnum, IDictionary<string, bool>> ColumnMarks { get; set; }
+    IDictionary<DiagramColumnMarkEnum, IDictionary<string, bool>> ColumnMarks { get; set; }
 
     /// <summary>Ids of the tables that can show more neighbors, or hide the ones they added.</summary>
     IList<string> ExplorableTables { get; set; }

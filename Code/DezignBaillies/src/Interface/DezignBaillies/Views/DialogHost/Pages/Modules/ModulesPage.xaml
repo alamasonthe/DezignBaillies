@@ -1,7 +1,6 @@
 <UserControl x:Class="DezignBaillies.Views.DialogHost.Pages.Modules.ModulesPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:modules="clr-namespace:DezignBaillies.Contracts.Modules;assembly=DezignBaillies.Contracts">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
         <DataTemplate x:Key="LoadStatus">
             <StackPanel Orientation="Horizontal">
@@ -9,11 +8,11 @@
                 <TextBlock x:Name="Text" Style="{StaticResource Text.Body}" VerticalAlignment="Center" Text="Not loaded" />
             </StackPanel>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Status}" Value="{x:Static modules:LoadStatusEnum.Loaded}">
+                <DataTrigger Binding="{Binding Status}" Value="Loaded">
                     <Setter TargetName="Dot" Property="Tag" Value="Success" />
                     <Setter TargetName="Text" Property="Text" Value="Loaded" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding Status}" Value="{x:Static modules:LoadStatusEnum.NotCompatible}">
+                <DataTrigger Binding="{Binding Status}" Value="NotCompatible">
                     <Setter TargetName="Dot" Property="Tag" Value="{x:Null}" />
                     <Setter TargetName="Text" Property="Text" Value="Not compatible" />
                 </DataTrigger>

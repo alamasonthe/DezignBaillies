@@ -31,21 +31,21 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
 
         Diagrams.Error = null;
         Structure.SetResult(Structures.Saved);
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         Assert.Equal((DiagramLayoutEnum.Horizontal, false), (Diagrams.RequestedOptions[^1].Layout, Diagrams.RequestedOptions[^1].ShowTypes));
     }
 
     [Fact]
     public async Task ShownColumnsStartWithTheSettingsAndStayAfterAnAnalysis()
     {
-        Defaults.DefaultColumns = ColumnDisplayEnum.None;
+        Defaults.DefaultColumns = DiagramColumnDisplayEnum.None;
         Structures.Saved = SampleStructures.CreateStructure("Orders", "Customers");
         using var workspace = await OpenAsync(1, true);
         var (all, none) = (workspace.Options.AvailableColumnDisplays[0], workspace.Options.AvailableColumnDisplays[^1]);
         Assert.Equal((none, true, false), (workspace.Options.ColumnDisplay, none.IsSelected, all.IsSelected));
 
         workspace.Options.ColumnDisplay = none;
-        Assert.Equal([ColumnDisplayEnum.None], Contents.RequestedColumns);
+        Assert.Equal([DiagramColumnDisplayEnum.None], Contents.RequestedColumns);
 
         Diagrams.Error = "Too large.";
         workspace.Options.ColumnDisplay = all;
@@ -56,8 +56,8 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
         workspace.Options.ColumnDisplay = all;
         workspace.Options.ColumnDisplay = none;
         Structure.SetResult(Structures.Saved);
-        await workspace.AnalyzeAsync();
-        Assert.Equal((none, ColumnDisplayEnum.None), (workspace.Options.ColumnDisplay, Contents.RequestedColumns[^1]));
+        await workspace.GetStructureAsync();
+        Assert.Equal((none, DiagramColumnDisplayEnum.None), (workspace.Options.ColumnDisplay, Contents.RequestedColumns[^1]));
     }
 
     [Fact]
@@ -65,32 +65,32 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
     {
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         using var workspace = await OpenAsync(1, true);
-        var used = workspace.Options.AvailableColumnDisplays.Single(item => item.Display == ColumnDisplayEnum.KeysAndUsedColumns);
+        var used = workspace.Options.AvailableColumnDisplays.Single(item => item.Display == DiagramColumnDisplayEnum.KeysAndUsedColumns);
         workspace.Options.ColumnDisplay = used;
-        Assert.Equal((false, ColumnDisplayEnum.All), (used.IsAvailable, workspace.Options.ColumnDisplay.Display));
+        Assert.Equal((false, DiagramColumnDisplayEnum.All), (used.IsAvailable, workspace.Options.ColumnDisplay.Display));
 
         // An analysis of an older version did not search the columns.
         var totals = workspace.Selection.Views.Items.Single(item => item.Name == "Totals");
         workspace.Selection.ShowTables(totals);
         workspace.Options.ColumnDisplay = used;
-        Assert.Equal((true, used, ColumnDisplayEnum.KeysAndUsedColumns), (used.IsAvailable, workspace.Options.ColumnDisplay, Contents.RequestedColumns[^1]));
+        Assert.Equal((true, used, DiagramColumnDisplayEnum.KeysAndUsedColumns), (used.IsAvailable, workspace.Options.ColumnDisplay, Contents.RequestedColumns[^1]));
         Assert.Contains("Select Analyze", workspace.Diagram.ColumnsNotice);
 
         // Without source, only the keys stay. The choice comes back with the next source.
         workspace.Selection.Show(workspace.Selection.Tables.Items[0]);
-        Assert.Equal((ColumnDisplayEnum.Keys, false, ""), (workspace.Options.ColumnDisplay.Display, used.IsAvailable, workspace.Diagram.ColumnsNotice));
+        Assert.Equal((DiagramColumnDisplayEnum.Keys, false, ""), (workspace.Options.ColumnDisplay.Display, used.IsAvailable, workspace.Diagram.ColumnsNotice));
         workspace.Selection.ShowTables(totals);
         Assert.Equal((used, true), (workspace.Options.ColumnDisplay, used.IsSelected));
 
         // The new analysis knows the columns of one table.
         Structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
         var (tables, views) = (Structures.Saved.Tables, Structures.Saved.Views);
-        views[0].Dependencies!.UsedColumns.Add(tables[0], []);
-        views[1].Dependencies!.UsedColumns.Add(tables[3], null);
+        views[0].Dependencies!.ColumnUsages.Add(tables[0], []);
+        views[1].Dependencies!.ColumnUsages.Add(tables[3], null);
         Structure.SetResult(Structures.Saved);
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         Assert.Equal("1 table shows all its columns, because the used ones are not all known.", workspace.Diagram.ColumnsNotice);
-        views[1].Dependencies!.UsedColumns[tables[3]] = [];
+        views[1].Dependencies!.ColumnUsages[tables[3]] = [];
         Assert.Equal((used, ""), (workspace.Options.ColumnDisplay, workspace.Diagram.ColumnsNotice));
         Assert.Empty(Errors);
     }
@@ -114,7 +114,7 @@ public sealed class DiagramOptionsViewModelTests : WorkspaceTestBase
         }
 
         using var reopened = await OpenAsync(1, true);
-        Assert.Equal((DiagramLayoutEnum.Vertical, false, ColumnDisplayEnum.Keys), (reopened.Options.Layout, reopened.Options.ShowTypes, reopened.Options.ColumnDisplay.Display));
+        Assert.Equal((DiagramLayoutEnum.Vertical, false, DiagramColumnDisplayEnum.Keys), (reopened.Options.Layout, reopened.Options.ShowTypes, reopened.Options.ColumnDisplay.Display));
         Assert.Equal((DiagramLayoutEnum.Vertical, false), (Diagrams.RequestedOptions[^1].Layout, Diagrams.RequestedOptions[^1].ShowTypes));
         Assert.Single(Models.Settings);
     }

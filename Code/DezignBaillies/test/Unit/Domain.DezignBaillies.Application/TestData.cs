@@ -10,7 +10,7 @@ using DezignBaillies.Contracts.Structure;
 
 namespace Unit;
 
-internal class TestModuleInfo : IModuleInfo
+internal class TestModule : IModule
 {
     public string Name { get; set; } = "Example";
     public string Version { get; set; } = "1.0.0";
@@ -19,29 +19,29 @@ internal class TestModuleInfo : IModuleInfo
     public string FilePath { get; set; } = "module.json";
 }
 
-internal class TestContributionInfo : IContributionInfo
+internal class TestContribution : IContribution
 {
     public string Id { get; set; } = "example";
     public ContributionTypeEnum? Type { get; set; }
-    public string? Format { get; set; } = "test";
+    public string? DiagramFormat { get; set; } = "test";
     public string? FileExtension { get; set; } = "txt";
-    public string? Dialect { get; set; } = "test";
+    public string? SqlDialect { get; set; } = "test";
     public string Label { get; set; } = "Example";
     public string Description { get; set; } = "Example contribution.";
 }
 
 internal class TestContributionResult : IContributionLoadResult
 {
-    public IContributionInfo ContributionInfo { get; set; } = new TestContributionInfo();
-    public LoadStatusEnum Status { get; set; }
+    public IContribution Contribution { get; set; } = new TestContribution();
+    public ContributionLoadStatusEnum Status { get; set; }
     public object? Instance { get; set; }
     public string? ErrorMessage { get; set; }
 }
 
 internal class TestModuleResult : IModuleLoadResult
 {
-    public IModuleInfo ModuleInfo { get; set; } = new TestModuleInfo();
-    public LoadStatusEnum Status { get; set; }
+    public IModule Module { get; set; } = new TestModule();
+    public ModuleLoadStatusEnum Status { get; set; }
     public IList<IContributionLoadResult> Contributions { get; set; } = [];
     public string? ErrorMessage { get; set; }
 }
@@ -99,7 +99,7 @@ internal class TestSqlSyntax : ISqlSyntax
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 
     public IList<ISqlError>? Check(string script) => null;
-    public string? WriteMigration(IMigration migration) => null;
+    public string? WriteMigration(IDatabaseMigration migration) => null;
     public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => null;
     public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => $"{rowCount} {schemaName}.{name}";
 }
@@ -125,7 +125,7 @@ internal class TestDatabaseAnalysis : IDatabaseAnalysis
         return Page;
     }
 
-    public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) => Task.FromResult(Structure!);
+    public Task<IDatabaseStructure> GetStructureAsync(string connectionSettingsJson) => Task.FromResult(Structure!);
     public object? GetSettingsPage(string settingsJson) => null;
 }
 

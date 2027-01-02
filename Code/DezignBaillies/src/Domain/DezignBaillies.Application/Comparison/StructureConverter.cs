@@ -10,7 +10,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private IEnumerable<ComparableElement> ConvertCommonObjects() => structure.Tables.Select(Convert)
         .Concat(structure.Views.Select(Convert))
-        .Concat(structure.StoredProcedures.Select(Convert))
+        .Concat(structure.Procedures.Select(Convert))
         .Concat(structure.Functions.Select(function => ConvertCode(function, DatabaseObjectTypeEnum.Function, StructureKindEnum.Functions)));
 
     #region Tables
@@ -103,11 +103,11 @@ internal class StructureConverter(IDatabaseStructure structure)
             Part = StructureKindEnum.Tables,
             Name = key.Name,
             HasOwnName = FindNameReplacement(key) is null,
-            Content = $"{GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn))} > {referenced}",
+            Content = $"{GetNames(key.ColumnPairs.Select(pair => pair.ReferencingColumn))} > {referenced}",
             Properties =
             [
                 CreateName(key),
-                CreateColumns(key.ColumnPairs.Select(pair => pair.SourceColumn)),
+                CreateColumns(key.ColumnPairs.Select(pair => pair.ReferencingColumn)),
                 new() { Property = ComparedPropertyEnum.ReferencedColumns, Value = referenced },
                 new() { Property = ComparedPropertyEnum.DeleteRule, Value = key.DeleteRule, Part = StructureKindEnum.ForeignKeyRules },
                 new() { Property = ComparedPropertyEnum.UpdateRule, Value = key.UpdateRule, Part = StructureKindEnum.ForeignKeyRules },
@@ -182,9 +182,9 @@ internal class StructureConverter(IDatabaseStructure structure)
                 new()
                 {
                     // Without its expression, the filter is compared with the whole definition.
-                    Property = ComparedPropertyEnum.FilterExpression,
-                    Value = index.IsFiltered && index.FilterExpression is null && index.Definition is not null ? index.IsFiltered : index.FilterExpression,
-                    IsUnreadable = index.IsFiltered && index.FilterExpression is null && index.Definition is null,
+                    Property = ComparedPropertyEnum.FilterCondition,
+                    Value = index.IsFiltered && index.FilterCondition is null && index.Definition is not null ? index.IsFiltered : index.FilterCondition,
+                    IsUnreadable = index.IsFiltered && index.FilterCondition is null && index.Definition is null,
                     IsSql = true
                 }
             ]
@@ -206,8 +206,8 @@ internal class StructureConverter(IDatabaseStructure structure)
             new()
             {
                 Property = ComparedPropertyEnum.Events,
-                Value = trigger.Timing is { } timing ? (timing, string.Join(", ", trigger.Events.Order())) : null,
-                IsUnreadable = trigger.Timing is null
+                Value = trigger.ActionTiming is { } actionTiming ? (actionTiming, string.Join(", ", trigger.Events.Order())) : null,
+                IsUnreadable = trigger.ActionTiming is null
             },
             new() { Property = ComparedPropertyEnum.IsEnabled, Value = trigger.IsEnabled },
             CreateDefinition(trigger.Definition),
@@ -232,11 +232,11 @@ internal class StructureConverter(IDatabaseStructure structure)
         return element;
     }
 
-    private static ComparableElement Convert(IStoredProcedure procedure)
+    private static ComparableElement Convert(IProcedure procedure)
     {
-        var element = ConvertCode(procedure, DatabaseObjectTypeEnum.StoredProcedure, StructureKindEnum.StoredProcedures);
+        var element = ConvertCode(procedure, DatabaseObjectTypeEnum.Procedure, StructureKindEnum.StoredProcedures);
         foreach (var (position, parameter) in procedure.Parameters.Index())
-            element.Properties.Add(new() { Property = ComparedPropertyEnum.Parameter, Item = parameter, ItemName = parameter.Name, Value = (parameter.DataType, parameter.Direction, position) });
+            element.Properties.Add(new() { Property = ComparedPropertyEnum.Parameter, Item = parameter, ItemName = parameter.Name, Value = (parameter.DataType, parameter.Mode, position) });
         return element;
     }
 

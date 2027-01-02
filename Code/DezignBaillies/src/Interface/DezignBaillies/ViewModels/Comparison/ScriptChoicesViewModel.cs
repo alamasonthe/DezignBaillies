@@ -9,7 +9,7 @@ namespace DezignBaillies.ViewModels.Comparison;
 /// <summary>The differences that the user wants in the script, and the script itself, which follows these choices.</summary>
 public class ScriptChoicesViewModel : INotifyPropertyChanged
 {
-    private IMigrationService _migrations;
+    private IDatabaseMigrationService _migrations;
     private IDatabase? _reference;
     private IDatabase? _compared;
     private IDatabaseComparison? _result;
@@ -23,7 +23,7 @@ public class ScriptChoicesViewModel : INotifyPropertyChanged
     /// <summary>Other differences are in the script.</summary>
     public event Action? Changed;
 
-    public ScriptChoicesViewModel(IMigrationService migrations, MigrationScriptViewModel script)
+    public ScriptChoicesViewModel(IDatabaseMigrationService migrations, MigrationScriptViewModel script)
     {
         _migrations = migrations;
         Script = script;
@@ -67,7 +67,7 @@ public class ScriptChoicesViewModel : INotifyPropertyChanged
     /// <summary>All the choices, even the ones that the search or the filters hide.</summary>
     public string ChoiceText => CanChoose ? $"{Chosen.Count} of {DifferenceAdapter.GetCountText(_result!.Differences.Count)} in the script" : "";
 
-    private IList<IDifference> Chosen => _result?.Differences.Where(difference => !_notChosen.Contains(DifferenceAdapter.GetTitle(difference))).ToList() ?? [];
+    private IList<IDatabaseObjectDifference> Chosen => _result?.Differences.Where(difference => !_notChosen.Contains(DifferenceAdapter.GetTitle(difference))).ToList() ?? [];
 
     public Task OpenScriptAsync()
     {

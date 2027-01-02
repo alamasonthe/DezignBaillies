@@ -26,7 +26,7 @@ public class DatabaseDiagramServiceTests
         var viewer = Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "B viewer", "drawio");
 
         // The extension of a format can differ from its name.
-        Catalog.DiagramGenerators["First"].ContributionInfo.FileExtension = "xml";
+        Catalog.DiagramGenerators["First"].Contribution.FileExtension = "xml";
         var diagram = await OpenAsync();
 
         Assert.Same(viewer.View, diagram.Viewer);
@@ -93,9 +93,9 @@ public class DatabaseDiagramServiceTests
         Add(Catalog.DiagramViewers, new TestDiagramVisualization(), "Viewer", "drawio");
         var service = CreateService(new TestSettingsRepository());
         var content = new DiagramContent { Structure = Structure };
-        foreach (var mark in Enum.GetValues<ColumnMarkEnum>().Take(markCount))
+        foreach (var mark in Enum.GetValues<DiagramColumnMarkEnum>().Take(markCount))
             content.ColumnMarks.Add(mark, new Dictionary<string, bool> { ["column"] = false });
-        await service.GenerateAsync(content, service.CreateOptions(DiagramLayoutEnum.Vertical, false, Enum.GetValues<ColumnMarkEnum>()));
+        await service.GenerateAsync(content, service.CreateOptions(DiagramLayoutEnum.Vertical, false, Enum.GetValues<DiagramColumnMarkEnum>()));
         var options = generator.ReceivedOptions!;
         Assert.Equal((DiagramLayoutEnum.Vertical, false, expected), (options.Layout, options.ShowTypes, options.Marks.Count));
     }
@@ -105,13 +105,13 @@ public class DatabaseDiagramServiceTests
         Assert.Equal(message, (await Assert.ThrowsAsync<InvalidOperationException>(OpenAsync)).Message);
     }
 
-    private static T Add<T, TContract>(IDictionary<string, ICatalogEntry<TContract>> entries, T instance, string label, string format)
+    private static T Add<T, TContract>(IDictionary<string, IContributionCatalogEntry<TContract>> entries, T instance, string label, string format)
         where T : TContract
     {
-        entries.Add(label, new CatalogEntry<TContract>
+        entries.Add(label, new ContributionCatalogEntry<TContract>
         {
-            ModuleInfo = new TestModuleInfo(),
-            ContributionInfo = new TestContributionInfo { Id = label, Label = label, Format = format },
+            Module = new TestModule(),
+            Contribution = new TestContribution { Id = label, Label = label, DiagramFormat = format },
             Instance = instance
         });
         return instance;

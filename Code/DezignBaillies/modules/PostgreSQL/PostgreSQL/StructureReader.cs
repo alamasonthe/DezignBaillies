@@ -12,7 +12,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
 {
     private IDictionary<uint, ITable> Tables { get; set; } = new Dictionary<uint, ITable>();
     private IDictionary<uint, IView> Views { get; set; } = new Dictionary<uint, IView>();
-    private IDictionary<uint, IStoredProcedure> StoredProcedures { get; set; } = new Dictionary<uint, IStoredProcedure>();
+    private IDictionary<uint, IProcedure> Procedures { get; set; } = new Dictionary<uint, IProcedure>();
     private IDictionary<uint, IFunction> Functions { get; set; } = new Dictionary<uint, IFunction>();
     private IDictionary<(uint TableId, short ColumnId), IColumn> Columns { get; set; } = new Dictionary<(uint, short), IColumn>();
     private IDictionary<(uint ViewId, short ColumnId), IColumn> ViewColumns { get; set; } = new Dictionary<(uint, short), IColumn>();
@@ -41,13 +41,13 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         await ReadUniqueConstraintsAsync();
         await ReadCheckConstraintsAsync();
         await ReadTriggersAsync();
-        await ReadStoredProceduresAsync();
+        await ReadProceduresAsync();
         await ReadFunctionsAsync();
         await ReadParametersAsync();
         await ReadDependenciesAsync();
 
         // The catalogs of PostgreSQL are visible to everyone.
-        var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), StoredProcedures.Values.ToList(), Functions.Values.ToList());
+        var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), Procedures.Values.ToList(), Functions.Values.ToList());
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, factory.CreateStructureReading(ReadingStateEnum.Complete, null));
         await new SpecificDatabaseObjectReader(connection, factory, UserSchemaCondition, GetExtensionCondition, Tables, Views).ReadAsync(structure);
@@ -300,8 +300,8 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             if (!indexes.TryGetValue(GetId(row, 1), out var index))
             {
                 index = factory.CreateIndex(row.GetString(2), row.GetBoolean(3), []);
-                index.FilterExpression = ExpressionText.RemoveParentheses(GetText(row, 4));
-                index.IsFiltered = index.FilterExpression is not null;
+                index.FilterCondition = ExpressionText.RemoveParentheses(GetText(row, 4));
+                index.IsFiltered = index.FilterCondition is not null;
                 index.Definition = row.GetString(5);
                 Add(index, PropertyNames.IndexKind, row.GetString(9));
                 Add(index, PropertyNames.CanBeUsed, GetText(row.GetBoolean(10)));
@@ -389,8 +389,8 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
     }
 
     // The type of a trigger is a set of bits: 2 before, 4 insert, 8 delete, 16 update, 32 truncate, 64 instead of.
-    private static TriggerTimingEnum GetTiming(short type) => (type & 64) != 0 ? TriggerTimingEnum.InsteadOf
-        : (type & 2) != 0 ? TriggerTimingEnum.Before : TriggerTimingEnum.After;
+    private static TriggerActionTimingEnum GetTiming(short type) => (type & 64) != 0 ? TriggerActionTimingEnum.InsteadOf
+        : (type & 2) != 0 ? TriggerActionTimingEnum.Before : TriggerActionTimingEnum.After;
 
     private static IList<TriggerEventEnum> GetEvents(short type) => new (int Bit, TriggerEventEnum Event)[]
         {
@@ -400,11 +400,11 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         .Select(item => item.Event)
         .ToList();
 
-    private Task ReadStoredProceduresAsync() => ReadRoutinesAsync("'p'", (id, schema, name, definition, error) =>
+    private Task ReadProceduresAsync() => ReadRoutinesAsync("'p'", (id, schema, name, definition, error) =>
     {
-        var procedure = factory.CreateStoredProcedure(schema, name, [], definition);
+        var procedure = factory.CreateProcedure(schema, name, [], definition);
         procedure.DependenciesError = error;
-        StoredProcedures.Add(id, procedure);
+        Procedures.Add(id, procedure);
     });
 
     private Task ReadFunctionsAsync() => ReadRoutinesAsync("'f', 'w', 'a'", (id, schema, name, definition, error) =>
@@ -452,7 +452,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             """;
         return ReadAsync(query, row =>
         {
-            if (!StoredProcedures.TryGetValue(GetId(row, 0), out var procedure))
+            if (!Procedures.TryGetValue(GetId(row, 0), out var procedure))
                 return;
 
             var name = row.GetString(2);
@@ -460,11 +460,11 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
                 name = $"${row.GetInt64(1)}";
             var direction = row.GetString(4) switch
             {
-                "o" => ParameterDirectionEnum.Output,
-                "b" => ParameterDirectionEnum.InputOutput,
-                _ => ParameterDirectionEnum.Input
+                "o" => RoutineParameterModeEnum.Output,
+                "b" => RoutineParameterModeEnum.InputOutput,
+                _ => RoutineParameterModeEnum.Input
             };
-            procedure.Parameters.Add(factory.CreateProcedureParameter(name, row.GetString(3), direction));
+            procedure.Parameters.Add(factory.CreateRoutineParameter(name, row.GetString(3), direction));
         });
     }
 
@@ -474,7 +474,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         var sources = new Dictionary<(uint Id, bool IsRoutine), IDependentObject>();
         foreach (var (id, view) in Views)
             sources.Add((id, false), view);
-        foreach (var (id, procedure) in StoredProcedures)
+        foreach (var (id, procedure) in Procedures)
             sources.Add((id, true), procedure);
         foreach (var (id, function) in Functions)
             sources.Add((id, true), function);
@@ -519,8 +519,8 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
     // The system columns are not in the structure.
     private static void AddUsedColumn(IDependencies dependencies, ITable table, IColumn? column, bool hasWholeRow)
     {
-        if (!dependencies.UsedColumns.TryGetValue(table, out var columns))
-            dependencies.UsedColumns.Add(table, columns = hasWholeRow ? null : []);
+        if (!dependencies.ColumnUsages.TryGetValue(table, out var columns))
+            dependencies.ColumnUsages.Add(table, columns = hasWholeRow ? null : []);
         if (column is not null)
             columns?.Add(column);
     }
@@ -531,8 +531,8 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             dependencies.Tables.Add(table);
         else if (!isRoutine && Views.TryGetValue(id, out var view))
             dependencies.Views.Add(view);
-        else if (isRoutine && StoredProcedures.TryGetValue(id, out var procedure))
-            dependencies.StoredProcedures.Add(procedure);
+        else if (isRoutine && Procedures.TryGetValue(id, out var procedure))
+            dependencies.Procedures.Add(procedure);
         else if (isRoutine && Functions.TryGetValue(id, out var function))
             dependencies.Functions.Add(function);
         else

@@ -96,7 +96,7 @@ public class SqlSyntax : ISqlSyntax
         return errors.Select(error => (ISqlError)new SqlError { Line = error.Line, Column = error.Column, Message = error.Message }).ToList();
     }
 
-    public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
+    public string? WriteMigration(IDatabaseMigration migration) => new MigrationWriter(migration).Write();
 
     public string? WriteTableCreation(ITable table, IDatabaseStructure structure)
     {

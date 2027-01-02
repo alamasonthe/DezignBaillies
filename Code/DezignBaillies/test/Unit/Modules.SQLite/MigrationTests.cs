@@ -468,7 +468,7 @@ public class MigrationTests : IDisposable
     {
         var (model, _) = CreateDatabases();
         var target = Path.Combine(Folder, "tables.db");
-        var structure = await new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(new ConnectionSettings { DatabaseFilePath = model }.ToJson());
+        var structure = await new DatabaseAnalysis(new EntityFactory(), new TestLogger()).GetStructureAsync(new ConnectionSettings { DatabaseFilePath = model }.ToJson());
         using (var connection = new SqliteConnection($"Data Source={target};Pooling=False"))
         {
             connection.Open();
@@ -493,12 +493,12 @@ public class MigrationTests : IDisposable
         var factory = new EntityFactory();
         var structures = new StructureRepositoryStub();
         foreach (var path in new[] { reference, compared })
-            structures.Saved.Add(await new DatabaseAnalysis(factory, new TestLogger()).ExtractStructureAsync(new ConnectionSettings { DatabaseFilePath = path }.ToJson()));
+            structures.Saved.Add(await new DatabaseAnalysis(factory, new TestLogger()).GetStructureAsync(new ConnectionSettings { DatabaseFilePath = path }.ToJson()));
         return (await new DatabaseComparisonService(structures, new SyntaxServiceStub()).CompareAsync(
             factory.CreateDatabase(0, "Model", null, null, null), factory.CreateDatabase(1, "Target", null, null, null)))!;
     }
 
-    private static string Write(IDatabaseComparison comparison, params IList<IDifference> differences) => new SqlSyntax().WriteMigration(new Migration
+    private static string Write(IDatabaseComparison comparison, params IList<IDatabaseObjectDifference> differences) => new SqlSyntax().WriteMigration(new DatabaseMigration
     {
         ReferenceName = "Model",
         ComparedName = "Target",
@@ -506,7 +506,7 @@ public class MigrationTests : IDisposable
         Differences = differences.Count == 0 ? comparison.Differences : differences
     })!;
 
-    private static string Describe(IDifference difference)
+    private static string Describe(IDatabaseObjectDifference difference)
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)

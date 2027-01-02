@@ -74,7 +74,7 @@ public class DatabaseComparisonServiceTests
         Assert.Equal("AddOrder, CK_Orders, GetText, IX_Text, OrderList, TR_Orders, Total", string.Join(", ", result.Differences.Select(difference => difference.Name).Order(StringComparer.Ordinal)));
         Assert.Equal(8, result.UnreadParts.Count);
 
-        var script = new MigrationService(Syntaxes).WriteScript(CreateDatabase(1, "one"), CreateDatabase(2, "one"), result, result.Differences)!;
+        var script = new DatabaseMigrationService(Syntaxes).WriteScript(CreateDatabase(1, "one"), CreateDatabase(2, "one"), result, result.Differences)!;
         Assert.All(script.Split('\n', StringSplitOptions.RemoveEmptyEntries), line => Assert.StartsWith("-- ", line));
         Assert.Contains("Select Analyze", script);
     }
@@ -88,7 +88,7 @@ public class DatabaseComparisonServiceTests
         orders.CheckConstraints[0].CheckClause = null;
         orders.Triggers[0].Definition = null;
         orders.Indexes[^1].Definition = orders.Indexes[^1].Columns[0].Expression = null;
-        structure.Views[0].Definition = structure.StoredProcedures[0].Definition = structure.Functions[0].Definition = null;
+        structure.Views[0].Definition = structure.Procedures[0].Definition = structure.Functions[0].Definition = null;
         structure.TextsError = "Select Analyze to read them again.";
         foreach (var part in new[]
         {
@@ -288,7 +288,7 @@ public class DatabaseComparisonServiceTests
         orders.CheckConstraints[0].CheckClause = "[Price]>1";
         orders.Triggers[0].IsEnabled = false;
         compared.Views[0].Definition = "SELECT 2";
-        compared.StoredProcedures[0].Parameters[0].DataType = "bigint";
+        compared.Procedures[0].Parameters[0].DataType = "bigint";
         compared.Functions[0].Definition = "RETURN 'a  b'";
 
         var result = await CompareAsync(CreateFull(), compared);
@@ -599,7 +599,7 @@ public class DatabaseComparisonServiceTests
     private IDatabase CreateDatabase(int id, string? type) =>
         Factory.CreateDatabase(id, $"Database {id}", null, type is null ? null : Factory.CreateConnectionSettings(type, "{}"), null);
 
-    private IDatabaseStructure Read(IList<ITable> tables, IList<IView>? views = null, IList<IStoredProcedure>? procedures = null, IList<IFunction>? functions = null)
+    private IDatabaseStructure Read(IList<ITable> tables, IList<IView>? views = null, IList<IProcedure>? procedures = null, IList<IFunction>? functions = null)
     {
         var structure = Factory.CreateDatabaseStructure(tables, views ?? [], procedures ?? [], functions ?? []);
         foreach (var part in Enum.GetValues<StructureKindEnum>())
@@ -626,10 +626,10 @@ public class DatabaseComparisonServiceTests
         orders.UniqueConstraints.Add(Factory.CreateUniqueConstraint("UQ_Orders", [orders.Columns[1]]));
         orders.CheckConstraints.Add(Factory.CreateCheckConstraint("CK_Orders", "[Price]>0"));
         orders.Indexes.Add(Factory.CreateIndex("IX_Orders", false, [Factory.CreateIndexColumn(orders.Columns[2], null, true)]));
-        orders.Triggers.Add(Factory.CreateTrigger("TR_Orders", TriggerTimingEnum.After, [TriggerEventEnum.Insert], "CREATE TRIGGER"));
+        orders.Triggers.Add(Factory.CreateTrigger("TR_Orders", TriggerActionTimingEnum.After, [TriggerEventEnum.Insert], "CREATE TRIGGER"));
         orders.Triggers[0].IsEnabled = true;
         return Read([orders, customers], [Factory.CreateView("dbo", "OrderList", [CreateColumn("Id", "int")], "SELECT 1")],
-            [Factory.CreateStoredProcedure("dbo", "AddOrder", [Factory.CreateProcedureParameter("@Id", "int", ParameterDirectionEnum.Input)], "SELECT 1")],
+            [Factory.CreateProcedure("dbo", "AddOrder", [Factory.CreateRoutineParameter("@Id", "int", RoutineParameterModeEnum.Input)], "SELECT 1")],
             [Factory.CreateFunction("dbo", "GetText", "RETURN 'a b'")]);
     }
 
@@ -671,7 +671,7 @@ public class DatabaseComparisonServiceTests
         public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 
         public IList<ISqlError>? Check(string script) => null;
-        public string? WriteMigration(IMigration migration) => null;
+        public string? WriteMigration(IDatabaseMigration migration) => null;
         public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => null;
         public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => null;
     }

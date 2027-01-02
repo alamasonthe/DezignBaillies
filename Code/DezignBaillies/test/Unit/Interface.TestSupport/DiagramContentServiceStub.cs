@@ -11,13 +11,13 @@ public class DiagramContentServiceStub : IDiagramContentService
     public IDatabaseStructure Neighborhood { get; set; } = new DatabaseStructure();
     public IList<string> Explored { get; set; } = [];
     public IList<string> Visible { get; set; } = [];
-    public IList<ColumnDisplayEnum> RequestedColumns { get; set; } = [];
+    public IList<DiagramColumnDisplayEnum> RequestedColumns { get; set; } = [];
 
-    private DiagramContentService Rules { get; set; } = new(new EntityFactory(), new DatabaseExplorationService(), new ObjectDependencyService());
+    private DiagramContentService Rules { get; set; } = new(new EntityFactory(), new TableExplorationService(), new ObjectDependencyService());
 
     public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) => Rules.GetTableIds(structure);
 
-    public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
+    public IDiagramContent GetContent(IDatabaseStructure structure, ITableExploration? exploration, DiagramColumnDisplayEnum columns,
         ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
         (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective,
         IDependentObject? source)

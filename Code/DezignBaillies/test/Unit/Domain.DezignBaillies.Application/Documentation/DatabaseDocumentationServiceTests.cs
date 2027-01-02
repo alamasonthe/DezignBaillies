@@ -37,8 +37,8 @@ public class DatabaseDocumentationServiceTests
         Assert.Same(structure, documentation.Structure);
         Assert.Equal([(customer, customer.ForeignKeys[0]), (order, order.ForeignKeys[0])], documentation.References[customer]);
         Assert.Empty(documentation.References[order]);
-        Assert.Same(known, Assert.Single(documentation.Users[customer]).Source);
-        Assert.Empty(documentation.Users[order]);
+        Assert.Same(known, Assert.Single(documentation.TableUsages[customer]).Source);
+        Assert.Empty(documentation.TableUsages[order]);
         Assert.Equal(["Code", "Email"], documentation.UniqueColumns.Select(column => column.Name).Order());
         Assert.Equal([unknown], documentation.ObjectsWithUnknownTables);
     }

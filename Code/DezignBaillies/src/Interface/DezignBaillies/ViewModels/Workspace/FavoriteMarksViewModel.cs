@@ -65,20 +65,20 @@ public class FavoriteMarksViewModel : INotifyPropertyChanged
 
     // The marks need rows that depend on the choices of the user, and a viewer that can show them.
     private bool CanMark => _selection.HasSelection && _diagram.Viewer is null or IMarkableViewer
-        && _options.ColumnDisplay.Display is not (ColumnDisplayEnum.Keys or ColumnDisplayEnum.None);
+        && _options.ColumnDisplay.Display is not (DiagramColumnDisplayEnum.Keys or DiagramColumnDisplayEnum.None);
 
     // The columns that have a mark, in the diagram shown at this moment.
-    private ISet<(string? SchemaName, string TableName, string ColumnName)>? GetMarkedColumns(ColumnMarkEnum mark) =>
-        mark == ColumnMarkEnum.Favorite ? Columns : _selection.Perspectives.GetFavorites(_diagram.Item)?.FavoriteColumns;
+    private ISet<(string? SchemaName, string TableName, string ColumnName)>? GetMarkedColumns(DiagramColumnMarkEnum mark) =>
+        mark == DiagramColumnMarkEnum.Favorite ? Columns : _selection.Perspectives.GetFavorites(_diagram.Item)?.FavoriteColumns;
 
     // The mark changes at once. It comes back when the change cannot be saved.
-    private async void Toggle(ColumnMarkEnum mark, string columnId)
+    private async void Toggle(DiagramColumnMarkEnum mark, string columnId)
     {
         if (!_diagram.ShownRequest!.GetColumnNames().TryGetValue(columnId, out var column) || GetMarkedColumns(mark) is not { } markedColumns)
             return;
 
         // The perspective may have changed since the diagram on the screen was requested.
-        var isOfPerspective = mark == ColumnMarkEnum.PerspectiveFavorite;
+        var isOfPerspective = mark == DiagramColumnMarkEnum.PerspectiveFavorite;
         if (isOfPerspective && !_selection.Perspectives.GetFavorites(_diagram.Item)!.Value.Tables.Contains((column.SchemaName, column.TableName)))
             return;
 
@@ -93,7 +93,7 @@ public class FavoriteMarksViewModel : INotifyPropertyChanged
             return;
 
         // The shown columns may depend on this mark. Otherwise, the diagram stays.
-        if (_selection.HasSelection && _options.ColumnDisplay.Display != ColumnDisplayEnum.All)
+        if (_selection.HasSelection && _options.ColumnDisplay.Display != DiagramColumnDisplayEnum.All)
             DiagramRequested?.Invoke(_selection.Tables.Items.FirstOrDefault(item => (item.Table.SchemaName, item.Table.Name) == (column.SchemaName, column.TableName))?.Id ?? "");
     }
 

@@ -88,7 +88,7 @@ public class DifferenceListViewModel : SectionListViewModel<ComparisonRowViewMod
     protected override IList<ComparisonRowViewModel> CreateRows()
     {
         var rows = new List<ComparisonRowViewModel>();
-        bool IsFound(IDifference difference) => this.IsFound($"{DifferenceAdapter.GetOwnerName(difference)} {DifferenceAdapter.GetName(difference)} {DatabaseObjectTypeAdapter.GetName(difference)}");
+        bool IsFound(IDatabaseObjectDifference difference) => this.IsFound($"{DifferenceAdapter.GetOwnerName(difference)} {DifferenceAdapter.GetName(difference)} {DatabaseObjectTypeAdapter.GetName(difference)}");
 
         var differences = _result?.Differences ?? [];
         var found = differences.Where(IsFound).ToList();

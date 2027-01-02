@@ -15,7 +15,7 @@ public class SqlExecutionService(IFeatureCatalog catalog, ISqlSyntaxService synt
 
     public TimeSpan MaximumDuration { get; set; } = TimeSpan.FromSeconds(30);
 
-    public async Task<(IQueryResult? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string? schemaName, string name, CancellationToken cancellationToken)
+    public async Task<(IResultSet? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string? schemaName, string name, CancellationToken cancellationToken)
     {
         if (database.ConnectionSettings is not { ConnectionSettingsJson: { } json } settings)
             return (null, "The connection settings are missing or cannot be read with this Windows account. Edit the connection to enter them again.");
@@ -50,7 +50,7 @@ public class SqlExecutionService(IFeatureCatalog catalog, ISqlSyntaxService synt
 
     // Only the module that wrote the connection settings can read them, so the dialect alone is not enough.
     private ISqlExecution? FindExecution(IConnectionSettings settings) => !catalog.DatabaseAnalyses.TryGetValue(settings.ContributionId, out var analysis) ? null
-        : catalog.SqlExecutions.Values.FirstOrDefault(entry => entry.ModuleInfo == analysis.ModuleInfo && entry.ContributionInfo.Dialect == analysis.ContributionInfo.Dialect)?.Instance;
+        : catalog.SqlExecutions.Values.FirstOrDefault(entry => entry.Module == analysis.Module && entry.Contribution.SqlDialect == analysis.Contribution.SqlDialect)?.Instance;
 
     private static string GetTypes(Exception error) => error.InnerException is { } inner ? $"{error.GetType().Name}, {GetTypes(inner)}" : error.GetType().Name;
 }

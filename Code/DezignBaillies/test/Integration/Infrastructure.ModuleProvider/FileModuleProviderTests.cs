@@ -24,7 +24,7 @@ public class FileModuleProviderTests
 
         var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
         Assert.Null(module.ErrorMessage);
-        Assert.Equal("SQLite 3.x", module.ModuleInfo.Name);
+        Assert.Equal("SQLite 3.x", module.Module.Name);
 
         var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["sqlite.database-analysis"];
         Assert.Equal("SQLiteWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
@@ -35,7 +35,7 @@ public class FileModuleProviderTests
         var settings = analysis.CreateConnectionSettings("sqlite.database-analysis");
         settings.ConnectionSettingsJson = """{"DatabaseFilePath":":memory:"}""";
         Assert.True((await analysis.TryConnectionAsync(settings)).Success);
-        Assert.Empty((await analysis.ExtractStructureAsync(settings)).Tables);
+        Assert.Empty((await analysis.GetStructureAsync(settings)).Tables);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public class FileModuleProviderTests
         await services.InitializeModulesAsync();
 
         var entry = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["drawio-msagl.diagram-generation"];
-        Assert.Equal(("drawio", "drawio"), (entry.ContributionInfo.Format, entry.ContributionInfo.FileExtension));
+        Assert.Equal(("drawio", "drawio"), (entry.Contribution.DiagramFormat, entry.Contribution.FileExtension));
 
         // Two linked tables make the module load MSAGL from its own folder.
         var factory = services.GetRequiredService<DezignBaillies.Contracts.IEntityFactory>();
@@ -87,8 +87,8 @@ public class FileModuleProviderTests
         var children = factory.CreateTable("main", "Children", [parentId], null, [factory.CreateForeignKey("FK", parents, [(parentId, id)])]);
         var structure = factory.CreateDatabaseStructure([parents, children], [], [], []);
 
-        var content = services.GetRequiredService<IDiagramContentService>().GetContent(structure, null, ColumnDisplayEnum.All, new HashSet<(string? SchemaName, string TableName, string ColumnName)>());
-        var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.ContributionInfo.Id, content, new DiagramOptions());
+        var content = services.GetRequiredService<IDiagramContentService>().GetContent(structure, null, DiagramColumnDisplayEnum.All, new HashSet<(string? SchemaName, string TableName, string ColumnName)>());
+        var diagram = await services.GetRequiredService<IDiagramGenerationService>().GenerateDiagramAsync(entry.Contribution.Id, content, new DiagramOptions());
         Assert.StartsWith("<mxfile>", diagram);
         Assert.Contains("table2.1", diagram);
     }
@@ -101,8 +101,8 @@ public class FileModuleProviderTests
 
         var catalog = services.GetRequiredService<IFeatureCatalog>();
         var viewer = Assert.Single(catalog.DiagramViewers).Value;
-        Assert.Equal("drawio-wpf.diagram-visualization", viewer.ContributionInfo.Id);
-        Assert.Equal(Assert.Single(catalog.DiagramGenerators).Value.ContributionInfo.Format, viewer.ContributionInfo.Format);
+        Assert.Equal("drawio-wpf.diagram-visualization", viewer.Contribution.Id);
+        Assert.Equal(Assert.Single(catalog.DiagramGenerators).Value.Contribution.DiagramFormat, viewer.Contribution.DiagramFormat);
     }
 
     [Fact]
@@ -118,8 +118,8 @@ public class FileModuleProviderTests
         Assert.NotEmpty(services.GetRequiredService<IDatabaseAnalysisService>()
             .CreateConnectionSettings("all.analysis").ConnectionSettingsJson);
         var diagram = await generation.GenerateDiagramAsync("all.generation", new DiagramContent { Structure = structure }, new DiagramOptions());
-        var generator = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].ContributionInfo;
-        Assert.Equal(("test", "txt"), (generator.Format, generator.FileExtension));
+        var generator = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].Contribution;
+        Assert.Equal(("test", "txt"), (generator.DiagramFormat, generator.FileExtension));
         Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));
         Assert.Equal(["SELECT"], GetSyntax(services, "all.analysis")!.Keywords);
     }
@@ -186,9 +186,9 @@ public class FileModuleProviderTests
 
         var modules = services.GetRequiredService<IModuleLoadReport>().Modules;
         Assert.Equal(["AllTypes", "EntryPoints", "Partial", "SQLiteCore", "Unreadable", "WithoutContributions"],
-            modules.Select(module => Directory.GetParent(module.ModuleInfo.FilePath)!.Name));
-        Assert.All(modules.Take(4), module => Assert.Equal(LoadStatusEnum.Loaded, module.Status));
-        Assert.All(modules.Skip(4), module => Assert.Equal(LoadStatusEnum.NotLoaded, module.Status));
+            modules.Select(module => Directory.GetParent(module.Module.FilePath)!.Name));
+        Assert.All(modules.Take(4), module => Assert.Equal(ModuleLoadStatusEnum.Loaded, module.Status));
+        Assert.All(modules.Skip(4), module => Assert.Equal(ModuleLoadStatusEnum.NotLoaded, module.Status));
         Assert.Contains("could not be read", modules[4].ErrorMessage);
         Assert.Contains("list of contributions is missing", modules[5].ErrorMessage);
     }
@@ -224,8 +224,8 @@ public class FileModuleProviderTests
 
         // Its assembly does not exist: no error proves that the application did not try to open it.
         var module = Assert.Single(services.GetRequiredService<IModuleLoadReport>().Modules);
-        var incompatible = Assert.Single(module.Contributions, item => item.ContributionInfo.Id == "entry.wpf");
-        Assert.Equal(LoadStatusEnum.NotCompatible, incompatible.Status);
+        var incompatible = Assert.Single(module.Contributions, item => item.Contribution.Id == "entry.wpf");
+        Assert.Equal(ContributionLoadStatusEnum.NotCompatible, incompatible.Status);
         Assert.Null(incompatible.ErrorMessage);
         Assert.Null(incompatible.Instance);
     }
@@ -242,7 +242,7 @@ public class FileModuleProviderTests
         settings.ConnectionSettingsJson = """{"DatabaseFilePath":":memory:"}""";
 
         Assert.True((await analysis.TryConnectionAsync(settings)).Success);
-        Assert.Empty((await analysis.ExtractStructureAsync(settings)).Tables);
+        Assert.Empty((await analysis.GetStructureAsync(settings)).Tables);
         Assert.Null(analysis.GetConnectionPage(settings, null!));
     }
 
@@ -268,8 +268,8 @@ public class FileModuleProviderTests
 
     private static void CheckError(IModuleLoadResult module, string contributionId, string expected)
     {
-        var contribution = Assert.Single(module.Contributions, item => item.ContributionInfo.Id == contributionId);
-        Assert.Equal(LoadStatusEnum.NotLoaded, contribution.Status);
+        var contribution = Assert.Single(module.Contributions, item => item.Contribution.Id == contributionId);
+        Assert.Equal(ContributionLoadStatusEnum.NotLoaded, contribution.Status);
         Assert.Null(contribution.Instance);
         Assert.Contains(expected, contribution.ErrorMessage);
     }

@@ -41,7 +41,7 @@ public class DiagramGeneration : IDiagramGeneration
             {
                 Source = box,
                 Target = boxesByTable[key.ReferencedTable],
-                SourceColumn = key.ColumnPairs.FirstOrDefault().SourceColumn,
+                ReferencingColumn = key.ColumnPairs.FirstOrDefault().ReferencingColumn,
                 TargetColumn = key.ColumnPairs.FirstOrDefault().ReferencedColumn
             }))
             .ToList();

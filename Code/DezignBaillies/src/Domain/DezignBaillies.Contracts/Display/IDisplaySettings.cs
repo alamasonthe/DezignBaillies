@@ -9,6 +9,6 @@ public interface IDisplaySettings
     bool ShowTypes { get; set; }
 
     /// <summary>The marks that the user sees and changes in the diagram.</summary>
-    IList<ColumnMarkEnum> Marks { get; set; }
-    ColumnDisplayEnum ColumnDisplay { get; set; }
+    IList<DiagramColumnMarkEnum> Marks { get; set; }
+    DiagramColumnDisplayEnum ColumnDisplay { get; set; }
 }

@@ -4,8 +4,8 @@ namespace ModuleProvider;
 
 internal class ModuleLoadResult : IModuleLoadResult
 {
-    public required IModuleInfo ModuleInfo { get; set; }
+    public required IModule Module { get; set; }
     public IList<IContributionLoadResult> Contributions { get; set; } = [];
-    public LoadStatusEnum Status { get; set; }
+    public ModuleLoadStatusEnum Status { get; set; }
     public string? ErrorMessage { get; set; }
 }

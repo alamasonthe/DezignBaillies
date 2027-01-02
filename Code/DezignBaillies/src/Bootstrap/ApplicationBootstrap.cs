@@ -25,7 +25,7 @@ internal static class ApplicationBootstrap
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IDatabaseStructureService, DatabaseStructureService>();
         services.AddSingleton<IObjectDependencyService, ObjectDependencyService>();
-        services.AddSingleton<IDatabaseExplorationService, DatabaseExplorationService>();
+        services.AddSingleton<ITableExplorationService, TableExplorationService>();
         services.AddSingleton<IDiagramContentService, DiagramContentService>();
         services.AddSingleton<IDatabaseDiagramService, DatabaseDiagramService>();
         services.AddSingleton<IDefaultDisplayService, DefaultDisplayService>();
@@ -33,7 +33,7 @@ internal static class ApplicationBootstrap
         services.AddSingleton<IFavoriteService, FavoriteService>();
         services.AddSingleton<IDisplayModelService, DisplayModelService>();
         services.AddSingleton<IDatabaseComparisonService, DatabaseComparisonService>();
-        services.AddSingleton<IMigrationService, MigrationService>();
+        services.AddSingleton<IDatabaseMigrationService, DatabaseMigrationService>();
         services.AddSingleton<IDatabaseDocumentationService, DatabaseDocumentationService>();
     }
 }

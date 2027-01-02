@@ -22,12 +22,12 @@ internal class SpecificDatabaseObjectWriter(MigrationPlan plan, MigrationScript 
                 : difference.State == DifferenceEnum.OnlyInReference ? "missing" : "only in this database")}. The script does not handle this kind of object.");
     }
 
-    private IEnumerable<IDifference> GetDifferences() =>
+    private IEnumerable<IDatabaseObjectDifference> GetDifferences() =>
         plan.Differences.Where(difference => (difference.ReferenceObject ?? difference.ComparedObject) is ISpecificDatabaseObject);
 
-    private static string GetName(IDifference difference) => SqlText.GetName(difference.SchemaName, difference.Name);
+    private static string GetName(IDatabaseObjectDifference difference) => SqlText.GetName(difference.SchemaName, difference.Name);
 
-    private void Write(IDifference difference, ISpecificDatabaseObject reference, ISpecificDatabaseObject? compared)
+    private void Write(IDatabaseObjectDifference difference, ISpecificDatabaseObject reference, ISpecificDatabaseObject? compared)
     {
         var name = GetName(difference);
         if (difference.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.Synonym)

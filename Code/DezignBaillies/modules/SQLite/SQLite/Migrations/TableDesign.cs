@@ -133,7 +133,7 @@ internal class TableDesign
             lines.Add($"PRIMARY KEY ({JoinNames(key.Columns)}){GetConflict(ConflictRules, "PRIMARY KEY")}");
         lines.AddRange(UniqueConstraints.Select(constraint => $"{GetNamePart(constraint.Name)}UNIQUE ({JoinNames(constraint.Columns)}){GetConflict(ConflictRules, GetUniqueRule(constraint.Columns))}"));
         lines.AddRange(CheckConstraints.Select(constraint => $"{GetNamePart(constraint.Name)}CHECK ({constraint.CheckClause})"));
-        lines.AddRange(ForeignKeys.Select(key => $"FOREIGN KEY ({JoinNames(key.ColumnPairs.Select(pair => pair.SourceColumn))}) {GetReference(key)}"));
+        lines.AddRange(ForeignKeys.Select(key => $"FOREIGN KEY ({JoinNames(key.ColumnPairs.Select(pair => pair.ReferencingColumn))}) {GetReference(key)}"));
         var options = new[] { IsStrict ? "STRICT" : null, IsWithoutRowId ? "WITHOUT ROWID" : null }.OfType<string>().ToList();
         return $"""
             CREATE TABLE {SqlText.Quote(name)}

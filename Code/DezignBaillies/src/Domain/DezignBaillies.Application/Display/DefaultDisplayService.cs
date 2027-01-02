@@ -25,10 +25,10 @@ public class DefaultDisplayService : IDefaultDisplayService
         return structure.Tables.Count > limit;
     }
 
-    public async Task<ColumnDisplayEnum> GetDefaultColumnDisplayAsync() =>
-        Enum.TryParse<ColumnDisplayEnum>(await _settings.GetSetting(ColumnDisplayKey), out var columns) && Enum.IsDefined(columns)
+    public async Task<DiagramColumnDisplayEnum> GetDefaultColumnDisplayAsync() =>
+        Enum.TryParse<DiagramColumnDisplayEnum>(await _settings.GetSetting(ColumnDisplayKey), out var columns) && Enum.IsDefined(columns)
             ? columns
-            : ColumnDisplayEnum.All;
+            : DiagramColumnDisplayEnum.All;
 
     private async Task<int?> GetNumberAsync(string key)
     {

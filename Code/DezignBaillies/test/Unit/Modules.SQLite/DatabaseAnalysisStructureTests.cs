@@ -19,7 +19,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [Fact]
     public async Task ForeignKeysThatCannotBeResolvedAreIgnoredAndLogged()
     {
-        var tables = await AnalyzeAsync("""
+        var tables = await GetTablesAsync("""
             CREATE TABLE Customers (Id INTEGER PRIMARY KEY, Name TEXT);
             CREATE TABLE WithoutKey (Code TEXT);
             CREATE TABLE Orders (
@@ -43,7 +43,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [Fact]
     public async Task CompositeKeysAndSelfReferencesAreKept()
     {
-        var tables = await AnalyzeAsync("""
+        var tables = await GetTablesAsync("""
             CREATE TABLE Lines (
                 Number INTEGER, OrderId INTEGER, ParentOrderId INTEGER, ParentNumber INTEGER,
                 PRIMARY KEY (OrderId, Number),
@@ -61,7 +61,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [Fact]
     public async Task ViewsAreReadWithTheirDefinition()
     {
-        var structure = await AnalyzeStructureAsync("""
+        var structure = await GetStructureAsync("""
             CREATE TABLE Customers (Id INTEGER PRIMARY KEY, Name VARCHAR(50) NOT NULL);
             CREATE VIEW Names (Code, Label, Next) AS SELECT Id, Name, Id + 1 FROM Customers;
             CREATE VIEW [All ' names] AS SELECT * FROM Names;
@@ -73,14 +73,14 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         foreach (var view in structure.Views)
             Assert.Equal([("Code", "INTEGER"), ("Label", "VARCHAR(50)"), ("Next", "")], view.Columns.Select(column => (column.Name, column.DataType)));
         Assert.Equal(["Customers"], structure.Tables.Select(table => table.Name));
-        Assert.Empty(structure.StoredProcedures);
+        Assert.Empty(structure.Procedures);
         Assert.Empty(Logger.Messages);
     }
 
     [Fact]
     public async Task BrokenViewsAreKeptWithoutColumnsAndLogged()
     {
-        var structure = await AnalyzeStructureAsync("""
+        var structure = await GetStructureAsync("""
             CREATE TABLE Customers (Id INTEGER);
             CREATE VIEW First AS SELECT * FROM Missing;
             CREATE VIEW Second AS SELECT Unknown FROM Customers;
@@ -118,7 +118,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [InlineData("SELECT 1", "")]
     public async Task ViewGivesTheTablesThatItUsesEvenThroughOtherViews(string sql, string expected)
     {
-        var structure = await AnalyzeStructureAsync($"""
+        var structure = await GetStructureAsync($"""
             CREATE TABLE A (Id INTEGER, Name TEXT);
             CREATE TABLE B (Id INTEGER, Name TEXT);
             CREATE TABLE "C d.[x]" ("we ird" TEXT);
@@ -148,12 +148,12 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [InlineData("SELECT rowid FROM B", "B()")]
     public async Task ViewGivesTheColumnsThatItUses(string sql, string expected)
     {
-        var structure = await AnalyzeStructureAsync($"CREATE TABLE A (Id INTEGER PRIMARY KEY, Name TEXT, Size INTEGER); CREATE TABLE B (AId INTEGER, Rank INTEGER); "
+        var structure = await GetStructureAsync($"CREATE TABLE A (Id INTEGER PRIMARY KEY, Name TEXT, Size INTEGER); CREATE TABLE B (AId INTEGER, Rank INTEGER); "
             + $"CREATE VIEW Everything AS SELECT * FROM A; CREATE VIEW Tested AS {sql};");
 
         var dependencies = structure.Views.Single(view => view.Name == "Tested").Dependencies!;
         Assert.Equal(expected, string.Join(' ', dependencies.Tables.OrderBy(table => table.Name)
-            .Select(table => $"{table.Name}({string.Join(", ", dependencies.UsedColumns[table]!.Select(column => column.Name))})")));
+            .Select(table => $"{table.Name}({string.Join(", ", dependencies.ColumnUsages[table]!.Select(column => column.Name))})")));
     }
 
     [Theory]
@@ -161,7 +161,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [InlineData("SELECT * FROM Loop", "circularly")]
     public async Task ViewThatCannotBeCompiledGivesTheReason(string sql, string reason)
     {
-        var structure = await AnalyzeStructureAsync($"CREATE TABLE A (Id INTEGER); CREATE VIEW Loop AS {sql};");
+        var structure = await GetStructureAsync($"CREATE TABLE A (Id INTEGER); CREATE VIEW Loop AS {sql};");
         var view = Assert.Single(structure.Views);
         Assert.Null(view.Dependencies);
         Assert.Contains(reason, view.DependenciesError);
@@ -171,7 +171,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [Fact]
     public async Task DetailsOfTablesAndViewsAreRead()
     {
-        var structure = await AnalyzeStructureAsync("""
+        var structure = await GetStructureAsync("""
             CREATE TABLE Parents (Id INTEGER PRIMARY KEY AUTOINCREMENT, Code TEXT NOT NULL, Size INT, CONSTRAINT UQ_Parents UNIQUE (Size, Code));
             CREATE TABLE Children (
                 Id INTEGER PRIMARY KEY,
@@ -209,10 +209,10 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.Empty(structure.Tables.Single(table => table.Name == "Pairs").Indexes);
 
         var trigger = Assert.Single(children.Triggers);
-        Assert.Equal(("TR_Update", TriggerTimingEnum.After, true), (trigger.Name, trigger.Timing, trigger.IsEnabled));
+        Assert.Equal(("TR_Update", TriggerActionTimingEnum.After, true), (trigger.Name, trigger.ActionTiming, trigger.IsEnabled));
         Assert.Equal([TriggerEventEnum.Update], trigger.Events);
         Assert.StartsWith("CREATE TRIGGER TR_Update", trigger.Definition);
-        Assert.Equal(TriggerTimingEnum.InsteadOf, Assert.Single(Assert.Single(structure.Views).Triggers).Timing);
+        Assert.Equal(TriggerActionTimingEnum.InsteadOf, Assert.Single(Assert.Single(structure.Views).Triggers).ActionTiming);
 
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
         Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Complete, reading.State));
@@ -221,7 +221,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     [Fact]
     public async Task DetailsThatOnlySqliteHasAreRead()
     {
-        var structure = await AnalyzeStructureAsync("""
+        var structure = await GetStructureAsync("""
             CREATE TABLE A (Id INTEGER, "check" TEXT COLLATE NOCASE DEFAULT 'CHECK (x)' /* CHECK (y) */ CONSTRAINT [not empty] CHECK ("check" <> ')'),
                 Size INT NOT NULL ON CONFLICT IGNORE CONSTRAINT U UNIQUE Check(Size > (0)), Twice AS (Size * 2), Half INT GENERATED ALWAYS AS (Size / 2) STORED,
                 BId INT REFERENCES B DEFERRABLE INITIALLY DEFERRED, OtherId INT REFERENCES B (Id) NOT DEFERRABLE INITIALLY DEFERRED,
@@ -251,7 +251,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
             Notes: Virtual table=fts5(Title, Body)
             """, string.Join("\n", tables.SelectMany(table => new[] { (Name: table.Name, Item: (ISpecificDetails)table) }
                 .Concat(table.Columns.Select(column => (Name: $"{table.Name}.{column.Name}", Item: (ISpecificDetails)column)))
-                .Concat(table.ForeignKeys.Select(key => (Name: $"{table.Name} {key.ColumnPairs[0].SourceColumn.Name}", Item: (ISpecificDetails)key))))
+                .Concat(table.ForeignKeys.Select(key => (Name: $"{table.Name} {key.ColumnPairs[0].ReferencingColumn.Name}", Item: (ISpecificDetails)key))))
                 .Select(item => (item.Name, Properties: item.Item.SpecificDatabaseObjectProperties.Where(property => !property.ReplacesName).ToList()))
                 .Where(item => item.Properties.Count > 0)
                 .Select(item => $"{item.Name}: {string.Join(" | ", item.Properties.Select(property => $"{property.Name}={property.Value}"))}")), ignoreLineEndingDifferences: true);
@@ -259,29 +259,29 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
     }
 
     [Theory]
-    [InlineData("CREATE TRIGGER A DELETE ON T", TriggerTimingEnum.Before, TriggerEventEnum.Delete)]
-    [InlineData("create trigger if not exists main.A before insert on T", TriggerTimingEnum.Before, TriggerEventEnum.Insert)]
-    [InlineData("CREATE TRIGGER \"after \"\"delete\" /* INSERT */ AFTER -- DELETE\n UPDATE OF Id ON T", TriggerTimingEnum.After, TriggerEventEnum.Update)]
-    [InlineData("CREATE TRIGGER [insert]AFTER DELETE ON T", TriggerTimingEnum.After, TriggerEventEnum.Delete)]
-    [InlineData("CREATE TRIGGER 'x y' AFTER INSERT ON T", TriggerTimingEnum.After, TriggerEventEnum.Insert)]
-    [InlineData("CREATE TRIGGER été$1 AFTER INSERT ON T", TriggerTimingEnum.After, TriggerEventEnum.Insert)]
-    [InlineData("CREATE TRIGGER After INSERT ON T", TriggerTimingEnum.Before, TriggerEventEnum.Insert)]
-    public async Task StartOfATriggerIsRecognized(string start, TriggerTimingEnum timing, TriggerEventEnum expected)
+    [InlineData("CREATE TRIGGER A DELETE ON T", TriggerActionTimingEnum.Before, TriggerEventEnum.Delete)]
+    [InlineData("create trigger if not exists main.A before insert on T", TriggerActionTimingEnum.Before, TriggerEventEnum.Insert)]
+    [InlineData("CREATE TRIGGER \"after \"\"delete\" /* INSERT */ AFTER -- DELETE\n UPDATE OF Id ON T", TriggerActionTimingEnum.After, TriggerEventEnum.Update)]
+    [InlineData("CREATE TRIGGER [insert]AFTER DELETE ON T", TriggerActionTimingEnum.After, TriggerEventEnum.Delete)]
+    [InlineData("CREATE TRIGGER 'x y' AFTER INSERT ON T", TriggerActionTimingEnum.After, TriggerEventEnum.Insert)]
+    [InlineData("CREATE TRIGGER été$1 AFTER INSERT ON T", TriggerActionTimingEnum.After, TriggerEventEnum.Insert)]
+    [InlineData("CREATE TRIGGER After INSERT ON T", TriggerActionTimingEnum.Before, TriggerEventEnum.Insert)]
+    public async Task StartOfATriggerIsRecognized(string start, TriggerActionTimingEnum timing, TriggerEventEnum expected)
     {
         // SQLite writes the start of the text again, so the text to read is the saved one.
-        var structure = await AnalyzeStructureAsync($"CREATE TABLE T (Id INTEGER); {start} BEGIN SELECT 1; END;");
+        var structure = await GetStructureAsync($"CREATE TABLE T (Id INTEGER); {start} BEGIN SELECT 1; END;");
         var trigger = Assert.Single(structure.Tables[0].Triggers);
-        Assert.Equal(timing, trigger.Timing);
+        Assert.Equal(timing, trigger.ActionTiming);
         Assert.Equal(expected, Assert.Single(trigger.Events));
         Assert.Equal(ReadingStateEnum.Complete, structure.Readings[StructureKindEnum.Triggers].State);
     }
 
-    private static (string, string) GetNames((IColumn SourceColumn, IColumn ReferencedColumn) pair) =>
-        (pair.SourceColumn.Name, pair.ReferencedColumn.Name);
+    private static (string, string) GetNames((IColumn ReferencingColumn, IColumn ReferencedColumn) pair) =>
+        (pair.ReferencingColumn.Name, pair.ReferencedColumn.Name);
 
-    private async Task<IList<ITable>> AnalyzeAsync(string sql) => (await AnalyzeStructureAsync(sql)).Tables;
+    private async Task<IList<ITable>> GetTablesAsync(string sql) => (await GetStructureAsync(sql)).Tables;
 
-    private async Task<IDatabaseStructure> AnalyzeStructureAsync(string sql)
+    private async Task<IDatabaseStructure> GetStructureAsync(string sql)
     {
         await using (var connection = new SqliteConnection($"Data Source={FilePath};Pooling=False"))
         {
@@ -292,6 +292,6 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         }
 
         var analysis = new DatabaseAnalysis(new EntityFactory(), Logger);
-        return await analysis.ExtractStructureAsync(new ConnectionSettings { DatabaseFilePath = FilePath }.ToJson());
+        return await analysis.GetStructureAsync(new ConnectionSettings { DatabaseFilePath = FilePath }.ToJson());
     }
 }

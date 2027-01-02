@@ -59,7 +59,7 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
         IList<(string Title, string DatabaseObjectType, IEnumerable<object> Objects)> chapters = [
             ("Tables", "table", structure.Tables),
             ("Views", "view", structure.Views),
-            ("Procedures", "procedure", structure.StoredProcedures),
+            ("Procedures", "procedure", structure.Procedures),
             ("Functions", "function", structure.Functions),
             .. structure.SpecificDatabaseObjectReadings.Select(reading => (reading.SpecificDatabaseObjectTypePluralName, DocumentedObjectAdapter.Uncapitalize(reading.SpecificDatabaseObjectType),
                 (IEnumerable<object>)GetObjects(reading)))];
@@ -123,11 +123,11 @@ public class DocumentationAdapter(IDatabaseDocumentation documentation)
             links.Add(("Depends on", table.ForeignKeys.GroupBy(key => key.ReferencedTable).Select(keys => ((object)keys.Key, DocumentedObjectAdapter.GetKeyText(keys)))));
             links.Add(("Tables that need it", documentation.References[table].GroupBy(reference => reference.Source, reference => reference.ForeignKey)
                 .Select(keys => ((object)keys.Key, DocumentedObjectAdapter.GetKeyText(keys)))));
-            links.Add(("Used in SQL by", documentation.Users[table]
+            links.Add(("Used in SQL by", documentation.TableUsages[table]
                 .Select(user => ((object)user.Source, DocumentedObjectAdapter.GetDatabaseObjectType(user.Source) + (user.Through is { } through ? $", through {GetName(through)}" : "")))));
         }
         if (item is IDependentObject { Dependencies: { } used })
-            links.Add(("Uses", used.Tables.Concat<object>(used.Views).Concat(used.StoredProcedures).Concat(used.Functions).Select(target => (target, DocumentedObjectAdapter.GetDatabaseObjectType(target)))));
+            links.Add(("Uses", used.Tables.Concat<object>(used.Views).Concat(used.Procedures).Concat(used.Functions).Select(target => (target, DocumentedObjectAdapter.GetDatabaseObjectType(target)))));
         if (item is ISpecificDatabaseObject specific && GetOwner(specific) is { } owner)
             links.Add(("Belongs to", [(owner, DocumentedObjectAdapter.GetDatabaseObjectType(owner))]));
         if (item is ITable or IView)

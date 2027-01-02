@@ -29,5 +29,5 @@ public interface IDisplayModelService
     Task<IDisplaySettings?> GetSettingsAsync(IDatabase database);
 
     /// <summary>Saves the settings for all the databases that use the same model.</summary>
-    Task SaveSettingsAsync(IDatabase database, IDiagramOptions options, ColumnDisplayEnum columnDisplay);
+    Task SaveSettingsAsync(IDatabase database, IDiagramOptions options, DiagramColumnDisplayEnum columnDisplay);
 }

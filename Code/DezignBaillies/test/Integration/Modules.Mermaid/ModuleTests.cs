@@ -13,9 +13,9 @@ namespace Integration;
 public class ModuleTests
 {
     [Theory]
-    [InlineData(ColumnDisplayEnum.All)]
-    [InlineData(ColumnDisplayEnum.None)]
-    public async Task DeclaredGeneratorExportsTheSelectedDiagram(ColumnDisplayEnum display)
+    [InlineData(DiagramColumnDisplayEnum.All)]
+    [InlineData(DiagramColumnDisplayEnum.None)]
+    public async Task DeclaredGeneratorExportsTheSelectedDiagram(DiagramColumnDisplayEnum display)
     {
         using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "module.json")));
         var contribution = Assert.Single(manifest.RootElement.GetProperty("contributions").EnumerateArray());
@@ -34,7 +34,7 @@ public class ModuleTests
         var customers = factory.CreateTable("sales", "Customers", [id], factory.CreatePrimaryKey(null, [id]), []);
         var orders = factory.CreateTable("sales", "Orders", [owner], null,
             [factory.CreateForeignKey("Buyer", customers, [(owner, id)])]);
-        var service = new DiagramContentService(factory, new DatabaseExplorationService(), new ObjectDependencyService());
+        var service = new DiagramContentService(factory, new TableExplorationService(), new ObjectDependencyService());
         var content = service.GetContent(factory.CreateDatabaseStructure([customers, orders], [], [], []), null, display, null);
 
         var text = await generator.GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, new DiagramOptions(), "{}");
@@ -44,7 +44,7 @@ public class ModuleTests
         Assert.Contains("table1[\"Customers\"]", text);
         Assert.Contains("table2[\"Orders\"]", text);
         Assert.Contains("table1 ||..o{ table2 : \"Buyer\"", text);
-        if (display == ColumnDisplayEnum.All)
+        if (display == DiagramColumnDisplayEnum.All)
         {
             Assert.Contains("int CustomerId FK", text);
             Assert.Contains("%% column table2 1 table2.1", text);

@@ -23,7 +23,7 @@ public class DifferenceDetailsViewModel(IDatabaseComparisonService comparisons) 
         NotifyChange();
     }
 
-    private IDifference? Selected => _selectedRow?.Difference;
+    private IDatabaseObjectDifference? Selected => _selectedRow?.Difference;
 
     public bool HasSelection => _selectedRow is not null;
 

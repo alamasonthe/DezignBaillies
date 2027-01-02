@@ -10,10 +10,10 @@ public class DatabaseDiagramService : IDatabaseDiagramService
 {
     private static string LayoutKey { get; set; } = "DiagramLayout";
     private static string ShowTypesKey { get; set; } = "ShowTypes";
-    private static IDictionary<ColumnMarkEnum, string> MarkKeys { get; set; } = new Dictionary<ColumnMarkEnum, string>
+    private static IDictionary<DiagramColumnMarkEnum, string> MarkKeys { get; set; } = new Dictionary<DiagramColumnMarkEnum, string>
     {
-        [ColumnMarkEnum.Favorite] = "ShowFavorites",
-        [ColumnMarkEnum.PerspectiveFavorite] = "ShowPerspectiveFavorites"
+        [DiagramColumnMarkEnum.Favorite] = "ShowFavorites",
+        [DiagramColumnMarkEnum.PerspectiveFavorite] = "ShowPerspectiveFavorites"
     };
 
     private IFeatureCatalog _catalog;
@@ -46,22 +46,22 @@ public class DatabaseDiagramService : IDatabaseDiagramService
         return options;
     }
 
-    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks) =>
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<DiagramColumnMarkEnum> marks) =>
         new DiagramOptions { Layout = layout, ShowTypes = showTypes, Marks = marks };
 
     public async Task<IDatabaseDiagram> GenerateAsync(IDiagramContent content, IDiagramOptions options)
     {
         var engine = await _settings.GetSetting("DiagramEngine");
-        var formats = _catalog.DiagramViewers.Values.Select(entry => entry.ContributionInfo.Format).ToHashSet(StringComparer.Ordinal);
+        var formats = _catalog.DiagramViewers.Values.Select(entry => entry.Contribution.DiagramFormat).ToHashSet(StringComparer.Ordinal);
         var generators = _catalog.DiagramGenerators.Values;
-        var compatible = generators.Where(entry => formats.Contains(entry.ContributionInfo.Format));
-        var generator = GetFirst(compatible.Where(entry => entry.ContributionInfo.Format == engine))
+        var compatible = generators.Where(entry => formats.Contains(entry.Contribution.DiagramFormat));
+        var generator = GetFirst(compatible.Where(entry => entry.Contribution.DiagramFormat == engine))
             ?? GetFirst(compatible)
             ?? GetFirst(generators)
             ?? throw new InvalidOperationException("No diagram generator is available.");
 
         // A diagram that cannot be shown is not generated.
-        FindViewer(generator.Format!);
+        FindViewer(generator.DiagramFormat!);
 
         // Without column to mark, no space is lost.
         var marks = options.Marks.Where(content.ColumnMarks.ContainsKey).ToList();
@@ -74,7 +74,7 @@ public class DatabaseDiagramService : IDatabaseDiagramService
         {
             Text = text,
             // The catalog only accepts generators with a format and a file extension.
-            Format = generator.Format!,
+            Format = generator.DiagramFormat!,
             FileExtension = generator.FileExtension!
         };
     }
@@ -86,15 +86,15 @@ public class DatabaseDiagramService : IDatabaseDiagramService
             ?? throw new InvalidOperationException($"The viewer '{viewer.Label}' returned nothing to show.");
     }
 
-    private IContributionInfo FindViewer(string format)
+    private IContribution FindViewer(string format)
     {
-        return GetFirst(_catalog.DiagramViewers.Values.Where(entry => entry.ContributionInfo.Format == format))
+        return GetFirst(_catalog.DiagramViewers.Values.Where(entry => entry.Contribution.DiagramFormat == format))
             ?? throw new InvalidOperationException($"No viewer is available for the format '{format}'.");
     }
 
-    private static IContributionInfo? GetFirst<T>(IEnumerable<ICatalogEntry<T>> entries)
+    private static IContribution? GetFirst<T>(IEnumerable<IContributionCatalogEntry<T>> entries)
     {
-        return entries.Select(entry => entry.ContributionInfo)
+        return entries.Select(entry => entry.Contribution)
             .OrderBy(info => info.Label, StringComparer.Ordinal)
             .FirstOrDefault();
     }

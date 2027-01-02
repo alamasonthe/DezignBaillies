@@ -31,11 +31,11 @@ public class DefaultDisplayServiceTests
     }
 
     [Theory]
-    [InlineData(null, ColumnDisplayEnum.All)]
-    [InlineData("Keys", ColumnDisplayEnum.Keys)]
-    [InlineData("None", ColumnDisplayEnum.None)]
-    [InlineData("7", ColumnDisplayEnum.All)]
-    public async Task DefaultColumnsComeFromTheSettings(string? value, ColumnDisplayEnum expected)
+    [InlineData(null, DiagramColumnDisplayEnum.All)]
+    [InlineData("Keys", DiagramColumnDisplayEnum.Keys)]
+    [InlineData("None", DiagramColumnDisplayEnum.None)]
+    [InlineData("7", DiagramColumnDisplayEnum.All)]
+    public async Task DefaultColumnsComeFromTheSettings(string? value, DiagramColumnDisplayEnum expected)
     {
         if (value is not null)
             Settings.Values["ColumnDisplay"] = value;

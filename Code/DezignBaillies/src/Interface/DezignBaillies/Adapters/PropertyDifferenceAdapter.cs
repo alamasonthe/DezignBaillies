@@ -10,7 +10,7 @@ public static class PropertyDifferenceAdapter
     #region Lines of the details
 
     /// <summary>The properties of the object, then what it contains when it is in only one database. The different ones are first.</summary>
-    public static IList<ComparisonPropertyDto> CreateDtos(IDifference difference, string referenceName, string comparedName)
+    public static IList<ComparisonPropertyDto> CreateDtos(IDatabaseObjectDifference difference, string referenceName, string comparedName)
     {
         // Everything is different in an object of only one database, so nothing stands out.
         var isInOne = difference.State is DifferenceEnum.OnlyInReference or DifferenceEnum.OnlyInCompared;
@@ -23,7 +23,7 @@ public static class PropertyDifferenceAdapter
     }
 
     // A table has only one primary key, so its type is enough when it has no name.
-    private static string GetPartName(IDifference part) => part.DatabaseObjectType == DatabaseObjectTypeEnum.PrimaryKey && part.Name.Length == 0
+    private static string GetPartName(IDatabaseObjectDifference part) => part.DatabaseObjectType == DatabaseObjectTypeEnum.PrimaryKey && part.Name.Length == 0
         ? DatabaseObjectTypeAdapter.GetName(part) : $"{DatabaseObjectTypeAdapter.GetName(part)} {DifferenceAdapter.GetName(part)}";
 
     private static ComparisonPropertyDto CreateDto(string name, string reference, string compared, bool isDifferent, string referenceName, string comparedName) => new()
@@ -35,14 +35,14 @@ public static class PropertyDifferenceAdapter
         Description = $"{name}{(isDifferent ? ", different" : "")}. {referenceName}: {reference}. {comparedName}: {compared}."
     };
 
-    private static string GetText(IPropertyDifference property, IDifference difference, bool isReference) =>
+    private static string GetText(IPropertyDifference property, IDatabaseObjectDifference difference, bool isReference) =>
         IsMissing(difference, isReference) ? ""
         : !IsRead(property, isReference) ? "Not read"
         : GetValue(property, difference, isReference) ?? "None";
 
-    private static string GetPartText(object? part, IDifference difference, bool isReference) => IsMissing(difference, isReference) ? "" : GetContent(part) ?? "None";
+    private static string GetPartText(object? part, IDatabaseObjectDifference difference, bool isReference) => IsMissing(difference, isReference) ? "" : GetContent(part) ?? "None";
 
-    private static bool IsMissing(IDifference difference, bool isReference) => difference.State == (isReference ? DifferenceEnum.OnlyInCompared : DifferenceEnum.OnlyInReference);
+    private static bool IsMissing(IDatabaseObjectDifference difference, bool isReference) => difference.State == (isReference ? DifferenceEnum.OnlyInCompared : DifferenceEnum.OnlyInReference);
 
     private static bool IsRead(IPropertyDifference property, bool isReference) => isReference ? property.IsReferenceRead : property.IsComparedRead;
 
@@ -51,15 +51,15 @@ public static class PropertyDifferenceAdapter
     #region SQL text
 
     /// <summary>The SQL text of the object in both databases, to show line by line. Null when it is not in any of them.</summary>
-    public static (string? Reference, string? Compared, PropertyStateEnum State)? GetLongText(IDifference difference) =>
+    public static (string? Reference, string? Compared, PropertyStateEnum State)? GetLongText(IDatabaseObjectDifference difference) =>
         difference.Properties.FirstOrDefault(property => IsLongText(property, difference)) is { } property && HasLongText(difference)
             ? (GetDefinition(difference.ReferenceObject), GetDefinition(difference.ComparedObject), property.State) : null;
 
     // The definition of an index is short, so it is with the other properties.
-    private static bool IsLongText(IPropertyDifference property, IDifference difference) =>
+    private static bool IsLongText(IPropertyDifference property, IDatabaseObjectDifference difference) =>
         property.Property == ComparedPropertyEnum.Definition && difference.DatabaseObjectType != DatabaseObjectTypeEnum.Index;
 
-    private static bool HasLongText(IDifference difference) => (GetDefinition(difference.ReferenceObject) ?? GetDefinition(difference.ComparedObject)) is not null;
+    private static bool HasLongText(IDatabaseObjectDifference difference) => (GetDefinition(difference.ReferenceObject) ?? GetDefinition(difference.ComparedObject)) is not null;
 
     private static string? GetDefinition(object? source) => source switch
     {
@@ -75,7 +75,7 @@ public static class PropertyDifferenceAdapter
     #region Summary
 
     /// <summary>One side of a difference in a few words, for example "nvarchar(200), required".</summary>
-    public static string GetSummary(IDifference difference, bool isReference)
+    public static string GetSummary(IDatabaseObjectDifference difference, bool isReference)
     {
         if (IsMissing(difference, isReference))
             return "None";
@@ -89,7 +89,7 @@ public static class PropertyDifferenceAdapter
         return texts.Count == 0 ? "Exists" : string.Join(", ", texts);
     }
 
-    private static bool IsUsefulAlone(IPropertyDifference property, IDifference difference) =>
+    private static bool IsUsefulAlone(IPropertyDifference property, IDatabaseObjectDifference difference) =>
         property.Property is not (ComparedPropertyEnum.Name or ComparedPropertyEnum.Definition) && (difference.ReferenceObject ?? difference.ComparedObject) switch
         {
             IColumn column when property.Property == ComparedPropertyEnum.IsAutoIncrement => column.IsAutoIncrement,
@@ -99,7 +99,7 @@ public static class PropertyDifferenceAdapter
             _ => GetValue(property, difference, difference.ReferenceObject is not null) is not null
         };
 
-    private static string GetShortText(IPropertyDifference property, IDifference difference, bool isReference)
+    private static string GetShortText(IPropertyDifference property, IDatabaseObjectDifference difference, bool isReference)
     {
         var name = GetName(property);
         if (!IsRead(property, isReference))
@@ -117,7 +117,7 @@ public static class PropertyDifferenceAdapter
         var text = string.Join(' ', (GetValue(property, difference, isReference) ?? "None").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (text.Length > 80)
             text = $"{text[..79]}…";
-        return property.Property is ComparedPropertyEnum.DataType or ComparedPropertyEnum.Columns or ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.CheckClause or ComparedPropertyEnum.Events
+        return property.Property is ComparedPropertyEnum.DataType or ComparedPropertyEnum.Columns or ComparedPropertyEnum.FilterCondition or ComparedPropertyEnum.CheckClause or ComparedPropertyEnum.Events
             ? text : $"{name}: {text}";
     }
 
@@ -138,7 +138,7 @@ public static class PropertyDifferenceAdapter
         ComparedPropertyEnum.DeleteRule => "ON DELETE",
         ComparedPropertyEnum.UpdateRule => "ON UPDATE",
         ComparedPropertyEnum.IsUnique => "Unique",
-        ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.CheckClause => "Condition",
+        ComparedPropertyEnum.FilterCondition or ComparedPropertyEnum.CheckClause => "Condition",
         ComparedPropertyEnum.Events => "Moment",
         ComparedPropertyEnum.IsEnabled => "Enabled",
         ComparedPropertyEnum.Definition => "SQL text",
@@ -149,7 +149,7 @@ public static class PropertyDifferenceAdapter
     private static string GetItemName(object? item) => item switch
     {
         IColumn column => $"Column {column.Name}",
-        IProcedureParameter parameter => $"Parameter {parameter.Name}",
+        IRoutineParameter parameter => $"Parameter {parameter.Name}",
         ISpecificDatabaseObjectProperty property => property.Name,
         _ => ""
     };
@@ -159,13 +159,13 @@ public static class PropertyDifferenceAdapter
     #region Values
 
     /// <returns>Null when the object does not have this property.</returns>
-    private static string? GetValue(IPropertyDifference property, IDifference difference, bool isReference)
+    private static string? GetValue(IPropertyDifference property, IDatabaseObjectDifference difference, bool isReference)
     {
         var source = isReference ? difference.ReferenceObject : difference.ComparedObject;
         return (isReference ? property.ReferenceItem : property.ComparedItem) switch
         {
             IColumn column => DescribeColumn(column),
-            IProcedureParameter parameter => $"{parameter.DataType}, {GetDirection(parameter)}, position {((IStoredProcedure)source!).Parameters.IndexOf(parameter) + 1}",
+            IRoutineParameter parameter => $"{parameter.DataType}, {GetMode(parameter)}, position {((IProcedure)source!).Parameters.IndexOf(parameter) + 1}",
             ISpecificDatabaseObjectProperty specific => specific.Value,
             _ => GetValue(property.Property, source)
         };
@@ -200,7 +200,7 @@ public static class PropertyDifferenceAdapter
     private static string? GetValue(ComparedPropertyEnum property, IForeignKey key) => property switch
     {
         ComparedPropertyEnum.Name => GetConstraintName(key),
-        ComparedPropertyEnum.Columns => GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn)),
+        ComparedPropertyEnum.Columns => GetNames(key.ColumnPairs.Select(pair => pair.ReferencingColumn)),
         ComparedPropertyEnum.ReferencedColumns => GetReferencedColumns(key),
         ComparedPropertyEnum.DeleteRule => GetText(key.DeleteRule),
         ComparedPropertyEnum.UpdateRule => GetText(key.UpdateRule),
@@ -211,7 +211,7 @@ public static class PropertyDifferenceAdapter
     {
         ComparedPropertyEnum.Columns => GetColumns(index),
         ComparedPropertyEnum.IsUnique => GetText(index.IsUnique),
-        ComparedPropertyEnum.FilterExpression => index.FilterExpression ?? (index.IsFiltered && index.Definition is not null ? "In the SQL text" : null),
+        ComparedPropertyEnum.FilterCondition => index.FilterCondition ?? (index.IsFiltered && index.Definition is not null ? "In the SQL text" : null),
         ComparedPropertyEnum.Definition => index.Definition,
         _ => null
     };
@@ -221,7 +221,7 @@ public static class PropertyDifferenceAdapter
     {
         IColumn column => DescribeColumn(column),
         IPrimaryKey key => GetNames(key.Columns),
-        IForeignKey key => $"{GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn))} to {GetReferencedColumns(key)}",
+        IForeignKey key => $"{GetNames(key.ColumnPairs.Select(pair => pair.ReferencingColumn))} to {GetReferencedColumns(key)}",
         IUniqueConstraint constraint => GetNames(constraint.Columns),
         ICheckConstraint constraint => constraint.CheckClause,
         IIndex index => index.IsUnique ? $"{GetColumns(index)}, unique" : GetColumns(index),
@@ -247,8 +247,8 @@ public static class PropertyDifferenceAdapter
 
     private static string DescribeColumn(IColumn column) => $"{column.DataType}, {GetNullText(column)}";
 
-    private static string GetDirection(IProcedureParameter parameter) =>
-        parameter.Direction == ParameterDirectionEnum.InputOutput ? "input and output" : parameter.Direction.ToString().ToLowerInvariant();
+    private static string GetMode(IRoutineParameter parameter) =>
+        parameter.Mode == RoutineParameterModeEnum.InputOutput ? "input and output" : parameter.Mode.ToString().ToLowerInvariant();
 
     private static string? GetConstraintName(IConstraint constraint) =>
         constraint.SpecificDatabaseObjectProperties.Any(property => property.ReplacesName) ? "Chosen by the database" : constraint.Name;
@@ -265,9 +265,9 @@ public static class PropertyDifferenceAdapter
         .Select(item => $"{item.Column?.Name ?? item.Expression ?? "(expression)"}{(item.IsDescending ? " descending" : "")}"));
 
     /// <summary>For example "After insert, update".</summary>
-    private static string? GetMoment(ITrigger trigger) => trigger.Timing is null
+    private static string? GetMoment(ITrigger trigger) => trigger.ActionTiming is null
         ? null
-        : $"{(trigger.Timing == TriggerTimingEnum.InsteadOf ? "Instead of" : trigger.Timing.ToString())} {string.Join(", ", trigger.Events.Order()).ToLowerInvariant()}".TrimEnd();
+        : $"{(trigger.ActionTiming == TriggerActionTimingEnum.InsteadOf ? "Instead of" : trigger.ActionTiming.ToString())} {string.Join(", ", trigger.Events.Order()).ToLowerInvariant()}".TrimEnd();
 
     #endregion
 }

@@ -36,12 +36,12 @@ public static class SampleStructures
         foreach (var view in views)
             structure.Views.Add(view);
 
-        var procedures = new[] { "Import", "Refresh", "Purge" }.Select(name => factory.CreateStoredProcedure("dbo", name, [], null)).ToList();
+        var procedures = new[] { "Import", "Refresh", "Purge" }.Select(name => factory.CreateProcedure("dbo", name, [], null)).ToList();
         procedures[0].Dependencies = factory.CreateDependencies([tables[4]], [views[0]], [procedures[1]], []);
         procedures[1].Dependencies = factory.CreateDependencies([tables[1]], [], [], []);
         procedures[2].Dependencies = factory.CreateDependencies([], [], [], []);
         foreach (var procedure in procedures)
-            structure.StoredProcedures.Add(procedure);
+            structure.Procedures.Add(procedure);
 
         var functions = new[] { "Twice", "GetTotal" }.Select(name => factory.CreateFunction("dbo", name, null)).ToList();
         functions[0].Dependencies = factory.CreateDependencies([], [], [], []);

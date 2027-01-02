@@ -33,7 +33,7 @@ internal static class ObjectText
 
     #region Columns
 
-    internal static string GetColumnTitle(object item) => item is IStoredProcedure ? "Parameter" : "Column";
+    internal static string GetColumnTitle(object item) => item is IProcedure ? "Parameter" : "Column";
 
     /// <summary>For example "12 columns". Empty when there are none.</summary>
     internal static string GetColumnCount(object item, int count) => count == 0 ? "" : Count(count, GetColumnTitle(item).ToLowerInvariant());
@@ -42,7 +42,7 @@ internal static class ObjectText
 
     private static bool IsInPrimaryKey(ITable table, IColumn column) => table.PrimaryKey?.Columns.Contains(column) == true;
 
-    private static bool IsLink(ITable table, IColumn column) => table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column));
+    private static bool IsLink(ITable table, IColumn column) => table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.ReferencingColumn == column));
 
     /// <summary>What a column accepts, for example "Link, required".</summary>
     internal static string GetRules(ITable table, IColumn column, bool isUnique)
@@ -66,17 +66,17 @@ internal static class ObjectText
         return Capitalize(string.Join(", ", rules));
     }
 
-    internal static string GetDirection(IProcedureParameter parameter) => parameter.Direction switch
+    internal static string GetMode(IRoutineParameter parameter) => parameter.Mode switch
     {
-        ParameterDirectionEnum.Output => "Output",
-        ParameterDirectionEnum.InputOutput => "Input and output",
+        RoutineParameterModeEnum.Output => "Output",
+        RoutineParameterModeEnum.InputOutput => "Input and output",
         _ => "Input"
     };
 
     /// <summary>For example "by CustomerId and by PayerId".</summary>
     internal static string GetKeyText(IEnumerable<IForeignKey> keys)
     {
-        var names = keys.Select(key => string.Join(", ", key.ColumnPairs.Select(pair => pair.SourceColumn.Name))).Where(name => name.Length > 0).ToList();
+        var names = keys.Select(key => string.Join(", ", key.ColumnPairs.Select(pair => pair.ReferencingColumn.Name))).Where(name => name.Length > 0).ToList();
         return names.Count == 0 ? "" : $"by {string.Join(" and by ", names)}";
     }
 
@@ -133,7 +133,7 @@ internal static class ObjectText
         if (index.Columns.Count > 0)
             parts.Add($"on {string.Join(", ", index.Columns.Select(GetColumnText))}");
         if (index.IsFiltered)
-            parts.Add(index.FilterExpression is { } filter ? $"only where {GetExpression(filter)}" : "only for some rows");
+            parts.Add(index.FilterCondition is { } filter ? $"only where {GetExpression(filter)}" : "only for some rows");
         return ("Index", index.Name, AddProperties(string.Join(", ", parts), index));
     }
 
@@ -142,14 +142,14 @@ internal static class ObjectText
 
     private static (string Category, string Name, string Explanation) GetDetail(ITrigger trigger)
     {
-        var timing = trigger.Timing switch
+        var actionTiming = trigger.ActionTiming switch
         {
-            TriggerTimingEnum.Before => "before ",
-            TriggerTimingEnum.After => "after ",
-            TriggerTimingEnum.InsteadOf => "instead of ",
+            TriggerActionTimingEnum.Before => "before ",
+            TriggerActionTimingEnum.After => "after ",
+            TriggerActionTimingEnum.InsteadOf => "instead of ",
             _ => ""
         };
-        var start = $"{timing}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}".TrimEnd();
+        var start = $"{actionTiming}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}".TrimEnd();
         return ("Trigger", trigger.Name, AddProperties(string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)), trigger));
     }
 

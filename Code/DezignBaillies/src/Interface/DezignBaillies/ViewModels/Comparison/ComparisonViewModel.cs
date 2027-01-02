@@ -32,7 +32,7 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public ComparisonViewModel(IDatabaseComparisonService comparisons, DatabaseListViewModel databases, AnalysisService analysis, ISqlSyntaxService syntaxes,
-        IMigrationService migrations, MigrationScriptViewModel script, StatusService status)
+        IDatabaseMigrationService migrations, MigrationScriptViewModel script, StatusService status)
     {
         _comparisons = comparisons;
         _databases = databases;
@@ -147,21 +147,21 @@ public sealed class ComparisonViewModel : INotifyPropertyChanged, IDisposable
 
     #region Analysis
 
-    public bool CanAnalyze => CanSwap && !IsAnalyzing;
+    public bool CanGetStructure => CanSwap && !IsAnalyzing;
 
     private bool IsAnalyzing => _isAnalyzing || (_reference is not null && _analysis.IsRunning(_reference.Database)) || (_compared is not null && _analysis.IsRunning(_compared.Database));
 
     public string AnalyzeText => IsAnalyzing ? "Analyzing..." : "Analyze both";
 
     /// <summary>Reads the two databases again.</summary>
-    public async Task AnalyzeAsync()
+    public async Task GetStructureAsync()
     {
-        if (!CanAnalyze)
+        if (!CanGetStructure)
             return;
 
         _isAnalyzing = true;
         NotifyChange();
-        await Task.WhenAll(_analysis.AnalyzeAsync(_reference!.Database), _analysis.AnalyzeAsync(_compared!.Database));
+        await Task.WhenAll(_analysis.GetStructureAsync(_reference!.Database), _analysis.GetStructureAsync(_compared!.Database));
         _isAnalyzing = false;
 
         // A structure that could not be read is still the old one.

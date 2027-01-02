@@ -42,7 +42,7 @@ public partial class MigrationTests(TemporaryServer server)
             View CustomerNames: Columns, ViewColumn
             View Kept: OnlyInCompared
             View ObsoleteView: OnlyInCompared
-            StoredProcedure Renamed: Definition
+            Procedure Renamed: Definition
             Function IsValid: Definition
             Type Items: OnlyInReference
             Partition function Years: OnlyInReference
@@ -104,7 +104,7 @@ public partial class MigrationTests(TemporaryServer server)
             foreach (var constraint in table.CheckConstraints)
                 constraint.CheckClause = Add(constraint.CheckClause);
             foreach (var index in table.Indexes)
-                index.FilterExpression = Add(index.FilterExpression);
+                index.FilterCondition = Add(index.FilterCondition);
         }
 
         static string? Add(string? text) => text is null || text.StartsWith("CREATE", StringComparison.Ordinal) ? text : $"({text})";
@@ -116,7 +116,7 @@ public partial class MigrationTests(TemporaryServer server)
         var analysis = new DatabaseAnalysis(factory, new TestLogger());
         var structures = new StructureRepositoryStub();
         foreach (var name in new[] { reference, compared })
-            structures.Saved.Add(await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson()));
+            structures.Saved.Add(await analysis.GetStructureAsync(server.CreateSettings(name).ToJson()));
         if (isReferenceOld)
             AddParentheses(structures.Saved[0]);
         return (await new DatabaseComparisonService(structures, new SyntaxServiceStub()).CompareAsync(
@@ -184,9 +184,9 @@ public partial class MigrationTests(TemporaryServer server)
     #endregion
 
     private Task<IDatabaseStructure> ExtractAsync(string database) =>
-        new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(server.CreateSettings(database).ToJson());
+        new DatabaseAnalysis(new EntityFactory(), new TestLogger()).GetStructureAsync(server.CreateSettings(database).ToJson());
 
-    private static string Write(IDatabaseComparison comparison, IList<IDifference>? differences) => new SqlSyntax().WriteMigration(new Migration
+    private static string Write(IDatabaseComparison comparison, IList<IDatabaseObjectDifference>? differences) => new SqlSyntax().WriteMigration(new DatabaseMigration
     {
         ReferenceName = "Model",
         ComparedName = "Target",
@@ -194,7 +194,7 @@ public partial class MigrationTests(TemporaryServer server)
         Differences = differences ?? comparison.Differences
     })!;
 
-    private static string Describe(IDifference difference)
+    private static string Describe(IDatabaseObjectDifference difference)
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)

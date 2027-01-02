@@ -26,7 +26,7 @@ public class DatabaseStructureService : IDatabaseStructureService
         _time = time;
     }
 
-    public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
+    public Task<IDatabaseStructure> GetStructureAsync(IDatabase database, Action started, CancellationToken cancellationToken)
     {
         var analysis = RunAfterAsync(_previous, database, started, cancellationToken);
         _previous = analysis;
@@ -51,26 +51,26 @@ public class DatabaseStructureService : IDatabaseStructureService
         started();
 
         // Modules and persistence may work synchronously, so everything runs in the background.
-        return await Task.Run(() => ExtractAndSaveAsync(database, cancellationToken), cancellationToken);
+        return await Task.Run(() => GetAndSaveStructureAsync(database, cancellationToken), cancellationToken);
     }
 
-    private async Task<IDatabaseStructure> ExtractAndSaveAsync(IDatabase database, CancellationToken cancellationToken)
+    private async Task<IDatabaseStructure> GetAndSaveStructureAsync(IDatabase database, CancellationToken cancellationToken)
     {
         if (database.ConnectionSettings is not { ConnectionSettingsJson: not null } settings)
             throw new InvalidOperationException("The connection settings are missing or cannot be read with this Windows account. Edit the connection to enter them again.");
 
-        var structure = await _analysis.ExtractStructureAsync(settings);
+        var structure = await _analysis.GetStructureAsync(settings);
 
         // Without a reason, the user would be invited to analyze again, which would change nothing.
-        var objects = structure.Views.Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions);
+        var objects = structure.Views.Concat<IDependentObject>(structure.Procedures).Concat(structure.Functions);
         foreach (var item in objects.Where(item => item.Dependencies is null))
             item.DependenciesError ??= "This type of database does not provide them.";
 
         // The same for the columns: a module that does not know them would not know them better next time.
         foreach (var dependencies in objects.Select(item => item.Dependencies).OfType<IDependencies>())
         {
-            foreach (var table in dependencies.Tables.Where(table => !dependencies.UsedColumns.ContainsKey(table)))
-                dependencies.UsedColumns.Add(table, null);
+            foreach (var table in dependencies.Tables.Where(table => !dependencies.ColumnUsages.ContainsKey(table)))
+                dependencies.ColumnUsages.Add(table, null);
         }
 
         foreach (var kind in Enum.GetValues<StructureKindEnum>().Where(kind => !structure.Readings.ContainsKey(kind)))

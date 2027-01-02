@@ -40,9 +40,9 @@ public class DatabaseAnalysisService : IDatabaseAnalysisService
             ?.GetConnectionPage(GetJson(settings), naming);
     }
 
-    public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)
+    public Task<IDatabaseStructure> GetStructureAsync(IConnectionSettings settings)
     {
-        return GetAnalysis(settings.ContributionId).ExtractStructureAsync(GetJson(settings));
+        return GetAnalysis(settings.ContributionId).GetStructureAsync(GetJson(settings));
     }
 
     private static string GetJson(IConnectionSettings settings)

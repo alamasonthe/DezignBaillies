@@ -8,7 +8,7 @@ public interface IDatabaseComparison
     IDatabaseStructure Compared { get; set; }
 
     /// <summary>By type, schema and name, each table before its own objects. The identical objects are absent.</summary>
-    IList<IDifference> Differences { get; set; }
+    IList<IDatabaseObjectDifference> Differences { get; set; }
 
     /// <summary>The parts of the structures that at least one analysis did not read completely. A part never seems identical because of that.</summary>
     IList<IUnreadPart> UnreadParts { get; set; }

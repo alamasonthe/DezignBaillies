@@ -44,12 +44,12 @@ public class SqlSyntaxServiceTests
         Assert.Null(Service.GetSyntax(CreateDatabase(null)));
     }
 
-    private static T Add<T>(IDictionary<string, ICatalogEntry<T>> entries, T instance, string id, string? dialect)
+    private static T Add<T>(IDictionary<string, IContributionCatalogEntry<T>> entries, T instance, string id, string? dialect)
     {
-        entries.Add(id, new CatalogEntry<T>
+        entries.Add(id, new ContributionCatalogEntry<T>
         {
-            ModuleInfo = new TestModuleInfo(),
-            ContributionInfo = new TestContributionInfo { Id = id, Label = id, Dialect = dialect },
+            Module = new TestModule(),
+            Contribution = new TestContribution { Id = id, Label = id, SqlDialect = dialect },
             Instance = instance
         });
         return instance;

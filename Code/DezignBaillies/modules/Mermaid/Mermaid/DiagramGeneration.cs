@@ -32,7 +32,7 @@ public class DiagramGeneration : IDiagramGeneration
             }
 
             output.AppendLine(" {");
-            var foreign = table.ForeignKeys.SelectMany(key => key.ColumnPairs).Select(pair => pair.SourceColumn).ToHashSet();
+            var foreign = table.ForeignKeys.SelectMany(key => key.ColumnPairs).Select(pair => pair.ReferencingColumn).ToHashSet();
             var unique = table.UniqueConstraints.SelectMany(key => key.Columns).ToHashSet();
             var names = new HashSet<string>();
             var labels = new Dictionary<string, string[]>();
@@ -97,7 +97,7 @@ public class DiagramGeneration : IDiagramGeneration
 
     private static void WriteRelationship(StringBuilder output, string parent, string child, ITable table, IForeignKey key)
     {
-        var columns = key.ColumnPairs.Select(pair => pair.SourceColumn).ToHashSet();
+        var columns = key.ColumnPairs.Select(pair => pair.ReferencingColumn).ToHashSet();
         var primary = table.PrimaryKey?.Columns;
         var identifying = columns.Count > 0 && primary is not null && columns.IsSubsetOf(primary);
         var single = (primary is { Count: > 0 } && columns.IsSupersetOf(primary))
@@ -106,7 +106,7 @@ public class DiagramGeneration : IDiagramGeneration
         var line = identifying ? "--" : "..";
         var right = single ? "o|" : "o{";
         var label = string.IsNullOrWhiteSpace(key.Name)
-            ? string.Join(", ", key.ColumnPairs.Select(pair => pair.SourceColumn.Name))
+            ? string.Join(", ", key.ColumnPairs.Select(pair => pair.ReferencingColumn.Name))
             : key.Name;
         output.AppendLine($"    {parent} {left}{line}{right} {child} : \"{Label(label)}\"");
     }

@@ -71,7 +71,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     public string Name => _database.Name;
 
     /// <summary>When the structure on the screen was read, or what happens to it.</summary>
-    public string AnalysisText => !CanAnalyze ? "Analyzing the structure..."
+    public string AnalysisText => !CanGetStructure ? "Analyzing the structure..."
         : _database.LastAnalyzedAt is { } date ? DatabaseAdapter.GetAnalysisText(date, _time)
         : _isAnalyzed ? "" : "Not analyzed yet";
 
@@ -99,7 +99,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     /// <summary>The SQL dialect of the database, or null.</summary>
     public ISqlSyntax? SqlSyntax { get; set; }
 
-    public bool CanAnalyze => !_analysis.IsRunning(_database);
+    public bool CanGetStructure => !_analysis.IsRunning(_database);
 
     /// <summary>Text shown in place of the diagram.</summary>
     public string Message
@@ -108,7 +108,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
         {
             if (Diagram.Current is not null)
                 return "";
-            if (!CanAnalyze)
+            if (!CanGetStructure)
                 return "The database is being analyzed...";
 
             if (Selection.HasSelection)
@@ -126,7 +126,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
 
     /// <summary>Text shown in place of the documentation.</summary>
     public string DocumentationMessage => Selection.HasStructure ? ""
-        : !CanAnalyze ? "The database is being analyzed..."
+        : !CanGetStructure ? "The database is being analyzed..."
         : _isAnalyzed ? "The documentation could not be shown."
         : "This database has not been analyzed yet. Select Analyze to read its structure.";
 
@@ -135,7 +135,7 @@ public sealed class WorkspaceViewModel : INotifyPropertyChanged, IDisposable
     /// <returns>The reason of the failure, or null when the database can be shown.</returns>
     public Task<string?> OpenAsync() => _isAnalyzed ? LoadAsync() : Task.FromResult<string?>(null);
 
-    public Task AnalyzeAsync() => _analysis.AnalyzeAsync(_database);
+    public Task GetStructureAsync() => _analysis.GetStructureAsync(_database);
 
     /// <summary>Takes the name and the connection that the user has just changed. The next analysis uses them.</summary>
     public void TakeConnection(IDatabase edited)

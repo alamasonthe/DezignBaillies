@@ -71,14 +71,14 @@ public class SavedDatabasesViewModel(DatabaseListViewModel list, ConnectionsServ
     #region New connection
 
     /// <summary>Asks for the connection, saves the new database, then reads its structure.</summary>
-    public async Task AddAndAnalyzeAsync(DatabaseAnalysisDto item)
+    public async Task AddAndGetStructureAsync(DatabaseAnalysisDto item)
     {
         var database = await AddDatabaseAsync(item);
         if (database is null)
             return;
 
         await NotifyListAsync();
-        await Analysis.AnalyzeAsync(database);
+        await Analysis.GetStructureAsync(database);
     }
 
     // Returns null when the user cancels or when the database could not be saved.

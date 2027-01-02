@@ -25,7 +25,7 @@ public class SqlSyntaxStub : ISqlSyntax
     public Encoding ScriptEncoding { get; set; } = new UTF8Encoding(false);
 
     public IList<ISqlError>? Check(string script) => null;
-    public string? WriteMigration(IMigration migration) => null;
+    public string? WriteMigration(IDatabaseMigration migration) => null;
     public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => $"CREATE TABLE {table.Name}";
     public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => null;
 }

@@ -27,8 +27,8 @@ public class CatalogServiceTests
 
         var entry = Catalog.DatabaseAnalyses["analysis"];
         Assert.Same(analysis.Instance, entry.Instance);
-        Assert.Same(analysis.ContributionInfo, entry.ContributionInfo);
-        Assert.Same(module.ModuleInfo, entry.ModuleInfo);
+        Assert.Same(analysis.Contribution, entry.Contribution);
+        Assert.Same(module.Module, entry.Module);
         Assert.Same(generation.Instance, Catalog.DiagramGenerators["generation"].Instance);
         Assert.Same(visualization.Instance, Catalog.DiagramViewers["visualization"].Instance);
         Assert.Same(syntax.Instance, Catalog.SqlSyntaxes["syntax"].Instance);
@@ -54,8 +54,8 @@ public class CatalogServiceTests
     public async Task IncompleteContributionIsRejected(string id, string label, string description)
     {
         var broken = Create(id, DiagramGeneration, new TestDiagramGeneration());
-        broken.ContributionInfo.Label = label;
-        broken.ContributionInfo.Description = description;
+        broken.Contribution.Label = label;
+        broken.Contribution.Description = description;
 
         await CheckOnlyThisContributionIsRejectedAsync(broken);
     }
@@ -66,13 +66,13 @@ public class CatalogServiceTests
     public async Task OnlySyntaxNeedsADialect(string? dialect)
     {
         var broken = Create("broken", SqlSyntax, new TestSqlSyntax());
-        broken.ContributionInfo.Dialect = dialect;
+        broken.Contribution.SqlDialect = dialect;
         var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
-        analysis.ContributionInfo.Dialect = dialect;
+        analysis.Contribution.SqlDialect = dialect;
 
         await BuildAsync(CreateModule(broken, analysis));
 
-        Assert.Equal((LoadStatusEnum.NotLoaded, "The SQL dialect is missing."), (broken.Status, broken.ErrorMessage));
+        Assert.Equal((ContributionLoadStatusEnum.NotLoaded, "The SQL dialect is missing."), (broken.Status, broken.ErrorMessage));
         Assert.Empty(Catalog.SqlSyntaxes);
         Assert.Single(Catalog.DatabaseAnalyses);
     }
@@ -85,7 +85,7 @@ public class CatalogServiceTests
 
         await BuildAsync(CreateModule(syntax, analysis));
 
-        Assert.Equal(LoadStatusEnum.NotLoaded, analysis.Status);
+        Assert.Equal(ContributionLoadStatusEnum.NotLoaded, analysis.Status);
         Assert.Empty(Catalog.DatabaseAnalyses);
     }
 
@@ -95,15 +95,15 @@ public class CatalogServiceTests
     public async Task OnlyDiagramContributionsNeedAFormat(string? format)
     {
         var broken = Create("broken", DiagramGeneration, new TestDiagramGeneration());
-        broken.ContributionInfo.Format = format;
+        broken.Contribution.DiagramFormat = format;
         var viewer = Create("viewer", DiagramVisualization, new TestDiagramVisualization());
-        viewer.ContributionInfo.Format = format;
+        viewer.Contribution.DiagramFormat = format;
         var analysis = Create("analysis", DatabaseAnalysis, new TestDatabaseAnalysis());
-        analysis.ContributionInfo.Format = format;
+        analysis.Contribution.DiagramFormat = format;
 
         await BuildAsync(CreateModule(broken, viewer, analysis));
 
-        Assert.Equal(LoadStatusEnum.NotLoaded, broken.Status);
+        Assert.Equal(ContributionLoadStatusEnum.NotLoaded, broken.Status);
         Assert.Equal("The diagram format is missing.", broken.ErrorMessage);
         Assert.Equal("The diagram format is missing.", viewer.ErrorMessage);
         Assert.Empty(Catalog.DiagramGenerators);
@@ -120,9 +120,9 @@ public class CatalogServiceTests
     public async Task OnlyGeneratorsNeedAFileExtension(string? extension)
     {
         var broken = Create("broken", DiagramGeneration, new TestDiagramGeneration());
-        broken.ContributionInfo.FileExtension = extension;
+        broken.Contribution.FileExtension = extension;
         var viewer = Create("viewer", DiagramVisualization, new TestDiagramVisualization());
-        viewer.ContributionInfo.FileExtension = extension;
+        viewer.Contribution.FileExtension = extension;
 
         await BuildAsync(CreateModule(broken, viewer));
 
@@ -151,7 +151,7 @@ public class CatalogServiceTests
     public async Task ContributionThatFailedToLoadKeepsItsReason()
     {
         var broken = Create("broken", DiagramGeneration, null);
-        broken.Status = LoadStatusEnum.NotLoaded;
+        broken.Status = ContributionLoadStatusEnum.NotLoaded;
         broken.ErrorMessage = "Missing assembly.";
 
         await CheckOnlyThisContributionIsRejectedAsync(broken);
@@ -191,14 +191,14 @@ public class CatalogServiceTests
     {
         var contribution = Create("example", DiagramGeneration, new TestDiagramGeneration());
         var module = CreateModule(contribution);
-        module.ModuleInfo.Name = name;
-        module.ModuleInfo.Version = version;
+        module.Module.Name = name;
+        module.Module.Version = version;
 
         await BuildAsync(module);
 
         Assert.NotNull(module.ErrorMessage);
-        Assert.Equal(LoadStatusEnum.NotLoaded, module.Status);
-        Assert.Equal(LoadStatusEnum.NotLoaded, contribution.Status);
+        Assert.Equal(ModuleLoadStatusEnum.NotLoaded, module.Status);
+        Assert.Equal(ContributionLoadStatusEnum.NotLoaded, contribution.Status);
         Assert.NotNull(contribution.ErrorMessage);
         Assert.Empty(Catalog.DiagramGenerators);
     }
@@ -213,7 +213,7 @@ public class CatalogServiceTests
 
         Assert.All(Report.Modules, module =>
         {
-            Assert.Equal(LoadStatusEnum.NotLoaded, module.Status);
+            Assert.Equal(ModuleLoadStatusEnum.NotLoaded, module.Status);
             Assert.NotNull(module.ErrorMessage);
         });
     }
@@ -222,18 +222,18 @@ public class CatalogServiceTests
     public async Task IncompatibleContributionIsNeitherRegisteredNorReportedAsAnError()
     {
         var incompatible = Create("incompatible", DiagramGeneration, null);
-        incompatible.Status = LoadStatusEnum.NotCompatible;
+        incompatible.Status = ContributionLoadStatusEnum.NotCompatible;
         var mixed = CreateModule(incompatible, Create("working", DiagramGeneration, new TestDiagramGeneration()));
         var otherIncompatible = Create("other", DatabaseAnalysis, null);
-        otherIncompatible.Status = LoadStatusEnum.NotCompatible;
+        otherIncompatible.Status = ContributionLoadStatusEnum.NotCompatible;
         var unusable = CreateModule(otherIncompatible);
 
         await BuildAsync(mixed, unusable);
 
-        Assert.Equal(LoadStatusEnum.Loaded, mixed.Status);
-        Assert.Equal(LoadStatusEnum.NotCompatible, unusable.Status);
+        Assert.Equal(ModuleLoadStatusEnum.Loaded, mixed.Status);
+        Assert.Equal(ModuleLoadStatusEnum.NotCompatible, unusable.Status);
         Assert.All(Report.Modules, module => Assert.Null(module.ErrorMessage));
-        Assert.Equal(LoadStatusEnum.NotCompatible, incompatible.Status);
+        Assert.Equal(ContributionLoadStatusEnum.NotCompatible, incompatible.Status);
         Assert.Null(incompatible.ErrorMessage);
         Assert.Equal("working", Assert.Single(Catalog.DiagramGenerators.Keys));
         Assert.Empty(Catalog.DatabaseAnalyses);
@@ -244,19 +244,19 @@ public class CatalogServiceTests
     public async Task ModuleWithAnErrorAndAnIncompatibleContributionIsNotLoaded()
     {
         var incompatible = Create("incompatible", DiagramGeneration, null);
-        incompatible.Status = LoadStatusEnum.NotCompatible;
+        incompatible.Status = ContributionLoadStatusEnum.NotCompatible;
         var module = CreateModule(incompatible, Create("broken", DiagramGeneration, new object()));
 
         await BuildAsync(module);
 
-        Assert.Equal(LoadStatusEnum.NotLoaded, module.Status);
+        Assert.Equal(ModuleLoadStatusEnum.NotLoaded, module.Status);
     }
 
     [Fact]
     public async Task UnreadableModuleKeepsItsReasonAndDoesNotBlockTheOthers()
     {
         var unreadable = CreateModule();
-        unreadable.Status = LoadStatusEnum.NotLoaded;
+        unreadable.Status = ModuleLoadStatusEnum.NotLoaded;
         unreadable.ErrorMessage = "Unreadable manifest.";
         var working = CreateModule(Create("working", DiagramGeneration, new TestDiagramGeneration()));
 
@@ -289,8 +289,8 @@ public class CatalogServiceTests
 
         await BuildAsync(module);
 
-        Assert.Equal(LoadStatusEnum.Loaded, module.Status);
-        Assert.Equal(LoadStatusEnum.NotLoaded, broken.Status);
+        Assert.Equal(ModuleLoadStatusEnum.Loaded, module.Status);
+        Assert.Equal(ContributionLoadStatusEnum.NotLoaded, broken.Status);
         Assert.Null(broken.Instance);
         Assert.False(string.IsNullOrWhiteSpace(broken.ErrorMessage));
         Assert.Null(module.ErrorMessage);
@@ -315,7 +315,7 @@ public class CatalogServiceTests
     {
         return new TestContributionResult
         {
-            ContributionInfo = new TestContributionInfo { Id = id, Type = type },
+            Contribution = new TestContribution { Id = id, Type = type },
             Instance = instance
         };
     }

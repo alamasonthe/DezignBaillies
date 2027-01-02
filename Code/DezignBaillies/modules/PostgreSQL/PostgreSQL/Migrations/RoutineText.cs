@@ -52,7 +52,7 @@ internal class RoutineText
             NamedTypes = SqlText.Split(Routine.Name[(name.Length + 1)..^1]);
     }
 
-    internal string Kind => Routine is IStoredProcedure ? "PROCEDURE" : "FUNCTION";
+    internal string Kind => Routine is IProcedure ? "PROCEDURE" : "FUNCTION";
 
     /// <summary>PostgreSQL follows the objects that such a body uses. Any other body is only a text for it.</summary>
     private bool IsBodyFollowed => Routine.DependenciesError is null;

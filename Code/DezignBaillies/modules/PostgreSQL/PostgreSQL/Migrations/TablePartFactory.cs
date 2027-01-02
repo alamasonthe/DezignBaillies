@@ -109,7 +109,7 @@ internal class TablePartFactory(IDatabaseStructure structure)
         var deleteColumns = SqlText.FindColumns(SqlText.GetProperty(key, PropertyNames.DeleteActionColumns), table.Columns) ?? [];
         var validity = GetValidity(key);
         var part = CreateConstraint(key, "Foreign key", key.Name!, SqlText.GetName(table),
-            $"FOREIGN KEY ({GetColumns(key.ColumnPairs.Select(pair => pair.SourceColumn).ToList(), period)}) "
+            $"FOREIGN KEY ({GetColumns(key.ColumnPairs.Select(pair => pair.ReferencingColumn).ToList(), period)}) "
             + $"REFERENCES {SqlText.GetName(key.ReferencedTable)} ({GetColumns(key.ColumnPairs.Select(pair => pair.ReferencedColumn).ToList(), period)})"
             + (SqlText.GetProperty(key, PropertyNames.Match) is null ? "" : " MATCH FULL")
             + GetAction("DELETE", key.DeleteRule) + (deleteColumns.Count == 0 ? "" : $" ({SqlText.Join(deleteColumns)})")

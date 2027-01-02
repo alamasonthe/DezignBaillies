@@ -72,7 +72,7 @@ internal static class FirstRowsChecks
         page.UpdateLayout();
         Assert.Equal((0, "CREATE TABLE Table1"), (workspace.Content.SelectedTab, Find<DezignBaillies.Views.Controls.TextViewer>(Find<SqlPanel>(page, "SqlContent"), "Viewer").Text));
         tabs.SelectedIndex = 1;
-        workspace.Selection.ShowTables(workspace.Selection.StoredProcedures.Items[0]);
+        workspace.Selection.ShowTables(workspace.Selection.Procedures.Items[0]);
         page.UpdateLayout();
         Assert.Equal((0, Visibility.Collapsed), (tabs.SelectedIndex, Find<TabItem>(page, "DataTab").Visibility));
         workspace.Selection.Show(workspace.Selection.Tables.Items[1]);

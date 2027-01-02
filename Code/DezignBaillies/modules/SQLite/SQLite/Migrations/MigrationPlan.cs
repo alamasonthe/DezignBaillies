@@ -13,9 +13,9 @@ internal class MigrationPlan
     internal IDatabaseStructure Compared { get; set; }
 
     /// <summary>The chosen differences that the script can write.</summary>
-    internal IList<IDifference> Differences { get; set; }
+    internal IList<IDatabaseObjectDifference> Differences { get; set; }
 
-    internal IList<(IDifference Difference, string Reason)> Refused { get; set; } = [];
+    internal IList<(IDatabaseObjectDifference Difference, string Reason)> Refused { get; set; } = [];
 
     /// <summary>All the tables of the compared database, even the ones that stay the same.</summary>
     internal IList<TableChange> Tables { get; set; } = [];
@@ -27,7 +27,7 @@ internal class MigrationPlan
 
     private IDictionary<object, object> Replacements { get; set; } = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
 
-    internal MigrationPlan(IMigration migration)
+    internal MigrationPlan(IDatabaseMigration migration)
     {
         Reference = migration.Comparison.Reference;
         Compared = migration.Comparison.Compared;
@@ -65,7 +65,7 @@ internal class MigrationPlan
         .Where(difference => difference.State == DifferenceEnum.OnlyInReference && (owner is null || difference.ComparedOwner == owner))
         .Select(difference => difference.ReferenceObject).OfType<T>();
 
-    internal IEnumerable<IDifference> GetRemoved<T>() => Differences.Where(difference => difference.State == DifferenceEnum.OnlyInCompared && difference.ComparedObject is T);
+    internal IEnumerable<IDatabaseObjectDifference> GetRemoved<T>() => Differences.Where(difference => difference.State == DifferenceEnum.OnlyInCompared && difference.ComparedObject is T);
 
     internal IEnumerable<(T Reference, T Compared)> GetChanged<T>() => Differences
         .Where(difference => difference.State == DifferenceEnum.Different && difference.ComparedObject is T)
@@ -142,7 +142,7 @@ internal class MigrationPlan
         return columns;
     }
 
-    private static bool NeedsAnotherTable(IDifference difference) =>
+    private static bool NeedsAnotherTable(IDatabaseObjectDifference difference) =>
         (difference.State == DifferenceEnum.Different && difference.ComparedObject is IColumn)
         || (difference.State != DifferenceEnum.OnlyInCompared && difference.ReferenceObject is IPrimaryKey or IForeignKey or IUniqueConstraint or ICheckConstraint);
 
@@ -161,7 +161,7 @@ internal class MigrationPlan
 
     // ALTER TABLE can add a column with its own foreign key, when the present rows reference nothing.
     private IForeignKey? GetOwnForeignKey(ITable table, IColumn column) => column.IsGenerated || column.ColumnDefault is not null ? null
-        : GetNew<IForeignKey>(table).FirstOrDefault(key => key.ColumnPairs.Count == 1 && key.ColumnPairs[0].SourceColumn == column);
+        : GetNew<IForeignKey>(table).FirstOrDefault(key => key.ColumnPairs.Count == 1 && key.ColumnPairs[0].ReferencingColumn == column);
 
     /// <summary>Why the analysis is not enough to create the present table again without losing something, or null.</summary>
     internal string? GetRebuildObstacle(ITable table)
@@ -182,7 +182,7 @@ internal class MigrationPlan
 
     #region Obstacles
 
-    private string? GetObstacle(IDifference difference)
+    private string? GetObstacle(IDatabaseObjectDifference difference)
     {
         // The deletions are only comments, and they have their own rules.
         if (difference.ReferenceObject is not { } reference)
@@ -209,7 +209,7 @@ internal class MigrationPlan
         ? $"It needs what is missing and was not chosen: {string.Join(", ", missing)}." : null;
 
     // The tables, the views and the indexes share the same names. The comparison tells apart two names that SQLite confuses.
-    private string? GetNameObstacle(IDifference difference)
+    private string? GetNameObstacle(IDatabaseObjectDifference difference)
     {
         if (difference.State != DifferenceEnum.OnlyInReference)
             return null;
@@ -251,7 +251,7 @@ internal class MigrationPlan
         return GetRebuildObstacle(compared) ?? FindChange(compared).After.FindConflictProblem() ?? FindChange(compared).After.FindOptionProblem() ?? FindChange(compared).After.FindAutoIncrementProblem();
     }
 
-    private string? GetPartObstacle(IDifference difference, TableChange change)
+    private string? GetPartObstacle(IDatabaseObjectDifference difference, TableChange change)
     {
         var owner = (ITable)difference.ReferenceOwner!;
         var reason = difference.ReferenceObject switch
@@ -262,7 +262,7 @@ internal class MigrationPlan
             ICheckConstraint constraint => constraint.CheckClause is null ? "Its condition was not read."
                 : GetMissing(GetMissingColumns(change.Present, GetUsedColumns(constraint.CheckClause, owner)))
                     ?? (SqlText.UsesAsOwner(constraint.CheckClause, owner.Name) ? "Its condition contains the name of the table, which must be created again under another name for a moment." : null),
-            IForeignKey key => GetMissing(GetMissingColumns(change.Present, key.ColumnPairs.Select(pair => pair.SourceColumn))) ?? GetForeignKeyObstacle(key),
+            IForeignKey key => GetMissing(GetMissingColumns(change.Present, key.ColumnPairs.Select(pair => pair.ReferencingColumn))) ?? GetForeignKeyObstacle(key),
             _ => null
         };
         if (reason is not null || !change.IsRebuilt || (difference.ReferenceObject is IColumn added && change.AddedColumns.Any(item => item.Column == added)))
@@ -325,7 +325,7 @@ internal class MigrationPlan
         var names = GetFinalNames().ToList();
         var views = GetViews(Reference).Where(item => item != view && SqlText.Uses(view.Definition, item.Name)).Select(item => item.Name);
         return used.Tables.Select(table => table.Name).Concat(views).Where(name => !names.Any(item => SqlText.AreSame(item, name))).Select(SqlText.Quote)
-            .Concat(used.UsedColumns.Where(item => item.Value is not null).SelectMany(item => FindTable(item.Key.Name) is { } table ? GetMissingColumns(table, item.Value!) : []));
+            .Concat(used.ColumnUsages.Where(item => item.Value is not null).SelectMany(item => FindTable(item.Key.Name) is { } table ? GetMissingColumns(table, item.Value!) : []));
     }
 
     // SQLite tells nothing about a trigger, so any word that is the name of something missing counts.

@@ -13,7 +13,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
     private static IList<StructureKindEnum> OldParts { get; set; } =
         [StructureKindEnum.Tables, StructureKindEnum.Views, StructureKindEnum.StoredProcedures, StructureKindEnum.Functions];
 
-    private IList<IDifference> Differences { get; set; } = [];
+    private IList<IDatabaseObjectDifference> Differences { get; set; } = [];
 
     internal IDatabaseComparison Compare()
     {
@@ -159,7 +159,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         Differences.Add(difference);
     }
 
-    private static IDifference CreatePart(Difference owner, ComparableElement part, bool isReference) => new Difference
+    private static IDatabaseObjectDifference CreatePart(DatabaseObjectDifference owner, ComparableElement part, bool isReference) => new DatabaseObjectDifference
     {
         DatabaseObjectType = part.DatabaseObjectType,
         SpecificDatabaseObjectType = part.SpecificDatabaseObjectType,
@@ -216,10 +216,10 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
     }
 
     // The names of the reference are given when the object is in both databases.
-    private static Difference CreateDifference((ComparableElement Reference, ComparableElement Compared)? owner, ComparableElement? first, ComparableElement? second, DifferenceEnum state)
+    private static DatabaseObjectDifference CreateDifference((ComparableElement Reference, ComparableElement Compared)? owner, ComparableElement? first, ComparableElement? second, DifferenceEnum state)
     {
         var element = (first ?? second)!;
-        return new Difference
+        return new DatabaseObjectDifference
         {
             DatabaseObjectType = element.DatabaseObjectType,
             SpecificDatabaseObjectType = element.SpecificDatabaseObjectType,

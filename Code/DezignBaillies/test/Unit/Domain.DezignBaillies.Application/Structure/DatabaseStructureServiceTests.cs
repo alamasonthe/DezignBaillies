@@ -28,12 +28,12 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     public async Task SavedStructureIsReturned()
     {
         Analysis.Release.Set();
-        var structure = await AnalyzeAsync("Sales");
+        var structure = await GetStructureAsync("Sales");
         Assert.Same(structure, Repository.Saved["Sales"]);
 
         // This module gives neither the tables of its view and its procedure, nor a reason.
         Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Views).DependenciesError);
-        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.StoredProcedures).DependenciesError);
+        Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Procedures).DependenciesError);
         Assert.Equal("This type of database does not provide them.", Assert.Single(structure.Functions).DependenciesError);
     }
 
@@ -43,7 +43,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         Analysis.Release.Set();
         Analysis.Readings.Add(StructureKindEnum.Tables, new StructureReading { State = ReadingStateEnum.Complete });
         Analysis.Readings.Add(StructureKindEnum.Triggers, new StructureReading { State = ReadingStateEnum.Partial, Reason = "One is encrypted." });
-        var structure = await AnalyzeAsync("Sales");
+        var structure = await GetStructureAsync("Sales");
 
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Order(), structure.Readings.Keys.Order());
         Assert.Equal((ReadingStateEnum.Complete, null), (structure.Readings[StructureKindEnum.Tables].State, structure.Readings[StructureKindEnum.Tables].Reason));
@@ -61,19 +61,19 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     {
         Analysis.Release.Set();
         var database = CreateDatabase("Sales");
-        await Service.AnalyzeAsync(database, () => { }, TestContext.Current.CancellationToken);
+        await Service.GetStructureAsync(database, () => { }, TestContext.Current.CancellationToken);
         Assert.Equal(FixedTime.Now, database.LastAnalyzedAt);
         Assert.Equal(FixedTime.Now, Repository.AnalyzedAt);
 
         var previous = FixedTime.Now.AddDays(-1);
         database.LastAnalyzedAt = previous;
         Analysis.FailingSettings = "Sales";
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service.AnalyzeAsync(database, () => { }, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service.GetStructureAsync(database, () => { }, TestContext.Current.CancellationToken));
         Assert.Equal(previous, database.LastAnalyzedAt);
 
         Analysis.FailingSettings = null;
         using var closing = new CancellationTokenSource();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service.AnalyzeAsync(database, closing.Cancel, closing.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service.GetStructureAsync(database, closing.Cancel, closing.Token));
         Assert.Equal(previous, database.LastAnalyzedAt);
         Assert.Single(Repository.Saved);
     }
@@ -82,8 +82,8 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     public async Task BlockingModuleDoesNotBlockTheCallerAndAnalysesFollowEachOther()
     {
         // The stub blocks its thread, so a call on this thread would never return.
-        var first = AnalyzeAsync("First");
-        var second = AnalyzeAsync("Second");
+        var first = GetStructureAsync("First");
+        var second = GetStructureAsync("Second");
         Assert.False(first.IsCompleted);
         Assert.Equal(["First"], Started);
 
@@ -99,8 +99,8 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     public async Task FailureIsReportedAndTheNextAnalysisStillRuns()
     {
         Analysis.FailingSettings = "First";
-        var first = AnalyzeAsync("First");
-        var second = AnalyzeAsync("Second");
+        var first = GetStructureAsync("First");
+        var second = GetStructureAsync("Second");
         Analysis.Release.Set();
 
         Assert.Equal("Unreadable.", (await Assert.ThrowsAsync<InvalidOperationException>(() => first)).Message);
@@ -113,8 +113,8 @@ public sealed class DatabaseStructureServiceTests : IDisposable
     public async Task CancellationSavesNothingAndDoesNotStartTheQueue()
     {
         using var closing = new CancellationTokenSource();
-        var first = AnalyzeAsync("First", closing.Token);
-        var second = AnalyzeAsync("Second", closing.Token);
+        var first = GetStructureAsync("First", closing.Token);
+        var second = GetStructureAsync("Second", closing.Token);
         await closing.CancelAsync();
         Analysis.Release.Set();
 
@@ -142,9 +142,9 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         return factory.CreateDatabase(1, name, null, factory.CreateConnectionSettings("test", name), null);
     }
 
-    private Task<IDatabaseStructure> AnalyzeAsync(string name, CancellationToken? cancellationToken = null)
+    private Task<IDatabaseStructure> GetStructureAsync(string name, CancellationToken? cancellationToken = null)
     {
-        return Service.AnalyzeAsync(CreateDatabase(name), () => Started.Add(name), cancellationToken ?? TestContext.Current.CancellationToken);
+        return Service.GetStructureAsync(CreateDatabase(name), () => Started.Add(name), cancellationToken ?? TestContext.Current.CancellationToken);
     }
 
     private class FixedTime : TimeProvider
@@ -163,7 +163,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
         public IDictionary<StructureKindEnum, IStructureReading> Readings { get; set; } = new Dictionary<StructureKindEnum, IStructureReading>();
         public int MaximumSimultaneousCalls { get; set; }
 
-        public Task<IDatabaseStructure> ExtractStructureAsync(IConnectionSettings settings)
+        public Task<IDatabaseStructure> GetStructureAsync(IConnectionSettings settings)
         {
             MaximumSimultaneousCalls = Math.Max(MaximumSimultaneousCalls, Interlocked.Increment(ref _calls));
             Release.Wait();
@@ -176,7 +176,7 @@ public sealed class DatabaseStructureServiceTests : IDisposable
             var structure = factory.CreateDatabaseStructure(
             [CreateTable("A"), CreateTable("B")],
             [factory.CreateView("main", "Unread", [], null)],
-            [factory.CreateStoredProcedure("main", "Unread", [], null)],
+            [factory.CreateProcedure("main", "Unread", [], null)],
             [factory.CreateFunction("main", "Unread", null)]);
             structure.Readings = new Dictionary<StructureKindEnum, IStructureReading>(Readings);
             return Task.FromResult(structure);

@@ -54,17 +54,17 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
     internal void WriteModules()
     {
         FindRefreshed();
-        foreach (var module in plan.GetNew<IDependentObject>().Concat(plan.ComparedModules).Where(module => module is not IStoredProcedure))
+        foreach (var module in plan.GetNew<IDependentObject>().Concat(plan.ComparedModules).Where(module => module is not IProcedure))
             WriteWithUsed(module);
 
         // A procedure can use what does not exist yet, so its place does not matter.
-        foreach (var module in plan.GetNew<IStoredProcedure>().Concat(plan.ComparedModules.OfType<IStoredProcedure>()))
+        foreach (var module in plan.GetNew<IProcedure>().Concat(plan.ComparedModules.OfType<IProcedure>()))
             WriteWithUsed(module);
     }
 
     private void FindRefreshed()
     {
-        var modules = plan.ComparedModules.Where(module => module is not IStoredProcedure && !MigrationPlan.HasSchemaBinding(module)).ToList();
+        var modules = plan.ComparedModules.Where(module => module is not IProcedure && !MigrationPlan.HasSchemaBinding(module)).ToList();
         var isComplete = false;
         while (!isComplete)
         {
@@ -85,7 +85,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
 
         var isNew = plan.GetNew<IDependentObject>().Contains(module);
         var final = plan.GetFinal(module);
-        if (module is not IStoredProcedure)
+        if (module is not IProcedure)
         {
             foreach (var used in GetUsed(final))
             {
@@ -145,7 +145,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
                 text.Write(true, compared.SchemaName, compared.Name));
         else if (compared is IFunction && compared.Definition is { } old && new ModuleText(old).ReturnKind != text.ReturnKind)
         {
-            var users = plan.ComparedModules.Where(module => module is not IStoredProcedure && !plan.IsChosen(module) && GetUsed(module).Contains(compared)).Select(GetName).ToList();
+            var users = plan.ComparedModules.Where(module => module is not IProcedure && !plan.IsChosen(module) && GetUsed(module).Contains(compared)).Select(GetName).ToList();
             if (users.Count > 0)
             {
                 script.AddOmission($"{name} returns another kind of result, so the present text of what uses it would not work any more: {string.Join(", ", users)}.",

@@ -11,14 +11,14 @@ public static class StructureAdapter
     public static string GetSummary(IDatabaseStructure structure)
     {
         var views = structure.Views.Count;
-        var storedProcedures = structure.StoredProcedures.Count;
+        var procedures = structure.Procedures.Count;
         var functions = structure.Functions.Count;
 
         var summary = GetTableText(structure.Tables.Count);
         if (views > 0)
             summary += $", {GetCountText(views, "view")}";
-        if (storedProcedures > 0)
-            summary += $", {GetCountText(storedProcedures, "stored procedure")}";
+        if (procedures > 0)
+            summary += $", {GetCountText(procedures, "stored procedure")}";
         if (functions > 0)
             summary += $", {GetCountText(functions, "function")}";
 

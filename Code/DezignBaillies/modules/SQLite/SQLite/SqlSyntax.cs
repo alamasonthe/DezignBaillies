@@ -61,7 +61,7 @@ public class SqlSyntax : ISqlSyntax
     // Not available for this dialect yet.
     public IList<ISqlError>? Check(string script) => null;
 
-    public string? WriteMigration(IMigration migration) => new MigrationWriter(migration).Write();
+    public string? WriteMigration(IDatabaseMigration migration) => new MigrationWriter(migration).Write();
 
     public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => TableCreationWriter.Write(table);
 

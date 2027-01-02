@@ -22,10 +22,10 @@ public class ConnectionsServiceTests
     {
         AddAnalysis("second", "SQLite");
         AddAnalysis("first", "Oracle");
-        Catalog.DiagramGenerators.Add("generator", new CatalogEntry<IDiagramGeneration>
+        Catalog.DiagramGenerators.Add("generator", new ContributionCatalogEntry<IDiagramGeneration>
         {
-            ModuleInfo = new ContributionMetadataStub(),
-            ContributionInfo = new ContributionMetadataStub { Label = "Generator" },
+            Module = new ContributionMetadataStub(),
+            Contribution = new ContributionMetadataStub { Label = "Generator" },
             Instance = null!
         });
 
@@ -119,10 +119,10 @@ public class ConnectionsServiceTests
     private AnalysisStub AddAnalysis(string id, string label)
     {
         var analysis = new AnalysisStub();
-        Catalog.DatabaseAnalyses.Add(id, new CatalogEntry<IDatabaseAnalysis>
+        Catalog.DatabaseAnalyses.Add(id, new ContributionCatalogEntry<IDatabaseAnalysis>
         {
-            ModuleInfo = new ContributionMetadataStub(),
-            ContributionInfo = new ContributionMetadataStub { Id = id, Label = label },
+            Module = new ContributionMetadataStub(),
+            Contribution = new ContributionMetadataStub { Id = id, Label = label },
             Instance = analysis
         });
         return analysis;
@@ -153,7 +153,7 @@ public class ConnectionsServiceTests
         public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
             throw new NotSupportedException();
 
-        public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) =>
+        public Task<IDatabaseStructure> GetStructureAsync(string connectionSettingsJson) =>
             throw new NotSupportedException();
     }
 }

@@ -27,9 +27,9 @@ public class ComparisonAdapterTests
         var replacement = Factory.CreateSpecificDatabaseObjectProperty("Generated name", "Yes");
         replacement.ReplacesName = true;
         check.SpecificDatabaseObjectProperties.Add(replacement);
-        var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Update, TriggerEventEnum.Insert], null);
-        var parameter = Factory.CreateProcedureParameter("@Id", "int", ParameterDirectionEnum.InputOutput);
-        var procedure = Factory.CreateStoredProcedure("dbo", "Add", [parameter], "SELECT 1");
+        var trigger = Factory.CreateTrigger("TR", TriggerActionTimingEnum.InsteadOf, [TriggerEventEnum.Update, TriggerEventEnum.Insert], null);
+        var parameter = Factory.CreateRoutineParameter("@Id", "int", RoutineParameterModeEnum.InputOutput);
+        var procedure = Factory.CreateProcedure("dbo", "Add", [parameter], "SELECT 1");
         var view = Factory.CreateView("dbo", "List", [id, name], null);
 
         Assert.Equal(
@@ -43,7 +43,7 @@ public class ComparisonAdapterTests
                 Write(id, ComparedPropertyEnum.DataType), Write(name, ComparedPropertyEnum.IsNullable), Write(name, ComparedPropertyEnum.ColumnDefault),
                 Write(id, ComparedPropertyEnum.IsAutoIncrement), Write(id, ComparedPropertyEnum.IsGenerated), Write(name, ComparedPropertyEnum.GenerationExpression), Write(table, ComparedPropertyEnum.ColumnOrder),
                 Write(key, ComparedPropertyEnum.Columns), Write(key, ComparedPropertyEnum.ReferencedColumns), Write(key, ComparedPropertyEnum.DeleteRule), Write(key, ComparedPropertyEnum.UpdateRule),
-                Write(index, ComparedPropertyEnum.Columns), Write(index, ComparedPropertyEnum.IsUnique), Write(index, ComparedPropertyEnum.FilterExpression),
+                Write(index, ComparedPropertyEnum.Columns), Write(index, ComparedPropertyEnum.IsUnique), Write(index, ComparedPropertyEnum.FilterCondition),
                 Write(check, ComparedPropertyEnum.Name), Write(check, ComparedPropertyEnum.CheckClause), Write(trigger, ComparedPropertyEnum.Events), Write(trigger, ComparedPropertyEnum.IsEnabled),
                 Write(procedure, ComparedPropertyEnum.Parameter, parameter), Write(view, ComparedPropertyEnum.Columns), Write(view, ComparedPropertyEnum.ViewColumn, name),
                 Write(table, ComparedPropertyEnum.SpecificDatabaseObjectProperty, Factory.CreateSpecificDatabaseObjectProperty("Detail", "1"))
@@ -52,7 +52,7 @@ public class ComparisonAdapterTests
 
     private static string Write(object source, ComparedPropertyEnum property, object? item = null)
     {
-        var difference = new Difference
+        var difference = new DatabaseObjectDifference
         {
             State = DifferenceEnum.Different,
             ReferenceObject = source,
@@ -69,10 +69,10 @@ public class ComparisonAdapterTests
     {
         var table = Factory.CreateTable("dbo", "Orders", [Factory.CreateColumn("Id", "int", false)], null, []);
         table.PrimaryKey = Factory.CreatePrimaryKey(null, [table.Columns[0]]);
-        var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.After, [], null);
+        var trigger = Factory.CreateTrigger("TR", TriggerActionTimingEnum.After, [], null);
         trigger.SpecificDatabaseObjectProperties.Add(Factory.CreateSpecificDatabaseObjectProperty("Other event", "START"));
-        Difference CreatePart(DatabaseObjectTypeEnum type, string name, object part) => new() { DatabaseObjectType = type, Name = name, State = DifferenceEnum.OnlyInCompared, ComparedObject = part };
-        var difference = new Difference
+        DatabaseObjectDifference CreatePart(DatabaseObjectTypeEnum type, string name, object part) => new() { DatabaseObjectType = type, Name = name, State = DifferenceEnum.OnlyInCompared, ComparedObject = part };
+        var difference = new DatabaseObjectDifference
         {
             DatabaseObjectType = DatabaseObjectTypeEnum.Table,
             Name = "Orders",
@@ -99,7 +99,7 @@ public class ComparisonAdapterTests
         static PropertyDifference Property(ComparedPropertyEnum property, bool isDifferent = false) => new() { Property = property, State = isDifferent ? PropertyStateEnum.Different : PropertyStateEnum.Same };
         static (string, string) Summarize(object? reference, object? compared, params IPropertyDifference[] properties)
         {
-            var difference = new Difference { State = compared is null ? DifferenceEnum.OnlyInReference : DifferenceEnum.Different, ReferenceObject = reference, ComparedObject = compared, Properties = properties };
+            var difference = new DatabaseObjectDifference { State = compared is null ? DifferenceEnum.OnlyInReference : DifferenceEnum.Different, ReferenceObject = reference, ComparedObject = compared, Properties = properties };
             return (PropertyDifferenceAdapter.GetSummary(difference, true), PropertyDifferenceAdapter.GetSummary(difference, false));
         }
 
@@ -125,7 +125,7 @@ public class ComparisonAdapterTests
     [InlineData(ObstacleEnum.UnknownIdentity, "it cannot be recognized in the other database.")]
     [InlineData(ObstacleEnum.UnreadableContent, "At least one database does not give all its content.")]
     public void EachObstacleIsExplained(ObstacleEnum obstacle, string end) =>
-        Assert.EndsWith(end, DifferenceAdapter.GetObstacleText(new Difference { Obstacle = obstacle, ReadingReason = "No right." }));
+        Assert.EndsWith(end, DifferenceAdapter.GetObstacleText(new DatabaseObjectDifference { Obstacle = obstacle, ReadingReason = "No right." }));
 
     [Fact]
     public void EachUnreadPartHasItsName()

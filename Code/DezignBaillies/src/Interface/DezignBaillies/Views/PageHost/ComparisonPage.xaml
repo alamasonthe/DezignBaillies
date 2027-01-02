@@ -75,7 +75,7 @@
             <DockPanel>
                 <Button x:Name="BackButton" Style="{StaticResource Button.Back}" Margin="0,0,8,0" ToolTip="Back" AutomationProperties.Name="Back" Click="Back_Click" />
                 <Button x:Name="AnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Visibility="{Binding IsAnalyzeShown, Mode=OneWay, Converter={StaticResource Visibility}}" Margin="12,0,0,0" Content="{Binding AnalyzeText, Mode=OneWay}"
-                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Analyze: read the two structures again" Click="Analyze_Click" />
+                        IsEnabled="{Binding CanGetStructure, Mode=OneWay}" ToolTip="Analyze: read the two structures again" Click="GetStructure_Click" />
                 <TextBlock Text="Compare databases" Style="{StaticResource Text.SectionTitle}" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </Border>
@@ -124,7 +124,7 @@
                 <Button x:Name="HideAlertButton" DockPanel.Dock="Right" Style="{StaticResource Button.DiscreetCommand}" Margin="12,0,0,0" Content="Hide"
                         ToolTip="Hide this message" Click="HideAlert_Click" />
                 <Button x:Name="AnalyzeFromAlertButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Margin="12,0,0,0" Content="{Binding AnalyzeText, Mode=OneWay}"
-                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTip="Analyze: read the two structures again" Click="Analyze_Click" />
+                        IsEnabled="{Binding CanGetStructure, Mode=OneWay}" ToolTip="Analyze: read the two structures again" Click="GetStructure_Click" />
                 <TextBlock x:Name="AlertText" Text="{Binding AlertText, Mode=OneWay}" Style="{StaticResource Text.Body}" TextWrapping="Wrap"
                            VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>

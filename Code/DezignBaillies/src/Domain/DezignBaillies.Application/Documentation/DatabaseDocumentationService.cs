@@ -9,9 +9,9 @@ public class DatabaseDocumentationService(IObjectDependencyService dependencies)
     public IDatabaseDocumentation Create(IDatabase database, string? databaseManagementSystem, IDatabaseStructure structure)
     {
         var tables = structure.Tables;
-        var objects = structure.Views.Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions).ToList();
+        var objects = structure.Views.Concat<IDependentObject>(structure.Procedures).Concat(structure.Functions).ToList();
         var references = tables.SelectMany(table => table.ForeignKeys, (table, key) => (Source: table, ForeignKey: key)).ToLookup(item => item.ForeignKey.ReferencedTable);
-        var users = dependencies.FindUsers(structure);
+        var users = dependencies.FindTableUsages(structure);
         return new DatabaseDocumentation
         {
             DatabaseName = database.Name,
@@ -21,7 +21,7 @@ public class DatabaseDocumentationService(IObjectDependencyService dependencies)
             HasSeveralSchemas = tables.Select(table => table.SchemaName).Concat(objects.Select(item => item.SchemaName))
                 .Concat(structure.SpecificDatabaseObjects.Select(item => item.SchemaName).Where(name => name is not null)).Distinct().Count() > 1,
             References = tables.ToDictionary(table => table, IList<(ITable, IForeignKey)> (table) => references[table].ToList()),
-            Users = tables.ToDictionary(table => table, table => users.TryGetValue(table, out var found) ? found : []),
+            TableUsages = tables.ToDictionary(table => table, table => users.TryGetValue(table, out var found) ? found : []),
             UniqueColumns = tables.SelectMany(FindUniqueColumns).ToHashSet(),
             ObjectsWithUnknownTables = objects.Where(item => dependencies.FindTables(item) is null).ToList()
         };

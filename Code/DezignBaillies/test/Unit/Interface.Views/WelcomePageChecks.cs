@@ -185,7 +185,7 @@ internal static class WelcomePageChecks
         var savedDatabases = CreateSavedDatabases(databases, structures, analysis, new DatabaseDiagramServiceStub());
         var panel = new DatabasesPanel();
         var list = Find<DatabaseList>(panel, "List");
-        panel.AnalyzeRequested += async item => await savedDatabases.Analysis.AnalyzeAsync(item.Database);
+        panel.StructureRequested += async item => await savedDatabases.Analysis.GetStructureAsync(item.Database);
         savedDatabases.Analysis.Started += _ => panel.ShowAnalyses(savedDatabases.Analysis);
         panel.Clear(500);
         panel.Show((await savedDatabases.GetDatabasesAsync()).Databases, null, null);

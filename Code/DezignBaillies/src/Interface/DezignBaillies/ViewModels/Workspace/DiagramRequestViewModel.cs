@@ -12,7 +12,7 @@ public class DiagramRequestViewModel
     public ListItemViewModel? Item { get; set; }
 
     /// <summary>The explored tables, or null for the entire database.</summary>
-    public IExploration? Exploration { get; set; }
+    public ITableExploration? Exploration { get; set; }
 
     public required IDiagramOptions Options { get; set; }
 
@@ -27,7 +27,7 @@ public class DiagramRequestViewModel
             .ToDictionary(item => item.Id, item => item.Name);
 
     /// <summary>The kinds of marks that the diagram contains and that the user wants to see.</summary>
-    public IList<ColumnMarkEnum> GetShownMarks() => Options.Marks.Where(Content.ColumnMarks.ContainsKey).ToList();
+    public IList<DiagramColumnMarkEnum> GetShownMarks() => Options.Marks.Where(Content.ColumnMarks.ContainsKey).ToList();
 
     /// <summary>Whether the diagram of the other request is the same one, from the same structure.</summary>
     public bool HasSameLook(DiagramRequestViewModel other) => Structure == other.Structure && Options == other.Options && HasSameDrawing(other);

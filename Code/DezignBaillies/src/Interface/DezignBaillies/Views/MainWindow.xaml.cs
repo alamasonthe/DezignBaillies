@@ -279,7 +279,7 @@ namespace DezignBaillies.Views
                 if (PageHost.Content is not DatabasePage page || page.ConfirmClose())
                     await _savedDatabases.OpenAsync(item);
             };
-            DatabasesContent.AnalyzeRequested += async item => await _savedDatabases.Analysis.AnalyzeAsync(item.Database);
+            DatabasesContent.StructureRequested += async item => await _savedDatabases.Analysis.GetStructureAsync(item.Database);
             DatabasesContent.EditRequested += async item =>
             {
                 CloseDatabases();
@@ -293,7 +293,7 @@ namespace DezignBaillies.Views
             DatabasesContent.NewRequested += async type =>
             {
                 CloseDatabases();
-                await _savedDatabases.AddAndAnalyzeAsync(type);
+                await _savedDatabases.AddAndGetStructureAsync(type);
             };
             DatabasesContent.Left += CloseDatabases;
 

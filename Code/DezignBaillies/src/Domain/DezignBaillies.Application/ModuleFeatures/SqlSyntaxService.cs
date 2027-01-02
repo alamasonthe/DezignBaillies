@@ -19,13 +19,13 @@ public class SqlSyntaxService : ISqlSyntaxService
         // The settings are missing when they were saved with another Windows account.
         if (database.ConnectionSettings is not { } settings
             || !_catalog.DatabaseAnalyses.TryGetValue(settings.ContributionId, out var analysis)
-            || analysis.ContributionInfo.Dialect is not { } dialect)
+            || analysis.Contribution.SqlDialect is not { } dialect)
             return null;
 
         // The first one is used, as for the diagram viewers.
         return _catalog.SqlSyntaxes.Values
-            .Where(entry => entry.ContributionInfo.Dialect == dialect)
-            .OrderBy(entry => entry.ContributionInfo.Label, StringComparer.Ordinal)
+            .Where(entry => entry.Contribution.SqlDialect == dialect)
+            .OrderBy(entry => entry.Contribution.Label, StringComparer.Ordinal)
             .FirstOrDefault()
             ?.Instance;
     }

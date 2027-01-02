@@ -31,11 +31,11 @@ public class UserPreferencesService(ISettingsRepository repository, IPathService
         if (catalog is null)
             return engines;
 
-        var formats = catalog.DiagramViewers.Values.Select(entry => entry.ContributionInfo.Format).ToHashSet(StringComparer.Ordinal);
-        foreach (var generator in catalog.DiagramGenerators.Values.Select(entry => entry.ContributionInfo)
+        var formats = catalog.DiagramViewers.Values.Select(entry => entry.Contribution.DiagramFormat).ToHashSet(StringComparer.Ordinal);
+        foreach (var generator in catalog.DiagramGenerators.Values.Select(entry => entry.Contribution)
                      .OrderBy(info => info.Label, StringComparer.Ordinal))
         {
-            if (generator.Format is { Length: > 0 } format && formats.Contains(format))
+            if (generator.DiagramFormat is { Length: > 0 } format && formats.Contains(format))
                 engines.TryAdd(format, generator.Label);
         }
         return engines;

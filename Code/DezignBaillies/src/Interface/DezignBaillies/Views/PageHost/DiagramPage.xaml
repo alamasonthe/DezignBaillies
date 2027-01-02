@@ -155,7 +155,7 @@
                                     <controls:SectionList x:Name="ObjectRows" List="{Binding Selection.Objects}" RowOpened="Object_Opened"
                                                           AutomationProperties.Name="Objects of the database" />
                                 </DockPanel>
-                                <pages:TableUsersPanel x:Name="UsersContent" DataContext="{Binding Selection.Tables}" Visibility="{Binding HasTableUsers, Mode=OneWay, Converter={StaticResource Visibility}}"
+                                <pages:TableUsagesPanel x:Name="TableUsagesContent" DataContext="{Binding Selection.Tables}" Visibility="{Binding HasTableUsages, Mode=OneWay, Converter={StaticResource Visibility}}"
                                                        Closed="Users_Closed" Opened="Dependent_Opened" Toggled="Dependent_Toggled" />
                             </Grid>
                         </DockPanel>

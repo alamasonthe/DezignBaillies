@@ -13,7 +13,7 @@ public class DetailsTests(TemporaryServer server)
     [Fact]
     public async Task DetailsOfTablesAndViewsAreRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Details").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings("Details").ToJson());
 
         Assert.Equal("""
             Actions
@@ -65,7 +65,7 @@ public class DetailsTests(TemporaryServer server)
     [Fact]
     public async Task ObjectsThatOnlySqlServerHasAreRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Details").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings("Details").ToJson());
 
         Assert.Equal("""
             Sequences: dbo.Numbers | Data type=decimal(10,0) | Start=5 | Increment=2 | Minimum=1 | Maximum=99 | Starts again after the last number=Yes | Cache=10
@@ -89,7 +89,7 @@ public class DetailsTests(TemporaryServer server)
     [Fact]
     public async Task PropertiesThatOnlySqlServerHasAreRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("Details").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings("Details").ToJson());
 
         Assert.Equal("""
             Actions foreign FK_A: Enabled=Yes | All the rows were checked=Yes
@@ -130,7 +130,7 @@ public class DetailsTests(TemporaryServer server)
     [Fact]
     public async Task WhatALimitedLoginCannotSeeIsReported()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("Details").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateLimitedSettings("Details").ToJson());
 
         var table = Assert.Single(structure.Tables);
         Assert.All(table.CheckConstraints, constraint => Assert.Null(constraint.CheckClause));
@@ -189,8 +189,8 @@ public class DetailsTests(TemporaryServer server)
 
     private static IEnumerable<string> DescribeIndexes(IEnumerable<IIndex> indexes) => indexes.Select(index =>
         $"index {index.Name}{(index.IsUnique ? " unique" : "")} ({string.Join(", ", index.Columns
-            .Select(item => $"{item.Column?.Name ?? $"[{item.Expression}]"}{(item.IsDescending ? " desc" : "")}"))}){(index.IsFiltered ? $" where {index.FilterExpression}" : "")}");
+            .Select(item => $"{item.Column?.Name ?? $"[{item.Expression}]"}{(item.IsDescending ? " desc" : "")}"))}){(index.IsFiltered ? $" where {index.FilterCondition}" : "")}");
 
     private static IEnumerable<string> DescribeTriggers(IEnumerable<ITrigger> triggers) => triggers.Select(trigger =>
-        $"trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)}{(trigger.IsEnabled ? "" : " off")}{(trigger.Definition is null ? " unknown" : "")}");
+        $"trigger {trigger.Name} {trigger.ActionTiming} {string.Join("+", trigger.Events)}{(trigger.IsEnabled ? "" : " off")}{(trigger.Definition is null ? " unknown" : "")}");
 }

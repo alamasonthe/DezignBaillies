@@ -11,7 +11,7 @@ namespace DezignBaillies.Views.Controls;
 public partial class DatabaseList : UserControl
 {
     public event Action<DatabaseItemViewModel>? Opened;
-    public event Action<DatabaseItemViewModel>? AnalyzeRequested;
+    public event Action<DatabaseItemViewModel>? StructureRequested;
     public event Action<DatabaseItemViewModel>? EditRequested;
     public event Action<DatabaseItemViewModel>? ExportRequested;
     public event Action<DatabaseItemViewModel>? RemoveRequested;
@@ -43,7 +43,7 @@ public partial class DatabaseList : UserControl
 
     private void Open_Click(object sender, RoutedEventArgs e) => Opened?.Invoke(GetItem(sender));
 
-    private void Analyze_Click(object sender, RoutedEventArgs e) => AnalyzeRequested?.Invoke(GetItem(sender));
+    private void GetStructure_Click(object sender, RoutedEventArgs e) => StructureRequested?.Invoke(GetItem(sender));
 
     private void Edit_Click(object sender, RoutedEventArgs e) => EditRequested?.Invoke(GetItem(sender));
 

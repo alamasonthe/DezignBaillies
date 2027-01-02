@@ -7,7 +7,7 @@ namespace SqlServer.Migrations;
 /// Writes the whole script in the order that SQL Server needs: what blocks a change is removed first, each object comes after the ones that it uses,
 /// and the foreign keys come when all the tables and their keys are there.
 /// </summary>
-internal class MigrationWriter(IMigration migration)
+internal class MigrationWriter(IDatabaseMigration migration)
 {
     private MigrationScript Script { get; set; } = new();
 
@@ -78,7 +78,7 @@ internal class MigrationWriter(IMigration migration)
             Script.AddOmission(DifferenceText.GetUnreadPart(part));
     }
 
-    private static string GetName(IDifference difference) => difference.OwnerName is null
+    private static string GetName(IDatabaseObjectDifference difference) => difference.OwnerName is null
         ? $"{DifferenceText.GetDatabaseObjectType(difference)} {SqlText.GetName(difference.SchemaName, difference.Name)}"
         : $"{DifferenceText.GetDatabaseObjectType(difference)} {SqlText.Quote(difference.Name)} of {SqlText.GetName(difference.SchemaName, difference.OwnerName)}";
 

@@ -17,9 +17,9 @@ public class AnalysisServiceTests
     [InlineData(2, 0, 1, 0, "2 tables, 1 stored procedure")]
     [InlineData(2, 0, 0, 1, "2 tables, 1 function")]
     [InlineData(1, 2, 3, 4, "1 table, 2 views, 3 stored procedures, 4 functions")]
-    public async Task ProgressAndResultAreShown(int tables, int views, int storedProcedures, int functions, string text)
+    public async Task ProgressAndResultAreShown(int tables, int views, int procedures, int functions, string text)
     {
-        var (error, statuses) = await AnalyzeAsync(() => Task.FromResult(CreateStructure(tables, views, storedProcedures, functions)));
+        var (error, statuses) = await GetStructureAsync(() => Task.FromResult(CreateStructure(tables, views, procedures, functions)));
         Assert.Null(error);
         Assert.Equal(["Analyzing database \"Sales\"...", $"Database \"Sales\" analyzed: {text}."], statuses);
     }
@@ -39,14 +39,14 @@ public class AnalysisServiceTests
             structure.Views[0].Triggers.Add(factory.CreateTrigger($"R{index}", null, [], null));
         }
 
-        var (_, statuses) = await AnalyzeAsync(() => Task.FromResult(structure));
+        var (_, statuses) = await GetStructureAsync(() => Task.FromResult(structure));
         Assert.Equal($"Database \"Sales\" analyzed: {text}.", statuses[^1]);
     }
 
     [Fact]
     public async Task FailureReturnsItsReason()
     {
-        var (error, statuses) = await AnalyzeAsync(() => throw new InvalidOperationException("Unreadable."));
+        var (error, statuses) = await GetStructureAsync(() => throw new InvalidOperationException("Unreadable."));
         Assert.Equal("Unreadable.", error);
         Assert.Equal("Analysis of database \"Sales\" failed.", statuses[^1]);
     }
@@ -59,27 +59,27 @@ public class AnalysisServiceTests
         structures.Started = service.Dispose;
         service.Completed += (_, _) => Assert.Fail("A stopped analysis has no result.");
 
-        await service.AnalyzeAsync(CreateDatabase());
+        await service.GetStructureAsync(CreateDatabase());
     }
 
     [Fact]
     public async Task OperationCancelledByTheModuleIsAFailure()
     {
-        var (error, _) = await AnalyzeAsync(() => throw new OperationCanceledException("Sign-in cancelled."));
+        var (error, _) = await GetStructureAsync(() => throw new OperationCanceledException("Sign-in cancelled."));
         Assert.Equal("Sign-in cancelled.", error);
     }
 
-    private static IDatabaseStructure CreateStructure(int tables, int views, int storedProcedures, int functions)
+    private static IDatabaseStructure CreateStructure(int tables, int views, int procedures, int functions)
     {
         var factory = new EntityFactory();
         return factory.CreateDatabaseStructure(
             [.. Enumerable.Range(0, tables).Select(index => factory.CreateTable("main", $"T{index}", [], null, []))],
             [.. Enumerable.Range(0, views).Select(index => factory.CreateView("main", $"V{index}", [], null))],
-            [.. Enumerable.Range(0, storedProcedures).Select(index => factory.CreateStoredProcedure("main", $"P{index}", [], null))],
+            [.. Enumerable.Range(0, procedures).Select(index => factory.CreateProcedure("main", $"P{index}", [], null))],
             [.. Enumerable.Range(0, functions).Select(index => factory.CreateFunction("main", $"F{index}", null))]);
     }
 
-    private static async Task<(string? Error, IList<string> Statuses)> AnalyzeAsync(Func<Task<IDatabaseStructure>> analysis)
+    private static async Task<(string? Error, IList<string> Statuses)> GetStructureAsync(Func<Task<IDatabaseStructure>> analysis)
     {
         var statuses = new List<string>();
         var status = new StatusService();
@@ -87,7 +87,7 @@ public class AnalysisServiceTests
         status.Changed += statuses.Add;
         var results = new List<string?>();
         service.Completed += (_, error) => results.Add(error);
-        await service.AnalyzeAsync(CreateDatabase());
+        await service.GetStructureAsync(CreateDatabase());
         return (Assert.Single(results), statuses);
     }
 

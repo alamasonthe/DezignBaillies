@@ -9,7 +9,7 @@ namespace PostgreSQL;
 /// <summary>Reads rows from PostgreSQL, in a transaction where the server refuses any change.</summary>
 public class SqlExecution(IEntityFactory factory) : ISqlExecution
 {
-    public async Task<IQueryResult> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken)
+    public async Task<IResultSet> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken)
     {
         var settings = connectionSettingsJson.ToConnectionSettings();
         DatabaseAnalysis.CheckDatabase(settings);
@@ -41,7 +41,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
                     row.Add(await reader.IsDBNullAsync(index, limit.Token) ? null : await ReadValueAsync(reader, index, maximumTextLength, limit.Token));
                 rows.Add(row);
             }
-            return factory.CreateQueryResult(names, rows);
+            return factory.CreateResultSet(names, rows);
         }
         catch (Exception error) when (limit.IsCancellationRequested)
         {

@@ -54,7 +54,7 @@ public class ObjectContentViewModelTests : WorkspaceTestBase
         Assert.Equal("Table1 Table2", Executions.Names);
 
         // A procedure has no data, but the tab comes back with the next table or view.
-        workspace.Selection.ShowTables(workspace.Selection.StoredProcedures.Items[0]);
+        workspace.Selection.ShowTables(workspace.Selection.Procedures.Items[0]);
         Assert.Equal((false, 0, true), (content.HasData, content.SelectedTab, Executions.Readings[1].Token.IsCancellationRequested));
         workspace.Selection.ShowTables(workspace.Selection.Views.Items[^1]);
         Assert.Equal(("Table1 Table2 Totals", 1), (Executions.Names, content.SelectedTab));

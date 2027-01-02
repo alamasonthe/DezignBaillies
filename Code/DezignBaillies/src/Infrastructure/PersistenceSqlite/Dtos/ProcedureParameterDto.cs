@@ -9,5 +9,5 @@ public class ProcedureParameterDto
     public int Position { get; set; }
     public required string Name { get; set; }
     public required string DataType { get; set; }
-    public ParameterDirectionEnum Direction { get; set; }
+    public RoutineParameterModeEnum Direction { get; set; }
 }

@@ -7,6 +7,6 @@ public class DisplaySettings : IDisplaySettings
 {
     public DiagramLayoutEnum Layout { get; set; }
     public bool ShowTypes { get; set; }
-    public IList<ColumnMarkEnum> Marks { get; set; } = [];
-    public ColumnDisplayEnum ColumnDisplay { get; set; }
+    public IList<DiagramColumnMarkEnum> Marks { get; set; } = [];
+    public DiagramColumnDisplayEnum ColumnDisplay { get; set; }
 }

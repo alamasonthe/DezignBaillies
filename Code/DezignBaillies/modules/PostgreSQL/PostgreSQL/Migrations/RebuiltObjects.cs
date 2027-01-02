@@ -84,7 +84,7 @@ internal class RebuiltObjects
         if (HasOtherContent(part) || UsesRebuilt(part.Creation))
             return true;
         if (part.Source is IForeignKey key)
-            return key.ColumnPairs.Any(pair => IsTouched(pair.SourceColumn) || IsTouched(pair.ReferencedColumn)) || Plan.GetParts(key.ReferencedTable)
+            return key.ColumnPairs.Any(pair => IsTouched(pair.ReferencingColumn) || IsTouched(pair.ReferencedColumn)) || Plan.GetParts(key.ReferencedTable)
                 .Any(other => other.KeyColumns.Count > 0 && Parts.Contains(other.Source) && other.KeyColumns.ToHashSet().SetEquals(key.ColumnPairs.Select(pair => pair.ReferencedColumn.Name)));
 
         // PostgreSQL itself builds the indexes and the constraints again when a type changes.
@@ -113,7 +113,7 @@ internal class RebuiltObjects
         || (Plan.IsChosen(module) && !CanReplace(module, Plan.GetFinal(module)));
 
     private bool UsesTouched(IDependentObject module) => module.Dependencies is { } used && used.Tables.Any(table => table.Columns.Any(IsTouched)
-        && (!used.UsedColumns.TryGetValue(table, out var columns) || columns is null || columns.Any(IsTouched)));
+        && (!used.ColumnUsages.TryGetValue(table, out var columns) || columns is null || columns.Any(IsTouched)));
 
     // "Create or replace" only adds columns at the end of a view, and keeps the parameters and the result of a routine.
     private static bool CanReplace(IDependentObject compared, IDependentObject reference)

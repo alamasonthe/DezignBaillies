@@ -8,7 +8,7 @@ namespace PostgreSQL.Migrations;
 /// Writes the whole script in the order that PostgreSQL needs: what blocks a change is removed first, each object comes after the ones that it uses,
 /// and the foreign keys, the rules, the policies and the triggers come when all the tables and the views are there.
 /// </summary>
-internal class MigrationWriter(IMigration migration)
+internal class MigrationWriter(IDatabaseMigration migration)
 {
     internal string Write()
     {

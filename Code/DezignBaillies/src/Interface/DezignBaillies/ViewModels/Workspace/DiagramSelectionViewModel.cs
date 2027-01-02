@@ -11,7 +11,7 @@ namespace DezignBaillies.ViewModels.Workspace;
 /// </summary>
 public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposable
 {
-    private IDatabaseExplorationService _explorations;
+    private ITableExplorationService _explorations;
     private IDiagramContentService _contents;
     private StatusService _status;
     private bool _isLarge;
@@ -30,18 +30,18 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     /// <summary>Gives the reason why a choice cannot be shown.</summary>
     public event Action<string>? Failed;
 
-    public DiagramSelectionViewModel(PerspectivesViewModel perspectives, IDatabaseExplorationService explorations, IDiagramContentService contents,
+    public DiagramSelectionViewModel(PerspectivesViewModel perspectives, ITableExplorationService explorations, IDiagramContentService contents,
         IObjectDependencyService dependencies, StatusService status)
     {
         _explorations = explorations;
         _contents = contents;
         _status = status;
         Views = new DependentListViewModel("view", structure => structure.Views, dependencies);
-        StoredProcedures = new DependentListViewModel("procedure", structure => structure.StoredProcedures, dependencies);
+        Procedures = new DependentListViewModel("procedure", structure => structure.Procedures, dependencies);
         Functions = new DependentListViewModel("function", structure => structure.Functions, dependencies);
-        Tables = new TableListViewModel(contents, dependencies, [Views, StoredProcedures, Functions]);
+        Tables = new TableListViewModel(contents, dependencies, [Views, Procedures, Functions]);
         Perspectives = perspectives;
-        Objects = new ObjectListViewModel(Tables, [Views, StoredProcedures, Functions], perspectives);
+        Objects = new ObjectListViewModel(Tables, [Views, Procedures, Functions], perspectives);
         Perspectives.Opened += Show;
         Perspectives.Deleted += Leave;
     }
@@ -50,7 +50,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
 
     public DependentListViewModel Views { get; set; }
 
-    public DependentListViewModel StoredProcedures { get; set; }
+    public DependentListViewModel Procedures { get; set; }
 
     public DependentListViewModel Functions { get; set; }
 
@@ -68,7 +68,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     public ListItemViewModel? Item { get; set; }
 
     /// <summary>The explored tables. Null without choice, and for the entire database.</summary>
-    public IExploration? Exploration { get; set; }
+    public ITableExploration? Exploration { get; set; }
 
     public bool IsEntireDatabase { get; set; }
 
@@ -82,7 +82,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     public bool HasSource => Item is DependentItemViewModel { HasTables: true };
 
     /// <summary>Prepares what the diagram of the present choice contains.</summary>
-    public IDiagramContent CreateContent(ColumnDisplayEnum columns, ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites) =>
+    public IDiagramContent CreateContent(DiagramColumnDisplayEnum columns, ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites) =>
         _contents.GetContent(Structure!, Exploration, columns, favorites, Perspectives.GetFavorites(Item), (Item as DependentItemViewModel)?.Source);
 
     #region Choices of the user
@@ -170,7 +170,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
         if (Structure is not null && !IsEntireDatabase)
             KeepEditedTables(Structure);
         Views.FollowTables();
-        StoredProcedures.FollowTables();
+        Procedures.FollowTables();
         Functions.FollowTables();
     }
 
@@ -197,7 +197,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     }
 
     // The tables of the perspective being edited are added to each exploration.
-    private IExploration Explore(IExploration exploration)
+    private ITableExploration Explore(ITableExploration exploration)
     {
         exploration.KeptTables = GetEditedTables();
         return exploration;
@@ -218,7 +218,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
         _isLarge = isLarge;
         Tables.Renew(structure);
         Views.Renew(structure, Tables.Items);
-        StoredProcedures.Renew(structure, Tables.Items);
+        Procedures.Renew(structure, Tables.Items);
         Functions.Renew(structure, Tables.Items);
 
         // A table of the perspective may exist again, and a view or a procedure may use other tables.
@@ -239,7 +239,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     }
 
     /// <summary>Returns to a previous choice, which may come from an older structure.</summary>
-    public void Return(ListItemViewModel? item, IExploration? exploration, bool isEntireDatabase)
+    public void Return(ListItemViewModel? item, ITableExploration? exploration, bool isEntireDatabase)
     {
         Exploration = exploration is null ? null : _explorations.Renew(Structure!, exploration);
         SelectExploration(item, isEntireDatabase);
@@ -278,7 +278,7 @@ public sealed class DiagramSelectionViewModel : INotifyPropertyChanged, IDisposa
     {
         IView => Views.Find(item),
         IFunction => Functions.Find(item),
-        _ => StoredProcedures.Find(item)
+        _ => Procedures.Find(item)
     };
 
     #endregion

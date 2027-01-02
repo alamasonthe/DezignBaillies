@@ -5,8 +5,8 @@ namespace ModuleProvider;
 
 internal class ContributionLoadResult : IContributionLoadResult
 {
-    public required IContributionInfo ContributionInfo { get; set; }
-    public LoadStatusEnum Status { get; set; }
+    public required IContribution Contribution { get; set; }
+    public ContributionLoadStatusEnum Status { get; set; }
     public object? Instance { get; set; }
     public string? ErrorMessage { get; set; }
 }

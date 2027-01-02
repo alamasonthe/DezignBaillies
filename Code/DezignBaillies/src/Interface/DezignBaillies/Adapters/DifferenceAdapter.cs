@@ -24,7 +24,7 @@ public static class DifferenceAdapter
 
     /// <param name="any">The object itself, or one of its parts.</param>
     /// <param name="own">The difference of the object itself, or null when only its parts are different.</param>
-    public static ComparisonRowViewModel CreateObject(IDifference any, IDifference? own, int partCount, bool isExpanded, string? reference, string? compared)
+    public static ComparisonRowViewModel CreateObject(IDatabaseObjectDifference any, IDatabaseObjectDifference? own, int partCount, bool isExpanded, string? reference, string? compared)
     {
         var key = GetObjectKey(any);
         var more = own is null || partCount == 0 ? "" : $", {partCount} more inside";
@@ -44,7 +44,7 @@ public static class DifferenceAdapter
         };
     }
 
-    public static ComparisonRowViewModel CreatePart(IDifference difference, string? reference, string? compared) => new()
+    public static ComparisonRowViewModel CreatePart(IDatabaseObjectDifference difference, string? reference, string? compared) => new()
     {
         Difference = difference,
         Differences = [difference],
@@ -80,24 +80,24 @@ public static class DifferenceAdapter
     #region Texts
 
     /// <summary>Finds the row of an object again, from the object itself or from one of its parts.</summary>
-    public static string GetObjectKey(IDifference any) => $"{DatabaseObjectTypeAdapter.GetOwnerName(any)} {GetOwnerName(any)}";
+    public static string GetObjectKey(IDatabaseObjectDifference any) => $"{DatabaseObjectTypeAdapter.GetOwnerName(any)} {GetOwnerName(any)}";
 
-    private static string GetResultText(IDifference difference, string stateText) =>
+    private static string GetResultText(IDatabaseObjectDifference difference, string stateText) =>
         stateText + (difference.IsMinor ? " (minor)" : "");
 
     /// <summary>Full name of the table, or of the object itself when nothing contains it.</summary>
-    public static string GetOwnerName(IDifference difference)
+    public static string GetOwnerName(IDatabaseObjectDifference difference)
     {
         var name = difference.OwnerName ?? GetName(difference);
         return difference.SchemaName is null ? name : $"{difference.SchemaName}.{name}";
     }
 
-    public static string GetTitle(IDifference difference) => difference.OwnerName is null
+    public static string GetTitle(IDatabaseObjectDifference difference) => difference.OwnerName is null
         ? $"{DatabaseObjectTypeAdapter.GetName(difference)} {GetOwnerName(difference)}"
         : $"{DatabaseObjectTypeAdapter.GetName(difference)} {GetName(difference)} of {GetOwnerName(difference)}";
 
     /// <summary>The content of a constraint replaces the name that the database does not give.</summary>
-    public static string GetName(IDifference difference) => difference.Name.Length > 0 ? difference.Name : (difference.ReferenceObject ?? difference.ComparedObject) switch
+    public static string GetName(IDatabaseObjectDifference difference) => difference.Name.Length > 0 ? difference.Name : (difference.ReferenceObject ?? difference.ComparedObject) switch
     {
         IUniqueConstraint constraint => $"({string.Join(", ", constraint.Columns.Select(column => column.Name))})",
         ICheckConstraint constraint => constraint.CheckClause ?? "(no name)",
@@ -105,7 +105,7 @@ public static class DifferenceAdapter
     };
 
     /// <summary>Why the object cannot be compared.</summary>
-    public static string GetObstacleText(IDifference difference) => difference.Obstacle switch
+    public static string GetObstacleText(IDatabaseObjectDifference difference) => difference.Obstacle switch
     {
         ObstacleEnum.PartialReading => $"It was not found in the other database, but the analysis may have missed it there. {difference.ReadingReason}".TrimEnd(),
         ObstacleEnum.OutdatedAnalysis => $"It was not found in the other database, but the analysis may have missed it there. {UnreadPartAdapter.GetOutdatedText()}",

@@ -17,14 +17,14 @@ public sealed class DiagramViewModelTests : WorkspaceTestBase
 
         var second = new ViewerStub();
         Diagrams.Viewer = second;
-        var analysis = workspace.AnalyzeAsync();
-        Assert.False(workspace.CanAnalyze);
+        var analysis = workspace.GetStructureAsync();
+        Assert.False(workspace.CanGetStructure);
         Assert.Same(first, workspace.Diagram.Viewer);
 
         Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await analysis;
 
-        Assert.True(workspace.CanAnalyze);
+        Assert.True(workspace.CanGetStructure);
         Assert.Same(second, workspace.Diagram.Viewer);
         Assert.Equal(1, first.DisposeCount);
         Assert.Equal(0, second.DisposeCount);

@@ -32,12 +32,12 @@ internal static class DocumentedObjectAdapter
     /// <summary>Only the objects that have columns or parameters receive some.</summary>
     internal static void TakeColumns(DocumentedObjectDto sheet, object item, ISet<IColumn> uniqueColumns)
     {
-        sheet.ColumnTitle = item is IStoredProcedure ? "Parameter" : "Column";
+        sheet.ColumnTitle = item is IProcedure ? "Parameter" : "Column";
         sheet.Columns = item switch
         {
             ITable table => table.Columns.Select(column => CreateColumn(table, column, uniqueColumns.Contains(column))).ToList(),
             IView view => view.Columns.Select(column => new DocumentedColumnDto { Name = column.Name, DataType = column.DataType }).ToList(),
-            IStoredProcedure procedure => procedure.Parameters.Select(CreateColumn).ToList(),
+            IProcedure procedure => procedure.Parameters.Select(CreateColumn).ToList(),
             _ => []
         };
         sheet.HasRules = sheet.Columns.Any(column => column.Rules.Length > 0);
@@ -46,7 +46,7 @@ internal static class DocumentedObjectAdapter
 
     private static bool IsInPrimaryKey(ITable table, IColumn column) => table.PrimaryKey?.Columns.Contains(column) == true;
 
-    private static bool IsLink(ITable table, IColumn column) => table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column));
+    private static bool IsLink(ITable table, IColumn column) => table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.ReferencingColumn == column));
 
     private static DocumentedColumnDto CreateColumn(ITable table, IColumn column, bool isUnique)
     {
@@ -70,14 +70,14 @@ internal static class DocumentedObjectAdapter
         return new DocumentedColumnDto { Name = column.Name, DataType = column.DataType, Rules = Capitalize(string.Join(", ", rules)), IsKey = isInPrimaryKey || isLink };
     }
 
-    private static DocumentedColumnDto CreateColumn(IProcedureParameter parameter) => new()
+    private static DocumentedColumnDto CreateColumn(IRoutineParameter parameter) => new()
     {
         Name = parameter.Name,
         DataType = parameter.DataType,
-        Rules = parameter.Direction switch
+        Rules = parameter.Mode switch
         {
-            ParameterDirectionEnum.Output => "Output",
-            ParameterDirectionEnum.InputOutput => "Input and output",
+            RoutineParameterModeEnum.Output => "Output",
+            RoutineParameterModeEnum.InputOutput => "Input and output",
             _ => "Input"
         }
     };
@@ -85,7 +85,7 @@ internal static class DocumentedObjectAdapter
     /// <summary>For example "by CustomerId and by PayerId".</summary>
     internal static string GetKeyText(IEnumerable<IForeignKey> keys)
     {
-        var names = keys.Select(key => string.Join(", ", key.ColumnPairs.Select(pair => pair.SourceColumn.Name))).Where(name => name.Length > 0).ToList();
+        var names = keys.Select(key => string.Join(", ", key.ColumnPairs.Select(pair => pair.ReferencingColumn.Name))).Where(name => name.Length > 0).ToList();
         return names.Count == 0 ? "" : $"by {string.Join(" and by ", names)}";
     }
 
@@ -150,7 +150,7 @@ internal static class DocumentedObjectAdapter
         if (index.Columns.Count > 0)
             parts.Add($"on {string.Join(", ", index.Columns.Select(GetColumnText))}");
         if (index.IsFiltered)
-            parts.Add(index.FilterExpression is { } filter ? $"only where {GetExpression(filter)}" : "only for some rows");
+            parts.Add(index.FilterCondition is { } filter ? $"only where {GetExpression(filter)}" : "only for some rows");
         return CreateDetail("Index", index.Name, AddProperties(string.Join(", ", parts), index));
     }
 
@@ -159,14 +159,14 @@ internal static class DocumentedObjectAdapter
 
     private static TechnicalDetailDto CreateDetail(ITrigger trigger)
     {
-        var timing = trigger.Timing switch
+        var actionTiming = trigger.ActionTiming switch
         {
-            TriggerTimingEnum.Before => "before ",
-            TriggerTimingEnum.After => "after ",
-            TriggerTimingEnum.InsteadOf => "instead of ",
+            TriggerActionTimingEnum.Before => "before ",
+            TriggerActionTimingEnum.After => "after ",
+            TriggerActionTimingEnum.InsteadOf => "instead of ",
             _ => ""
         };
-        var start = $"{timing}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}".TrimEnd();
+        var start = $"{actionTiming}{string.Join(" or ", trigger.Events.Select(item => item.ToString().ToLowerInvariant()))}".TrimEnd();
         return CreateDetail("Trigger", trigger.Name, AddProperties(string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)), trigger));
     }
 

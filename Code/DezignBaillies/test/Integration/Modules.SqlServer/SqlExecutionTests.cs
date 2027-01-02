@@ -54,9 +54,9 @@ public class SqlExecutionTests(TemporaryServer server)
         Assert.Contains("does not have the permission", (await Assert.ThrowsAsync<InvalidOperationException>(() => limited)).Message);
     }
 
-    private Task<IQueryResult> ReadTableAsync(string database, string schema, string name) =>
+    private Task<IResultSet> ReadTableAsync(string database, string schema, string name) =>
         ReadAsync(database, new SqlSyntax().WriteFirstRowsQuery(schema, name, 100)!, 30, TestContext.Current.CancellationToken);
 
-    private Task<IQueryResult> ReadAsync(string database, string query, double seconds, CancellationToken cancellationToken) =>
+    private Task<IResultSet> ReadAsync(string database, string query, double seconds, CancellationToken cancellationToken) =>
         new SqlExecution(new EntityFactory()).ReadAsync(server.CreateSettings(database).ToJson(), query, 1000, TimeSpan.FromSeconds(seconds), cancellationToken);
 }

@@ -26,7 +26,7 @@ internal static class TitleEnds
 
     private static IEnumerable<(TableBox Box, bool IsRight, double OtherCenter, Action<double> Place)> GetEnds(IList<TableLink> links)
     {
-        foreach (var link in links.Where(link => !link.Source.HasRow(link.SourceColumn)))
+        foreach (var link in links.Where(link => !link.Source.HasRow(link.ReferencingColumn)))
             yield return (link.Source, link.LeavesFromRight, GetCenter(link.Target), share => link.SourceTitleShare = share);
 
         foreach (var group in links.Where(link => !link.Target.HasRow(link.TargetColumn)).GroupBy(link => (link.Target, link.ArrivesOnRight)))

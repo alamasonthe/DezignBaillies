@@ -7,8 +7,8 @@
                 <Button x:Name="BackButton" Style="{StaticResource Button.Back}" Margin="0,0,8,0"
                         ToolTip="Back to databases" AutomationProperties.Name="Back to databases" Click="Back_Click" />
                 <Button x:Name="AnalyzeButton" DockPanel.Dock="Right" Style="{StaticResource Button.Command}" Content="Analyze" Margin="12,0,0,0"
-                        IsEnabled="{Binding CanAnalyze, Mode=OneWay}" ToolTipService.ShowOnDisabled="True"
-                        ToolTip="Analyze: read the structure of the database and rebuild the diagram" Click="Analyze_Click" />
+                        IsEnabled="{Binding CanGetStructure, Mode=OneWay}" ToolTipService.ShowOnDisabled="True"
+                        ToolTip="Analyze: read the structure of the database and rebuild the diagram" Click="GetStructure_Click" />
                 <!-- One tab for each tool of the open database. A tool has its own page, with its own bar and panels. -->
                 <TabControl x:Name="Tools" DockPanel.Dock="Left" Style="{StaticResource Tab.Strip}">
                     <TabItem x:Name="DiagramTab" Header="Diagram" />

@@ -11,7 +11,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 {
     private IDictionary<int, ITable> Tables { get; set; } = new Dictionary<int, ITable>();
     private IDictionary<int, IView> Views { get; set; } = new Dictionary<int, IView>();
-    private IDictionary<int, IStoredProcedure> StoredProcedures { get; set; } = new Dictionary<int, IStoredProcedure>();
+    private IDictionary<int, IProcedure> Procedures { get; set; } = new Dictionary<int, IProcedure>();
     private IDictionary<int, IFunction> Functions { get; set; } = new Dictionary<int, IFunction>();
     private int UnreadableDefinitionCount { get; set; }
     private bool CanReadDefinitions { get; set; }
@@ -20,7 +20,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
     private static string HiddenReason { get; set; } = "The login does not have the VIEW DEFINITION permission on the database, so SQL Server may hide some of them.";
     private static int PermissionDeniedError { get; set; } = 229;
-    private static int UsedColumnsGroupSize { get; set; } = 100;
+    private static int ColumnUsagesGroupSize { get; set; } = 100;
 
     // The tools of SQL Server mark their own objects, for example "sysdiagrams", with an extended property.
     private static string UserObjectCondition { get; set; } = """
@@ -48,13 +48,13 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         await ReadUniqueConstraintsAsync();
         await ReadCheckConstraintsAsync();
         await ReadTriggersAsync();
-        await ReadStoredProceduresAsync();
+        await ReadProceduresAsync();
         await ReadFunctionsAsync();
         await ReadDependenciesAsync();
         await ReadParametersAsync();
         ReportUnreadableDefinitions();
 
-        var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), StoredProcedures.Values.ToList(), Functions.Values.ToList());
+        var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), Procedures.Values.ToList(), Functions.Values.ToList());
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, CreateReading(kind));
 
@@ -155,7 +155,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         var objects = new Dictionary<int, IDependentObject>();
         foreach (var (id, view) in Views)
             objects.Add(id, view);
-        foreach (var (id, procedure) in StoredProcedures)
+        foreach (var (id, procedure) in Procedures)
             objects.Add(id, procedure);
         foreach (var (id, function) in Functions)
             objects.Add(id, function);
@@ -222,27 +222,27 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 $"Some objects used by the views, the stored procedures and the functions are ignored ({ignoredCount}). They are missing, in another database, or written in .NET.");
 
         // SQL Server does not tell which columns are used through a synonym.
-        await ReadUsedColumnsAsync(objects, links.Where(link => link.IsSynonym).Select(link => (link.SourceId, link.ObjectId ?? 0)).ToHashSet());
+        await ReadColumnUsagesAsync(objects, links.Where(link => link.IsSynonym).Select(link => (link.SourceId, link.ObjectId ?? 0)).ToHashSet());
     }
 
     // One query for each object would be slow, but an object that cannot be compiled stops a whole query.
     // The objects of a group that fails are therefore read one by one.
-    private async Task ReadUsedColumnsAsync(IDictionary<int, IDependentObject> objects, ISet<(int SourceId, int TableId)> hiddenLinks)
+    private async Task ReadColumnUsagesAsync(IDictionary<int, IDependentObject> objects, ISet<(int SourceId, int TableId)> hiddenLinks)
     {
         var sources = objects.Where(item => item.Value.Dependencies?.Tables.Count > 0).ToDictionary();
         foreach (var item in sources.Values)
         {
             foreach (var table in item.Dependencies!.Tables)
-                item.Dependencies.UsedColumns.Add(table, null);
+                item.Dependencies.ColumnUsages.Add(table, null);
         }
 
-        var groups = new Queue<int[]>(sources.Keys.Chunk(UsedColumnsGroupSize));
+        var groups = new Queue<int[]>(sources.Keys.Chunk(ColumnUsagesGroupSize));
         var failureCount = 0;
         while (groups.TryDequeue(out var group))
         {
             try
             {
-                await ReadUsedColumnsAsync(group, sources, hiddenLinks);
+                await ReadColumnUsagesAsync(group, sources, hiddenLinks);
             }
             catch (SqlException error) when (error.Number == PermissionDeniedError)
             {
@@ -263,7 +263,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 $"The columns used by some views, stored procedures or functions cannot be read ({failureCount}). They use something that does not exist.");
     }
 
-    private async Task ReadUsedColumnsAsync(IList<int> group, IDictionary<int, IDependentObject> sources, ISet<(int SourceId, int TableId)> hiddenLinks)
+    private async Task ReadColumnUsagesAsync(IList<int> group, IDictionary<int, IDependentObject> sources, ISet<(int SourceId, int TableId)> hiddenLinks)
     {
         // The columns of a statement that uses a temporary table are not found, and the ones of an INSERT without list are not given.
         // The ids of another database could be the ones of other tables here.
@@ -285,9 +285,9 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (!Tables.TryGetValue(link.Key.TableId, out var table) || hiddenLinks.Contains(link.Key) || link.Any(row => !row.IsComplete))
                 continue;
 
-            var usedColumns = sources[link.Key.SourceId].Dependencies!.UsedColumns;
-            if (usedColumns.ContainsKey(table))
-                usedColumns[table] = link.Where(row => row.ColumnId > 0).Select(row => Columns[(row.TableId, row.ColumnId)]).Distinct().ToList();
+            var columnUsages = sources[link.Key.SourceId].Dependencies!.ColumnUsages;
+            if (columnUsages.ContainsKey(table))
+                columnUsages[table] = link.Where(row => row.ColumnId > 0).Select(row => Columns[(row.TableId, row.ColumnId)]).Distinct().ToList();
         }
     }
 
@@ -297,8 +297,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             dependencies.Tables.Add(table);
         else if (Views.TryGetValue(objectId, out var view))
             dependencies.Views.Add(view);
-        else if (StoredProcedures.TryGetValue(objectId, out var procedure) && procedure.Dependencies is not null)
-            dependencies.StoredProcedures.Add(procedure);
+        else if (Procedures.TryGetValue(objectId, out var procedure) && procedure.Dependencies is not null)
+            dependencies.Procedures.Add(procedure);
         else if (Functions.TryGetValue(objectId, out var function) && function.Dependencies is not null)
             dependencies.Functions.Add(function);
         else
@@ -308,13 +308,13 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
     }
 
     // Only the number 1 of the numbered procedures, a deprecated feature, is in this catalog view.
-    private Task ReadStoredProceduresAsync()
+    private Task ReadProceduresAsync()
     {
         return ReadModulesAsync(StructureKindEnum.StoredProcedures, "sys.procedures", (id, schema, name, definition, hasSqlText) =>
         {
-            var procedure = factory.CreateStoredProcedure(schema, name, [], definition);
+            var procedure = factory.CreateProcedure(schema, name, [], definition);
             procedure.DependenciesError = hasSqlText ? null : "The procedure is written in .NET, so SQL Server does not know what it uses.";
-            StoredProcedures.Add(id, procedure);
+            Procedures.Add(id, procedure);
         });
     }
 
@@ -369,12 +369,12 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             """;
         return ReadAsync(query, row =>
         {
-            if (!StoredProcedures.TryGetValue(row.GetInt32(0), out var procedure))
+            if (!Procedures.TryGetValue(row.GetInt32(0), out var procedure))
                 return;
 
             var type = row.GetBoolean(3) ? "cursor" : ColumnTypeText.Read(row, 4);
-            var direction = row.GetBoolean(2) ? ParameterDirectionEnum.InputOutput : ParameterDirectionEnum.Input;
-            procedure.Parameters.Add(factory.CreateProcedureParameter(row.GetString(1), type, direction));
+            var direction = row.GetBoolean(2) ? RoutineParameterModeEnum.InputOutput : RoutineParameterModeEnum.Input;
+            procedure.Parameters.Add(factory.CreateRoutineParameter(row.GetString(1), type, direction));
         });
     }
 
@@ -558,8 +558,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             {
                 index = factory.CreateIndex(row.GetString(2), row.GetBoolean(3), []);
                 index.IsFiltered = row.GetBoolean(4);
-                index.FilterExpression = ExpressionText.RemoveParentheses(GetText(row, 5));
-                if (index.IsFiltered && index.FilterExpression is null)
+                index.FilterCondition = ExpressionText.RemoveParentheses(GetText(row, 5));
+                if (index.IsFiltered && index.FilterCondition is null)
                     CountUnreadableText(StructureKindEnum.Indexes);
                 Add(index, PropertyNames.IndexKind, GetIndexKind(row.GetString(8)));
                 Add(index, PropertyNames.Enabled, GetText(!row.GetBoolean(9)));
@@ -666,8 +666,8 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
 
             if (!triggers.TryGetValue(row.GetInt32(1), out var trigger))
             {
-                var timing = row.GetBoolean(3) ? TriggerTimingEnum.InsteadOf : TriggerTimingEnum.After;
-                trigger = factory.CreateTrigger(row.GetString(2), timing, [], GetText(row, 5));
+                var actionTiming = row.GetBoolean(3) ? TriggerActionTimingEnum.InsteadOf : TriggerActionTimingEnum.After;
+                trigger = factory.CreateTrigger(row.GetString(2), actionTiming, [], GetText(row, 5));
                 trigger.IsEnabled = !row.GetBoolean(4);
                 if (trigger.Definition is null)
                     CountUnreadableText(StructureKindEnum.Triggers);

@@ -7,7 +7,7 @@ namespace SQLite.Migrations;
 /// Writes the whole script. ALTER TABLE does what SQLite allows, and the other tables are created again with their rows. The indexes and the triggers
 /// come after all the tables, because they disappear with them.
 /// </summary>
-internal class MigrationWriter(IMigration migration)
+internal class MigrationWriter(IDatabaseMigration migration)
 {
     private MigrationScript Script { get; set; } = new();
 
@@ -70,7 +70,7 @@ internal class MigrationWriter(IMigration migration)
             Script.AddOmission(DifferenceText.GetUnreadPart(part));
     }
 
-    private static string GetName(IDifference difference) =>
+    private static string GetName(IDatabaseObjectDifference difference) =>
         $"{DifferenceText.GetDatabaseObjectType(difference)} {SqlText.Quote(DifferenceText.GetName(difference))}{(difference.OwnerName is null ? "" : $" of {SqlText.Quote(difference.OwnerName)}")}";
 
     private IList<string> GetIntroduction() =>

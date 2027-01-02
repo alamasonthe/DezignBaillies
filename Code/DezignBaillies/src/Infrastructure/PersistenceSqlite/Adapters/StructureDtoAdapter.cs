@@ -8,8 +8,8 @@ internal class StructureDtoAdapter
 {
     private IDictionary<ITable, TableDto> _tables = new Dictionary<ITable, TableDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IView, ViewDto> _views = new Dictionary<IView, ViewDto>(ReferenceEqualityComparer.Instance);
-    private IDictionary<IStoredProcedure, StoredProcedureDto> _storedProcedures =
-        new Dictionary<IStoredProcedure, StoredProcedureDto>(ReferenceEqualityComparer.Instance);
+    private IDictionary<IProcedure, StoredProcedureDto> _storedProcedures =
+        new Dictionary<IProcedure, StoredProcedureDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IFunction, FunctionDto> _functions = new Dictionary<IFunction, FunctionDto>(ReferenceEqualityComparer.Instance);
     private IDictionary<IColumn, ColumnDto> _columns = new Dictionary<IColumn, ColumnDto>(ReferenceEqualityComparer.Instance);
 
@@ -19,7 +19,7 @@ internal class StructureDtoAdapter
     {
         database.Tables = structure.Tables.Select(ToTable).ToList();
         database.Views = structure.Views.Select(ToView).ToList();
-        database.StoredProcedures = structure.StoredProcedures.Select(ToStoredProcedure).ToList();
+        database.StoredProcedures = structure.Procedures.Select(ToStoredProcedure).ToList();
         database.Functions = structure.Functions.Select(ToFunction).ToList();
 
         // A foreign key, a view, a procedure or a function can reference any object, so all of them must exist first.
@@ -32,7 +32,7 @@ internal class StructureDtoAdapter
         }
         foreach (var (procedure, dto) in _storedProcedures)
         {
-            var calls = procedure.Dependencies?.StoredProcedures
+            var calls = procedure.Dependencies?.Procedures
                 .Select(called => new StoredProcedureDependencyDto { ReferencedStoredProcedure = _storedProcedures[called] }) ?? [];
             dto.AreDependenciesKnown = procedure.Dependencies is not null;
             dto.Dependencies = ToDependencies(procedure.Dependencies, calls);
@@ -95,7 +95,7 @@ internal class StructureDtoAdapter
         var tables = dependencies?.Tables.Select(table => new T
         {
             ReferencedTable = _tables[table],
-            AreColumnsSearched = dependencies.UsedColumns.TryGetValue(table, out var columns),
+            AreColumnsSearched = dependencies.ColumnUsages.TryGetValue(table, out var columns),
             UsedColumns = columns?.Select(column => column.Name).ToList()
         }) ?? [];
         var views = dependencies?.Views.Select(view => new T { ReferencedView = _views[view] }) ?? [];
@@ -124,7 +124,7 @@ internal class StructureDtoAdapter
         return dto;
     }
 
-    private StoredProcedureDto ToStoredProcedure(IStoredProcedure procedure, int position)
+    private StoredProcedureDto ToStoredProcedure(IProcedure procedure, int position)
     {
         var dto = new StoredProcedureDto
         {
@@ -138,7 +138,7 @@ internal class StructureDtoAdapter
                 Position = index,
                 Name = parameter.Name,
                 DataType = parameter.DataType,
-                Direction = parameter.Direction
+                Direction = parameter.Mode
             }).ToList()
         };
         _storedProcedures.Add(procedure, dto);
@@ -220,7 +220,7 @@ internal class StructureDtoAdapter
             Name = index.Name,
             IsUnique = index.IsUnique,
             IsFiltered = index.IsFiltered,
-            FilterExpression = index.FilterExpression,
+            FilterExpression = index.FilterCondition,
             Definition = index.Definition,
             SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(index.SpecificDatabaseObjectProperties),
             Columns = index.Columns.Select((item, columnPosition) => new IndexColumnDto
@@ -264,7 +264,7 @@ internal class StructureDtoAdapter
         {
             Position = position,
             Name = trigger.Name,
-            Timing = trigger.Timing,
+            Timing = trigger.ActionTiming,
             Events = trigger.Events.ToList(),
             IsEnabled = trigger.IsEnabled,
             Definition = trigger.Definition,
@@ -285,7 +285,7 @@ internal class StructureDtoAdapter
             ColumnPairs = foreignKey.ColumnPairs.Select((pair, index) => new ForeignKeyColumnDto
             {
                 Position = index,
-                SourceColumn = _columns[pair.SourceColumn],
+                SourceColumn = _columns[pair.ReferencingColumn],
                 ReferencedColumn = _columns[pair.ReferencedColumn]
             }).ToList()
         };

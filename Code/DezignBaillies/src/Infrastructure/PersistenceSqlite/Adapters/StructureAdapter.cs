@@ -9,7 +9,7 @@ internal class StructureAdapter(IEntityFactory factory)
 {
     private IDictionary<int, ITable> _tables = new Dictionary<int, ITable>();
     private IDictionary<int, IView> _views = new Dictionary<int, IView>();
-    private IDictionary<int, IStoredProcedure> _storedProcedures = new Dictionary<int, IStoredProcedure>();
+    private IDictionary<int, IProcedure> _storedProcedures = new Dictionary<int, IProcedure>();
     private IDictionary<int, IFunction> _functions = new Dictionary<int, IFunction>();
     private IDictionary<int, IColumn> _columns = new Dictionary<int, IColumn>();
     private IDictionary<int, IColumn> _viewColumns = new Dictionary<int, IColumn>();
@@ -110,7 +110,7 @@ internal class StructureAdapter(IEntityFactory factory)
         foreach (var dependency in dependencies.Where(dependency => dependency.AreColumnsSearched))
         {
             var table = _tables[dependency.ReferencedTableId!.Value];
-            result.UsedColumns.Add(table, dependency.UsedColumns is { } names
+            result.ColumnUsages.Add(table, dependency.UsedColumns is { } names
                 ? table.Columns.Where(column => names.Contains(column.Name)).ToList()
                 : null);
         }
@@ -118,13 +118,13 @@ internal class StructureAdapter(IEntityFactory factory)
         return result;
     }
 
-    private IStoredProcedure ToStoredProcedure(StoredProcedureDto dto)
+    private IProcedure ToStoredProcedure(StoredProcedureDto dto)
     {
         var parameters = dto.Parameters
             .OrderBy(parameter => parameter.Position)
-            .Select(parameter => factory.CreateProcedureParameter(parameter.Name, parameter.DataType, parameter.Direction))
+            .Select(parameter => factory.CreateRoutineParameter(parameter.Name, parameter.DataType, parameter.Direction))
             .ToList();
-        var procedure = factory.CreateStoredProcedure(dto.SchemaName, dto.Name, parameters, dto.Definition);
+        var procedure = factory.CreateProcedure(dto.SchemaName, dto.Name, parameters, dto.Definition);
         procedure.DependenciesError = dto.DependenciesError;
         _storedProcedures.Add(dto.Id, procedure);
         return procedure;
@@ -190,7 +190,7 @@ internal class StructureAdapter(IEntityFactory factory)
     {
         var index = factory.CreateIndex(dto.Name, dto.IsUnique, dto.Columns.OrderBy(column => column.Position).Select(ToIndexColumn).ToList());
         index.IsFiltered = dto.IsFiltered;
-        index.FilterExpression = dto.FilterExpression;
+        index.FilterCondition = dto.FilterExpression;
         index.Definition = dto.Definition;
         index.SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(dto.SpecificDatabaseObjectProperties);
         return index;

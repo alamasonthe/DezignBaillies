@@ -31,7 +31,7 @@ public class DiagramViewerTests
             new InterfaceContext { InterfaceType = InterfaceTypeEnum.Wpf }, type => Activator.CreateInstance(type)!);
         var modules = await provider.LoadModulesAsync();
         var viewers = modules.SelectMany(module => module.Contributions)
-            .ToDictionary(item => item.ContributionInfo.Format!, item => Assert.IsAssignableFrom<IDiagramVisualization>(item.Instance));
+            .ToDictionary(item => item.Contribution.DiagramFormat!, item => Assert.IsAssignableFrom<IDiagramVisualization>(item.Instance));
         var contexts = viewers.Values.Select(viewer => AssemblyLoadContext.GetLoadContext(viewer.GetType().Assembly)!).ToList();
         Assert.Equal(2, contexts.Distinct().Count());
         var drawio = """<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="table1" value="Orders" vertex="1" parent="1"><mxGeometry width="120" height="40" as="geometry"/></mxCell></root></mxGraphModel>""";
@@ -73,12 +73,12 @@ public class DiagramViewerTests
     [Fact]
     public Task DeclaredViewerDrawsTheGeneratedDiagramAndUpdatesItAsync() => InWindowAsync(async (window, token) =>
     {
-        var content = CreateContent(ColumnDisplayEnum.All);
+        var content = CreateContent(DiagramColumnDisplayEnum.All);
         var viewer = await OpenAsync(window, await GenerateAsync(content), token);
-        viewer.ColumnMarks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>
+        viewer.ColumnMarks = new Dictionary<DiagramColumnMarkEnum, IDictionary<string, bool>>
         {
-            [ColumnMarkEnum.Favorite] = new Dictionary<string, bool> { ["table1.2"] = true },
-            [ColumnMarkEnum.PerspectiveFavorite] = new Dictionary<string, bool> { ["table1.2"] = false }
+            [DiagramColumnMarkEnum.Favorite] = new Dictionary<string, bool> { ["table1.2"] = true },
+            [DiagramColumnMarkEnum.PerspectiveFavorite] = new Dictionary<string, bool> { ["table1.2"] = false }
         };
         viewer.ClickableTables = ["table1"];
         var browser = Assert.IsType<WebView2CompositionControl>(viewer.Content);
@@ -105,13 +105,13 @@ public class DiagramViewerTests
         Assert.Contains("Buyer", text);
         Assert.Equal("2", await ReadAsync(browser, "String(document.querySelectorAll('[data-table-id]').length)"));
 
-        var marked = new TaskCompletionSource<(ColumnMarkEnum Kind, string Id)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var marked = new TaskCompletionSource<(DiagramColumnMarkEnum Kind, string Id)>(TaskCreationOptions.RunContinuationsAsynchronously);
         viewer.MarkClicked += (kind, id) => marked.TrySetResult((kind, id));
         await browser.ExecuteScriptAsync("""
             document.querySelector('[data-column-id="table1.2"][data-kind="Favorite"]')
                 .dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
             """);
-        Assert.Equal((ColumnMarkEnum.Favorite, "table1.2"), await marked.Task.WaitAsync(TimeSpan.FromSeconds(5), token));
+        Assert.Equal((DiagramColumnMarkEnum.Favorite, "table1.2"), await marked.Task.WaitAsync(TimeSpan.FromSeconds(5), token));
 
         var scale = await ReadAsync(browser, "document.querySelector('#percentage').textContent");
         await browser.ExecuteScriptAsync("document.querySelector('#zoomIn').click()");
@@ -121,7 +121,7 @@ public class DiagramViewerTests
         window.Resources["App.Text"] = Brushes.White;
         await WaitForPageAsync(viewer, browser, "document.documentElement.style.colorScheme === 'dark'", token);
 
-        viewer.Show(await GenerateAsync(CreateContent(ColumnDisplayEnum.None)), "table1");
+        viewer.Show(await GenerateAsync(CreateContent(DiagramColumnDisplayEnum.None)), "table1");
         await WaitForPageAsync(viewer, browser, """
             document.querySelectorAll('[data-table-id]').length === 2 &&
             document.querySelector('#diagram svg').textContent.includes('Buyer') &&
@@ -135,7 +135,7 @@ public class DiagramViewerTests
     [InlineData(true)]
     public Task KeysAppearBeforeNamesAndOptionalTypesAsync(bool showTypes) => InWindowAsync(async (window, token) =>
     {
-        var content = CreateContent(ColumnDisplayEnum.All);
+        var content = CreateContent(DiagramColumnDisplayEnum.All);
         var customers = content.Structure.Tables[0];
         customers.Columns[1].DataType = "nvarchar(50)";
         var factory = new EntityFactory();
@@ -176,7 +176,7 @@ public class DiagramViewerTests
         Assert.StartsWith("The diagram could not be shown:", ((TextBlock)viewer.Content).Text);
     });
 
-    private static IDiagramContent CreateContent(ColumnDisplayEnum display)
+    private static IDiagramContent CreateContent(DiagramColumnDisplayEnum display)
     {
         var factory = new EntityFactory();
         var id = factory.CreateColumn("Id", "int", false);
@@ -185,7 +185,7 @@ public class DiagramViewerTests
         var customers = factory.CreateTable("sales", "Customers", [id, name], factory.CreatePrimaryKey(null, [id]), []);
         var orders = factory.CreateTable("sales", "Orders", [owner], null,
             [factory.CreateForeignKey("Buyer", customers, [(owner, id)])]);
-        var service = new DiagramContentService(factory, new DatabaseExplorationService(), new ObjectDependencyService());
+        var service = new DiagramContentService(factory, new TableExplorationService(), new ObjectDependencyService());
         return service.GetContent(factory.CreateDatabaseStructure([customers, orders], [], [], []), null, display,
             new HashSet<(string?, string, string)> { ("sales", "Customers", "Name") });
     }

@@ -9,7 +9,7 @@ namespace SqlServer;
 /// <summary>Reads rows from SQL Server. SQL Server has no read-only transaction, so only the text of the query guarantees that nothing changes.</summary>
 public class SqlExecution(IEntityFactory factory) : ISqlExecution
 {
-    public async Task<IQueryResult> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken)
+    public async Task<IResultSet> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken)
     {
         var settings = connectionSettingsJson.ToConnectionSettings();
         DatabaseAnalysis.CheckDatabase(settings);
@@ -36,7 +36,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
                     row.Add(await values.ReadAsync(index, limit.Token));
                 rows.Add(row);
             }
-            return factory.CreateQueryResult(names, rows);
+            return factory.CreateResultSet(names, rows);
         }
         catch (Exception error) when (limit.IsCancellationRequested)
         {

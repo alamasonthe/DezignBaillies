@@ -29,6 +29,6 @@ public class ObjectContentService(ISqlSyntaxService syntaxes, ISqlExecutionServi
 
     /// <returns>The rows, or the reason of the failure.</returns>
     /// <exception cref="OperationCanceledException">The caller cancelled the reading.</exception>
-    public Task<(IQueryResult? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string? schemaName, string name, CancellationToken cancellationToken) =>
+    public Task<(IResultSet? Result, string? ErrorMessage)> ReadFirstRowsAsync(IDatabase database, string? schemaName, string name, CancellationToken cancellationToken) =>
         executions.ReadFirstRowsAsync(database, schemaName, name, cancellationToken);
 }

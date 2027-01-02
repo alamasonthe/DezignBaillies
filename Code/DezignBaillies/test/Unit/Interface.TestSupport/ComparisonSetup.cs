@@ -77,7 +77,7 @@ public class ComparisonSetup
         return comparison;
     }
 
-    private static Difference CreateDifference(DatabaseObjectTypeEnum type, string name, DifferenceEnum state, string? table = null, object? reference = null, object? compared = null, params IPropertyDifference[] properties) => new()
+    private static DatabaseObjectDifference CreateDifference(DatabaseObjectTypeEnum type, string name, DifferenceEnum state, string? table = null, object? reference = null, object? compared = null, params IPropertyDifference[] properties) => new()
     {
         DatabaseObjectType = type,
         SchemaName = "dbo",
@@ -108,7 +108,7 @@ public class ComparisonSetup
 
         public IList<ISqlError>? Check(string script) => script == "wrong" ? [new ErrorStub()] : [];
 
-        public string? WriteMigration(IMigration migration) => null;
+        public string? WriteMigration(IDatabaseMigration migration) => null;
         public string? WriteTableCreation(ITable table, IDatabaseStructure structure) => null;
         public string? WriteFirstRowsQuery(string? schemaName, string name, int rowCount) => null;
     }

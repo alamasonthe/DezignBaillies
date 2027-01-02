@@ -43,13 +43,13 @@ public class ObjectDependencyServiceTests
     [Fact]
     public void TablesOfAProcedureAreFoundThroughItsViewsAndTheProceduresItCalls()
     {
-        IStoredProcedure Create(string name, string[] tables, IList<IView> views, params IStoredProcedure[] procedures)
+        IProcedure Create(string name, string[] tables, IList<IView> views, params IProcedure[] procedures)
         {
-            var procedure = Factory.CreateStoredProcedure("dbo", name, [], null);
+            var procedure = Factory.CreateProcedure("dbo", name, [], null);
             procedure.Dependencies = Factory.CreateDependencies([.. tables.Select(table => Tables[table])], views, procedures, []);
             return procedure;
         }
-        string? Find(IStoredProcedure procedure) =>
+        string? Find(IProcedure procedure) =>
             CreateService().FindTables(procedure) is { } tables ? string.Join(' ', tables.Select(table => table.Name)) : null;
 
         var customers = Factory.CreateView("dbo", "Customers", [], null);
@@ -61,11 +61,11 @@ public class ObjectDependencyServiceTests
         Assert.Equal("Invoice Customer Country Log", Find(import));
 
         // A procedure that calls its caller, and one that calls itself.
-        addLog.Dependencies!.StoredProcedures.Add(import);
-        addLog.Dependencies.StoredProcedures.Add(addLog);
+        addLog.Dependencies!.Procedures.Add(import);
+        addLog.Dependencies.Procedures.Add(addLog);
         Assert.Equal("Log Invoice Customer Country", Find(addLog));
 
-        addLog.Dependencies.StoredProcedures.Add(Factory.CreateStoredProcedure("dbo", "Unknown", [], null));
+        addLog.Dependencies.Procedures.Add(Factory.CreateProcedure("dbo", "Unknown", [], null));
         Assert.Null(Find(import));
     }
 
@@ -73,7 +73,7 @@ public class ObjectDependencyServiceTests
     public void UsersOfATableAreFoundByTheShortestWay()
     {
         var structure = Factory.CreateDatabaseStructure([], [], [], []);
-        string? Find(string table) => CreateService().FindUsers(structure).TryGetValue(Tables[table], out var users)
+        string? Find(string table) => CreateService().FindTableUsages(structure).TryGetValue(Tables[table], out var users)
             ? string.Join(", ", users.Select(user => user.Through is null ? user.Source.Name : $"{user.Source.Name} through {user.Through.Name}"))
             : null;
 
@@ -83,9 +83,9 @@ public class ObjectDependencyServiceTests
         var customers = Factory.CreateView("dbo", "Customers", [], null);
         customers.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [], [], [getCountry]);
         structure.Views.Add(customers);
-        var import = Factory.CreateStoredProcedure("dbo", "Import", [], null);
+        var import = Factory.CreateProcedure("dbo", "Import", [], null);
         import.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [customers], [], []);
-        structure.StoredProcedures.Add(import);
+        structure.Procedures.Add(import);
 
         // A direct use wins over a use through another object, which is the one named by the source.
         Assert.Equal("Customers, Import", Find("Customer"));
@@ -121,7 +121,7 @@ public class ObjectDependencyServiceTests
         var customers = Factory.CreateView("dbo", "Customers", [], null);
         customers.Dependencies = Factory.CreateDependencies([Tables["Customer"]], [], [], [getCountry]);
         var getInvoices = Create("GetInvoices", ["Invoice"], [customers]);
-        var import = Factory.CreateStoredProcedure("dbo", "Import", [], null);
+        var import = Factory.CreateProcedure("dbo", "Import", [], null);
         import.Dependencies = Factory.CreateDependencies([Tables["Log"]], [], [], [getInvoices]);
         Assert.Equal("Customer Country", Find(customers));
         Assert.Equal("Invoice Customer Country", Find(getInvoices));

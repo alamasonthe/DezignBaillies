@@ -11,6 +11,6 @@ public class ModuleDto
     public string Description { get; set; } = "";
     public string ErrorMessage { get; set; } = "";
     public string ContributionSummary { get; set; } = "";
-    public LoadStatusEnum Status { get; set; }
+    public ModuleLoadStatusEnum Status { get; set; }
     public IList<ContributionDto> Contributions { get; set; } = [];
 }

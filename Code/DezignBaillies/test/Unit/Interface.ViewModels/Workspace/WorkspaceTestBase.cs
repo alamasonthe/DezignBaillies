@@ -45,7 +45,7 @@ public abstract class WorkspaceTestBase : IDisposable
     {
         Structure = new TaskCompletionSource<IDatabaseStructure>();
         Structure.SetResult(Structures.Saved);
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
     }
 
     // Table1 is referenced by Table2, then Table2 by Table3, and so on. Table1 is shown with Table2.
@@ -59,17 +59,17 @@ public abstract class WorkspaceTestBase : IDisposable
         return viewer;
     }
 
-    protected static string GetUsers(WorkspaceViewModel workspace) => string.Join(", ", workspace.Selection.Tables.TableUsers!.Rows
-        .Select(row => row is TableUserViewModel user ? user.Description : $"[{row}]"));
+    protected static string GetUsers(WorkspaceViewModel workspace) => string.Join(", ", workspace.Selection.Tables.TableUsages!.Rows
+        .Select(row => row is TableUsageViewModel user ? user.Description : $"[{row}]"));
 
     protected sealed class ExplorableViewerStub : IExplorableViewer, IMarkableViewer, IDisposable
     {
-        public IDictionary<ColumnMarkEnum, IDictionary<string, bool>> ColumnMarks { get; set; } = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
-        private Action<ColumnMarkEnum, string>? _markClicked;
+        public IDictionary<DiagramColumnMarkEnum, IDictionary<string, bool>> ColumnMarks { get; set; } = new Dictionary<DiagramColumnMarkEnum, IDictionary<string, bool>>();
+        private Action<DiagramColumnMarkEnum, string>? _markClicked;
         private Action<string>? _tableClicked;
 
         // A test can use this viewer for several diagrams. The real ones are new, so only the last subscription counts.
-        public event Action<ColumnMarkEnum, string>? MarkClicked
+        public event Action<DiagramColumnMarkEnum, string>? MarkClicked
         {
             add => _markClicked = value;
             remove => _markClicked = null;
@@ -81,8 +81,8 @@ public abstract class WorkspaceTestBase : IDisposable
             remove => _tableClicked = null;
         }
 
-        public void ClickStar(string columnId) => _markClicked?.Invoke(ColumnMarkEnum.Favorite, columnId);
-        public void ClickBookmark(string columnId) => _markClicked?.Invoke(ColumnMarkEnum.PerspectiveFavorite, columnId);
+        public void ClickStar(string columnId) => _markClicked?.Invoke(DiagramColumnMarkEnum.Favorite, columnId);
+        public void ClickBookmark(string columnId) => _markClicked?.Invoke(DiagramColumnMarkEnum.PerspectiveFavorite, columnId);
 
         public WorkspaceViewModel Workspace { get; set; } = null!;
         public IList<string> ClickableTables { get; set; } = [];

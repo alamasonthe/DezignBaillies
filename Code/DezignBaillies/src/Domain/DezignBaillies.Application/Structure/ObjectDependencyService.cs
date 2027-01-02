@@ -10,19 +10,19 @@ public class ObjectDependencyService : IObjectDependencyService
         return dependencies.Contains(null) ? null : dependencies.SelectMany(item => item!.Tables).Distinct().ToList();
     }
 
-    public IDictionary<ITable, IList<IColumn>?> FindUsedColumns(IDependentObject source)
+    public IDictionary<ITable, IList<IColumn>?> FindColumnUsages(IDependentObject source)
     {
         // Each object gives its own list for a table. One list that is missing makes the whole list of this table unknown.
         var lists = FindUsedObjects(source).Select(item => item.Object.Dependencies).OfType<IDependencies>()
-            .SelectMany(item => item.Tables, (item, table) => (Table: table, IsSearched: item.UsedColumns.TryGetValue(table, out var columns), Columns: columns))
+            .SelectMany(item => item.Tables, (item, table) => (Table: table, IsSearched: item.ColumnUsages.TryGetValue(table, out var columns), Columns: columns))
             .ToLookup(item => item.Table);
         return lists.Where(table => table.All(item => item.IsSearched)).ToDictionary(table => table.Key,
             table => table.Any(item => item.Columns is null) ? null : (IList<IColumn>?)table.SelectMany(item => item.Columns!).Distinct().ToList());
     }
 
-    public IDictionary<ITable, IList<ITableUser>> FindUsers(IDatabaseStructure structure)
+    public IDictionary<ITable, IList<ITableUsage>> FindTableUsages(IDatabaseStructure structure)
     {
-        var users = new Dictionary<ITable, IList<ITableUser>>();
+        var users = new Dictionary<ITable, IList<ITableUsage>>();
         foreach (var source in GetDependentObjects(structure))
         {
             var found = new HashSet<ITable>();
@@ -32,7 +32,7 @@ public class ObjectDependencyService : IObjectDependencyService
                 {
                     if (!users.ContainsKey(table))
                         users.Add(table, []);
-                    users[table].Add(new TableUser { Source = source, Through = through });
+                    users[table].Add(new TableUsage { Source = source, Through = through });
                 }
             }
         }
@@ -41,7 +41,7 @@ public class ObjectDependencyService : IObjectDependencyService
     }
 
     private static IEnumerable<IDependentObject> GetDependentObjects(IDatabaseStructure structure) =>
-        structure.Views.Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions);
+        structure.Views.Concat<IDependentObject>(structure.Procedures).Concat(structure.Functions);
 
     // Gives the source, then the objects that it uses, the nearest ones first, with the object used by the source to reach them.
     // Each object is read once, so objects that call each other do not block.
@@ -55,7 +55,7 @@ public class ObjectDependencyService : IObjectDependencyService
             if (current.Object.Dependencies is not { } dependencies)
                 continue;
 
-            var usedObjects = dependencies.Views.Concat<IDependentObject>(dependencies.StoredProcedures).Concat(dependencies.Functions);
+            var usedObjects = dependencies.Views.Concat<IDependentObject>(dependencies.Procedures).Concat(dependencies.Functions);
             foreach (var used in usedObjects.Where(objects.Add))
                 waiting.Enqueue((used, current.Through ?? used));
         }

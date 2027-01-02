@@ -29,7 +29,7 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
 
     public event Action<string>? TableDragged;
 
-    public event Action<ColumnMarkEnum, string>? MarkClicked;
+    public event Action<DiagramColumnMarkEnum, string>? MarkClicked;
 
     /// <summary>The diagram shown at this moment, or null.</summary>
     public IDatabaseDiagram? Current { get; set; }
@@ -44,7 +44,7 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
     public ListItemViewModel? Item { get; set; }
 
     /// <summary>The exploration on the screen. Null without diagram, and for the entire database.</summary>
-    public IExploration? Exploration => Current is null ? null : ShownRequest!.Exploration;
+    public ITableExploration? Exploration => Current is null ? null : ShownRequest!.Exploration;
 
     public bool IsEntireDatabase => Current is not null && Exploration is null;
 
@@ -85,10 +85,10 @@ public sealed class DiagramViewModel(IDatabase database, PerspectivesViewModel p
     {
         get
         {
-            if (Current is null || ShownRequest!.ColumnDisplay.Display != ColumnDisplayEnum.KeysAndUsedColumns || SqlSource is not { } item)
+            if (Current is null || ShownRequest!.ColumnDisplay.Display != DiagramColumnDisplayEnum.KeysAndUsedColumns || SqlSource is not { } item)
                 return "";
 
-            var columns = dependencies.FindUsedColumns(item.Source);
+            var columns = dependencies.FindColumnUsages(item.Source);
             if (item.Tables?.Any(table => !columns.ContainsKey(table.Table)) == true)
                 return "The used columns are not known yet, so all the columns are shown. Select Analyze to read them.";
 

@@ -8,7 +8,7 @@ public static class TableAdapter
 {
     /// <param name="ids">Id of each table in the diagrams.</param>
     /// <param name="users">What uses each table.</param>
-    public static IList<TableItemViewModel> CreateItems(IDatabaseStructure structure, IDictionary<ITable, string> ids, IDictionary<ITable, IList<ITableUser>> users)
+    public static IList<TableItemViewModel> CreateItems(IDatabaseStructure structure, IDictionary<ITable, string> ids, IDictionary<ITable, IList<ITableUsage>> users)
     {
         var hasSeveralSchemas = structure.Tables.Select(table => table.SchemaName).Distinct().Count() > 1;
         return structure.Tables

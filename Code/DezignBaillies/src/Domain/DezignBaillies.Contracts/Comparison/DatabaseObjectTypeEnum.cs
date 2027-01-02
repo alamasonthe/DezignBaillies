@@ -12,7 +12,7 @@ public enum DatabaseObjectTypeEnum
     Index,
     Trigger,
     View,
-    StoredProcedure,
+    Procedure,
     Function,
 
     /// <summary>An object that the domain does not describe. Its module gives its type and its properties.</summary>

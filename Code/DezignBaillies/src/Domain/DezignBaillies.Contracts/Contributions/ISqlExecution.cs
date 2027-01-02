@@ -11,5 +11,5 @@ public interface ISqlExecution
     /// <exception cref="InvalidOperationException">The settings are not valid, or the connection or the query failed. The message is for the user, and never contains a value of the database.</exception>
     /// <exception cref="TimeoutException">The query was too long.</exception>
     /// <exception cref="OperationCanceledException">The caller cancelled the query.</exception>
-    Task<IQueryResult> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken);
+    Task<IResultSet> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken);
 }

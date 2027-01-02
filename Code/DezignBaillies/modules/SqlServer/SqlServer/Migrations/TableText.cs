@@ -68,7 +68,7 @@ internal class TableText(IList<ISpecificDatabaseObject> types)
     internal static string GetCheck(ICheckConstraint constraint) => $"CHECK ({constraint.CheckClause})";
 
     internal static string GetForeignKey(IForeignKey key) =>
-        $"FOREIGN KEY ({SqlText.Join(key.ColumnPairs.Select(pair => pair.SourceColumn))}) REFERENCES {SqlText.GetName(key.ReferencedTable)} "
+        $"FOREIGN KEY ({SqlText.Join(key.ColumnPairs.Select(pair => pair.ReferencingColumn))}) REFERENCES {SqlText.GetName(key.ReferencedTable)} "
         + $"({SqlText.Join(key.ColumnPairs.Select(pair => pair.ReferencedColumn))}) ON DELETE {GetAction(key.DeleteRule)} ON UPDATE {GetAction(key.UpdateRule)}";
 
     private static string GetAction(ReferentialActionEnum? action) => action switch
@@ -102,7 +102,7 @@ internal class TableText(IList<ISpecificDatabaseObject> types)
 
     /// <summary>For example, an XML or a spatial index has other properties that the analysis does not read.</summary>
     internal static bool CanWrite(IIndex index) => GetKind(index) is "CLUSTERED" or "NONCLUSTERED" or "CLUSTERED COLUMNSTORE" or "NONCLUSTERED COLUMNSTORE"
-        && (!index.IsFiltered || index.FilterExpression is not null);
+        && (!index.IsFiltered || index.FilterCondition is not null);
 
     /// <returns>Null for an index that the script cannot create.</returns>
     internal static string? GetIndex(IIndex index, string ownerName, IList<IColumn> columns, bool canBeClustered = true)
@@ -111,7 +111,7 @@ internal class TableText(IList<ISpecificDatabaseObject> types)
             return null;
 
         var start = $"{SqlText.Quote(index.Name)} ON {ownerName}";
-        var filter = index.IsFiltered ? $" WHERE ({index.FilterExpression})" : "";
+        var filter = index.IsFiltered ? $" WHERE ({index.FilterCondition})" : "";
         var keys = string.Join(", ", index.Columns.Select(item => $"{SqlText.Quote(item.Column?.Name ?? "")}{(item.IsDescending ? " DESC" : "")}"));
         return GetKind(index) switch
         {

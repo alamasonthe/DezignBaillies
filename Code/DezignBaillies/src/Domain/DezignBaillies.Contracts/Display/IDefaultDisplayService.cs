@@ -13,5 +13,5 @@ public interface IDefaultDisplayService
     Task<bool> IsLargeAsync(IDatabaseStructure structure);
 
     /// <summary>Returns the columns to show when a database opens. It comes from the settings. All the columns are shown when it is missing or invalid.</summary>
-    Task<ColumnDisplayEnum> GetDefaultColumnDisplayAsync();
+    Task<DiagramColumnDisplayEnum> GetDefaultColumnDisplayAsync();
 }

@@ -38,7 +38,7 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
     public async Task RemovedFavoriteIsHiddenAndItsTableStaysInPlace()
     {
         Favorites.Saved.Add(("dbo", "Orders", "Date"));
-        Defaults.DefaultColumns = ColumnDisplayEnum.KeysAndFavorites;
+        Defaults.DefaultColumns = DiagramColumnDisplayEnum.KeysAndFavorites;
         using var workspace = await OpenFavoritesAsync();
         var viewer = (ExplorableViewerStub)workspace.Diagram.Viewer!;
         Assert.Equal([("table1.2", true)], GetStars(viewer));
@@ -64,12 +64,12 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
         using var workspace = await OpenFavoritesAsync();
         ((ExplorableViewerStub)workspace.Diagram.Viewer!).ClickStar("table1.3");
         Structure.SetResult(Structures.Saved = CreateFavorites("Added", "Date", "Comment"));
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         Assert.Equal([("table1.2", false), ("table1.3", false), ("table1.4", true)], GetStars((ExplorableViewerStub)workspace.Diagram.Viewer!));
 
         workspace.Options.ShowFavorites = false;
         Assert.Empty(((ExplorableViewerStub)workspace.Diagram.Viewer!).ColumnMarks);
-        Assert.DoesNotContain(ColumnMarkEnum.Favorite, Diagrams.RequestedOptions[^1].Marks);
+        Assert.DoesNotContain(DiagramColumnMarkEnum.Favorite, Diagrams.RequestedOptions[^1].Marks);
 
         // The choice of the option stays while the stars have no place.
         workspace.Options.ShowFavorites = true;
@@ -92,7 +92,7 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
 
         Favorites.Error = null;
         Structure.SetResult(CreateFavorites("Date", "Comment"));
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         Assert.True(workspace.Favorites.CanShowFavorites);
     }
 
@@ -112,13 +112,13 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
     }
 
     private static IEnumerable<(string, bool)> GetStars(ExplorableViewerStub viewer) =>
-        GetMarks(viewer, ColumnMarkEnum.Favorite);
+        GetMarks(viewer, DiagramColumnMarkEnum.Favorite);
 
-    private static IEnumerable<(string, bool)> GetMarks(ExplorableViewerStub viewer, ColumnMarkEnum mark) =>
+    private static IEnumerable<(string, bool)> GetMarks(ExplorableViewerStub viewer, DiagramColumnMarkEnum mark) =>
         viewer.ColumnMarks.TryGetValue(mark, out var columns) ? columns.Select(item => (item.Key, item.Value)) : [];
 
     private static string GetBookmarks(ExplorableViewerStub viewer) =>
-        string.Join(' ', GetMarks(viewer, ColumnMarkEnum.PerspectiveFavorite).Select(item => item.Item1[5..] + (item.Item2 ? "*" : "")));
+        string.Join(' ', GetMarks(viewer, DiagramColumnMarkEnum.PerspectiveFavorite).Select(item => item.Item1[5..] + (item.Item2 ? "*" : "")));
 
     // Lines references Orders. The perspective contains only Orders.
     private async Task<ExplorableViewerStub> OpenBillingAsync()
@@ -229,7 +229,7 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
         using var workspace = viewer.Workspace;
         var (favorites, all) = (workspace.Options.AvailableColumnDisplays[2], workspace.Options.AvailableColumnDisplays[3]);
         workspace.Options.ColumnDisplay = all;
-        Assert.Equal((false, ColumnDisplayEnum.All), (all.IsAvailable, workspace.Options.ColumnDisplay.Display));
+        Assert.Equal((false, DiagramColumnDisplayEnum.All), (all.IsAvailable, workspace.Options.ColumnDisplay.Display));
 
         var billing = workspace.Selection.Perspectives.Items[0];
         workspace.Selection.Perspectives.Open(billing);
@@ -240,7 +240,7 @@ public sealed class FavoriteMarksViewModelTests : WorkspaceTestBase
         // Without perspective, only its favorites disappear. The choice comes back with it.
         workspace.Selection.Show(null);
         Assert.Equal((favorites, true, false, false), (workspace.Options.ColumnDisplay, favorites.IsSelected, all.IsSelected, all.IsAvailable));
-        Assert.Equal(ColumnDisplayEnum.KeysAndFavorites, Contents.RequestedColumns[^1]);
+        Assert.Equal(DiagramColumnDisplayEnum.KeysAndFavorites, Contents.RequestedColumns[^1]);
         workspace.Selection.Perspectives.Open(billing);
         Assert.Equal((all, "1.3*"), (workspace.Options.ColumnDisplay, GetBookmarks(viewer)));
 

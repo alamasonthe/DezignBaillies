@@ -59,15 +59,15 @@ public sealed class DatabaseStructureTests : IDisposable
             foreach (var foreignKey in table.ForeignKeys)
             {
                 Assert.Contains(foreignKey.ReferencedTable, tables);
-                Assert.All(foreignKey.ColumnPairs, pair => Assert.Contains(pair.SourceColumn, table.Columns));
+                Assert.All(foreignKey.ColumnPairs, pair => Assert.Contains(pair.ReferencingColumn, table.Columns));
                 Assert.All(foreignKey.ColumnPairs, pair => Assert.Contains(pair.ReferencedColumn, foreignKey.ReferencedTable.Columns));
             }
         }
         var views = saved.Views.ToList();
         Assert.All(views[0].Dependencies!.Tables, table => Assert.Contains(table, tables));
         Assert.Same(views[2], Assert.Single(views[0].Dependencies!.Views));
-        var procedures = saved.StoredProcedures.ToList();
-        Assert.Equal([procedures[0], procedures[2]], procedures[2].Dependencies!.StoredProcedures);
+        var procedures = saved.Procedures.ToList();
+        Assert.Equal([procedures[0], procedures[2]], procedures[2].Dependencies!.Procedures);
         Assert.Same(views[0], Assert.Single(procedures[2].Dependencies!.Views));
         var functions = saved.Functions.ToList();
         Assert.Equal([functions[0], functions[2]], functions[2].Dependencies!.Functions);
@@ -83,9 +83,9 @@ public sealed class DatabaseStructureTests : IDisposable
         var structure = CreateStructure();
         structure.Views.RemoveAt(0);
         structure.Views.RemoveAt(1);
-        structure.StoredProcedures[2].Dependencies!.Views.Clear();
+        structure.Procedures[2].Dependencies!.Views.Clear();
         structure.Functions[2].Dependencies!.Views.Clear();
-        structure.StoredProcedures[2].Name = "Renamed";
+        structure.Procedures[2].Name = "Renamed";
         structure.SpecificDatabaseObjects.RemoveAt(2);
 
         await SaveAsync(database, structure, AnalyzedAt.AddDays(1));
@@ -214,7 +214,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var structure = (await Structures.GetAsync(1))!;
         Assert.Equal("Orders", Assert.Single(structure.Tables, table => table.SchemaName == "main").Name);
         Assert.Empty(structure.Views);
-        Assert.Empty(structure.StoredProcedures);
+        Assert.Empty(structure.Procedures);
         Assert.Empty(structure.Functions);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
@@ -270,7 +270,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal([(null, "Totals")], file.Views.Select(view => (view.SchemaName, view.Name)));
         Assert.Equal([("dbo", "Orders"), ("dbo", "Lines"), ("main", "Orders")], server.Tables.Select(table => (table.SchemaName, table.Name)));
         Assert.Equal([("dbo", "Totals")], server.Views.Select(view => (view.SchemaName, view.Name)));
-        Assert.Equal([("dbo", "Refresh")], server.StoredProcedures.Select(procedure => (procedure.SchemaName, procedure.Name)));
+        Assert.Equal([("dbo", "Refresh")], server.Procedures.Select(procedure => (procedure.SchemaName, procedure.Name)));
         Assert.Equal([("main", "GetTotal")], server.Functions.Select(function => (function.SchemaName, function.Name)));
         Assert.Equal([(null, "Alone"), ("dbo", "Inside")], server.SpecificDatabaseObjects.Select(item => (item.SchemaName, item.Name)));
         Assert.Equal("-,main", Read("SELECT group_concat(IFNULL(SchemaName, '-'), ',' ORDER BY DisplayModelId) FROM FavoriteColumns"));
@@ -308,7 +308,7 @@ public sealed class DatabaseStructureTests : IDisposable
         await PrepareAsync();
 
         var structure = (await Structures.GetAsync(1))!;
-        var objects = new IDependentObject[] { Assert.Single(structure.Views), Assert.Single(structure.StoredProcedures) };
+        var objects = new IDependentObject[] { Assert.Single(structure.Views), Assert.Single(structure.Procedures) };
         Assert.Equal(["Totals", "Refresh"], objects.Select(item => item.Name));
         Assert.All(objects, item => Assert.Equal((null, null), (item.Dependencies, item.DependenciesError)));
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
@@ -352,14 +352,14 @@ public sealed class DatabaseStructureTests : IDisposable
         twice.Dependencies = Factory.CreateDependencies([], [], [], [getTotal]);
         names.Dependencies = Factory.CreateDependencies([customers, archives], [both], [], [getTotal]);
         both.Dependencies = Factory.CreateDependencies([], [], [], []);
-        var refresh = Factory.CreateStoredProcedure("archive", "Refresh",
+        var refresh = Factory.CreateProcedure("archive", "Refresh",
             [
-                Factory.CreateProcedureParameter("@Year", "smallint", ParameterDirectionEnum.Input),
-                Factory.CreateProcedureParameter("@Count", "int", ParameterDirectionEnum.InputOutput),
-                Factory.CreateProcedureParameter("@Code", "int", ParameterDirectionEnum.Output)
+                Factory.CreateRoutineParameter("@Year", "smallint", RoutineParameterModeEnum.Input),
+                Factory.CreateRoutineParameter("@Count", "int", RoutineParameterModeEnum.InputOutput),
+                Factory.CreateRoutineParameter("@Code", "int", RoutineParameterModeEnum.Output)
             ], "CREATE PROCEDURE");
-        var start = Factory.CreateStoredProcedure("main", "Start", [], null);
-        var compiled = Factory.CreateStoredProcedure("main", "Compiled", [], null);
+        var start = Factory.CreateProcedure("main", "Start", [], null);
+        var compiled = Factory.CreateProcedure("main", "Compiled", [], null);
         compiled.DependenciesError = "no text";
 
         // Two procedures that call each other, and one of them calls itself.
@@ -367,9 +367,9 @@ public sealed class DatabaseStructureTests : IDisposable
         start.Dependencies = Factory.CreateDependencies([], [], [refresh], []);
 
         // Some columns, no column, a list that is not complete and a list never read.
-        names.Dependencies.UsedColumns.Add(customers, [customers.Columns[0]]);
-        names.Dependencies.UsedColumns.Add(archives, []);
-        refresh.Dependencies.UsedColumns.Add(orders, null);
+        names.Dependencies.ColumnUsages.Add(customers, [customers.Columns[0]]);
+        names.Dependencies.ColumnUsages.Add(archives, []);
+        refresh.Dependencies.ColumnUsages.Add(orders, null);
 
         AddDetails(orders, names);
         AddSpecificDatabaseObjectProperties(orders);
@@ -398,7 +398,7 @@ public sealed class DatabaseStructureTests : IDisposable
         var index = Factory.CreateIndex("IX_Year", true, [Factory.CreateIndexColumn(table.Columns[1], null, true),
             Factory.CreateIndexColumn(null, "lower(x)", false), Factory.CreateIndexColumn(table.Columns[0], null, false)]);
         index.IsFiltered = true;
-        index.FilterExpression = "[Year] > 1";
+        index.FilterCondition = "[Year] > 1";
         index.Definition = "CREATE INDEX";
         table.Indexes = [index, Factory.CreateIndex("IX_Empty", false, [])];
         view.Indexes.Add(Factory.CreateIndex("IX_Year", false, [Factory.CreateIndexColumn(view.Columns[1], null, false)]));
@@ -407,10 +407,10 @@ public sealed class DatabaseStructureTests : IDisposable
         table.UniqueConstraints = [named, Factory.CreateUniqueConstraint(null, [table.Columns[0]]), Factory.CreateUniqueConstraint(null, [table.Columns[1]])];
         table.CheckConstraints = [Factory.CreateCheckConstraint("CK", "([Year] > 1)"), Factory.CreateCheckConstraint(null, null)];
 
-        var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.After, [TriggerEventEnum.Update, TriggerEventEnum.Insert], "CREATE TRIGGER");
+        var trigger = Factory.CreateTrigger("TR", TriggerActionTimingEnum.After, [TriggerEventEnum.Update, TriggerEventEnum.Insert], "CREATE TRIGGER");
         trigger.IsEnabled = false;
         table.Triggers = [trigger, Factory.CreateTrigger("Unknown", null, [], null)];
-        view.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Delete], null));
+        view.Triggers.Add(Factory.CreateTrigger("TR", TriggerActionTimingEnum.InsteadOf, [TriggerEventEnum.Delete], null));
     }
 
     // A different value for each object, and one object of each sort without any.
@@ -465,9 +465,9 @@ public sealed class DatabaseStructureTests : IDisposable
             .. structure.Views.Select(view => $"{view.SchemaName}.{view.Name} {view.Definition}"
                 + string.Concat(view.Columns.Select(column => $" {column.Name} {column.DataType} {column.IsNullable}"))
                 + DescribeIndexes(view.Indexes) + DescribeTriggers(view.Triggers) + DescribeDependencies(view)),
-            .. structure.StoredProcedures.Select(procedure =>
+            .. structure.Procedures.Select(procedure =>
                 $"{procedure.SchemaName}.{procedure.Name} {procedure.Definition}"
-                + string.Concat(procedure.Parameters.Select(parameter => $" {parameter.Name} {parameter.DataType} {parameter.Direction}"))
+                + string.Concat(procedure.Parameters.Select(parameter => $" {parameter.Name} {parameter.DataType} {parameter.Mode}"))
                 + DescribeDependencies(procedure)),
             .. structure.Functions.Select(function =>
                 $"{function.SchemaName}.{function.Name} {function.Definition}{DescribeDependencies(function)}")
@@ -476,17 +476,17 @@ public sealed class DatabaseStructureTests : IDisposable
     private static string DescribeDependencies(IDependentObject source) => source.Dependencies is not { } dependencies
         ? $" unknown {source.DependenciesError}"
         : string.Concat(dependencies.Tables.Select(table => $" {table.SchemaName}.{table.Name}"
-            + (dependencies.UsedColumns.TryGetValue(table, out var columns) ? $"({(columns is null ? "?" : string.Join(", ", columns.Select(column => column.Name)))})" : "")))
+            + (dependencies.ColumnUsages.TryGetValue(table, out var columns) ? $"({(columns is null ? "?" : string.Join(", ", columns.Select(column => column.Name)))})" : "")))
             + string.Concat(dependencies.Views.Select(used => $" view {used.SchemaName}.{used.Name}"))
-            + string.Concat(dependencies.StoredProcedures.Select(used => $" procedure {used.SchemaName}.{used.Name}"))
+            + string.Concat(dependencies.Procedures.Select(used => $" procedure {used.SchemaName}.{used.Name}"))
             + string.Concat(dependencies.Functions.Select(used => $" function {used.SchemaName}.{used.Name}"));
 
     private static string DescribeIndexes(IList<IIndex> indexes) => string.Concat(indexes.Select(index =>
-        $" index {index.Name} {index.IsUnique} {index.IsFiltered} {index.FilterExpression} {index.Definition}{DescribeProperties(index.SpecificDatabaseObjectProperties)}"
+        $" index {index.Name} {index.IsUnique} {index.IsFiltered} {index.FilterCondition} {index.Definition}{DescribeProperties(index.SpecificDatabaseObjectProperties)}"
             + string.Concat(index.Columns.Select(item => $" {item.Column?.Name} {item.Expression} {item.IsDescending}"))));
 
     private static string DescribeTriggers(IList<ITrigger> triggers) => string.Concat(triggers.Select(trigger =>
-        $" trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}{DescribeProperties(trigger.SpecificDatabaseObjectProperties)}"));
+        $" trigger {trigger.Name} {trigger.ActionTiming} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}{DescribeProperties(trigger.SpecificDatabaseObjectProperties)}"));
 
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from table in structure.Tables
@@ -498,7 +498,7 @@ public sealed class DatabaseStructureTests : IDisposable
             + string.Concat(table.CheckConstraints.Select(item => $" check {item.Name} {item.CheckClause}{DescribeProperties(item.SpecificDatabaseObjectProperties)}"))
             + $" {table.PrimaryKey?.Name}({string.Join(", ", table.PrimaryKey?.Columns.Select(column => column.Name) ?? [])})"
             + string.Concat(table.ForeignKeys.Select(key => $" {key.Name} {key.DeleteRule} {key.UpdateRule}{DescribeProperties(key.SpecificDatabaseObjectProperties)}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
-                + $"({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.SourceColumn.Name}={pair.ReferencedColumn.Name}"))})")));
+                + $"({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.ReferencingColumn.Name}={pair.ReferencedColumn.Name}"))})")));
 
     [Fact]
     public async Task AnalysisOfThePreviousVersionDoesNotSayThatThereIsNoDetail()

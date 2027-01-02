@@ -26,7 +26,7 @@ internal class AssemblyContextLoader : AssemblyLoadContext
 
     protected override Assembly? Load(AssemblyName assemblyName)
     {
-        var contracts = typeof(IModuleInfo).Assembly;
+        var contracts = typeof(IModule).Assembly;
         if (AssemblyName.ReferenceMatchesDefinition(assemblyName, contracts.GetName()))
             return contracts;
 

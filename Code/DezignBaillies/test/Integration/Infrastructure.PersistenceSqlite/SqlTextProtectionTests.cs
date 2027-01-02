@@ -201,9 +201,9 @@ public sealed class SqlTextProtectionTests : IDisposable
         table.ForeignKeys.Add(Factory.CreateForeignKey("FK", table, [(columns[1], columns[0])]));
         table.UniqueConstraints = [Factory.CreateUniqueConstraint("UQ", [columns[1]])];
         table.CheckConstraints = [Factory.CreateCheckConstraint("CK", "Secret condition")];
-        table.Triggers = [Factory.CreateTrigger("TR", TriggerTimingEnum.After, [TriggerEventEnum.Insert], "Secret trigger")];
+        table.Triggers = [Factory.CreateTrigger("TR", TriggerActionTimingEnum.After, [TriggerEventEnum.Insert], "Secret trigger")];
         var index = Factory.CreateIndex("IX", false, [Factory.CreateIndexColumn(null, "Secret expression", false)]);
-        (index.IsFiltered, index.FilterExpression, index.Definition) = (true, "Secret filter", "Secret index");
+        (index.IsFiltered, index.FilterCondition, index.Definition) = (true, "Secret filter", "Secret index");
         table.Indexes = [index];
         ISpecificDetails[] owners = [table, table.PrimaryKey!, columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         foreach (var (position, owner) in owners.Index())
@@ -211,8 +211,8 @@ public sealed class SqlTextProtectionTests : IDisposable
 
         var view = Factory.CreateView("dbo", "Totals", [], "Secret view");
         view.DependenciesError = "Secret error";
-        view.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Insert], "Secret view trigger"));
-        var procedure = Factory.CreateStoredProcedure("dbo", "Refresh", [], "Secret procédure");
+        view.Triggers.Add(Factory.CreateTrigger("TR", TriggerActionTimingEnum.InsteadOf, [TriggerEventEnum.Insert], "Secret view trigger"));
+        var procedure = Factory.CreateProcedure("dbo", "Refresh", [], "Secret procédure");
         var functions = new[] { "Secret function", "", null }.Select((text, position) => Factory.CreateFunction("dbo", $"F{position}", text)).ToList();
         var structure = Factory.CreateDatabaseStructure([table], [view], [procedure], functions);
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
@@ -231,8 +231,8 @@ public sealed class SqlTextProtectionTests : IDisposable
         return
         [
             table.Columns[0].ColumnDefault, table.Columns[1].GenerationExpression, table.CheckConstraints[0].CheckClause, table.Triggers[0].Definition,
-            index.Columns[0].Expression, index.FilterExpression, index.Definition, .. owners.Select(owner => owner.SpecificDatabaseObjectProperties[0].Value),
-            view.Definition, view.DependenciesError, view.Triggers[0].Definition, structure.StoredProcedures[0].Definition,
+            index.Columns[0].Expression, index.FilterCondition, index.Definition, .. owners.Select(owner => owner.SpecificDatabaseObjectProperties[0].Value),
+            view.Definition, view.DependenciesError, view.Triggers[0].Definition, structure.Procedures[0].Definition,
             .. structure.Functions.Select(function => function.Definition), rule.Properties[0].Value, rule.Definition
         ];
     }

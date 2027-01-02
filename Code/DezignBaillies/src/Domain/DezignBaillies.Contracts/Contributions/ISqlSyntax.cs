@@ -34,7 +34,7 @@ public interface ISqlSyntax
     /// What the script cannot do is written in it as a comment, never left out.
     /// </summary>
     /// <returns>Null when this contribution cannot write such a script.</returns>
-    string? WriteMigration(IMigration migration);
+    string? WriteMigration(IDatabaseMigration migration);
 
     /// <summary>
     /// Writes the script that creates one table with its keys, its constraints and its indexes. What the script cannot do, and what it leaves to other

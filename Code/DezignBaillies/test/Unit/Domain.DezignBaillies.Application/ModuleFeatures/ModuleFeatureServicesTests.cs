@@ -29,7 +29,7 @@ public class ModuleFeatureServicesTests
         var naming = new DatabaseNaming([]);
         Assert.Same(selected.Page, service.GetConnectionPage(settings, naming));
         Assert.Same(naming, selected.ReceivedNaming);
-        Assert.Same(selected.Structure, await service.ExtractStructureAsync(settings));
+        Assert.Same(selected.Structure, await service.GetStructureAsync(settings));
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class ModuleFeatureServicesTests
         var result = await service.TryConnectionAsync(settings);
         Assert.False(result.Success);
         Assert.Contains("missing", result.ErrorMessage);
-        await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.ExtractStructureAsync(settings));
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await service.GetStructureAsync(settings));
     }
 
     [Fact]
@@ -96,12 +96,12 @@ public class ModuleFeatureServicesTests
         Assert.Equal("diagram", viewer.ReceivedDiagram);
     }
 
-    private static void Add<T>(IDictionary<string, ICatalogEntry<T>> entries, string id, T instance, string format = "test")
+    private static void Add<T>(IDictionary<string, IContributionCatalogEntry<T>> entries, string id, T instance, string format = "test")
     {
-        entries.Add(id, new CatalogEntry<T>
+        entries.Add(id, new ContributionCatalogEntry<T>
         {
-            ModuleInfo = new TestModuleInfo(),
-            ContributionInfo = new TestContributionInfo { Id = id, Format = format },
+            Module = new TestModule(),
+            Contribution = new TestContribution { Id = id, DiagramFormat = format },
             Instance = instance
         });
     }

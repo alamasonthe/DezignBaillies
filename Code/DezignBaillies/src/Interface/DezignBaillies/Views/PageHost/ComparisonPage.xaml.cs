@@ -53,7 +53,7 @@ public sealed partial class ComparisonPage : UserControl, IDisposable
 
     private async void Swap_Click(object sender, RoutedEventArgs e) => await _comparison.SwapAsync();
 
-    private async void Analyze_Click(object sender, RoutedEventArgs e) => await _comparison.AnalyzeAsync();
+    private async void GetStructure_Click(object sender, RoutedEventArgs e) => await _comparison.GetStructureAsync();
 
     private void HideAlert_Click(object sender, RoutedEventArgs e) => _comparison.HideAlert();
 

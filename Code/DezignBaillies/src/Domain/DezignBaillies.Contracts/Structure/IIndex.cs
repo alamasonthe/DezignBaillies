@@ -13,7 +13,7 @@ public interface IIndex : ISpecificDetails
     bool IsFiltered { get; set; }
 
     /// <summary>The condition alone, without the parentheses around it, or null when the database gives it only in the SQL text.</summary>
-    string? FilterExpression { get; set; }
+    string? FilterCondition { get; set; }
 
     /// <summary>SQL text, or null when the database does not keep one.</summary>
     string? Definition { get; set; }

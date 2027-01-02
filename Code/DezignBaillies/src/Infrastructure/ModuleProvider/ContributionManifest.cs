@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ModuleProvider;
 
 internal class ContributionManifest
@@ -9,6 +11,7 @@ internal class ContributionManifest
     public string? Dialect { get; set; }
     public string? Label { get; set; }
     public string? Description { get; set; }
-    public IList<EntryPointManifest>? EntryPoints { get; set; }
+    [JsonPropertyName("entryPoints")]
+    public IList<ContributionClass>? ContributionClasses { get; set; }
     public bool Active { get; set; }
 }

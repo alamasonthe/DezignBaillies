@@ -45,7 +45,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
     #region Columns, keys and constraints
 
     // SQLite deletes almost none of them alone, so the table is created again once, without all of them.
-    private void DeleteParts(ITable table, IList<IDifference> differences)
+    private void DeleteParts(ITable table, IList<IDatabaseObjectDifference> differences)
     {
         if ((MigrationPlan.IsVirtual(table) ? "SQLite cannot change a virtual table." : plan.GetRebuildObstacle(table)) is { } obstacle)
         {
@@ -56,7 +56,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
 
         var before = plan.Tables.Single(change => change.Present == table).After;
         var after = before.Copy();
-        var deleted = new List<IDifference>();
+        var deleted = new List<IDatabaseObjectDifference>();
         foreach (var difference in differences.Where(difference => difference.ComparedObject is not IColumn).Concat(differences.Where(difference => difference.ComparedObject is IColumn).OrderBy(difference => !((IColumn)difference.ComparedObject!).IsGenerated)))
         {
             var next = after.Copy();
@@ -85,15 +85,15 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
             GetUseWarning(columns.SelectMany(column => FindUsers([table.Name, column.Name]))));
     }
 
-    private void Omit(IDifference difference, string reason) =>
+    private void Omit(IDatabaseObjectDifference difference, string reason) =>
         script.AddOmission($"Delete the {DifferenceText.GetDatabaseObjectType(difference).ToLowerInvariant()} {GetName(difference)} of {SqlText.Quote(difference.OwnerName ?? "")}: {reason}");
 
     // SQLite does not give the name of all the constraints. The comparison then describes their content.
-    private static string GetName(IDifference difference) => difference.ComparedObject switch
+    private static string GetName(IDatabaseObjectDifference difference) => difference.ComparedObject switch
     {
         IColumn or ICheckConstraint { Name: not null } => SqlText.Quote(difference.Name),
         IPrimaryKey key => $"({SqlText.Join(key.Columns.Select(column => column.Name))})",
-        IForeignKey key => $"({SqlText.Join(key.ColumnPairs.Select(pair => pair.SourceColumn.Name))}) to {SqlText.Quote(key.ReferencedTable.Name)}",
+        IForeignKey key => $"({SqlText.Join(key.ColumnPairs.Select(pair => pair.ReferencingColumn.Name))}) to {SqlText.Quote(key.ReferencedTable.Name)}",
         _ => DifferenceText.GetName(difference)
     };
 
@@ -140,7 +140,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
             .Concat(table.IsInKey(column) ? ["the primary key"] : [])
             .Concat(table.UniqueConstraints.Where(constraint => constraint.Columns.Any(item => SqlText.AreSame(item.Name, column.Name))).Select(_ => "a unique constraint"))
             .Concat(table.CheckConstraints.Where(constraint => SqlText.Uses(constraint.CheckClause, column.Name)).Select(_ => "a check constraint"))
-            .Concat(table.ForeignKeys.Where(key => key.ColumnPairs.Any(pair => SqlText.AreSame(pair.SourceColumn.Name, column.Name))).Select(_ => "a foreign key"))
+            .Concat(table.ForeignKeys.Where(key => key.ColumnPairs.Any(pair => SqlText.AreSame(pair.ReferencingColumn.Name, column.Name))).Select(_ => "a foreign key"))
             .Concat(table.Columns.Where(item => SqlText.Uses(item.GenerationExpression, column.Name)).Select(item => $"column {SqlText.Quote(item.Name)}")).Distinct().ToList();
         table.Indexes = table.Indexes.Except(indexes).ToList();
         return users.Count == 0 ? null : $"Something that stays uses it: {string.Join(", ", users)}. Choose to delete it too.";

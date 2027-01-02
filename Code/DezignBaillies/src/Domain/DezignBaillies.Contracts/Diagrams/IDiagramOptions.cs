@@ -10,5 +10,5 @@ public interface IDiagramOptions
     /// Kinds of marks to show. Each row keeps a free space at its end for each of them, where a viewer can draw it.
     /// The generator does not write the marks.
     /// </summary>
-    IList<ColumnMarkEnum> Marks { get; set; }
+    IList<DiagramColumnMarkEnum> Marks { get; set; }
 }

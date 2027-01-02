@@ -23,7 +23,7 @@ public sealed class AnalysisService(IDatabaseStructureService structures, Status
     public string? GetError(IDatabase database) => database.Id is { } id && _errors.TryGetValue(id, out var error) ? error : null;
 
     /// <summary>Analyzes a database, unless its analysis is already running. The result is given by Completed.</summary>
-    public async Task AnalyzeAsync(IDatabase database)
+    public async Task GetStructureAsync(IDatabase database)
     {
         if (!_running.Add(database.Id))
             return;
@@ -57,7 +57,7 @@ public sealed class AnalysisService(IDatabaseStructureService structures, Status
     {
         try
         {
-            var structure = await structures.AnalyzeAsync(database,
+            var structure = await structures.GetStructureAsync(database,
                 () => status.Show($"Analyzing database \"{database.Name}\"..."), _closing.Token);
             status.Show($"Database \"{database.Name}\" analyzed: {StructureAdapter.GetSummary(structure)}.");
             return null;

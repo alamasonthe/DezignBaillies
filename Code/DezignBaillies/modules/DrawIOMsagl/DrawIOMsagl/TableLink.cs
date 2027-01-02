@@ -7,7 +7,7 @@ internal class TableLink
 {
     internal required TableBox Source { get; set; }
     internal required TableBox Target { get; set; }
-    internal IColumn? SourceColumn { get; set; }
+    internal IColumn? ReferencingColumn { get; set; }
     internal IColumn? TargetColumn { get; set; }
     internal bool LeavesFromRight { get; set; }
     internal bool ArrivesOnRight { get; set; }
@@ -16,7 +16,7 @@ internal class TableLink
     internal double SourceTitleShare { get; set; } = 0.5;
     internal double TargetTitleShare { get; set; } = 0.5;
 
-    internal double SourceY => Source.Y + Source.GetEndHeight(SourceColumn, SourceTitleShare);
+    internal double SourceY => Source.Y + Source.GetEndHeight(ReferencingColumn, SourceTitleShare);
     internal double TargetY => Target.Y + Target.GetEndHeight(TargetColumn, TargetTitleShare);
 
     /// <summary>Bends of the line, from the source to the target.</summary>

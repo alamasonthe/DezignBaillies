@@ -16,7 +16,7 @@ public class DatabaseDiagramServiceStub : IDatabaseDiagramService
 
     public Task<IDiagramOptions> GetDefaultOptionsAsync() => Task.FromResult(DefaultOptions);
 
-    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks) =>
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<DiagramColumnMarkEnum> marks) =>
         new DiagramOptions { Layout = layout, ShowTypes = showTypes, Marks = marks };
 
     Task<IDatabaseDiagram> IDatabaseDiagramService.GenerateAsync(IDiagramContent content, IDiagramOptions options)

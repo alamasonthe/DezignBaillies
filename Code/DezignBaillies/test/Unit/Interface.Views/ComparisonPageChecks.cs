@@ -37,7 +37,7 @@ internal static class ComparisonPageChecks
         await CheckSelectionAsync();
         await comparison.RefreshAsync();
         await CheckSelectionAsync();
-        await comparison.AnalyzeAsync();
+        await comparison.GetStructureAsync();
         await CheckSelectionAsync();
         ((SearchField)page.FindName("SearchBox")).Text = "orderlist";
         await CheckSelectionAsync();

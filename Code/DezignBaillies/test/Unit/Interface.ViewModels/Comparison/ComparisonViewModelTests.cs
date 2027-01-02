@@ -57,7 +57,7 @@ public class ComparisonViewModelTests
 
         comparison.Compared = comparison.ComparableDatabases.Single(item => item.Name == "Prod");
         Assert.StartsWith("\"Prod\" was never analyzed.", comparison.Message);
-        Assert.True(comparison.CanAnalyze);
+        Assert.True(comparison.CanGetStructure);
         Assert.False(comparison.List.HasResult);
         Assert.Equal(0, Setup.Service.CallCount);
     }
@@ -221,14 +221,14 @@ public class ComparisonViewModelTests
     {
         using var comparison = await Setup.CreateWithDifferencesAsync();
         Setup.Service.CallCount = 0;
-        await comparison.AnalyzeAsync();
+        await comparison.GetStructureAsync();
         Assert.Equal((2, 1, ""), (Setup.Structures.CallCount, Setup.Service.CallCount, comparison.Reference?.ErrorText));
 
         Setup.Structures.Analysis = () => throw new InvalidOperationException("The server is stopped.");
-        await comparison.AnalyzeAsync();
+        await comparison.GetStructureAsync();
         Assert.Equal("The last analysis failed: The server is stopped.", comparison.Reference?.ErrorText);
         Assert.True(comparison.List.HasResult);
-        Assert.True(comparison.CanAnalyze);
+        Assert.True(comparison.CanGetStructure);
     }
 
     [Fact]
@@ -271,10 +271,10 @@ public class ComparisonViewModelTests
 
         // Reading again hides it, except after a failure.
         Setup.Structures.Analysis = () => throw new InvalidOperationException("Stopped.");
-        await comparison.AnalyzeAsync();
+        await comparison.GetStructureAsync();
         Assert.True(comparison.IsAlertShown);
         Setup.Structures.Analysis = () => Task.FromResult<IDatabaseStructure>(new DatabaseStructure());
-        await comparison.AnalyzeAsync();
+        await comparison.GetStructureAsync();
         Assert.Equal((false, "Analyze both"), (comparison.IsAlertShown, comparison.AnalyzeText));
     }
 

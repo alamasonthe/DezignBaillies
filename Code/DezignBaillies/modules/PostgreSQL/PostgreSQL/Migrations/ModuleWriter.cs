@@ -8,7 +8,7 @@ internal class ModuleWriter(MigrationPlan plan, RebuiltObjects rebuilt, TableWri
     private IEnumerable<IDependentObject> PresentModules => MigrationPlan.GetRoutines(plan.Compared).Concat(MigrationPlan.GetViews(plan.Compared));
 
     internal static string GetDescription(IDependentObject module) => module is IView view ? $"{(RebuiltObjects.IsMaterialized(view) ? "Materialized view" : "View")} {SqlText.GetName(view)}"
-        : $"{(module is IStoredProcedure ? "Procedure" : "Function")} {SqlText.GetName(module.SchemaName, module.Name)}";
+        : $"{(module is IProcedure ? "Procedure" : "Function")} {SqlText.GetName(module.SchemaName, module.Name)}";
 
     internal static string GetDeletion(IDependentObject module) => module is IView view ? $"DROP {(RebuiltObjects.IsMaterialized(view) ? "MATERIALIZED VIEW" : "VIEW")} {SqlText.GetName(view)};" : new RoutineText(module).GetDeletion();
 

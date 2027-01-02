@@ -16,7 +16,7 @@ public interface IEntityFactory
     public IDatabaseStructure CreateDatabaseStructure(
         IList<ITable> tables,
         IList<IView> views,
-        IList<IStoredProcedure> storedProcedures,
+        IList<IProcedure> procedures,
         IList<IFunction> functions);
 
     public ITable CreateTable(
@@ -33,7 +33,7 @@ public interface IEntityFactory
     public IForeignKey CreateForeignKey(
         string name,
         ITable referencedTable,
-        IList<(IColumn SourceColumn, IColumn ReferencedColumn)> columnPairs);
+        IList<(IColumn ReferencingColumn, IColumn ReferencedColumn)> columnPairs);
 
     public IIndex CreateIndex(string name, bool isUnique, IList<IIndexColumn> columns);
 
@@ -43,7 +43,7 @@ public interface IEntityFactory
 
     public ICheckConstraint CreateCheckConstraint(string? name, string? expression);
 
-    public ITrigger CreateTrigger(string name, TriggerTimingEnum? timing, IList<TriggerEventEnum> events, string? definition);
+    public ITrigger CreateTrigger(string name, TriggerActionTimingEnum? actionTiming, IList<TriggerEventEnum> events, string? definition);
 
     public IStructureReading CreateStructureReading(ReadingStateEnum state, string? reason);
 
@@ -58,13 +58,13 @@ public interface IEntityFactory
     public IDependencies CreateDependencies(
         IList<ITable> tables,
         IList<IView> views,
-        IList<IStoredProcedure> storedProcedures,
+        IList<IProcedure> procedures,
         IList<IFunction> functions);
 
-    public IStoredProcedure CreateStoredProcedure(
+    public IProcedure CreateProcedure(
         string? schemaName,
         string name,
-        IList<IProcedureParameter> parameters,
+        IList<IRoutineParameter> parameters,
         string? definition);
 
     public IFunction CreateFunction(string? schemaName, string name, string? definition);
@@ -77,9 +77,9 @@ public interface IEntityFactory
     /// <param name="databases">The databases that use this model.</param>
     public IDisplayModel CreateDisplayModel(int id, string name, IDatabase? owner, IList<IDatabase> databases);
 
-    public IDisplaySettings CreateDisplaySettings(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks, ColumnDisplayEnum columnDisplay);
+    public IDisplaySettings CreateDisplaySettings(DiagramLayoutEnum layout, bool showTypes, IList<DiagramColumnMarkEnum> marks, DiagramColumnDisplayEnum columnDisplay);
 
-    public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction);
+    public IRoutineParameter CreateRoutineParameter(string name, string dataType, RoutineParameterModeEnum mode);
 
-    public IQueryResult CreateQueryResult(IList<string> columnNames, IList<IList<string?>> rows);
+    public IResultSet CreateResultSet(IList<string> columnNames, IList<IList<string?>> rows);
 }

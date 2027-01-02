@@ -22,7 +22,7 @@ public class DiagramGenerationService : IDiagramGenerationService
             throw new InvalidOperationException($"Diagram generator '{contributionId}' is unavailable.");
 
         // The catalog only accepts generators with a format. Only the generator understands the settings.
-        var settings = await _settings.GetJsonSectionSettings(entry.ContributionInfo.Format!) ?? "{}";
+        var settings = await _settings.GetJsonSectionSettings(entry.Contribution.DiagramFormat!) ?? "{}";
         return await entry.Instance.GenerateDiagramAsync(content.Structure, content.TableIds, content.ColumnIds, options, settings);
     }
 }

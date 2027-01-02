@@ -16,10 +16,10 @@ public class DatabaseListViewModelTests
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
         var catalog = new FeatureCatalog();
-        catalog.DatabaseAnalyses.Add("sqlite", new CatalogEntry<IDatabaseAnalysis>
+        catalog.DatabaseAnalyses.Add("sqlite", new ContributionCatalogEntry<IDatabaseAnalysis>
         {
-            ModuleInfo = null!,
-            ContributionInfo = new ContributionMetadataStub { Label = "SQLite" },
+            Module = null!,
+            Contribution = new ContributionMetadataStub { Label = "SQLite" },
             Instance = null!
         });
         var databases = new DatabaseServiceStub();

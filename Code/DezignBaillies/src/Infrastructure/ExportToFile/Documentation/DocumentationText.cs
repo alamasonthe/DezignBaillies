@@ -23,7 +23,7 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
         IList<(string Title, string DatabaseObjectType, IEnumerable<object> Objects)> chapters = [
             ("Tables", "table", structure.Tables),
             ("Views", "view", structure.Views),
-            ("Procedures", "procedure", structure.StoredProcedures),
+            ("Procedures", "procedure", structure.Procedures),
             ("Functions", "function", structure.Functions),
             .. structure.SpecificDatabaseObjectReadings.Select(reading => (reading.SpecificDatabaseObjectTypePluralName, ObjectText.Uncapitalize(reading.SpecificDatabaseObjectType),
                 (IEnumerable<object>)GetObjects(reading)))];
@@ -82,7 +82,7 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
     {
         ITable table => table.Columns.Select(column => (column.Name, column.DataType, ObjectText.GetRules(table, column, documentation.UniqueColumns.Contains(column)), ObjectText.IsKey(table, column))).ToList(),
         IView view => view.Columns.Select(column => (column.Name, column.DataType, "", false)).ToList(),
-        IStoredProcedure procedure => procedure.Parameters.Select(parameter => (parameter.Name, parameter.DataType, ObjectText.GetDirection(parameter), false)).ToList(),
+        IProcedure procedure => procedure.Parameters.Select(parameter => (parameter.Name, parameter.DataType, ObjectText.GetMode(parameter), false)).ToList(),
         _ => []
     };
 
@@ -102,11 +102,11 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
             links.Add(("Depends on", table.ForeignKeys.GroupBy(key => key.ReferencedTable).Select(keys => ((object)keys.Key, ObjectText.GetKeyText(keys)))));
             links.Add(("Tables that need it", documentation.References[table].GroupBy(reference => reference.Source, reference => reference.ForeignKey)
                 .Select(keys => ((object)keys.Key, ObjectText.GetKeyText(keys)))));
-            links.Add(("Used in SQL by", documentation.Users[table]
+            links.Add(("Used in SQL by", documentation.TableUsages[table]
                 .Select(user => ((object)user.Source, ObjectText.GetDatabaseObjectType(user.Source) + (user.Through is { } through ? $", through {GetName(through)}" : "")))));
         }
         if (item is IDependentObject { Dependencies: { } used })
-            links.Add(("Uses", used.Tables.Concat<object>(used.Views).Concat(used.StoredProcedures).Concat(used.Functions).Select(target => (target, ObjectText.GetDatabaseObjectType(target)))));
+            links.Add(("Uses", used.Tables.Concat<object>(used.Views).Concat(used.Procedures).Concat(used.Functions).Select(target => (target, ObjectText.GetDatabaseObjectType(target)))));
         if (item is ISpecificDatabaseObject specific && GetOwner(specific) is { } owner)
             links.Add(("Belongs to", [(owner, ObjectText.GetDatabaseObjectType(owner))]));
         if (item is ITable or IView)

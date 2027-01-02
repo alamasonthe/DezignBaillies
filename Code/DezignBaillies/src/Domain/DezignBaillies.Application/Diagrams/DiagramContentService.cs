@@ -7,10 +7,10 @@ namespace DezignBaillies.Application.Diagrams;
 public class DiagramContentService : IDiagramContentService
 {
     private IEntityFactory _factory;
-    private IDatabaseExplorationService _exploration;
+    private ITableExplorationService _exploration;
     private IObjectDependencyService _dependencies;
 
-    public DiagramContentService(IEntityFactory factory, IDatabaseExplorationService exploration, IObjectDependencyService dependencies)
+    public DiagramContentService(IEntityFactory factory, ITableExplorationService exploration, IObjectDependencyService dependencies)
     {
         _factory = factory;
         _exploration = exploration;
@@ -20,14 +20,14 @@ public class DiagramContentService : IDiagramContentService
     public IDictionary<ITable, string> GetTableIds(IDatabaseStructure structure) =>
         GetTables(structure).Index().ToDictionary(item => item.Item, item => $"table{item.Index + 1}");
 
-    public IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
+    public IDiagramContent GetContent(IDatabaseStructure structure, ITableExploration? exploration, DiagramColumnDisplayEnum columns,
         ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
         (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null,
         IDependentObject? source = null)
     {
         var ids = GetTableIds(structure);
         var visible = exploration is null ? GetTables(structure).ToHashSet() : _exploration.FindVisibleTables(structure, exploration);
-        var isComplete = exploration is null && columns == ColumnDisplayEnum.All;
+        var isComplete = exploration is null && columns == DiagramColumnDisplayEnum.All;
         var copies = isComplete
             ? visible.ToDictionary(table => table)
             : CopyTables(visible, columns, favorites, perspective, source);
@@ -38,8 +38,8 @@ public class DiagramContentService : IDiagramContentService
             Structure = isComplete ? structure : CreateSubset(structure, copies),
             TableIds = copies.ToDictionary(item => item.Value, item => ids[item.Key]),
             ColumnIds = columnIds,
-            ColumnMarks = columns is ColumnDisplayEnum.Keys or ColumnDisplayEnum.None
-                ? new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>()
+            ColumnMarks = columns is DiagramColumnDisplayEnum.Keys or DiagramColumnDisplayEnum.None
+                ? new Dictionary<DiagramColumnMarkEnum, IDictionary<string, bool>>()
                 : GetMarks(copies, columnIds, favorites, perspective),
             ExplorableTables = exploration is null
                 ? []
@@ -49,12 +49,12 @@ public class DiagramContentService : IDiagramContentService
 
     private static IEnumerable<ITable> GetTables(IDatabaseStructure structure) => structure.Tables;
 
-    private static Dictionary<ColumnMarkEnum, IDictionary<string, bool>> GetMarks(Dictionary<ITable, ITable> copies, Dictionary<IColumn, string> columnIds,
+    private static Dictionary<DiagramColumnMarkEnum, IDictionary<string, bool>> GetMarks(Dictionary<ITable, ITable> copies, Dictionary<IColumn, string> columnIds,
         ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
         (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective)
     {
-        var marks = new Dictionary<ColumnMarkEnum, IDictionary<string, bool>>();
-        void Add(ColumnMarkEnum mark, IEnumerable<KeyValuePair<ITable, ITable>> tables, ISet<(string? SchemaName, string TableName, string ColumnName)> marked)
+        var marks = new Dictionary<DiagramColumnMarkEnum, IDictionary<string, bool>>();
+        void Add(DiagramColumnMarkEnum mark, IEnumerable<KeyValuePair<ITable, ITable>> tables, ISet<(string? SchemaName, string TableName, string ColumnName)> marked)
         {
             var columns = tables.SelectMany(item => item.Value.Columns.Where(column => !IsKey(item.Key, column)),
                     (item, column) => (Id: columnIds[column], IsMarked: marked.Contains(GetName(item.Key, column))))
@@ -64,9 +64,9 @@ public class DiagramContentService : IDiagramContentService
         }
 
         if (favorites is not null)
-            Add(ColumnMarkEnum.Favorite, copies, favorites);
+            Add(DiagramColumnMarkEnum.Favorite, copies, favorites);
         if (perspective is { } present)
-            Add(ColumnMarkEnum.PerspectiveFavorite, copies.Where(item => present.Tables.Contains((item.Key.SchemaName, item.Key.Name))), present.FavoriteColumns);
+            Add(DiagramColumnMarkEnum.PerspectiveFavorite, copies.Where(item => present.Tables.Contains((item.Key.SchemaName, item.Key.Name))), present.FavoriteColumns);
         return marks;
     }
 
@@ -74,18 +74,18 @@ public class DiagramContentService : IDiagramContentService
 
     // A foreign key toward a table that is not shown is still a key.
     private static bool IsKey(ITable table, IColumn column) => table.PrimaryKey?.Columns.Contains(column) == true
-        || table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column));
+        || table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.ReferencingColumn == column));
 
     // The tables are copied, because their foreign keys reference the other copies and the columns not shown are removed.
-    private Dictionary<ITable, ITable> CopyTables(ISet<ITable> tables, ColumnDisplayEnum columns,
+    private Dictionary<ITable, ITable> CopyTables(ISet<ITable> tables, DiagramColumnDisplayEnum columns,
         ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
         (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective, IDependentObject? source)
     {
         var usedTables = source is null ? [] : _dependencies.FindTables(source) ?? [];
-        var usedColumns = source is null ? new Dictionary<ITable, IList<IColumn>?>() : _dependencies.FindUsedColumns(source);
+        var columnUsages = source is null ? new Dictionary<ITable, IList<IColumn>?>() : _dependencies.FindColumnUsages(source);
         // A column in use must never be hidden, so a table without a complete list shows all its columns.
         bool IsUsed(ITable table, IColumn column) =>
-            usedTables.Contains(table) && (!usedColumns.TryGetValue(table, out var list) || list is null || list.Contains(column));
+            usedTables.Contains(table) && (!columnUsages.TryGetValue(table, out var list) || list is null || list.Contains(column));
 
         // A foreign key can reference a unique column that belongs to no key.
         var linkedColumns = tables.SelectMany(table => table.ForeignKeys)
@@ -94,12 +94,12 @@ public class DiagramContentService : IDiagramContentService
             && present.FavoriteColumns.Contains(GetName(table, column)) && present.Tables.Contains((table.SchemaName, table.Name));
         bool IsShown(ITable table, IColumn column) => columns switch
         {
-            ColumnDisplayEnum.None => false,
-            ColumnDisplayEnum.Keys => linkedColumns.Contains(column) || IsKey(table, column),
-            ColumnDisplayEnum.KeysAndFavorites => linkedColumns.Contains(column) || IsKey(table, column) || favorites?.Contains(GetName(table, column)) == true,
-            ColumnDisplayEnum.KeysAndAllFavorites => linkedColumns.Contains(column) || IsKey(table, column)
+            DiagramColumnDisplayEnum.None => false,
+            DiagramColumnDisplayEnum.Keys => linkedColumns.Contains(column) || IsKey(table, column),
+            DiagramColumnDisplayEnum.KeysAndFavorites => linkedColumns.Contains(column) || IsKey(table, column) || favorites?.Contains(GetName(table, column)) == true,
+            DiagramColumnDisplayEnum.KeysAndAllFavorites => linkedColumns.Contains(column) || IsKey(table, column)
                 || favorites?.Contains(GetName(table, column)) == true || IsPerspectiveFavorite(table, column),
-            ColumnDisplayEnum.KeysAndUsedColumns => linkedColumns.Contains(column) || IsKey(table, column) || IsUsed(table, column),
+            DiagramColumnDisplayEnum.KeysAndUsedColumns => linkedColumns.Contains(column) || IsKey(table, column) || IsUsed(table, column),
             _ => true
         };
         var copies = tables.ToDictionary(table => table, table => _factory.CreateTable(table.SchemaName, table.Name,

@@ -62,10 +62,10 @@ public sealed class DisplayModelTests : IDisposable
         Assert.Empty(await Favorites.GetAllAsync(production));
 
         Assert.Null(await Models.GetSettingsAsync(production));
-        await Models.SaveSettingsAsync(development, Factory.CreateDisplaySettings(DiagramLayoutEnum.Vertical, false, [ColumnMarkEnum.PerspectiveFavorite], ColumnDisplayEnum.Keys));
+        await Models.SaveSettingsAsync(development, Factory.CreateDisplaySettings(DiagramLayoutEnum.Vertical, false, [DiagramColumnMarkEnum.PerspectiveFavorite], DiagramColumnDisplayEnum.Keys));
         var settings = (await Models.GetSettingsAsync(production))!;
-        Assert.Equal((DiagramLayoutEnum.Vertical, false, ColumnDisplayEnum.Keys), (settings.Layout, settings.ShowTypes, settings.ColumnDisplay));
-        Assert.Equal([ColumnMarkEnum.PerspectiveFavorite], settings.Marks);
+        Assert.Equal((DiagramLayoutEnum.Vertical, false, DiagramColumnDisplayEnum.Keys), (settings.Layout, settings.ShowTypes, settings.ColumnDisplay));
+        Assert.Equal([DiagramColumnMarkEnum.PerspectiveFavorite], settings.Marks);
 
         await Models.UseAsync(development, await FindModelAsync("Development"));
         Assert.Null(await Models.GetSettingsAsync(development));

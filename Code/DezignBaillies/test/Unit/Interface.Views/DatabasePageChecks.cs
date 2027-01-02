@@ -139,10 +139,10 @@ internal static class DatabasePageChecks
 
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[1];
         Assert.Equal(("Columns: Keys only", "Columns: Keys only", true), (text.Text, AutomationProperties.GetName(button), types.IsEnabled));
-        Assert.Equal(ColumnDisplayEnum.Keys, contents.RequestedColumns[^1]);
+        Assert.Equal(DiagramColumnDisplayEnum.Keys, contents.RequestedColumns[^1]);
 
         workspace.Options.ColumnDisplay = workspace.Options.AvailableColumnDisplays[^1];
-        Assert.Equal(ColumnDisplayEnum.None, contents.RequestedColumns[^1]);
+        Assert.Equal(DiagramColumnDisplayEnum.None, contents.RequestedColumns[^1]);
 
         // The types have no place, but their choice stays.
         Assert.Equal((false, false), (types.IsEnabled, types.IsChecked));
@@ -184,7 +184,7 @@ internal static class DatabasePageChecks
     {
         workspace.Selection.Show(null);
         structures.Saved = SampleStructures.CreateChainWithViewsProceduresAndFunctions();
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
         page.UpdateLayout();
 
@@ -224,7 +224,7 @@ internal static class DatabasePageChecks
             "TablesPanelButton", "EnlargeButton", "WholeHeading", "SavePerspectiveButton", "CancelButton" }, name => Assert.Contains(name, buttons));
         workspace.Selection.Perspectives.Cancel();
 
-        CheckTableUsers(page, workspace, contents);
+        CheckTableUsages(page, workspace, contents);
         CheckPanels(page, workspace);
         Click(GetButton(list, "Procedures"));
         page.UpdateLayout();
@@ -239,7 +239,7 @@ internal static class DatabasePageChecks
         // The kinds leave with their last object.
         structures.Saved = SampleStructures.CreateStructure("Orders");
         workspace.Selection.Show(null);
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         await Dispatcher.Yield(DispatcherPriority.Background);
         page.UpdateLayout();
         Assert.Equal(("Orders", 0), (GetShownNames(list), below.Items.Count));
@@ -306,7 +306,7 @@ internal static class DatabasePageChecks
         Assert.Equal(("The SQL text of this view cannot be read.", Visibility.Collapsed), (Find<TextBlock>(content, "Notice").Text, viewer.Visibility));
     }
 
-    private static void CheckTableUsers(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
+    private static void CheckTableUsages(DiagramPage page, WorkspaceViewModel workspace, DiagramContentServiceStub contents)
     {
         var tables = Find<SectionList>(page, "ObjectRows");
         Click(GetButton(tables, "Tables"));
@@ -320,7 +320,7 @@ internal static class DatabasePageChecks
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), (button.Visibility, add.Visibility));
         workspace.Selection.Perspectives.Cancel();
 
-        var panel = Find<TableUsersPanel>(page, "UsersContent");
+        var panel = Find<TableUsagesPanel>(page, "TableUsagesContent");
         Assert.Equal(Visibility.Collapsed, panel.Visibility);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         page.UpdateLayout();

@@ -12,7 +12,7 @@ public class DiagramService(IDatabaseStructureService structures, IDefaultDispla
     ITextFileStorage files, IFavoriteService favorites, StatusService status)
 {
     /// <returns>The structure, whether it is large, the options and the shown columns of the settings, or the reason of the failure.</returns>
-    public async Task<(IDatabaseStructure? Structure, bool IsLarge, IDiagramOptions? Options, ColumnDisplayEnum Columns, string? Error)> LoadAsync(IDatabase database)
+    public async Task<(IDatabaseStructure? Structure, bool IsLarge, IDiagramOptions? Options, DiagramColumnDisplayEnum Columns, string? Error)> LoadAsync(IDatabase database)
     {
         try
         {
@@ -23,11 +23,11 @@ public class DiagramService(IDatabaseStructureService structures, IDefaultDispla
         catch (Exception error)
         {
             // Entity Framework reports a storage problem with several types of exception.
-            return (null, false, null, ColumnDisplayEnum.All, error.Message);
+            return (null, false, null, DiagramColumnDisplayEnum.All, error.Message);
         }
     }
 
-    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks) =>
+    public IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<DiagramColumnMarkEnum> marks) =>
         diagrams.CreateOptions(layout, showTypes, marks);
 
     /// <returns>The favorite columns of a database, or the reason of the failure.</returns>

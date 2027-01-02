@@ -34,7 +34,7 @@ public class DocumentationAdapterTests
         order.Indexes.Add(Factory.CreateIndex("IX_Code", true, [Factory.CreateIndexColumn(columns[6], null, false)]));
         order.Indexes.Add(Factory.CreateIndex("IX_Two", true, [Factory.CreateIndexColumn(columns[1], null, false), Factory.CreateIndexColumn(columns[3], null, true)]));
         order.CheckConstraints.Add(Factory.CreateCheckConstraint(null, "[Price]>=(0)"));
-        order.Triggers.Add(Factory.CreateTrigger("TR", TriggerTimingEnum.After, [TriggerEventEnum.Insert, TriggerEventEnum.Update], null));
+        order.Triggers.Add(Factory.CreateTrigger("TR", TriggerActionTimingEnum.After, [TriggerEventEnum.Insert, TriggerEventEnum.Update], null));
 
         var documentation = Create([customer, order]);
         var sheet = documentation.Chapters[0].Sheets[1];

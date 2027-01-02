@@ -11,7 +11,7 @@ public class TriggerDto
     public int? ViewId { get; set; }
     public int Position { get; set; }
     public required string Name { get; set; }
-    public TriggerTimingEnum? Timing { get; set; }
+    public TriggerActionTimingEnum? Timing { get; set; }
 
     // The events are always read together, so they do not need their own table.
     public IList<TriggerEventEnum> Events { get; set; } = [];

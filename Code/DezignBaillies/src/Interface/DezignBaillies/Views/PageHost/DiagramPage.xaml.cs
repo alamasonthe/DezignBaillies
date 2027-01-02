@@ -163,7 +163,7 @@ public sealed partial class DiagramPage : UserControl, IDisposable
         e.Handled = true;
         ObjectRows.List!.SelectedRow = ObjectRows.GetRow((DependencyObject)sender);
         _workspace.Selection.Tables.ShowUsers(GetTable(sender));
-        UsersContent.FocusBack();
+        TableUsagesContent.FocusBack();
     }
 
     private void Users_Closed()

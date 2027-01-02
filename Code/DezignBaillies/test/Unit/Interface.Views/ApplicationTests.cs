@@ -57,9 +57,9 @@ public class ApplicationTests
         foreach (var theme in new[] { "Light", "HighContrast", "Dark" })
         {
             ThemeService.ApplyTheme(theme);
-            CheckStatus(status, LoadStatusEnum.Loaded, "Loaded", "App.StatusSuccess");
-            CheckStatus(status, LoadStatusEnum.NotLoaded, "Not loaded", "App.StatusError");
-            CheckStatus(status, LoadStatusEnum.NotCompatible, "Not compatible", "App.TextMuted");
+            CheckStatus(status, ModuleLoadStatusEnum.Loaded, "Loaded", "App.StatusSuccess");
+            CheckStatus(status, ModuleLoadStatusEnum.NotLoaded, "Not loaded", "App.StatusError");
+            CheckStatus(status, ModuleLoadStatusEnum.NotCompatible, "Not compatible", "App.TextMuted");
         }
 
         // WPF only writes a wrong binding in its trace. The theme looks for an IsPreferred property that no object of the application has.
@@ -111,7 +111,7 @@ public class ApplicationTests
     }
 
     private static void CheckStatus(System.Windows.Controls.DataGridTemplateColumn column,
-        LoadStatusEnum loadStatus, string text, string resource)
+        ModuleLoadStatusEnum loadStatus, string text, string resource)
     {
         var presenter = new System.Windows.Controls.ContentPresenter
         {

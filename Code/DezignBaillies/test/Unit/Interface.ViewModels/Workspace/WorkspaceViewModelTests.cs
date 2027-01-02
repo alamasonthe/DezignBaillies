@@ -15,9 +15,9 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         var viewer = workspace.Diagram.Viewer;
         Structure.SetException(new InvalidOperationException("Unreadable."));
 
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
 
-        Assert.True(workspace.CanAnalyze);
+        Assert.True(workspace.CanGetStructure);
         Assert.Same(viewer, workspace.Diagram.Viewer);
         Assert.Single(Diagrams.Requested);
         Assert.Empty(Errors);
@@ -31,7 +31,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         Diagrams.Error = "No viewer.";
         Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
 
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
 
         Assert.Same(viewer, workspace.Diagram.Viewer);
         Assert.Equal(["Database \"Sales\" was analyzed, but its new diagram could not be shown: No viewer."], Errors);
@@ -45,7 +45,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         Assert.Null(workspace.Diagram.Viewer);
         Assert.Contains("Select Analyze", workspace.Message);
 
-        var analysis = workspace.AnalyzeAsync();
+        var analysis = workspace.GetStructureAsync();
         Assert.Contains("being analyzed", workspace.Message);
         Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await analysis;
@@ -58,18 +58,18 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
     public async Task RunningAnalysisIsNotStartedAgainAndItsResultIsShown()
     {
         // As after a new connection, when the user opens the database before the end of its analysis.
-        var running = Analysis.AnalyzeAsync(CreateDatabase(1));
+        var running = Analysis.GetStructureAsync(CreateDatabase(1));
         using var workspace = await OpenAsync(1, false);
         using var other = await OpenAsync(2, false);
-        Assert.False(workspace.CanAnalyze);
-        Assert.True(other.CanAnalyze);
+        Assert.False(workspace.CanGetStructure);
+        Assert.True(other.CanGetStructure);
 
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         Assert.Equal(1, Structures.CallCount);
         Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
         await running;
 
-        Assert.True(workspace.CanAnalyze);
+        Assert.True(workspace.CanGetStructure);
         Assert.NotNull(workspace.Diagram.Viewer);
         Assert.Null(other.Diagram.Viewer);
     }
@@ -82,7 +82,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         var diagram = new TaskCompletionSource<IDatabaseDiagram>();
         Diagrams.Opening = () => diagram.Task;
         Structure.SetResult(Factory.CreateDatabaseStructure([], [], [], []));
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
 
         workspace.Dispose();
         var late = new ViewerStub();
@@ -92,7 +92,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         Assert.Equal(1, first.DisposeCount);
         Assert.Equal(1, late.DisposeCount);
 
-        await Analysis.AnalyzeAsync(CreateDatabase(1));
+        await Analysis.GetStructureAsync(CreateDatabase(1));
         Assert.Equal(2, Diagrams.Requested.Count);
     }
 
@@ -105,7 +105,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         Structures.Saved = SampleStructures.CreateStructure("Orders", "Customers");
         Structure.SetResult(Structures.Saved);
         using var workspace = await OpenAsync(1, isAnalyzed);
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         workspace.Options.Layout = DiagramLayoutEnum.Vertical;
         workspace.Options.ShowTypes = false;
 
@@ -116,7 +116,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
 
         workspace.Selection.Show(null);
         Assert.Equal((true, true, ""), (workspace.Selection.IsEntireDatabase, workspace.Diagram.CanSave, workspace.Message));
-        await workspace.AnalyzeAsync();
+        await workspace.GetStructureAsync();
         Assert.True(workspace.Selection.IsEntireDatabase);
         Assert.Equal([Structures.Saved, Structures.Saved], Diagrams.Requested);
         Assert.Empty(Errors);
@@ -144,7 +144,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
     {
         var sales = Models.Add(1, "Sales");
         Models.Add(2, "Archives");
-        Models.Settings[2] = Factory.CreateDisplaySettings(DiagramLayoutEnum.Vertical, false, [], ColumnDisplayEnum.None);
+        Models.Settings[2] = Factory.CreateDisplaySettings(DiagramLayoutEnum.Vertical, false, [], DiagramColumnDisplayEnum.None);
         Structures.Saved = SampleStructures.CreateStructure("Orders", "Customers");
         Perspectives.Saved.Add(Factory.CreatePerspective(1, "Billing", [("dbo", "Orders")]));
         using var workspace = await OpenAsync(1, true);
@@ -156,7 +156,7 @@ public sealed class WorkspaceViewModelTests : WorkspaceTestBase
         await workspace.RenewDisplayAsync();
 
         Assert.Equal((false, "Stock"), (workspace.Selection.Perspectives.IsEditing, Assert.Single(workspace.Selection.Perspectives.Items).Name));
-        Assert.Equal((true, DiagramLayoutEnum.Vertical, false, ColumnDisplayEnum.None),
+        Assert.Equal((true, DiagramLayoutEnum.Vertical, false, DiagramColumnDisplayEnum.None),
             (workspace.Selection.IsEntireDatabase, workspace.Options.Layout, workspace.Options.ShowTypes, workspace.Options.ColumnDisplay.Display));
         Assert.Contains("It will also disappear from \"Archives\".", (await workspace.Selection.Perspectives.GetDeleteQuestionAsync(workspace.Selection.Perspectives.Items[0])).Question);
         Assert.Empty(Errors);

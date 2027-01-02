@@ -13,7 +13,7 @@ public class DatabaseStructureServiceStub : IDatabaseStructureService
     public Action? Started { get; set; }
     public int CallCount { get; set; }
 
-    public Task<IDatabaseStructure> AnalyzeAsync(IDatabase database, Action started, CancellationToken cancellationToken)
+    public Task<IDatabaseStructure> GetStructureAsync(IDatabase database, Action started, CancellationToken cancellationToken)
     {
         CallCount++;
         started();

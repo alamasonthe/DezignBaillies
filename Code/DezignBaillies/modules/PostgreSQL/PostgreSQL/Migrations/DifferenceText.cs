@@ -7,19 +7,19 @@ namespace PostgreSQL.Migrations;
 internal static class DifferenceText
 {
     /// <summary>For example "Primary key".</summary>
-    internal static string GetDatabaseObjectType(IDifference difference) => difference.DatabaseObjectType switch
+    internal static string GetDatabaseObjectType(IDatabaseObjectDifference difference) => difference.DatabaseObjectType switch
     {
         DatabaseObjectTypeEnum.PrimaryKey => "Primary key",
         DatabaseObjectTypeEnum.ForeignKey => "Foreign key",
         DatabaseObjectTypeEnum.UniqueConstraint => "Unique constraint",
         DatabaseObjectTypeEnum.CheckConstraint => "Check constraint",
-        DatabaseObjectTypeEnum.StoredProcedure => "Stored procedure",
+        DatabaseObjectTypeEnum.Procedure => "Stored procedure",
         DatabaseObjectTypeEnum.SpecificDatabaseObject => difference.SpecificDatabaseObjectType!,
         _ => difference.DatabaseObjectType.ToString()
     };
 
     /// <summary>Why the comparison is impossible.</summary>
-    internal static string GetObstacle(IDifference difference) => difference.Obstacle switch
+    internal static string GetObstacle(IDatabaseObjectDifference difference) => difference.Obstacle switch
     {
         ObstacleEnum.PartialReading => $"It was not found in the other database, but the analysis may have missed it there. {difference.ReadingReason}".TrimEnd(),
         ObstacleEnum.OutdatedAnalysis => "It was not found in the other database, but the analysis may have missed it there. The saved analysis is older than this feature. Analyze the database again.",
@@ -47,7 +47,7 @@ internal static class DifferenceText
     }
 
     /// <summary>A property of a table in both databases, or null where it is absent.</summary>
-    internal static (string Name, string? Reference, string? Compared) GetTableProperty(IPropertyDifference property, IDifference difference)
+    internal static (string Name, string? Reference, string? Compared) GetTableProperty(IPropertyDifference property, IDatabaseObjectDifference difference)
     {
         if (property.Property == ComparedPropertyEnum.ColumnOrder)
             return ("Column order", GetColumns(difference.ReferenceObject), GetColumns(difference.ComparedObject));

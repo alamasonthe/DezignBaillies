@@ -20,7 +20,7 @@ public partial class WelcomePage : UserControl
     {
         InitializeComponent();
         RecentList.Opened += async item => await SavedDatabases.OpenAsync(item);
-        RecentList.AnalyzeRequested += async item => await SavedDatabases.Analysis.AnalyzeAsync(item.Database);
+        RecentList.StructureRequested += async item => await SavedDatabases.Analysis.GetStructureAsync(item.Database);
         RecentList.EditRequested += async item => await SavedDatabases.EditAsync(item.Database);
         RecentList.ExportRequested += item => ExportRequested?.Invoke(item);
         RecentList.RemoveRequested += async item => await SavedDatabases.RemoveAsync(item.Database);
@@ -82,7 +82,7 @@ public partial class WelcomePage : UserControl
         foreach (var item in SavedDatabases.Connections.GetDatabaseAnalyses())
         {
             var menuItem = new MenuItem { Header = item.Label, ToolTip = item.ModuleName };
-            menuItem.Click += async (_, _) => await SavedDatabases.AddAndAnalyzeAsync(item);
+            menuItem.Click += async (_, _) => await SavedDatabases.AddAndGetStructureAsync(item);
             menu.Items.Add(menuItem);
         }
 

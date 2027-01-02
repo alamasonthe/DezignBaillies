@@ -477,9 +477,9 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             DeleteTable((ITable)difference.ComparedObject!);
     }
 
-    private static string GetOwnerName(IDifference difference) => SqlText.GetName(difference.SchemaName, difference.OwnerName ?? "");
+    private static string GetOwnerName(IDatabaseObjectDifference difference) => SqlText.GetName(difference.SchemaName, difference.OwnerName ?? "");
 
-    private void DeleteLater(IDifference difference, string? name) =>
+    private void DeleteLater(IDatabaseObjectDifference difference, string? name) =>
         script.AddInactive($"Delete the {DifferenceText.GetDatabaseObjectType(difference).ToLowerInvariant()} {SqlText.Quote(name ?? "")} of {GetOwnerName(difference)}", GetConstraintDeletion((ITable)difference.ComparedOwner!, name));
 
     private void DeleteColumn(ITable table, IColumn column)
@@ -500,11 +500,11 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     private IList<string> GetUsers(ITable table, IColumn column)
     {
         var names = table.Indexes.Where(index => index.Columns.Any(item => item.Column == column) || TableText.GetIncludedColumns(index, table.Columns)?.Contains(column) == true
-                || SqlText.Uses(index.FilterExpression, column.Name)).Select(index => index.Name)
+                || SqlText.Uses(index.FilterCondition, column.Name)).Select(index => index.Name)
             .Concat(table.UniqueConstraints.Where(item => item.Columns.Contains(column)).Select(item => item.Name))
             .Concat(table.CheckConstraints.Where(item => SqlText.Uses(item.CheckClause, column.Name)).Select(item => item.Name))
             .Concat(table.Columns.Where(item => item.IsGenerated && SqlText.Uses(item.GenerationExpression, column.Name)).Select(item => item.Name))
-            .Concat(plan.ComparedTables.SelectMany(item => item.ForeignKeys).Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column || pair.ReferencedColumn == column)).Select(key => key.Name))
+            .Concat(plan.ComparedTables.SelectMany(item => item.ForeignKeys).Where(key => key.ColumnPairs.Any(pair => pair.ReferencingColumn == column || pair.ReferencedColumn == column)).Select(key => key.Name))
             .Append(table.PrimaryKey?.Columns.Contains(column) == true ? table.PrimaryKey.Name : null);
         return names.OfType<string>().Distinct().Select(SqlText.Quote).ToList();
     }

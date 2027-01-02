@@ -17,7 +17,7 @@ public class DatabaseAnalysis : IDatabaseAnalysis
         _logger = logger;
     }
 
-    // The pages belong to the entry point of each interface technology.
+    // The pages belong to the contribution class of each interface technology.
     public IConnectionPage? GetConnectionPage(string connectionSettingsJson, IDatabaseNaming naming) => null;
 
     public object? GetSettingsPage(string settingsJson) => null;
@@ -39,7 +39,7 @@ public class DatabaseAnalysis : IDatabaseAnalysis
         }
     }
 
-    public async Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson)
+    public async Task<IDatabaseStructure> GetStructureAsync(string connectionSettingsJson)
     {
         var settings = connectionSettingsJson.ToConnectionSettings();
         CheckDatabase(settings);

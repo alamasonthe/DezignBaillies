@@ -9,7 +9,7 @@ using SqlServer;
 
 namespace SqlServerWPF;
 
-// Entry point of the module for WPF applications: adds the pages to the analysis.
+// Contribution class of the module for WPF applications: adds the pages to the analysis.
 public class DatabaseAnalysis : IDatabaseAnalysis
 {
     private IDatabaseAnalysis _analysis;
@@ -25,8 +25,8 @@ public class DatabaseAnalysis : IDatabaseAnalysis
     public Task<(bool Success, string? ErrorMessage)> TryConnectionAsync(string connectionSettingsJson) =>
         _analysis.TryConnectionAsync(connectionSettingsJson);
 
-    public Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson) =>
-        _analysis.ExtractStructureAsync(connectionSettingsJson);
+    public Task<IDatabaseStructure> GetStructureAsync(string connectionSettingsJson) =>
+        _analysis.GetStructureAsync(connectionSettingsJson);
 
     public IConnectionPage? GetConnectionPage(string connectionSettingsJson, IDatabaseNaming naming)
     {

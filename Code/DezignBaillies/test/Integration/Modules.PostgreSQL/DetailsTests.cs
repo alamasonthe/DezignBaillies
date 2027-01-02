@@ -14,7 +14,7 @@ public class DetailsTests(TemporaryServer server)
     [Fact]
     public async Task DetailsOfTablesAndViewsAreRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("details").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings("details").ToJson());
 
         Assert.Equal("""
             children; key children_pkey
@@ -61,7 +61,7 @@ public class DetailsTests(TemporaryServer server)
         Assert.Equal(Enum.GetValues<StructureKindEnum>().Length, structure.Readings.Count);
         Assert.All(structure.Readings.Values, reading => Assert.Equal((ReadingStateEnum.Complete, null), (reading.State, reading.Reason)));
 
-        var limited = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("details").ToJson());
+        var limited = await Analysis.GetStructureAsync(server.CreateLimitedSettings("details").ToJson());
         Assert.Equal(Describe(structure), Describe(limited));
         Assert.Equal(DescribeSpecific(structure), DescribeSpecific(limited));
     }
@@ -69,7 +69,7 @@ public class DetailsTests(TemporaryServer server)
     [Fact]
     public async Task WhatOnlyPostgreSqlHasIsRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("details").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings("details").ToJson());
 
         Assert.Equal("""
             children key: Can be checked later=No
@@ -165,8 +165,8 @@ public class DetailsTests(TemporaryServer server)
 
     private static IEnumerable<string> DescribeIndexes(IEnumerable<IIndex> indexes) => indexes.Select(index =>
         $"index {index.Name}{(index.IsUnique ? " unique" : "")} ({string.Join(", ", index.Columns
-            .Select(item => $"{item.Column?.Name ?? $"[{item.Expression}]"}{(item.IsDescending ? " desc" : "")}"))}){(index.IsFiltered ? $" where {index.FilterExpression}" : "")}");
+            .Select(item => $"{item.Column?.Name ?? $"[{item.Expression}]"}{(item.IsDescending ? " desc" : "")}"))}){(index.IsFiltered ? $" where {index.FilterCondition}" : "")}");
 
     private static IEnumerable<string> DescribeTriggers(IEnumerable<ITrigger> triggers) => triggers.Select(trigger =>
-        $"trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)}{(trigger.SpecificDatabaseObjectProperties.Count == 0 ? "" : $" {DescribeProperties(trigger.SpecificDatabaseObjectProperties)}")}{(trigger.IsEnabled ? "" : " off")}{(trigger.Definition is null ? " unknown" : "")}");
+        $"trigger {trigger.Name} {trigger.ActionTiming} {string.Join("+", trigger.Events)}{(trigger.SpecificDatabaseObjectProperties.Count == 0 ? "" : $" {DescribeProperties(trigger.SpecificDatabaseObjectProperties)}")}{(trigger.IsEnabled ? "" : " off")}{(trigger.Definition is null ? " unknown" : "")}");
 }

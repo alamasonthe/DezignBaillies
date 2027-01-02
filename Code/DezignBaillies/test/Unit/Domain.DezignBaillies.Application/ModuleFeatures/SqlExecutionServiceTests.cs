@@ -26,7 +26,7 @@ public class SqlExecutionServiceTests
     public async Task ModuleOfTheConnectionRunsTheQueryOfItsDialect()
     {
         // Another module knows the same dialect, but not these connection settings.
-        Add(Catalog.SqlExecutions, new ExecutionStub { Name = "other" }, "A", new TestModuleInfo());
+        Add(Catalog.SqlExecutions, new ExecutionStub { Name = "other" }, "A", new TestModule());
         AddModule(new ExecutionStub { Name = "own" });
 
         var (result, error) = await Service.ReadFirstRowsAsync(CreateDatabase("secret"), "dbo", "Orders", TestContext.Current.CancellationToken);
@@ -86,14 +86,14 @@ public class SqlExecutionServiceTests
 
     private void AddModule(ExecutionStub execution)
     {
-        var module = new TestModuleInfo();
+        var module = new TestModule();
         Add(Catalog.DatabaseAnalyses, new TestDatabaseAnalysis(), "analysis", module);
         Add<ISqlSyntax>(Catalog.SqlSyntaxes, new TestSqlSyntax(), "syntax", module);
         Add<ISqlExecution>(Catalog.SqlExecutions, execution, "execution", module);
     }
 
-    private static void Add<T>(IDictionary<string, ICatalogEntry<T>> entries, T instance, string id, IModuleInfo module) =>
-        entries.Add(id, new CatalogEntry<T> { ModuleInfo = module, ContributionInfo = new TestContributionInfo { Id = id, Dialect = "tsql" }, Instance = instance });
+    private static void Add<T>(IDictionary<string, IContributionCatalogEntry<T>> entries, T instance, string id, IModule module) =>
+        entries.Add(id, new ContributionCatalogEntry<T> { Module = module, Contribution = new TestContribution { Id = id, SqlDialect = "tsql" }, Instance = instance });
 
     private static IDatabase CreateDatabase(string? json)
     {
@@ -106,7 +106,7 @@ public class SqlExecutionServiceTests
         public string Name { get; set; } = "";
         public Exception? Error { get; set; }
 
-        public Task<IQueryResult> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken) =>
-            Error is null ? Task.FromResult(new EntityFactory().CreateQueryResult([$"{Name}|{connectionSettingsJson}|{query}|{maximumTextLength}|{maximumDuration.TotalSeconds}"], [])) : throw Error;
+        public Task<IResultSet> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken) =>
+            Error is null ? Task.FromResult(new EntityFactory().CreateResultSet([$"{Name}|{connectionSettingsJson}|{query}|{maximumTextLength}|{maximumDuration.TotalSeconds}"], [])) : throw Error;
     }
 }

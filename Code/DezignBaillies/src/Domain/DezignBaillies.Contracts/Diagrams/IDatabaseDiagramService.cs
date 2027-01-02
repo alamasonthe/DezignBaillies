@@ -6,7 +6,7 @@ public interface IDatabaseDiagramService
     /// <summary>Returns the options of the settings. A missing or invalid value gives the horizontal layout, or shows the types and all the marks.</summary>
     Task<IDiagramOptions> GetDefaultOptionsAsync();
 
-    IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks);
+    IDiagramOptions CreateOptions(DiagramLayoutEnum layout, bool showTypes, IList<DiagramColumnMarkEnum> marks);
 
     /// <summary>Generates a diagram in the background. Its viewer is not created.</summary>
     Task<IDatabaseDiagram> GenerateAsync(IDiagramContent content, IDiagramOptions options);

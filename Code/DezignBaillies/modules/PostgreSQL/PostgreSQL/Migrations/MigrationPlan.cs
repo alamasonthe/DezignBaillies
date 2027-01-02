@@ -20,7 +20,7 @@ internal class MigrationPlan
 
     private IDictionary<object, TablePart> PartsBySource { get; set; } = new Dictionary<object, TablePart>(ReferenceEqualityComparer.Instance);
 
-    internal MigrationPlan(IMigration migration)
+    internal MigrationPlan(IDatabaseMigration migration)
     {
         Reference = migration.Comparison.Reference;
         Compared = migration.Comparison.Compared;
@@ -58,7 +58,7 @@ internal class MigrationPlan
 
     /// <summary>The functions and the procedures.</summary>
     internal static IEnumerable<IDependentObject> GetRoutines(IDatabaseStructure structure) =>
-        structure.Functions.Concat<IDependentObject>(structure.StoredProcedures);
+        structure.Functions.Concat<IDependentObject>(structure.Procedures);
 
     internal static IEnumerable<ISpecificDatabaseObject> GetSpecificDatabaseObjects(IDatabaseStructure structure, string type) =>
         structure.SpecificDatabaseObjects.Where(item => item.SpecificDatabaseObjectType == type);
@@ -135,7 +135,7 @@ internal class MigrationPlan
 
             if (Changes.FirstOrDefault(other => other.Compared == same) is { } removal)
                 Changes.Remove(removal);
-            if (same is IStoredProcedure != routine is IStoredProcedure)
+            if (same is IProcedure != routine is IProcedure)
                 Refuse(change, "The database has a function and the model a procedure, or the opposite, with this name and these parameters. Delete the present one first.");
             else if (same.Definition == routine.Definition)
                 Refuse(change, "The database already has it. Its name only looks different because the number of routines with this name is not the same.");
@@ -224,7 +224,7 @@ internal class MigrationPlan
             return "PostgreSQL cannot change the type of a column that is in the partition key.";
 
         var names = GetTables(Compared).SelectMany(item => item.ForeignKeys.Select(GetFinal).Select(final => (Table: item, Key: final)))
-            .Where(item => item.Key.ColumnPairs.Any(pair => IsSame(item.Table, pair.SourceColumn) || IsSame(item.Key.ReferencedTable, pair.ReferencedColumn)) && HasOtherTypes(item.Table, item.Key))
+            .Where(item => item.Key.ColumnPairs.Any(pair => IsSame(item.Table, pair.ReferencingColumn) || IsSame(item.Key.ReferencedTable, pair.ReferencedColumn)) && HasOtherTypes(item.Table, item.Key))
             .Select(item => SqlText.Quote(item.Key.Name!)).ToList();
         if (names.Count > 0)
             return $"Its type changes from {compared.DataType} to {reference.DataType}, but a column that a foreign key links to it keeps a type that PostgreSQL cannot compare with it: {string.Join(", ", names)}.";
@@ -241,7 +241,7 @@ internal class MigrationPlan
     // The model proves that its own objects work with the type that it has.
     private IEnumerable<string> GetOwnUsers(IColumn compared, ITable table)
     {
-        var modules = GetViews(Compared).Concat(GetRoutines(Compared)).Where(module => !IsChosen(module) && module.Dependencies?.UsedColumns.TryGetValue(table, out var columns) == true
+        var modules = GetViews(Compared).Concat(GetRoutines(Compared)).Where(module => !IsChosen(module) && module.Dependencies?.ColumnUsages.TryGetValue(table, out var columns) == true
             && columns?.Contains(compared) != false && !GetViews(Reference).Concat(GetRoutines(Reference)).Any(item => item.SchemaName == module.SchemaName && item.Name == module.Name && item.Definition == module.Definition));
         var model = FindReference(table);
         var parts = GetParts(table).Where(part => !IsChosen(part.Source) && part.Source is not IForeignKey && SqlText.MentionsColumn(part.Creation, compared.Name)
@@ -253,7 +253,7 @@ internal class MigrationPlan
 
     internal static bool HasOtherType(IColumn reference, IColumn compared) => ColumnText.GetType(reference) != ColumnText.GetType(compared);
 
-    private bool HasOtherTypes(ITable table, IForeignKey key) => key.ColumnPairs.Any(pair => FindFinalType(table, pair.SourceColumn) is { } source
+    private bool HasOtherTypes(ITable table, IForeignKey key) => key.ColumnPairs.Any(pair => FindFinalType(table, pair.ReferencingColumn) is { } source
         && FindFinalType(key.ReferencedTable, pair.ReferencedColumn) is { } referenced && !TypeComparer.AreComparable(source, referenced));
 
     private string? FindFinalType(ITable table, IColumn column) => GetFinalColumns(table).FirstOrDefault(item => item.Name == column.Name)?.DataType;
@@ -351,7 +351,7 @@ internal class MigrationPlan
 
     private IEnumerable<string> GetMissingColumns(IDependentObject module)
     {
-        var columns = module.Dependencies?.UsedColumns.Where(item => item.Value is not null && FindTable(item.Key) is not null)
+        var columns = module.Dependencies?.ColumnUsages.Where(item => item.Value is not null && FindTable(item.Key) is not null)
             .SelectMany(item => GetMissingColumns(item.Key, SqlText.Join(item.Value!))) ?? [];
 
         // A view that keeps its present columns.

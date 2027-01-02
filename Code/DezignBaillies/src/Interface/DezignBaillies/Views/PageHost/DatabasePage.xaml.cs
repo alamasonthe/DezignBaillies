@@ -43,5 +43,5 @@ public sealed partial class DatabasePage : UserControl, IDisposable
             CloseRequested?.Invoke();
     }
 
-    private async void Analyze_Click(object sender, RoutedEventArgs e) => await _workspace.AnalyzeAsync();
+    private async void GetStructure_Click(object sender, RoutedEventArgs e) => await _workspace.GetStructureAsync();
 }

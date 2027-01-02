@@ -9,25 +9,25 @@ namespace SQLite;
 internal static class TriggerHeader
 {
     // Returns null when these words are not the expected ones.
-    internal static (TriggerTimingEnum Timing, TriggerEventEnum Event)? Read(string sql)
+    internal static (TriggerActionTimingEnum ActionTiming, TriggerEventEnum Event)? Read(string sql)
     {
         var words = SqlWords.Read(sql).Select(word => word.Text).Take(6).ToList();
         if (words.Count < 4 || !Is(words[0], "CREATE") || !Is(words[1], "TRIGGER"))
             return null;
 
         // Without moment, SQLite uses BEFORE.
-        var (timing, position) = words[3].ToUpperInvariant() switch
+        var (actionTiming, position) = words[3].ToUpperInvariant() switch
         {
-            "AFTER" => (TriggerTimingEnum.After, 4),
-            "INSTEAD" => (TriggerTimingEnum.InsteadOf, 5),
-            "BEFORE" => (TriggerTimingEnum.Before, 4),
-            _ => (TriggerTimingEnum.Before, 3)
+            "AFTER" => (TriggerActionTimingEnum.After, 4),
+            "INSTEAD" => (TriggerActionTimingEnum.InsteadOf, 5),
+            "BEFORE" => (TriggerActionTimingEnum.Before, 4),
+            _ => (TriggerActionTimingEnum.Before, 3)
         };
         return words.ElementAtOrDefault(position)?.ToUpperInvariant() switch
         {
-            "INSERT" => (timing, TriggerEventEnum.Insert),
-            "UPDATE" => (timing, TriggerEventEnum.Update),
-            "DELETE" => (timing, TriggerEventEnum.Delete),
+            "INSERT" => (actionTiming, TriggerEventEnum.Insert),
+            "UPDATE" => (actionTiming, TriggerEventEnum.Update),
+            "DELETE" => (actionTiming, TriggerEventEnum.Delete),
             _ => null
         };
     }

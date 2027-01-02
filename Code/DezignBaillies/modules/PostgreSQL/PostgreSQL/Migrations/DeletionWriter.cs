@@ -31,7 +31,7 @@ internal class DeletionWriter(MigrationPlan plan)
         var name = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
         var parts = plan.GetParts(table).Where(part => SqlText.MentionsColumn(part.Creation, column.Name)).Select(part => part.Name).ToList();
         var users = MigrationPlan.GetViews(plan.Compared).Concat(MigrationPlan.GetRoutines(plan.Compared))
-            .Where(module => module.Dependencies?.UsedColumns.TryGetValue(table, out var columns) == true && columns?.Contains(column) != false
+            .Where(module => module.Dependencies?.ColumnUsages.TryGetValue(table, out var columns) == true && columns?.Contains(column) != false
                 && (!plan.IsChosen(module) || SqlText.MentionsColumn(plan.GetFinal(module).Definition, column.Name))).Select(module => SqlText.GetName(module.SchemaName, module.Name)).ToList();
         return MigrationCommand.CreateInactive($"Delete the column {name}{(users.Count == 0 ? "" : $". First delete or change what uses it: {string.Join(", ", users)}")}",
             $"ALTER TABLE {SqlText.GetName(table)} DROP COLUMN {SqlText.Quote(column.Name)};",

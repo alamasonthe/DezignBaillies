@@ -23,7 +23,7 @@ public class DiagramContentServiceTests
     [InlineData("Log", "Log", "")]
     public void TableIsShownWithItsDirectNeighborsInBothDirections(string start, string tables, string keys)
     {
-        var result = CreateContents().GetContent(Structure, CreateService().Start(Tables[start]), ColumnDisplayEnum.All, Favorites).Structure;
+        var result = CreateContents().GetContent(Structure, CreateService().Start(Tables[start]), DiagramColumnDisplayEnum.All, Favorites).Structure;
         Assert.All(result.Tables, table => Assert.Equal("dbo", table.SchemaName));
         Assert.Empty(result.Views);
         Assert.Equal(tables, string.Join(' ', result.Tables.Select(table => table.Name)));
@@ -42,7 +42,7 @@ public class DiagramContentServiceTests
     [Fact]
     public void OriginalStructureIsNotChanged()
     {
-        CreateContents().GetContent(Structure, CreateService().Start(Tables["Customer"]), ColumnDisplayEnum.All, Favorites);
+        CreateContents().GetContent(Structure, CreateService().Start(Tables["Customer"]), DiagramColumnDisplayEnum.All, Favorites);
         Assert.Equal(["Invoice", "Product"], Tables["InvoiceLine"].ForeignKeys.Select(key => key.ReferencedTable.Name));
         Assert.Same(Tables["Customer"], Assert.Single(Tables["Invoice"].ForeignKeys).ReferencedTable);
     }
@@ -50,7 +50,7 @@ public class DiagramContentServiceTests
     [Fact]
     public void EntireDatabaseIsNotExplorable()
     {
-        var content = CreateContents().GetContent(Structure, null, ColumnDisplayEnum.All, Favorites);
+        var content = CreateContents().GetContent(Structure, null, DiagramColumnDisplayEnum.All, Favorites);
         Assert.Same(Structure, content.Structure);
         Assert.Equal(9, content.TableIds.Values.Distinct().Count());
         Assert.Empty(content.ExplorableTables);
@@ -59,12 +59,12 @@ public class DiagramContentServiceTests
     [Fact]
     public void ExploredTablesKeepTheirIdsAndTheirLinks()
     {
-        var content = CreateContents().GetContent(Structure, CreateService().Start(Tables["Invoice"]), ColumnDisplayEnum.All, Favorites);
+        var content = CreateContents().GetContent(Structure, CreateService().Start(Tables["Invoice"]), DiagramColumnDisplayEnum.All, Favorites);
         Assert.Equal(["table1", "table2", "table3"], content.ExplorableTables.Order());
         Assert.Equal("table2", content.TableIds.Single(item => item.Key.Name == "Invoice").Value);
 
         // Tables chosen without their neighbors.
-        content = CreateContents().GetContent(Structure, CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]]), ColumnDisplayEnum.All, Favorites);
+        content = CreateContents().GetContent(Structure, CreateService().Start([Tables["Invoice"], Tables["Customer"], Tables["Log"]]), DiagramColumnDisplayEnum.All, Favorites);
         var structure = content.Structure;
         Assert.Equal("Invoice Customer Log", string.Join(' ', structure.Tables.Select(table => table.Name)));
         Assert.Equal("Invoice-Customer", Assert.Single(structure.Tables.SelectMany(table => table.ForeignKeys), key => structure.Tables.Contains(key.ReferencedTable)).Name);
@@ -76,8 +76,8 @@ public class DiagramContentServiceTests
     public void ColumnsCanBeHiddenWithoutLosingALink(bool isExplored)
     {
         var exploration = isExplored ? CreateService().Start(Tables["Customer"]) : null;
-        var shown = CreateContents().GetContent(Structure, exploration, ColumnDisplayEnum.All, Favorites);
-        var hidden = CreateContents().GetContent(Structure, exploration, ColumnDisplayEnum.None, Favorites);
+        var shown = CreateContents().GetContent(Structure, exploration, DiagramColumnDisplayEnum.All, Favorites);
+        var hidden = CreateContents().GetContent(Structure, exploration, DiagramColumnDisplayEnum.None, Favorites);
         static IList<ITable> GetTables(IDiagramContent content) => content.Structure.Tables.ToList();
         static IEnumerable<string> GetLinks(IDiagramContent content) => GetTables(content)
             .SelectMany(table => table.ForeignKeys.Where(key => content.TableIds.ContainsKey(key.ReferencedTable)),
@@ -104,19 +104,19 @@ public class DiagramContentServiceTests
         var structure = CreateKeys();
         var tables = structure.Tables;
         var exploration = start is null ? null : CreateService().Start(tables.Single(table => table.Name == start));
-        var shown = CreateContents().GetContent(structure, exploration, ColumnDisplayEnum.Keys, Favorites);
+        var shown = CreateContents().GetContent(structure, exploration, DiagramColumnDisplayEnum.Keys, Favorites);
         Assert.Equal(expected, GetColumns(shown));
         Assert.Empty(shown.ColumnMarks);
     }
 
     [Theory]
-    [InlineData(ColumnDisplayEnum.All, "Order: Id, Date, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Name, Code | Customer: Id, Name | Note: Text",
+    [InlineData(DiagramColumnDisplayEnum.All, "Order: Id, Date, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Name, Code | Customer: Id, Name | Note: Text",
         "Date Price* Name Code Name* Text")]
-    [InlineData(ColumnDisplayEnum.KeysAndFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Code | Customer: Id, Name | Note:",
+    [InlineData(DiagramColumnDisplayEnum.KeysAndFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Code | Customer: Id, Name | Note:",
         "Price* Code Name*")]
-    [InlineData(ColumnDisplayEnum.Keys, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:", "")]
-    [InlineData(ColumnDisplayEnum.None, "Order: | Line: | Product: | Customer: | Note:", "")]
-    public void FavoritesAreShownWithTheKeysAndCanBeMarked(ColumnDisplayEnum columns, string expected, string marks)
+    [InlineData(DiagramColumnDisplayEnum.Keys, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:", "")]
+    [InlineData(DiagramColumnDisplayEnum.None, "Order: | Line: | Product: | Customer: | Note:", "")]
+    public void FavoritesAreShownWithTheKeysAndCanBeMarked(DiagramColumnDisplayEnum columns, string expected, string marks)
     {
         // A key, a column of another schema and a column that disappeared change nothing.
         Favorites = new HashSet<(string?, string, string)> { ("dbo", "Line", "Price"), ("dbo", "Customer", "Name"), ("dbo", "Order", "Id"),
@@ -129,22 +129,22 @@ public class DiagramContentServiceTests
     }
 
     [Theory]
-    [InlineData(ColumnDisplayEnum.All, "Order: Id, Date, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Name, Code | Customer: Id, Name | Note: Text", "2.3* 3.2 3.3")]
-    [InlineData(ColumnDisplayEnum.KeysAndFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id, Name | Note:", "3.3")]
-    [InlineData(ColumnDisplayEnum.KeysAndAllFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Code | Customer: Id, Name | Note:", "2.3* 3.3")]
-    [InlineData(ColumnDisplayEnum.Keys, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:", "")]
-    public void FavoritesOfThePerspectiveConcernOnlyItsTables(ColumnDisplayEnum columns, string expected, string marks)
+    [InlineData(DiagramColumnDisplayEnum.All, "Order: Id, Date, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Name, Code | Customer: Id, Name | Note: Text", "2.3* 3.2 3.3")]
+    [InlineData(DiagramColumnDisplayEnum.KeysAndFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id, Name | Note:", "3.3")]
+    [InlineData(DiagramColumnDisplayEnum.KeysAndAllFavorites, "Order: Id, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Code | Customer: Id, Name | Note:", "2.3* 3.3")]
+    [InlineData(DiagramColumnDisplayEnum.Keys, "Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:", "")]
+    public void FavoritesOfThePerspectiveConcernOnlyItsTables(DiagramColumnDisplayEnum columns, string expected, string marks)
     {
         // Note is favorite, but it left the perspective.
         Favorites = new HashSet<(string?, string, string)> { ("dbo", "Customer", "Name") };
         var favorites = new HashSet<(string?, string, string)> { ("dbo", "Line", "Price"), ("dbo", "Note", "Text") };
         var content = CreateContents().GetContent(CreateKeys(), null, columns, Favorites, ([("dbo", "Line"), ("dbo", "Product"), ("dbo", "Gone")], favorites));
         Assert.Equal(expected, GetColumns(content));
-        Assert.Equal(marks, content.ColumnMarks.TryGetValue(ColumnMarkEnum.PerspectiveFavorite, out var ids)
+        Assert.Equal(marks, content.ColumnMarks.TryGetValue(DiagramColumnMarkEnum.PerspectiveFavorite, out var ids)
             ? string.Join(' ', ids.Select(item => item.Key[5..] + (item.Value ? "*" : ""))) : "");
 
         // Unreadable favorites have no mark.
-        Assert.DoesNotContain(ColumnMarkEnum.Favorite, CreateContents().GetContent(CreateKeys(), null, columns, null).ColumnMarks.Keys);
+        Assert.DoesNotContain(DiagramColumnMarkEnum.Favorite, CreateContents().GetContent(CreateKeys(), null, columns, null).ColumnMarks.Keys);
     }
 
     [Fact]
@@ -157,10 +157,10 @@ public class DiagramContentServiceTests
             var view = Factory.CreateView("dbo", "View", [], null);
             view.Dependencies = Factory.CreateDependencies(used.Select(item => tables[item.Table]).ToList(), [], [], []);
             foreach (var (name, columns) in used)
-                view.Dependencies.UsedColumns.Add(tables[name], columns is null ? null : tables[name].Columns.Where(column => columns.Contains(column.Name)).ToList());
+                view.Dependencies.ColumnUsages.Add(tables[name], columns is null ? null : tables[name].Columns.Where(column => columns.Contains(column.Name)).ToList());
             return view;
         }
-        string Show(IDependentObject? source) => GetColumns(CreateContents().GetContent(structure, null, ColumnDisplayEnum.KeysAndUsedColumns, Favorites, null, source));
+        string Show(IDependentObject? source) => GetColumns(CreateContents().GetContent(structure, null, DiagramColumnDisplayEnum.KeysAndUsedColumns, Favorites, null, source));
 
         // Only the keys for the tables that the view does not use. A view that is only counted uses no column.
         var other = Create(("Order", []), ("Customer", ["Name"]));
@@ -171,10 +171,10 @@ public class DiagramContentServiceTests
         Assert.Equal("Order: Id, Date, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id, Name | Note:", Show(view));
 
         // A list that is not complete never hides a column, even when another object gives its own list.
-        other.Dependencies.UsedColumns[tables["Order"]] = null;
-        view.Dependencies.UsedColumns.Remove(tables["Line"]);
+        other.Dependencies.ColumnUsages[tables["Order"]] = null;
+        view.Dependencies.ColumnUsages.Remove(tables["Line"]);
         Assert.Equal("Order: Id, Date, CustomerId | Line: OrderId, Number, Price, Code | Product: Id, Code | Customer: Id, Name | Note:", Show(view));
-        var found = new ObjectDependencyService().FindUsedColumns(view);
+        var found = new ObjectDependencyService().FindColumnUsages(view);
         Assert.Equal((true, false), (found[tables["Order"]] is null, found.ContainsKey(tables["Line"])));
         Assert.Equal("Order: Id, CustomerId | Line: OrderId, Number, Code | Product: Id, Code | Customer: Id | Note:", Show(null));
     }
@@ -184,7 +184,7 @@ public class DiagramContentServiceTests
     {
         var structure = CreateKeys();
         var line = structure.Tables[1];
-        foreach (var columns in Enum.GetValues<ColumnDisplayEnum>())
+        foreach (var columns in Enum.GetValues<DiagramColumnDisplayEnum>())
             Assert.Equal("table2.4", CreateContents().GetContent(structure, CreateService().Start(line), columns, Favorites).ColumnIds[line.Columns[3]]);
     }
 
@@ -213,7 +213,7 @@ public class DiagramContentServiceTests
         return Factory.CreateDatabaseStructure([order, line, product, customer, note], [], [], []);
     }
 
-    private static DatabaseExplorationService CreateService() => new();
+    private static TableExplorationService CreateService() => new();
 
     private DiagramContentService CreateContents() => new(Factory, CreateService(), new ObjectDependencyService());
 }

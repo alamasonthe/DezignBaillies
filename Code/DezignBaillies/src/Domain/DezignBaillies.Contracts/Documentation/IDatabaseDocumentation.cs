@@ -22,7 +22,7 @@ public interface IDatabaseDocumentation
     IDictionary<ITable, IList<(ITable Source, IForeignKey ForeignKey)>> References { get; set; }
 
     /// <summary>The views, the procedures and the functions that use each table, directly or through other objects.</summary>
-    IDictionary<ITable, IList<ITableUser>> Users { get; set; }
+    IDictionary<ITable, IList<ITableUsage>> TableUsages { get; set; }
 
     /// <summary>The columns that never have the same value twice by themselves. The primary keys are not listed.</summary>
     ISet<IColumn> UniqueColumns { get; set; }

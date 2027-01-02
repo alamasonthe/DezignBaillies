@@ -15,7 +15,7 @@ public interface IDiagramContentService
     /// <param name="favorites">Favorite columns of the database, or null when they are not known: they have then no mark.</param>
     /// <param name="perspective">Tables of the present perspective and its favorite columns, or null. Only these tables can have its marks.</param>
     /// <param name="source">The view, the stored procedure or the function whose used columns are shown, or null. A table whose used columns are not known shows all of them.</param>
-    IDiagramContent GetContent(IDatabaseStructure structure, IExploration? exploration, ColumnDisplayEnum columns,
+    IDiagramContent GetContent(IDatabaseStructure structure, ITableExploration? exploration, DiagramColumnDisplayEnum columns,
         ISet<(string? SchemaName, string TableName, string ColumnName)>? favorites,
         (IList<(string? SchemaName, string TableName)> Tables, ISet<(string? SchemaName, string TableName, string ColumnName)> FavoriteColumns)? perspective = null,
         IDependentObject? source = null);

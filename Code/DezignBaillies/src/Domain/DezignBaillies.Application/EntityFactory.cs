@@ -38,14 +38,14 @@ public class EntityFactory : IEntityFactory
     public IDatabaseStructure CreateDatabaseStructure(
         IList<ITable> tables,
         IList<IView> views,
-        IList<IStoredProcedure> storedProcedures,
+        IList<IProcedure> procedures,
         IList<IFunction> functions)
     {
         return new DatabaseStructure
         {
             Tables = new List<ITable>(tables),
             Views = new List<IView>(views),
-            StoredProcedures = new List<IStoredProcedure>(storedProcedures),
+            Procedures = new List<IProcedure>(procedures),
             Functions = new List<IFunction>(functions)
         };
     }
@@ -89,27 +89,27 @@ public class EntityFactory : IEntityFactory
     public IForeignKey CreateForeignKey(
         string name,
         ITable referencedTable,
-        IList<(IColumn SourceColumn, IColumn ReferencedColumn)> columnPairs)
+        IList<(IColumn ReferencingColumn, IColumn ReferencedColumn)> columnPairs)
     {
         return new ForeignKey
         {
             Name = name,
             ReferencedTable = referencedTable,
-            ColumnPairs = new List<(IColumn SourceColumn, IColumn ReferencedColumn)>(columnPairs)
+            ColumnPairs = new List<(IColumn ReferencingColumn, IColumn ReferencedColumn)>(columnPairs)
         };
     }
 
     public IDependencies CreateDependencies(
         IList<ITable> tables,
         IList<IView> views,
-        IList<IStoredProcedure> storedProcedures,
+        IList<IProcedure> procedures,
         IList<IFunction> functions)
     {
         return new Dependencies
         {
             Tables = new List<ITable>(tables),
             Views = new List<IView>(views),
-            StoredProcedures = new List<IStoredProcedure>(storedProcedures),
+            Procedures = new List<IProcedure>(procedures),
             Functions = new List<IFunction>(functions)
         };
     }
@@ -134,9 +134,9 @@ public class EntityFactory : IEntityFactory
         return new CheckConstraint { Name = name, CheckClause = expression };
     }
 
-    public ITrigger CreateTrigger(string name, TriggerTimingEnum? timing, IList<TriggerEventEnum> events, string? definition)
+    public ITrigger CreateTrigger(string name, TriggerActionTimingEnum? actionTiming, IList<TriggerEventEnum> events, string? definition)
     {
-        return new Trigger { Name = name, Timing = timing, Events = new List<TriggerEventEnum>(events), Definition = definition };
+        return new Trigger { Name = name, ActionTiming = actionTiming, Events = new List<TriggerEventEnum>(events), Definition = definition };
     }
 
     public IStructureReading CreateStructureReading(ReadingStateEnum state, string? reason)
@@ -177,17 +177,17 @@ public class EntityFactory : IEntityFactory
         };
     }
 
-    public IStoredProcedure CreateStoredProcedure(
+    public IProcedure CreateProcedure(
         string? schemaName,
         string name,
-        IList<IProcedureParameter> parameters,
+        IList<IRoutineParameter> parameters,
         string? definition)
     {
-        return new StoredProcedure
+        return new Procedure
         {
             SchemaName = schemaName,
             Name = name,
-            Parameters = new List<IProcedureParameter>(parameters),
+            Parameters = new List<IRoutineParameter>(parameters),
             Definition = definition
         };
     }
@@ -214,23 +214,23 @@ public class EntityFactory : IEntityFactory
         return new DisplayModel { Id = id, Name = name, Owner = owner, Databases = databases };
     }
 
-    public IDisplaySettings CreateDisplaySettings(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks, ColumnDisplayEnum columnDisplay)
+    public IDisplaySettings CreateDisplaySettings(DiagramLayoutEnum layout, bool showTypes, IList<DiagramColumnMarkEnum> marks, DiagramColumnDisplayEnum columnDisplay)
     {
         return new DisplaySettings { Layout = layout, ShowTypes = showTypes, Marks = marks, ColumnDisplay = columnDisplay };
     }
 
-    public IProcedureParameter CreateProcedureParameter(string name, string dataType, ParameterDirectionEnum direction)
+    public IRoutineParameter CreateRoutineParameter(string name, string dataType, RoutineParameterModeEnum mode)
     {
-        return new ProcedureParameter
+        return new RoutineParameter
         {
             Name = name,
             DataType = dataType,
-            Direction = direction
+            Mode = mode
         };
     }
 
-    public IQueryResult CreateQueryResult(IList<string> columnNames, IList<IList<string?>> rows)
+    public IResultSet CreateResultSet(IList<string> columnNames, IList<IList<string?>> rows)
     {
-        return new QueryResult { ColumnNames = columnNames, Rows = rows };
+        return new ResultSet { ColumnNames = columnNames, Rows = rows };
     }
 }

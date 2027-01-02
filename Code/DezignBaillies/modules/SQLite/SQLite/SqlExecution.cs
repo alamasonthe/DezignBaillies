@@ -14,7 +14,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
     // Time given to another program that is writing in the file.
     private static int LockTimeout { get; set; } = 10;
 
-    public async Task<IQueryResult> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken)
+    public async Task<IResultSet> ReadAsync(string connectionSettingsJson, string query, int maximumTextLength, TimeSpan maximumDuration, CancellationToken cancellationToken)
     {
         var settings = GetSettings(connectionSettingsJson);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -36,7 +36,7 @@ public class SqlExecution(IEntityFactory factory) : ISqlExecution
                 rows.Add(Enumerable.Range(0, names.Count).Select(index => ReadValue(reader, index, maximumTextLength)).ToList());
 
             limit.Token.ThrowIfCancellationRequested();
-            return factory.CreateQueryResult(names, rows);
+            return factory.CreateResultSet(names, rows);
         }
         catch (Exception error) when (limit.IsCancellationRequested)
         {

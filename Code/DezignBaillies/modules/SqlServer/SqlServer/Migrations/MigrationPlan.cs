@@ -12,10 +12,10 @@ internal class MigrationPlan
     internal IDatabaseStructure Compared { get; set; }
 
     /// <summary>The chosen differences that both analyses could read.</summary>
-    internal IList<IDifference> Differences { get; set; }
+    internal IList<IDatabaseObjectDifference> Differences { get; set; }
 
     /// <summary>The chosen differences that the script cannot handle, and why. Nothing is deleted for them.</summary>
-    internal IList<(IDifference Difference, string Reason)> Refused { get; set; } = [];
+    internal IList<(IDatabaseObjectDifference Difference, string Reason)> Refused { get; set; } = [];
 
     internal TableText Text { get; set; }
 
@@ -36,7 +36,7 @@ internal class MigrationPlan
 
     private IDictionary<object, object> Replacements { get; set; } = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
 
-    internal MigrationPlan(IMigration migration)
+    internal MigrationPlan(IDatabaseMigration migration)
     {
         Reference = migration.Comparison.Reference;
         Compared = migration.Comparison.Compared;
@@ -69,7 +69,7 @@ internal class MigrationPlan
     internal IEnumerable<IDependentObject> ComparedModules => GetModules(Compared);
 
     internal static IEnumerable<IDependentObject> GetModules(IDatabaseStructure structure) =>
-        structure.Views.Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions);
+        structure.Views.Concat<IDependentObject>(structure.Procedures).Concat(structure.Functions);
 
     /// <summary>The object as it must be at the end: the one of the reference when the user chose it, otherwise the present one.</summary>
     internal T GetFinal<T>(T compared) where T : class => Replacements.TryGetValue(compared, out var reference) ? (T)reference : compared;
@@ -82,7 +82,7 @@ internal class MigrationPlan
         .Where(difference => difference.State == DifferenceEnum.OnlyInReference && (owner is null || difference.ComparedOwner == owner))
         .Select(difference => difference.ReferenceObject).OfType<T>();
 
-    internal IEnumerable<IDifference> GetRemoved<T>() => Differences.Where(difference => difference.State == DifferenceEnum.OnlyInCompared && difference.ComparedObject is T);
+    internal IEnumerable<IDatabaseObjectDifference> GetRemoved<T>() => Differences.Where(difference => difference.State == DifferenceEnum.OnlyInCompared && difference.ComparedObject is T);
 
     internal IEnumerable<(T Reference, T Compared)> GetChanged<T>() => Differences
         .Where(difference => difference.State == DifferenceEnum.Different && difference.ComparedObject is T)
@@ -117,7 +117,7 @@ internal class MigrationPlan
     // Both columns of a foreign key must have the same type. When one of them cannot change, the other one cannot either, and so on.
     private void FindBlockedColumns()
     {
-        var pairs = ComparedTables.SelectMany(table => table.ForeignKeys.SelectMany(key => key.ColumnPairs.Select(pair => (Table: table, Key: key, pair.SourceColumn, pair.ReferencedColumn)))).ToList();
+        var pairs = ComparedTables.SelectMany(table => table.ForeignKeys.SelectMany(key => key.ColumnPairs.Select(pair => (Table: table, Key: key, pair.ReferencingColumn, pair.ReferencedColumn)))).ToList();
         // Such an index would be deleted, and the script could not create it again.
         foreach (var table in ComparedTables)
         {
@@ -158,7 +158,7 @@ internal class MigrationPlan
     }
 
     internal bool HasOtherTypes(ITable table, IForeignKey key) =>
-        key.ColumnPairs.Any(pair => !SqlText.AreSame(GetFinalTypeByName(table, pair.SourceColumn), GetFinalTypeByName(key.ReferencedTable, pair.ReferencedColumn)));
+        key.ColumnPairs.Any(pair => !SqlText.AreSame(GetFinalTypeByName(table, pair.ReferencingColumn), GetFinalTypeByName(key.ReferencedTable, pair.ReferencedColumn)));
 
     private string GetFinalTypeByName(ITable table, IColumn reference)
     {
@@ -170,7 +170,7 @@ internal class MigrationPlan
         IsChosen(compared) && GetChange(GetFinal(compared), compared, table) != ColumnChangeEnum.Impossible ? GetFinal(compared).DataType : compared.DataType;
 
     internal IList<string> GetForeignKeyNames(IColumn compared) => ComparedTables.SelectMany(table => table.ForeignKeys)
-        .Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == compared || pair.ReferencedColumn == compared)).Select(key => key.Name!).ToList();
+        .Where(key => key.ColumnPairs.Any(pair => pair.ReferencingColumn == compared || pair.ReferencedColumn == compared)).Select(key => key.Name!).ToList();
 
     private void FindTouchedColumns()
     {
@@ -220,7 +220,7 @@ internal class MigrationPlan
             Rebuilt.Add(index);
         foreach (var key in ComparedTables.SelectMany(table => table.ForeignKeys))
         {
-            if (HasOtherContent(key, GetContent) || key.ColumnPairs.Any(pair => TouchedColumns.Contains(pair.SourceColumn) || TouchedColumns.Contains(pair.ReferencedColumn))
+            if (HasOtherContent(key, GetContent) || key.ColumnPairs.Any(pair => TouchedColumns.Contains(pair.ReferencingColumn) || TouchedColumns.Contains(pair.ReferencedColumn))
                 || UsesRebuiltKey(key))
                 Rebuilt.Add(key);
         }
@@ -233,7 +233,7 @@ internal class MigrationPlan
 
     private bool HasOtherContent<T>(T compared, Func<T, string> getContent) where T : class => IsChosen(compared) && getContent(GetFinal(compared)) != getContent(compared);
 
-    private static bool Uses(IIndex index, IColumn column, IList<IColumn> columns) => index.Columns.Any(item => item.Column == column) || SqlText.Uses(index.FilterExpression, column.Name)
+    private static bool Uses(IIndex index, IColumn column, IList<IColumn> columns) => index.Columns.Any(item => item.Column == column) || SqlText.Uses(index.FilterCondition, column.Name)
         || SqlText.GetProperty(index, PropertyNames.IndexKind) == "Clustered columnstore"
         || TableText.GetIncludedColumns(index, columns) is not { } included || included.Contains(column);
 
@@ -255,7 +255,7 @@ internal class MigrationPlan
 
     private void FindRebuiltModules()
     {
-        var modules = ComparedModules.Where(module => module is not IStoredProcedure && HasSchemaBinding(module)).ToList();
+        var modules = ComparedModules.Where(module => module is not IProcedure && HasSchemaBinding(module)).ToList();
         var isComplete = false;
         while (!isComplete)
         {
@@ -291,7 +291,7 @@ internal class MigrationPlan
         }
     }
 
-    private string? GetObstacle(IDifference difference)
+    private string? GetObstacle(IDatabaseObjectDifference difference)
     {
         if (difference.ReferenceObject is null)
             return null;
@@ -304,7 +304,7 @@ internal class MigrationPlan
         return missing.Count == 0 ? null : $"It needs what is missing and was not chosen: {string.Join(", ", missing)}.";
     }
 
-    private IList<string> GetMissingObjects(IDifference difference) => (difference.ReferenceObject, difference.ReferenceOwner) switch
+    private IList<string> GetMissingObjects(IDatabaseObjectDifference difference) => (difference.ReferenceObject, difference.ReferenceOwner) switch
     {
         (ITable table, _) when difference.State == DifferenceEnum.OnlyInReference => GetMissingObjects(table.Columns, table.CheckConstraints.Select(constraint => constraint.CheckClause)),
         (IColumn column, ITable table) => [.. GetMissingObjects([column], []), .. GetMissingColumns(table, GetUsedColumns(column.GenerationExpression, table.Columns))],
@@ -337,7 +337,7 @@ internal class MigrationPlan
     private IList<string> GetMissingObjects(IDependentObject module) => module.Dependencies is not { } used ? []
         : used.Tables.Where(table => FindTable(table) is null).Select(SqlText.GetName)
             .Concat(used.Views.Concat<IDependentObject>(used.Functions).Where(item => item != module && !WillExist(item)).Select(item => SqlText.GetName(item.SchemaName, item.Name)))
-            .Concat(used.UsedColumns.Where(item => item.Value is not null && FindTable(item.Key) is not null).SelectMany(item => GetMissingColumns(item.Key, item.Value!)))
+            .Concat(used.ColumnUsages.Where(item => item.Value is not null && FindTable(item.Key) is not null).SelectMany(item => GetMissingColumns(item.Key, item.Value!)))
             .Concat(used.Functions.Where(function => function != module && KeepsOtherResult(function)).Select(function => $"the new result of {SqlText.GetName(function.SchemaName, function.Name)}")).ToList();
 
     // The present function returns for example a value, and the one of the reference a table.
@@ -351,7 +351,7 @@ internal class MigrationPlan
     private static IEnumerable<IColumn> GetUsedColumns(string? expression, IList<IColumn> columns) => columns.Where(column => SqlText.Uses(expression, column.Name));
 
     internal IList<string> GetMissingColumns(ITable table, IForeignKey key) =>
-        [.. GetMissingColumns(table, key.ColumnPairs.Select(pair => pair.SourceColumn)), .. GetMissingColumns(key.ReferencedTable, key.ColumnPairs.Select(pair => pair.ReferencedColumn))];
+        [.. GetMissingColumns(table, key.ColumnPairs.Select(pair => pair.ReferencingColumn)), .. GetMissingColumns(key.ReferencedTable, key.ColumnPairs.Select(pair => pair.ReferencedColumn))];
 
     private IList<string> GetMissingColumns(ITable table, IEnumerable<IColumn> columns)
     {

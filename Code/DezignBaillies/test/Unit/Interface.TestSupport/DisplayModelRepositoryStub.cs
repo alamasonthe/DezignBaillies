@@ -54,7 +54,7 @@ public class DisplayModelRepositoryStub : IDisplayModelRepository
     {
         Task<IDisplaySettings?> IDisplayModelService.GetSettingsAsync(IDatabase database) => repository.GetSettingsAsync(database);
 
-        Task IDisplayModelService.SaveSettingsAsync(IDatabase database, IDiagramOptions options, ColumnDisplayEnum columnDisplay) =>
+        Task IDisplayModelService.SaveSettingsAsync(IDatabase database, IDiagramOptions options, DiagramColumnDisplayEnum columnDisplay) =>
             repository.SaveSettingsAsync(database, new EntityFactory().CreateDisplaySettings(options.Layout, options.ShowTypes, options.Marks, columnDisplay));
     }
 }

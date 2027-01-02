@@ -20,7 +20,7 @@ namespace SQLite
             _logger = logger;
         }
 
-        // The pages belong to the entry point of each interface technology.
+        // The pages belong to the contribution class of each interface technology.
         public IConnectionPage? GetConnectionPage(string connectionSettingsJson, IDatabaseNaming naming) => null;
 
         public object? GetSettingsPage(string settingsJson) => null;
@@ -64,7 +64,7 @@ namespace SQLite
 
         public string CreateConnectionSettings() => new ConnectionSettings().ToJson();
 
-        public async Task<IDatabaseStructure> ExtractStructureAsync(string connectionSettingsJson)
+        public async Task<IDatabaseStructure> GetStructureAsync(string connectionSettingsJson)
         {
             var settings = JsonSerializer.Deserialize<ConnectionSettings>(connectionSettingsJson);
             if (string.IsNullOrWhiteSpace(settings?.DatabaseFilePath))
@@ -227,7 +227,7 @@ namespace SQLite
 
                 var header = TriggerHeader.Read(reader.GetString(2));
                 hasUnknown |= header is null;
-                owner.Add(_factory.CreateTrigger(reader.GetString(0), header?.Timing, header is { } known ? [known.Event] : [], reader.GetString(2)));
+                owner.Add(_factory.CreateTrigger(reader.GetString(0), header?.ActionTiming, header is { } known ? [known.Event] : [], reader.GetString(2)));
             }
 
             return hasUnknown;
@@ -300,7 +300,7 @@ namespace SQLite
 
             // A table that is only counted has no column. A hidden row number is not a column of the structure.
             foreach (var table in dependencies.Tables)
-                dependencies.UsedColumns.Add(table, table.Columns.Where(column => used[table].Contains(column.Name, StringComparer.OrdinalIgnoreCase)).ToList());
+                dependencies.ColumnUsages.Add(table, table.Columns.Where(column => used[table].Contains(column.Name, StringComparer.OrdinalIgnoreCase)).ToList());
             return dependencies;
         }
 

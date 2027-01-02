@@ -10,7 +10,7 @@ namespace DezignBaillies.ViewModels.Workspace;
 public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewModel selection, DiagramService diagrams, IDisplayModelService displayModels)
     : INotifyPropertyChanged
 {
-    private (IDiagramOptions Options, ColumnDisplayEnum Columns) _default;
+    private (IDiagramOptions Options, DiagramColumnDisplayEnum Columns) _default;
     private (IDiagramOptions Options, ColumnDisplayViewModel Columns)? _saved;
     private Task _saving = Task.CompletedTask;
     private ColumnDisplayViewModel? _columnDisplay;
@@ -69,36 +69,36 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
     }
 
     /// <summary>The types have no place without the columns, but the choice stays for their return.</summary>
-    public bool CanShowTypes => selection.HasSelection && ColumnDisplay.Display != ColumnDisplayEnum.None;
+    public bool CanShowTypes => selection.HasSelection && ColumnDisplay.Display != DiagramColumnDisplayEnum.None;
 
     /// <summary>Whether the user sees and changes their favorite columns in the diagram.</summary>
     public bool ShowFavorites
     {
-        get => Marks.Contains(ColumnMarkEnum.Favorite);
-        set => ShowMark(ColumnMarkEnum.Favorite, value);
+        get => Marks.Contains(DiagramColumnMarkEnum.Favorite);
+        set => ShowMark(DiagramColumnMarkEnum.Favorite, value);
     }
 
     /// <summary>Whether the user sees and changes the favorite columns of the perspective in the diagram.</summary>
     public bool ShowPerspectiveFavorites
     {
-        get => Marks.Contains(ColumnMarkEnum.PerspectiveFavorite);
-        set => ShowMark(ColumnMarkEnum.PerspectiveFavorite, value);
+        get => Marks.Contains(DiagramColumnMarkEnum.PerspectiveFavorite);
+        set => ShowMark(DiagramColumnMarkEnum.PerspectiveFavorite, value);
     }
 
     // The kinds of marks chosen by the user, always in the same order.
-    private IList<ColumnMarkEnum> Marks => Current?.Marks ?? Enum.GetValues<ColumnMarkEnum>();
+    private IList<DiagramColumnMarkEnum> Marks => Current?.Marks ?? Enum.GetValues<DiagramColumnMarkEnum>();
 
-    private void ShowMark(ColumnMarkEnum mark, bool isShown) =>
-        ChangeOptions(Layout, ShowTypes, Enum.GetValues<ColumnMarkEnum>().Where(item => item == mark ? isShown : Marks.Contains(item)).ToList());
+    private void ShowMark(DiagramColumnMarkEnum mark, bool isShown) =>
+        ChangeOptions(Layout, ShowTypes, Enum.GetValues<DiagramColumnMarkEnum>().Where(item => item == mark ? isShown : Marks.Contains(item)).ToList());
 
     public IList<ColumnDisplayViewModel> AvailableColumnDisplays { get; set; } =
     [
-        new() { Display = ColumnDisplayEnum.All, Name = "All columns", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
-        new() { Display = ColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
-        new() { Display = ColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
-        new() { Display = ColumnDisplayEnum.KeysAndAllFavorites, Name = "Keys and all favorites", IconName = "ic_fluent_bookmark_multiple_20_regular" },
-        new() { Display = ColumnDisplayEnum.KeysAndUsedColumns, Name = "Keys and used columns", IconName = "ic_fluent_code_20_regular" },
-        new() { Display = ColumnDisplayEnum.None, Name = "No columns", IconName = "ic_fluent_slide_text_title_20_regular" }
+        new() { Display = DiagramColumnDisplayEnum.All, Name = "All columns", IconName = "ic_fluent_text_bullet_list_square_20_regular" },
+        new() { Display = DiagramColumnDisplayEnum.Keys, Name = "Keys only", IconName = "ic_fluent_key_20_regular" },
+        new() { Display = DiagramColumnDisplayEnum.KeysAndFavorites, Name = "Keys and favorites", IconName = "ic_fluent_star_line_horizontal_3_20_regular" },
+        new() { Display = DiagramColumnDisplayEnum.KeysAndAllFavorites, Name = "Keys and all favorites", IconName = "ic_fluent_bookmark_multiple_20_regular" },
+        new() { Display = DiagramColumnDisplayEnum.KeysAndUsedColumns, Name = "Keys and used columns", IconName = "ic_fluent_code_20_regular" },
+        new() { Display = DiagramColumnDisplayEnum.None, Name = "No columns", IconName = "ic_fluent_slide_text_title_20_regular" }
     ];
 
     /// <summary>
@@ -109,8 +109,8 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
     {
         get => ChosenColumnDisplay.Display switch
         {
-            ColumnDisplayEnum.KeysAndAllFavorites when !selection.HasPerspective => Find(ColumnDisplayEnum.KeysAndFavorites),
-            ColumnDisplayEnum.KeysAndUsedColumns when !selection.HasSource => Find(ColumnDisplayEnum.Keys),
+            DiagramColumnDisplayEnum.KeysAndAllFavorites when !selection.HasPerspective => Find(DiagramColumnDisplayEnum.KeysAndFavorites),
+            DiagramColumnDisplayEnum.KeysAndUsedColumns when !selection.HasSource => Find(DiagramColumnDisplayEnum.Keys),
             _ => ChosenColumnDisplay
         };
         set
@@ -128,12 +128,12 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
         }
     }
 
-    private ColumnDisplayViewModel Find(ColumnDisplayEnum display) => AvailableColumnDisplays.First(item => item.Display == display);
+    private ColumnDisplayViewModel Find(DiagramColumnDisplayEnum display) => AvailableColumnDisplays.First(item => item.Display == display);
 
     /// <summary>The present choice, for the screen readers.</summary>
     public string ColumnDisplayText => $"Columns: {ColumnDisplay.Name}";
 
-    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, IList<ColumnMarkEnum> marks)
+    private void ChangeOptions(DiagramLayoutEnum layout, bool showTypes, IList<DiagramColumnMarkEnum> marks)
     {
         if (!selection.HasSelection || (layout == Layout && showTypes == ShowTypes && marks.SequenceEqual(Marks)))
             return;
@@ -143,7 +143,7 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
     }
 
     /// <summary>Takes the settings of the application.</summary>
-    public void TakeDefault(IDiagramOptions options, ColumnDisplayEnum columns) => _default = (options, columns);
+    public void TakeDefault(IDiagramOptions options, DiagramColumnDisplayEnum columns) => _default = (options, columns);
 
     /// <summary>Reads the settings of the database. Without them, it follows the ones of the application until the user changes something.</summary>
     public async Task LoadAsync()
@@ -174,7 +174,7 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
     }
 
     // The choices are saved one after the other.
-    private async Task SaveAsync(Task previous, IDiagramOptions options, ColumnDisplayEnum columns)
+    private async Task SaveAsync(Task previous, IDiagramOptions options, DiagramColumnDisplayEnum columns)
     {
         await previous;
         try
@@ -202,8 +202,8 @@ public class DiagramOptionsViewModel(IDatabase database, DiagramSelectionViewMod
             item.IsSelected = item == ColumnDisplay;
             item.IsAvailable = item.Display switch
             {
-                ColumnDisplayEnum.KeysAndAllFavorites => selection.HasPerspective,
-                ColumnDisplayEnum.KeysAndUsedColumns => selection.HasSource,
+                DiagramColumnDisplayEnum.KeysAndAllFavorites => selection.HasPerspective,
+                DiagramColumnDisplayEnum.KeysAndUsedColumns => selection.HasSource,
                 _ => true
             };
         }

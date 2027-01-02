@@ -202,7 +202,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
     public async Task TableScriptsCreateTheSameTables()
     {
         var (model, target) = (await server.CreateDatabaseFromAsync("MigrationModel"), await server.CreateDatabaseFromAsync("MigrationModel"));
-        var structure = await new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(server.CreateSettings(model).ToJson());
+        var structure = await new DatabaseAnalysis(new EntityFactory(), new TestLogger()).GetStructureAsync(server.CreateSettings(model).ToJson());
         var tables = structure.Tables.ToList();
         var names = string.Join(", ", tables.Select(table => $"\"{table.SchemaName}\".\"{table.Name.Replace("\"", "\"\"")}\""));
         await server.ExecuteAsync(target, $"DROP TABLE {names} CASCADE");
@@ -213,7 +213,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         var output = await server.RunSqlAsync(target, string.Join('\n', lines.Where(line => !line.Contains(" FOREIGN KEY ")).Concat(lines.Where(line => line.Contains(" FOREIGN KEY ")))), false);
         Assert.Equal("", GetErrors(output));
 
-        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.DatabaseObjectType is not (DatabaseObjectTypeEnum.View or DatabaseObjectTypeEnum.Function or DatabaseObjectTypeEnum.StoredProcedure)).Select(Describe);
+        var remaining = (await CompareAsync(model, target)).Differences.Where(difference => difference.DatabaseObjectType is not (DatabaseObjectTypeEnum.View or DatabaseObjectTypeEnum.Function or DatabaseObjectTypeEnum.Procedure)).Select(Describe);
         Assert.All(remaining, text => Assert.Matches("^(Trigger|Rule|Row security policy) .*: OnlyInReference$", text));
     }
 
@@ -251,7 +251,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
             foreach (var constraint in table.CheckConstraints)
                 constraint.CheckClause = Add(constraint.CheckClause);
             foreach (var index in table.Indexes)
-                index.FilterExpression = Add(index.FilterExpression);
+                index.FilterCondition = Add(index.FilterCondition);
         }
 
         static string? Add(string? text) => text is null ? text : $"({text})";
@@ -263,14 +263,14 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         var analysis = new DatabaseAnalysis(factory, new TestLogger());
         var structures = new StructureRepositoryStub();
         foreach (var name in new[] { reference, compared })
-            structures.Saved.Add(await analysis.ExtractStructureAsync(server.CreateSettings(name).ToJson()));
+            structures.Saved.Add(await analysis.GetStructureAsync(server.CreateSettings(name).ToJson()));
         if (isReferenceOld)
             AddParentheses(structures.Saved[0]);
         return (await new DatabaseComparisonService(structures, new SyntaxServiceStub()).CompareAsync(
             factory.CreateDatabase(0, reference, null, null, null), factory.CreateDatabase(1, compared, null, null, null)))!;
     }
 
-    private static string Write(IDatabaseComparison comparison, params IList<IDifference> differences) => new SqlSyntax().WriteMigration(new Migration
+    private static string Write(IDatabaseComparison comparison, params IList<IDatabaseObjectDifference> differences) => new SqlSyntax().WriteMigration(new DatabaseMigration
     {
         ReferenceName = "Model",
         ComparedName = "Target",
@@ -278,7 +278,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         Differences = differences.Count == 0 ? comparison.Differences : differences
     })!;
 
-    private static string Describe(IDifference difference)
+    private static string Describe(IDatabaseObjectDifference difference)
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)

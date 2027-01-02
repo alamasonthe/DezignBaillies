@@ -53,7 +53,7 @@ internal class TableBox
         var keys = new List<string>();
         if (Table.PrimaryKey?.Columns.Contains(column) == true)
             keys.Add("PK");
-        if (Table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column)))
+        if (Table.ForeignKeys.Any(key => key.ColumnPairs.Any(pair => pair.ReferencingColumn == column)))
             keys.Add("FK");
 
         return string.Join(", ", keys);

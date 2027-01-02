@@ -52,7 +52,7 @@ public class DisplayModelService : IDisplayModelService
 
     public Task<IDisplaySettings?> GetSettingsAsync(IDatabase database) => Task.Run(() => _repository.GetSettingsAsync(database));
 
-    public Task SaveSettingsAsync(IDatabase database, IDiagramOptions options, ColumnDisplayEnum columnDisplay)
+    public Task SaveSettingsAsync(IDatabase database, IDiagramOptions options, DiagramColumnDisplayEnum columnDisplay)
     {
         var settings = _factory.CreateDisplaySettings(options.Layout, options.ShowTypes, options.Marks, columnDisplay);
         return Task.Run(() => _repository.SaveSettingsAsync(database, settings));

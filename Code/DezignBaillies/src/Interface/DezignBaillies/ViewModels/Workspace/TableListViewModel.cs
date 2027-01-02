@@ -10,7 +10,7 @@ namespace DezignBaillies.ViewModels.Workspace;
 /// <param name="objects">The views, the stored procedures and the functions, which may use the tables.</param>
 public class TableListViewModel(IDiagramContentService contents, IObjectDependencyService dependencies, IList<DependentListViewModel> objects) : INotifyPropertyChanged
 {
-    private IDictionary<ITable, IList<ITableUser>> _users = new Dictionary<ITable, IList<ITableUser>>();
+    private IDictionary<ITable, IList<ITableUsage>> _users = new Dictionary<ITable, IList<ITableUsage>>();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -24,24 +24,24 @@ public class TableListViewModel(IDiagramContentService contents, IObjectDependen
     public void Renew(IDatabaseStructure structure)
     {
         var ids = contents.GetTableIds(structure);
-        _users = dependencies.FindUsers(structure);
+        _users = dependencies.FindTableUsages(structure);
         Items = TableAdapter.CreateItems(structure, ids, _users);
     }
 
     public void Refresh()
     {
         // The list of a table that nothing uses any more is closed.
-        TableUsers = TableUsers is null ? null : CreateTableUsers(Find(TableUsers.Table));
+        TableUsages = TableUsages is null ? null : CreateTableUsages(Find(TableUsages.Table));
         NotifyChange();
     }
 
     /// <summary>What uses the table chosen by the user, shown in place of the tables, or null.</summary>
-    public TableUsersViewModel? TableUsers { get; set; }
+    public TableUsagesViewModel? TableUsages { get; set; }
 
-    public bool HasTableUsers => TableUsers is not null;
+    public bool HasTableUsages => TableUsages is not null;
 
     /// <summary>Whether the objects have their place, or give it to the users of a table.</summary>
-    public bool AreObjectsShown => !HasTableUsers;
+    public bool AreObjectsShown => !HasTableUsages;
 
     /// <summary>Tells that the lists of users are perhaps incomplete, or null.</summary>
     public string? UsersNotice => objects.Sum(list => list.Items.Count(item => item.Tables is null)) switch
@@ -54,14 +54,14 @@ public class TableListViewModel(IDiagramContentService contents, IObjectDependen
     /// <summary>Lists what uses a table. The diagram does not change.</summary>
     public void ShowUsers(TableItemViewModel table)
     {
-        TableUsers = CreateTableUsers(table);
+        TableUsages = CreateTableUsages(table);
         NotifyChange();
     }
 
     /// <summary>Goes back to the tables.</summary>
     public void HideUsers()
     {
-        TableUsers = null;
+        TableUsages = null;
         NotifyChange();
     }
 
@@ -69,7 +69,7 @@ public class TableListViewModel(IDiagramContentService contents, IObjectDependen
     private TableItemViewModel? Find(TableItemViewModel item) =>
         Items.FirstOrDefault(other => other.Table.SchemaName == item.Table.SchemaName && other.Table.Name == item.Table.Name);
 
-    private TableUsersViewModel? CreateTableUsers(TableItemViewModel? table)
+    private TableUsagesViewModel? CreateTableUsages(TableItemViewModel? table)
     {
         if (table is null || !_users.TryGetValue(table.Table, out var tableUsers))
             return null;
@@ -80,13 +80,13 @@ public class TableListViewModel(IDiagramContentService contents, IObjectDependen
         foreach (var list in objects)
         {
             var items = list.Items.Where(item => users.ContainsKey(item.Source))
-                .Select(item => new TableUserViewModel { Item = item, Through = users[item.Source] is { } through ? names[through] : null })
+                .Select(item => new TableUsageViewModel { Item = item, Through = users[item.Source] is { } through ? names[through] : null })
                 .ToList();
             if (items.Count > 0)
                 rows.AddRange([list.Title, .. items]);
         }
 
-        return new TableUsersViewModel { Table = table, Rows = rows };
+        return new TableUsagesViewModel { Table = table, Rows = rows };
     }
 
     // An empty name means all the properties.

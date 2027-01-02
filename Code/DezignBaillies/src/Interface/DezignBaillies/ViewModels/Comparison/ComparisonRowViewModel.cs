@@ -15,7 +15,7 @@ public class ComparisonRowViewModel : INotifyPropertyChanged, ISectionRowViewMod
     public event Action<ComparisonRowViewModel, bool>? ChoiceRequested;
 
     /// <summary>The differences of this line and of the ones below it, without the ones that the search or the filters hide.</summary>
-    public IList<IDifference> Differences { get; set; } = [];
+    public IList<IDatabaseObjectDifference> Differences { get; set; } = [];
 
     public bool CanChoose => Differences.Count > 0;
 
@@ -33,7 +33,7 @@ public class ComparisonRowViewModel : INotifyPropertyChanged, ISectionRowViewMod
     }
 
     /// <summary>Null for a section, and for an object that is the same itself but has different parts.</summary>
-    public IDifference? Difference { get; set; }
+    public IDatabaseObjectDifference? Difference { get; set; }
 
     /// <summary>What an analysis did not read, or null for the other lines.</summary>
     public IUnreadPart? UnreadPart { get; set; }

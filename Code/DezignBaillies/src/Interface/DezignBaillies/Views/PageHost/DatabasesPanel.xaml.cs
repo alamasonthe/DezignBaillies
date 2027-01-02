@@ -18,7 +18,7 @@ public partial class DatabasesPanel : UserControl
     private DispatcherTimer _typesTimer = new() { Interval = TimeSpan.FromMilliseconds(SystemParameters.MenuShowDelay) };
 
     public event Action<DatabaseItemViewModel>? Opened;
-    public event Action<DatabaseItemViewModel>? AnalyzeRequested;
+    public event Action<DatabaseItemViewModel>? StructureRequested;
     public event Action<DatabaseItemViewModel>? EditRequested;
     public event Action<DatabaseItemViewModel>? ExportRequested;
     public event Action? ExportAllRequested;
@@ -35,7 +35,7 @@ public partial class DatabasesPanel : UserControl
     {
         InitializeComponent();
         List.Opened += item => Opened?.Invoke(item);
-        List.AnalyzeRequested += item => AnalyzeRequested?.Invoke(item);
+        List.StructureRequested += item => StructureRequested?.Invoke(item);
         List.EditRequested += item => EditRequested?.Invoke(item);
         List.ExportRequested += item => ExportRequested?.Invoke(item);
         List.RemoveRequested += item => RemoveRequested?.Invoke(item);

@@ -35,7 +35,7 @@ public class WorkspaceSetup
         .AddSingleton(new DiagramService(Structures, Defaults, Diagrams, new TextFileStorageStub(), Favorites, Status))
         .AddSingleton(new ObjectContentService(new SyntaxServiceStub(), Executions, new LoggerStub()))
         .AddSingleton(new DocumentationService(new DatabaseDocumentationService(new ObjectDependencyService()), Exports, Paths, new FeatureCatalog(), Status))
-        .AddSingleton<IDatabaseExplorationService>(new DatabaseExplorationService())
+        .AddSingleton<ITableExplorationService>(new TableExplorationService())
         .AddSingleton<IDiagramContentService>(Contents)
         .AddSingleton<IObjectDependencyService>(new ObjectDependencyService())
         .AddSingleton<IPerspectiveService>(new PerspectiveServiceStub(Perspectives))

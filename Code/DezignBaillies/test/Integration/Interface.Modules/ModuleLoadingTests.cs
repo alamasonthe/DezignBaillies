@@ -43,7 +43,7 @@ public class ModuleLoadingTests
         using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
         await provider.InitializeModulesAsync();
         var entry = provider.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses[SQLiteId];
-        Assert.Equal("SQLite 3.x", entry.ModuleInfo.Name);
+        Assert.Equal("SQLite 3.x", entry.Module.Name);
         var context = AssemblyLoadContext.GetLoadContext(entry.Instance.GetType().Assembly);
         Assert.NotNull(context);
         Assert.NotSame(AssemblyLoadContext.Default, context);
@@ -57,7 +57,7 @@ public class ModuleLoadingTests
         Assert.True(valid.Success);
         Assert.Null(valid.ErrorMessage);
 
-        var structure = await service.ExtractStructureAsync(settings);
+        var structure = await service.GetStructureAsync(settings);
         Assert.Empty(structure.Tables);
 
         settings.ConnectionSettingsJson = JsonSerializer.Serialize(new { DatabaseFilePath = GetType().Assembly.Location });

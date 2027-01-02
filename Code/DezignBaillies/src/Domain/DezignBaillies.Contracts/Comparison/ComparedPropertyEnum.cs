@@ -27,7 +27,7 @@ public enum ComparedPropertyEnum
     DeleteRule,
     UpdateRule,
     IsUnique,
-    FilterExpression,
+    FilterCondition,
 
     /// <summary>The condition of a check constraint.</summary>
     CheckClause,

@@ -17,9 +17,9 @@ public class ModulesAdapter(IModuleLoadReport report)
 
     private static ModuleDto CreateModuleItem(IModuleLoadResult module)
     {
-        var info = module.ModuleInfo;
+        var info = module.Module;
         var contributions = module.Contributions.Select(CreateContributionItem).ToList();
-        var loadedCount = contributions.Count(item => item.Status == LoadStatusEnum.Loaded);
+        var loadedCount = contributions.Count(item => item.Status == ContributionLoadStatusEnum.Loaded);
 
         return new ModuleDto
         {
@@ -37,7 +37,7 @@ public class ModulesAdapter(IModuleLoadReport report)
 
     private static ContributionDto CreateContributionItem(IContributionLoadResult contribution)
     {
-        var info = contribution.ContributionInfo;
+        var info = contribution.Contribution;
 
         return new ContributionDto
         {
@@ -49,7 +49,7 @@ public class ModulesAdapter(IModuleLoadReport report)
     }
 
     // An unreadable manifest has no name, so the folder name identifies the module.
-    private static string GetDisplayName(IModuleInfo info)
+    private static string GetDisplayName(IModule info)
     {
         if (!string.IsNullOrWhiteSpace(info.Name))
             return info.Name;

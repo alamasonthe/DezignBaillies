@@ -17,7 +17,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     [Fact]
     public async Task CompleteStructureIsRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings().ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings().ToJson());
 
         Assert.Equal("""
             archive.customers: id bigint, origin_id integer
@@ -43,7 +43,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     [Fact]
     public async Task SqlTextsAreComplete()
     {
-        var sources = GetSources(await Analysis.ExtractStructureAsync(server.CreateSettings().ToJson()));
+        var sources = GetSources(await Analysis.GetStructureAsync(server.CreateSettings().ToJson()));
 
         Assert.StartsWith("CREATE VIEW sales.customer_names WITH (security_barrier=true) AS\n SELECT", sources.Single(item => item.Name == "customer_names").Definition);
         Assert.StartsWith("CREATE MATERIALIZED VIEW sales.totals AS\n SELECT", sources.Single(item => item.Name == "totals").Definition);
@@ -55,7 +55,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     [Fact]
     public async Task ObjectsUsedByEachObjectAreRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("links").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings("links").ToJson());
         var sources = GetSources(structure);
 
         // Tables; views; procedures; functions.
@@ -91,7 +91,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     [Fact]
     public async Task ColumnsUsedInEachTableAreRead()
     {
-        var structure = await Analysis.ExtractStructureAsync(server.CreateSettings("links").ToJson());
+        var structure = await Analysis.GetStructureAsync(server.CreateSettings("links").ToJson());
 
         // A row used as a whole hides which columns are used.
         Assert.Equal("""
@@ -111,7 +111,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     [Fact]
     public async Task BodiesThatPostgreSQLDoesNotFollowAreExplained()
     {
-        var sources = GetSources(await Analysis.ExtractStructureAsync(server.CreateSettings("links").ToJson()));
+        var sources = GetSources(await Analysis.GetStructureAsync(server.CreateSettings("links").ToJson()));
 
         var unknown = sources.Where(item => item.Dependencies is null).ToList();
         Assert.Equal(["block", "block_body", "text_body"], unknown.Select(item => item.Name));
@@ -127,8 +127,8 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     public async Task UserWithoutAnyRightReadsTheSameStructure()
     {
         // The catalogs of PostgreSQL are visible to everyone.
-        var complete = await Analysis.ExtractStructureAsync(server.CreateSettings("links").ToJson());
-        var limited = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("links").ToJson());
+        var complete = await Analysis.GetStructureAsync(server.CreateSettings("links").ToJson());
+        var limited = await Analysis.GetStructureAsync(server.CreateLimitedSettings("links").ToJson());
 
         Assert.Equal(Describe(complete), Describe(limited));
         Assert.Equal(GetSources(complete).Select(item => item.Definition), GetSources(limited).Select(item => item.Definition));
@@ -243,7 +243,7 @@ public class DatabaseAnalysisTests(TemporaryServer server)
         closedPort.Port = 1;
         Assert.Contains("cannot be reached on port 1", await GetErrorAsync(closedPort));
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Analysis.ExtractStructureAsync(wrongPassword.ToJson()));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => Analysis.GetStructureAsync(wrongPassword.ToJson()));
         Assert.DoesNotContain("Wrong-Secret", error.ToString());
     }
 
@@ -266,22 +266,22 @@ public class DatabaseAnalysisTests(TemporaryServer server)
     }
 
     private static IList<IDependentObject> GetSources(IDatabaseStructure structure) => structure.Views
-        .Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions).ToList();
+        .Concat<IDependentObject>(structure.Procedures).Concat(structure.Functions).ToList();
 
     // Tables; views; procedures; functions.
     private static string DescribeLinks(IEnumerable<IDependentObject> sources) => string.Join("\n", sources
         .Select(source => ($"{source.SchemaName}.{source.Name}: " + string.Join("; ",
             GetNames(source.Dependencies!.Tables.Select(table => (table.SchemaName, table.Name))),
             GetNames(source.Dependencies.Views.Select(used => (used.SchemaName, used.Name))),
-            GetNames(source.Dependencies.StoredProcedures.Select(used => (used.SchemaName, used.Name))),
+            GetNames(source.Dependencies.Procedures.Select(used => (used.SchemaName, used.Name))),
             GetNames(source.Dependencies.Functions.Select(used => (used.SchemaName, used.Name))))).TrimEnd(' ', ';'))
         .Order(StringComparer.Ordinal));
 
     private static string DescribeColumns(IDatabaseStructure structure) => string.Join("\n", structure.Views
-        .Concat<IDependentObject>(structure.StoredProcedures).Concat(structure.Functions)
+        .Concat<IDependentObject>(structure.Procedures).Concat(structure.Functions)
         .Where(source => source.Dependencies?.Tables.Count > 0)
         .Select(source => $"{source.SchemaName}.{source.Name}: " + string.Join(", ", source.Dependencies!.Tables
-            .Select(table => $"{table.Name}({(source.Dependencies.UsedColumns[table] is { } columns ? string.Join(", ", columns.Select(column => column.Name)) : "?")})")
+            .Select(table => $"{table.Name}({(source.Dependencies.ColumnUsages[table] is { } columns ? string.Join(", ", columns.Select(column => column.Name)) : "?")})")
             .Order(StringComparer.Ordinal)))
         .Order(StringComparer.Ordinal));
 
@@ -292,10 +292,10 @@ public class DatabaseAnalysisTests(TemporaryServer server)
         [
             DescribeTables(structure),
             .. structure.Views.Select(view => $"view {view.SchemaName}.{view.Name}: {Describe(view.Columns)}"),
-            .. structure.StoredProcedures
+            .. structure.Procedures
                 .OrderBy(procedure => procedure.SchemaName)
                 .Select(procedure => $"procedure {procedure.SchemaName}.{procedure.Name}: "
-                    + string.Join(", ", procedure.Parameters.Select(parameter => $"{parameter.Name} {parameter.DataType} {parameter.Direction}")))
+                    + string.Join(", ", procedure.Parameters.Select(parameter => $"{parameter.Name} {parameter.DataType} {parameter.Mode}")))
         ]);
 
     private static string Describe(IList<IColumn> columns) =>
@@ -307,5 +307,5 @@ public class DatabaseAnalysisTests(TemporaryServer server)
             + Describe(table.Columns)
             + (table.PrimaryKey is null ? "" : $"; key {string.Join(", ", table.PrimaryKey.Columns.Select(column => column.Name))}")
             + string.Concat(table.ForeignKeys.Select(key => $"\n  {key.Name} -> {key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
-                + $" ({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.SourceColumn.Name} = {pair.ReferencedColumn.Name}"))})")));
+                + $" ({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.ReferencingColumn.Name} = {pair.ReferencedColumn.Name}"))})")));
 }

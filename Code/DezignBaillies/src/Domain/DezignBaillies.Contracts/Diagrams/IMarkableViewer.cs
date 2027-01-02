@@ -12,8 +12,8 @@ public interface IMarkableViewer
     /// For each kind of mark to show, the ids, written by the generator, of the columns that have it, and whether each column is marked.
     /// The kinds are placed from the end of the rows, in this order. An unknown id is ignored.
     /// </summary>
-    IDictionary<ColumnMarkEnum, IDictionary<string, bool>> ColumnMarks { get; set; }
+    IDictionary<DiagramColumnMarkEnum, IDictionary<string, bool>> ColumnMarks { get; set; }
 
     /// <summary>Gives the kind and the column id of a mark that is clicked. The application changes the mark.</summary>
-    event Action<ColumnMarkEnum, string>? MarkClicked;
+    event Action<DiagramColumnMarkEnum, string>? MarkClicked;
 }

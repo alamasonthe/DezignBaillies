@@ -22,7 +22,7 @@ public partial class ModulesPage : UserControl
             return;
         }
 
-        var loadedCount = modules.Count(item => item.Status == LoadStatusEnum.Loaded);
+        var loadedCount = modules.Count(item => item.Status == ModuleLoadStatusEnum.Loaded);
         Summary.Text = $"{loadedCount} of {modules.Count} loaded";
         ModuleList.SelectedIndex = 0;
     }
