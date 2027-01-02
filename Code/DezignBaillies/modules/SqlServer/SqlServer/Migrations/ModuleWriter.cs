@@ -48,7 +48,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
     }
 
     private static bool IsUsedByTables(IDependentObject function, IDatabaseStructure structure) => structure.Tables
-        .SelectMany(table => table.Columns.SelectMany(column => new[] { column.DefaultExpression, column.ComputedExpression }).Concat(table.CheckConstraints.Select(item => item.Expression)))
+        .SelectMany(table => table.Columns.SelectMany(column => new[] { column.ColumnDefault, column.GenerationExpression }).Concat(table.CheckConstraints.Select(item => item.Expression)))
         .Any(expression => expression?.Contains($"{GetName(function)}(", StringComparison.OrdinalIgnoreCase) == true);
 
     internal void WriteModules()

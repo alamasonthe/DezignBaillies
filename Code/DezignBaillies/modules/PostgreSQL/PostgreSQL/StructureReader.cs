@@ -151,12 +151,12 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             {
                 table.Columns.Add(column);
                 Columns.Add((id, row.GetInt16(1)), column);
-                column.IsComputed = row.GetBoolean(5);
+                column.IsGenerated = row.GetBoolean(5);
                 column.IsAutoIncrement = row.GetBoolean(7);
-                if (column.IsComputed)
-                    column.ComputedExpression = ExpressionText.RemoveParentheses(GetText(row, 6));
+                if (column.IsGenerated)
+                    column.GenerationExpression = ExpressionText.RemoveParentheses(GetText(row, 6));
                 else
-                    column.DefaultExpression = ExpressionText.RemoveParentheses(GetText(row, 6));
+                    column.ColumnDefault = ExpressionText.RemoveParentheses(GetText(row, 6));
 
                 // The last number given changes each time the table is used, so it is not read.
                 if (column.IsAutoIncrement)

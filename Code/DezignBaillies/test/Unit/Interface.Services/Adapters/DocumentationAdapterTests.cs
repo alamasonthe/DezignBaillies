@@ -20,15 +20,15 @@ public class DocumentationAdapterTests
         IColumn CreateColumn(string name, bool isNullable = false, string? value = null)
         {
             var column = Factory.CreateColumn(name, "int", isNullable);
-            column.DefaultExpression = value;
+            column.ColumnDefault = value;
             return column;
         }
         var customer = Factory.CreateTable("dbo", "Customer", [CreateColumn("Id")], null, []);
         IList<IColumn> columns = [CreateColumn("Id"), CreateColumn("CustomerId"), CreateColumn("ReferrerId", true), CreateColumn("Price", true, "0"), CreateColumn("State", false, "'a)' + (1)"),
             CreateColumn("Total"), CreateColumn("Code"), CreateColumn("Line")];
         columns[0].IsAutoIncrement = true;
-        columns[5].IsComputed = true;
-        columns[5].ComputedExpression = "([Price])\r\n * (2)";
+        columns[5].IsGenerated = true;
+        columns[5].GenerationExpression = "([Price])\r\n * (2)";
         var order = Factory.CreateTable("dbo", "Order", columns, Factory.CreatePrimaryKey("PK", [columns[0], columns[7]]),
             [Factory.CreateForeignKey("FK1", customer, [(columns[1], customer.Columns[0])]), Factory.CreateForeignKey("FK2", customer, [(columns[2], customer.Columns[0])])]);
         order.Indexes.Add(Factory.CreateIndex("IX_Code", true, [Factory.CreateIndexColumn(columns[6], null, false)]));

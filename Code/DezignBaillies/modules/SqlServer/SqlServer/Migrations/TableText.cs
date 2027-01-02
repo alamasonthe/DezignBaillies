@@ -29,10 +29,10 @@ internal class TableText(IList<ISpecificObject> types)
     /// <param name="period">Whether the row starts or ends to be valid with this column, for a table that keeps its history.</param>
     internal string GetDefinition(IColumn column, string? period = null)
     {
-        if (column.IsComputed)
+        if (column.IsGenerated)
         {
             var isStored = SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes";
-            return $"{SqlText.Quote(column.Name)} AS ({column.ComputedExpression}){(isStored ? " PERSISTED" : "")}{(isStored && !column.IsNullable ? " NOT NULL" : "")}";
+            return $"{SqlText.Quote(column.Name)} AS ({column.GenerationExpression}){(isStored ? " PERSISTED" : "")}{(isStored && !column.IsNullable ? " NOT NULL" : "")}";
         }
 
         var collation = SqlText.GetProperty(column, PropertyNames.Collation);
@@ -44,7 +44,7 @@ internal class TableText(IList<ISpecificObject> types)
             column.IsAutoIncrement ? GetAutoIncrement(column) : null,
             period is null ? null : $"GENERATED ALWAYS AS ROW {period}",
             column.IsNullable ? "NULL" : "NOT NULL",
-            HasOwnDefault(column) ? $"DEFAULT ({column.DefaultExpression})" : null
+            HasOwnDefault(column) ? $"DEFAULT ({column.ColumnDefault})" : null
         };
         return string.Join(' ', parts.OfType<string>());
     }
@@ -53,9 +53,9 @@ internal class TableText(IList<ISpecificObject> types)
         $"IDENTITY({SqlText.GetProperty(column, PropertyNames.AutoIncrementStart) ?? "1"}, {SqlText.GetProperty(column, PropertyNames.AutoIncrementStep) ?? "1"})";
 
     /// <summary>A default can also be a separate object bound to the column, a deprecated feature. Its text is then a whole command.</summary>
-    internal static bool HasOwnDefault(IColumn column) => column.DefaultExpression is not null && !HasBoundDefault(column);
+    internal static bool HasOwnDefault(IColumn column) => column.ColumnDefault is not null && !HasBoundDefault(column);
 
-    internal static bool HasBoundDefault(IColumn column) => column.DefaultExpression?.TrimStart().StartsWith("CREATE", StringComparison.OrdinalIgnoreCase) == true;
+    internal static bool HasBoundDefault(IColumn column) => column.ColumnDefault?.TrimStart().StartsWith("CREATE", StringComparison.OrdinalIgnoreCase) == true;
 
     #endregion
 

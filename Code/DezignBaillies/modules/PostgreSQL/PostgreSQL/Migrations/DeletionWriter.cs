@@ -35,7 +35,7 @@ internal class DeletionWriter(MigrationPlan plan)
                 && (!plan.IsChosen(module) || SqlText.MentionsColumn(plan.GetFinal(module).Definition, column.Name))).Select(module => SqlText.GetName(module.SchemaName, module.Name)).ToList();
         return MigrationCommand.CreateInactive($"Delete the column {name}{(users.Count == 0 ? "" : $". First delete or change what uses it: {string.Join(", ", users)}")}",
             $"ALTER TABLE {SqlText.GetName(table)} DROP COLUMN {SqlText.Quote(column.Name)};",
-            column.IsComputed ? null : new MigrationWarning("All the values of this column are lost.", true),
+            column.IsGenerated ? null : new MigrationWarning("All the values of this column are lost.", true),
             parts.Count == 0 ? null : new MigrationWarning($"These parts of the table use it, and PostgreSQL deletes some of them with it: {SqlText.Join(parts)}."));
     }
 
@@ -54,7 +54,7 @@ internal class DeletionWriter(MigrationPlan plan)
                 SchemaName = columns.Key.SchemaName,
                 Name = columns.Key.Name,
                 References = string.Join('\n', columns.Select(plan.GetReferences)),
-                Commands = columns.OrderByDescending(column => column.IsComputed).Select(column => DeleteColumn(columns.Key, column)).ToList()
+                Commands = columns.OrderByDescending(column => column.IsGenerated).Select(column => DeleteColumn(columns.Key, column)).ToList()
             };
         }
         foreach (var module in plan.GetRemoved<IDependentObject>().Select(change => (IDependentObject)change.Compared!).OrderBy(module => module is IView))
@@ -101,8 +101,8 @@ internal class DeletionWriter(MigrationPlan plan)
     private IEnumerable<MigrationCommand> GetFreeSequences()
     {
         var columns = plan.Changes.Where(change => change is { Compared: IColumn { } present, Reference: IColumn final } && ColumnText.IsSerial(present)
-            && SqlText.FindSequence(present.DefaultExpression) != SqlText.FindSequence(final.DefaultExpression)).Select(change => (IColumn)change.Compared!);
-        return columns.Select(column => SqlText.FindSequence(column.DefaultExpression)!)
+            && SqlText.FindSequence(present.ColumnDefault) != SqlText.FindSequence(final.ColumnDefault)).Select(change => (IColumn)change.Compared!);
+        return columns.Select(column => SqlText.FindSequence(column.ColumnDefault)!)
             .Select(name => MigrationCommand.CreateInactive($"Delete the sequence {name}, which no longer gives numbers to its column", $"DROP SEQUENCE {name};"));
     }
 }

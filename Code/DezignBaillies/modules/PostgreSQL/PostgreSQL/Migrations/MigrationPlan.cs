@@ -115,7 +115,7 @@ internal class MigrationPlan
         parent.Columns.Concat(GetTables(Reference).FirstOrDefault(item => item.SchemaName == parent.SchemaName && item.Name == parent.Name)?.Columns ?? []).Any(column => column.Name == columnName));
 
     /// <summary>A sequence that belongs to no column already has the name of the one that this column needs.</summary>
-    internal bool HasSequence(IColumn column) => GetSpecificObjects(Compared, KindNames.Sequence).Any(item => SqlText.Mentions(column.DefaultExpression, item.SchemaName, item.Name));
+    internal bool HasSequence(IColumn column) => GetSpecificObjects(Compared, KindNames.Sequence).Any(item => SqlText.Mentions(column.ColumnDefault, item.SchemaName, item.Name));
 
     #endregion
 
@@ -212,9 +212,9 @@ internal class MigrationPlan
 
     private string? GetColumnObstacle(IColumn reference, IColumn compared, ITable table)
     {
-        if (reference.IsComputed && !compared.IsComputed)
+        if (reference.IsGenerated && !compared.IsGenerated)
             return "It becomes a computed column. The present values would be lost, so the script does not replace it.";
-        if (compared.IsComputed && !reference.IsComputed && SqlText.GetProperty(compared, PropertyNames.IsStored) == "No")
+        if (compared.IsGenerated && !reference.IsGenerated && SqlText.GetProperty(compared, PropertyNames.IsStored) == "No")
             return "It is no longer computed, but its present values are not stored. The column must be created again, then filled.";
         if (reference.IsNullable && !compared.IsNullable && table.PrimaryKey is { } key && GetFinal(key).Columns.Any(column => column.Name == compared.Name))
             return "It must accept NULL, but the present primary key uses it. Delete this key first.";
@@ -246,9 +246,9 @@ internal class MigrationPlan
         var model = FindReference(table);
         var parts = GetParts(table).Where(part => !IsChosen(part.Source) && part.Source is not IForeignKey && SqlText.MentionsColumn(part.Creation, compared.Name)
             && (model is null || GetParts(model).All(item => item.Name != part.Name || item.Creation != part.Creation)));
-        var computed = table.Columns.Where(column => column.IsComputed && !IsChosen(column) && SqlText.MentionsColumn(column.ComputedExpression, compared.Name)
-            && model?.Columns.Any(item => item.Name == column.Name && item.ComputedExpression == column.ComputedExpression) != true);
-        return modules.Select(module => SqlText.GetName(module.SchemaName, module.Name)).Concat(parts.Select(part => SqlText.Quote(part.Name))).Concat(computed.Select(column => SqlText.Quote(column.Name)));
+        var generated = table.Columns.Where(column => column.IsGenerated && !IsChosen(column) && SqlText.MentionsColumn(column.GenerationExpression, compared.Name)
+            && model?.Columns.Any(item => item.Name == column.Name && item.GenerationExpression == column.GenerationExpression) != true);
+        return modules.Select(module => SqlText.GetName(module.SchemaName, module.Name)).Concat(parts.Select(part => SqlText.Quote(part.Name))).Concat(generated.Select(column => SqlText.Quote(column.Name)));
     }
 
     internal static bool HasOtherType(IColumn reference, IColumn compared) => ColumnText.GetType(reference) != ColumnText.GetType(compared);
@@ -296,7 +296,7 @@ internal class MigrationPlan
         var references = GetReferences(change.Reference!);
         return [.. GetMissingNames(references), .. change switch
         {
-            { Reference: IColumn { IsComputed: true } column, Difference.ReferenceOwner: ITable table } => GetMissingColumns(table, column.ComputedExpression),
+            { Reference: IColumn { IsGenerated: true } column, Difference.ReferenceOwner: ITable table } => GetMissingColumns(table, column.GenerationExpression),
             { Reference: IColumn column } => GetMissingSequence(column),
             { Reference: ITable table } => table.Columns.SelectMany(GetMissingSequence),
             { Reference: IDependentObject module } => GetMissingColumns(module),
@@ -322,7 +322,7 @@ internal class MigrationPlan
         foreach (var extension in GetSpecificObjects(Reference, KindNames.Extension).Where(item => !present.Contains(item.Name)))
         {
             var schema = SqlText.GetProperty(extension, PropertyNames.Schema) ?? "";
-            var sequences = GetTables(Reference).SelectMany(table => table.Columns).Select(column => SqlText.FindSequence(column.DefaultExpression));
+            var sequences = GetTables(Reference).SelectMany(table => table.Columns).Select(column => SqlText.FindSequence(column.ColumnDefault));
             var known = GetNames(Reference).Where(name => name.SchemaName == schema).Select(name => name.Name).ToHashSet();
             foreach (var name in SqlText.FindNames(sql, schema).Where(name => !known.Contains(name) && !sequences.Any(sequence => SqlText.Mentions(sequence, schema, name))))
                 yield return $"{SqlText.GetName(schema, name)}, probably from the extension {SqlText.Quote(extension.Name)}";
@@ -340,12 +340,12 @@ internal class MigrationPlan
     // The default value can use the sequence of another column.
     private IEnumerable<string> GetMissingSequence(IColumn column)
     {
-        if (ColumnText.IsSerial(column) || SqlText.FindSequence(column.DefaultExpression) is not { } sequence || GetSpecificObjects(Reference, KindNames.Sequence).Concat(GetSpecificObjects(Compared, KindNames.Sequence))
-            .Any(item => SqlText.Mentions(column.DefaultExpression, item.SchemaName, item.Name)))
+        if (ColumnText.IsSerial(column) || SqlText.FindSequence(column.ColumnDefault) is not { } sequence || GetSpecificObjects(Reference, KindNames.Sequence).Concat(GetSpecificObjects(Compared, KindNames.Sequence))
+            .Any(item => SqlText.Mentions(column.ColumnDefault, item.SchemaName, item.Name)))
             return [];
 
         var isKnown = GetTables(Compared).SelectMany(table => table.Columns).Concat(GetNew<IColumn>()).Concat(GetNew<ITable>().SelectMany(table => table.Columns))
-            .Any(item => ColumnText.IsSerial(item) && SqlText.FindSequence(item.DefaultExpression) == sequence);
+            .Any(item => ColumnText.IsSerial(item) && SqlText.FindSequence(item.ColumnDefault) == sequence);
         return isKnown ? [] : [$"the sequence {sequence}"];
     }
 

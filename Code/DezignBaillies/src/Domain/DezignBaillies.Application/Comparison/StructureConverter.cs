@@ -55,13 +55,13 @@ internal class StructureConverter(IDatabaseStructure structure)
             [
                 new() { Property = ComparedPropertyEnum.DataType, Value = column.DataType },
                 new() { Property = ComparedPropertyEnum.IsNullable, Value = column.IsNullable },
-                new() { Property = ComparedPropertyEnum.DefaultExpression, Value = column.DefaultExpression, Part = StructureKindEnum.ColumnDefaults, IsSql = true },
+                new() { Property = ComparedPropertyEnum.ColumnDefault, Value = column.ColumnDefault, Part = StructureKindEnum.ColumnDefaults, IsSql = true },
                 CreateFlag(ComparedPropertyEnum.IsAutoIncrement, column.IsAutoIncrement, StructureKindEnum.AutoIncrements),
-                CreateFlag(ComparedPropertyEnum.IsComputed, column.IsComputed, StructureKindEnum.ComputedColumns)
+                CreateFlag(ComparedPropertyEnum.IsGenerated, column.IsGenerated, StructureKindEnum.ComputedColumns)
             ]
         };
-        if (column.IsComputed)
-            element.Properties.Add(new() { Property = ComparedPropertyEnum.ComputedExpression, Value = column.ComputedExpression, IsUnreadable = column.ComputedExpression is null, IsSql = true });
+        if (column.IsGenerated)
+            element.Properties.Add(new() { Property = ComparedPropertyEnum.GenerationExpression, Value = column.GenerationExpression, IsUnreadable = column.GenerationExpression is null, IsSql = true });
         AddSpecificProperties(element, column);
         return element;
     }

@@ -148,9 +148,9 @@ internal class StructureAdapter(IEntityFactory factory)
     private IColumn ToColumn(ColumnDto dto)
     {
         var column = factory.CreateColumn(dto.Name, dto.DataType, dto.IsNullable);
-        column.DefaultExpression = dto.DefaultExpression;
-        column.IsComputed = dto.IsComputed;
-        column.ComputedExpression = dto.ComputedExpression;
+        column.ColumnDefault = dto.DefaultExpression;
+        column.IsGenerated = dto.IsComputed;
+        column.GenerationExpression = dto.ComputedExpression;
         column.IsAutoIncrement = dto.IsAutoIncrement;
         column.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
         _columns.Add(dto.Id, column);

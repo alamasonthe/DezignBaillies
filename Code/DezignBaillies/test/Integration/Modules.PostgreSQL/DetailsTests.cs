@@ -149,8 +149,8 @@ public class DetailsTests(TemporaryServer server)
             .. structure.Tables.Select(table => string.Join("\n  ",
                 [
                     $"{table.Name}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey.Name, table.PrimaryKey.IsNameGenerated)}")}",
-                    .. table.Columns.Where(column => column.DefaultExpression is not null || column.IsComputed || column.IsAutoIncrement)
-                        .Select(column => $"{column.Name}: {(column.IsAutoIncrement ? "auto " : "")}{(column.IsComputed ? $"computed {column.ComputedExpression}" : $"default {column.DefaultExpression ?? "none"}")}"),
+                    .. table.Columns.Where(column => column.ColumnDefault is not null || column.IsGenerated || column.IsAutoIncrement)
+                        .Select(column => $"{column.Name}: {(column.IsAutoIncrement ? "auto " : "")}{(column.IsGenerated ? $"computed {column.GenerationExpression}" : $"default {column.ColumnDefault ?? "none"}")}"),
                     .. table.ForeignKeys.Select(key => $"foreign {GetName(key.Name, key.IsNameGenerated)} {key.DeleteAction} {key.UpdateAction}"),
                     .. table.UniqueConstraints.Select(constraint => $"unique {GetName(constraint.Name, constraint.IsNameGenerated)} {GetNames(constraint.Columns)}"),
                     .. table.CheckConstraints.Select(constraint => $"check {GetName(constraint.Name, constraint.IsNameGenerated)} {constraint.Expression ?? "unknown"}"),

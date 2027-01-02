@@ -14,12 +14,12 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
         return
         [
             .. ProposeRenaming(added),
-            .. added.Where(column => !column.IsComputed).SelectMany(Add),
-            .. table.Columns.Where(column => !(column.IsComputed && plan.GetFinal(column).IsComputed)).SelectMany(column => Change(plan.GetFinal(column), column)),
+            .. added.Where(column => !column.IsGenerated).SelectMany(Add),
+            .. table.Columns.Where(column => !(column.IsGenerated && plan.GetFinal(column).IsGenerated)).SelectMany(column => Change(plan.GetFinal(column), column)),
 
             // After the columns that they use.
-            .. added.Where(column => column.IsComputed).SelectMany(Add),
-            .. table.Columns.Where(column => rebuilt.ComputedColumns.Contains(column) && !plan.IsInherited(table, column.Name)).Select(column =>
+            .. added.Where(column => column.IsGenerated).SelectMany(Add),
+            .. table.Columns.Where(column => rebuilt.GeneratedColumns.Contains(column) && !plan.IsInherited(table, column.Name)).Select(column =>
                 MigrationCommand.Create($"Computed column {GetName(column)}. PostgreSQL puts it at the end of the table.", $"ALTER TABLE {TableName} ADD COLUMN {ColumnText.GetDefinition(plan.GetFinal(column))};"))
         ];
     }
@@ -33,7 +33,7 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
     private IEnumerable<MigrationCommand> ProposeRenaming(IList<IColumn> added)
     {
         var removed = plan.GetRemoved<IColumn>().Where(change => change.Difference.ComparedOwner == table).Select(change => (IColumn)change.Compared!).ToList();
-        return added.Where(column => !column.IsComputed).SelectMany(column => removed.Where(old => !old.IsComputed && TypeComparer.IsLossless(old.DataType, column.DataType))
+        return added.Where(column => !column.IsGenerated).SelectMany(column => removed.Where(old => !old.IsGenerated && TypeComparer.IsLossless(old.DataType, column.DataType))
             .Select(old => MigrationCommand.CreateInactive($"Perhaps the column {GetName(old)} was only renamed to {SqlText.Quote(column.Name)}. Then use this command, and delete the one that adds the column below.",
                 $"ALTER TABLE {TableName} RENAME COLUMN {SqlText.Quote(old.Name)} TO {SqlText.Quote(column.Name)};")));
     }
@@ -41,7 +41,7 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
     private IEnumerable<MigrationCommand> Add(IColumn column)
     {
         // PostgreSQL fills the existing rows itself with a default, a number or a calculation.
-        var isRefused = !column.IsNullable && !column.IsComputed && !column.IsAutoIncrement && column.DefaultExpression is null;
+        var isRefused = !column.IsNullable && !column.IsGenerated && !column.IsAutoIncrement && column.ColumnDefault is null;
         var model = MigrationPlan.GetTables(plan.Reference).FirstOrDefault(item => item.SchemaName == table.SchemaName && item.Name == table.Name)?.Columns ?? [];
         var isMoved = model.Skip(model.IndexOf(column) + 1).Any(next => table.Columns.Any(item => item.Name == next.Name));
         var definition = ColumnText.GetDefinition(column);
@@ -68,7 +68,7 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
             yield break;
 
         var name = GetName(present);
-        if (present.IsComputed && !final.IsComputed)
+        if (present.IsGenerated && !final.IsGenerated)
             yield return MigrationCommand.Create($"Column {name} is no longer computed. It keeps its present values.", GetChange(present, "DROP EXPRESSION"));
         if (ColumnText.IsIdentity(present) && !final.IsAutoIncrement)
             yield return MigrationCommand.Create($"Column {name} is no longer an auto-increment column. PostgreSQL also deletes its sequence.", GetChange(present, "DROP IDENTITY"),
@@ -109,11 +109,11 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
 
     private IEnumerable<MigrationCommand> ChangeDefault(IColumn final, IColumn present, string name)
     {
-        var old = present.IsComputed ? null : present.DefaultExpression;
-        if (HasNewNumbering(final, present) || (old == final.DefaultExpression && !rebuilt.Defaults.Contains(present)))
+        var old = present.IsGenerated ? null : present.ColumnDefault;
+        if (HasNewNumbering(final, present) || (old == final.ColumnDefault && !rebuilt.Defaults.Contains(present)))
             yield break;
 
-        if (final.DefaultExpression is { } expression)
+        if (final.ColumnDefault is { } expression)
             yield return MigrationCommand.Create($"Default of the column {name}. The existing rows keep their values.", GetChange(present, $"SET DEFAULT {expression}"));
         else if (old is not null)
             yield return MigrationCommand.Create($"The column {name} has no default any more. It was: {old}", GetChange(present, "DROP DEFAULT"),
@@ -125,7 +125,7 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
     #region Auto-increment
 
     private static bool HasNewNumbering(IColumn final, IColumn present) => final.IsAutoIncrement
-        && (ColumnText.IsIdentity(final) != ColumnText.IsIdentity(present) || !present.IsAutoIncrement || (ColumnText.IsSerial(final) && final.DefaultExpression != present.DefaultExpression));
+        && (ColumnText.IsIdentity(final) != ColumnText.IsIdentity(present) || !present.IsAutoIncrement || (ColumnText.IsSerial(final) && final.ColumnDefault != present.ColumnDefault));
 
     private IEnumerable<MigrationCommand> ChangeAutoIncrement(IColumn final, IColumn present, string name)
     {
@@ -140,14 +140,14 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
 
         // The sequence of a "serial" column does not follow the type of its column.
         if (ColumnText.IsSerial(final) && final.DataType != present.DataType && TypeComparer.IsInteger(final.DataType))
-            yield return MigrationCommand.Create($"The sequence of the column {name} follows its new type", $"ALTER SEQUENCE {SqlText.FindSequence(final.DefaultExpression)} AS {final.DataType};");
+            yield return MigrationCommand.Create($"The sequence of the column {name} follows its new type", $"ALTER SEQUENCE {SqlText.FindSequence(final.ColumnDefault)} AS {final.DataType};");
         if (ColumnText.GetAutoIncrementKind(final) != ColumnText.GetAutoIncrementKind(present))
             yield return MigrationCommand.Create($"Column {name}: {GetKind(present)} becomes {GetKind(final)}", GetChange(present, $"SET {ColumnText.GetAutoIncrementKind(final)}"));
         if (ColumnText.GetStart(final) == ColumnText.GetStart(present) && ColumnText.GetStep(final) == ColumnText.GetStep(present))
             yield break;
 
         var description = $"Column {name}: start {ColumnText.GetStart(present)} and step {ColumnText.GetStep(present)} become {ColumnText.GetStart(final)} and {ColumnText.GetStep(final)}. The next number still follows the last one.";
-        yield return MigrationCommand.Create(description, ColumnText.IsSerial(final) ? $"ALTER SEQUENCE {SqlText.FindSequence(final.DefaultExpression)} {ColumnText.GetNumbering(final)};"
+        yield return MigrationCommand.Create(description, ColumnText.IsSerial(final) ? $"ALTER SEQUENCE {SqlText.FindSequence(final.ColumnDefault)} {ColumnText.GetNumbering(final)};"
             : GetChange(present, Regex.Replace(ColumnText.GetNumbering(final), "START|INCREMENT|MINVALUE|MAXVALUE", "SET $0")));
     }
 
@@ -168,7 +168,7 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
 
         if (ColumnText.IsIdentity(present))
             lines.Add($"    {GetChange(present, "DROP IDENTITY")}");
-        else if (present.DefaultExpression is not null)
+        else if (present.ColumnDefault is not null)
             lines.Add($"    {GetChange(present, "DROP DEFAULT")}");
         if (ColumnText.IsSerial(present))
             lines.Add("    EXECUTE 'ALTER SEQUENCE ' || old_sequence || ' OWNED BY NONE';");
@@ -177,7 +177,7 @@ internal class ColumnWriter(MigrationPlan plan, RebuiltObjects rebuilt, ITable t
             if (!plan.HasSequence(final))
                 lines.Add($"    {ColumnText.GetSequenceCreation(final)}");
             lines.Add($"    {ColumnText.GetSequenceOwner(final, TableName)}");
-            lines.Add($"    {GetChange(present, $"SET DEFAULT {final.DefaultExpression}")}");
+            lines.Add($"    {GetChange(present, $"SET DEFAULT {final.ColumnDefault}")}");
         }
         else
             lines.Add($"    {GetChange(present, $"ADD {ColumnText.GetIdentity(final)}")}");

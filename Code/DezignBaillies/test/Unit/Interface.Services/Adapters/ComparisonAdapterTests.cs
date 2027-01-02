@@ -18,7 +18,7 @@ public class ComparisonAdapterTests
     public void EachPropertyIsWrittenInWords()
     {
         var (id, name) = (Factory.CreateColumn("Id", "int", false), Factory.CreateColumn("Name", "text", true));
-        (id.IsAutoIncrement, name.DefaultExpression, name.ComputedExpression) = (true, "(0)", "[Id]*2");
+        (id.IsAutoIncrement, name.ColumnDefault, name.GenerationExpression) = (true, "(0)", "[Id]*2");
         var table = Factory.CreateTable("dbo", "Orders", [id, name], null, []);
         var key = Factory.CreateForeignKey("FK", table, [(name, id)]);
         (key.DeleteAction, key.UpdateAction) = (ReferentialActionEnum.SetNull, ReferentialActionEnum.NoAction);
@@ -38,8 +38,8 @@ public class ComparisonAdapterTests
                 "Moment: Instead of insert, update", "Enabled: Yes", "Parameter @Id: int, input and output, position 1", "Columns: 2", "Column Name: text, accepts NULL", "Detail: 1"
             ],
             [
-                Write(id, ComparedPropertyEnum.DataType), Write(name, ComparedPropertyEnum.IsNullable), Write(name, ComparedPropertyEnum.DefaultExpression),
-                Write(id, ComparedPropertyEnum.IsAutoIncrement), Write(id, ComparedPropertyEnum.IsComputed), Write(name, ComparedPropertyEnum.ComputedExpression), Write(table, ComparedPropertyEnum.ColumnOrder),
+                Write(id, ComparedPropertyEnum.DataType), Write(name, ComparedPropertyEnum.IsNullable), Write(name, ComparedPropertyEnum.ColumnDefault),
+                Write(id, ComparedPropertyEnum.IsAutoIncrement), Write(id, ComparedPropertyEnum.IsGenerated), Write(name, ComparedPropertyEnum.GenerationExpression), Write(table, ComparedPropertyEnum.ColumnOrder),
                 Write(key, ComparedPropertyEnum.Columns), Write(key, ComparedPropertyEnum.ReferencedColumns), Write(key, ComparedPropertyEnum.DeleteAction), Write(key, ComparedPropertyEnum.UpdateAction),
                 Write(index, ComparedPropertyEnum.Columns), Write(index, ComparedPropertyEnum.IsUnique), Write(index, ComparedPropertyEnum.FilterExpression),
                 Write(check, ComparedPropertyEnum.Name), Write(check, ComparedPropertyEnum.Expression), Write(trigger, ComparedPropertyEnum.Events), Write(trigger, ComparedPropertyEnum.IsEnabled),
@@ -102,12 +102,12 @@ public class ComparisonAdapterTests
         }
 
         Assert.Equal(("nvarchar(200), required", "nvarchar(200), accepts NULL"), Summarize(Factory.CreateColumn("Email", "nvarchar(200)", false), Factory.CreateColumn("Email", "nvarchar(200)", true),
-            Property(ComparedPropertyEnum.DataType), Property(ComparedPropertyEnum.IsNullable, true), Property(ComparedPropertyEnum.IsComputed)));
+            Property(ComparedPropertyEnum.DataType), Property(ComparedPropertyEnum.IsNullable, true), Property(ComparedPropertyEnum.IsGenerated)));
 
         var column = Factory.CreateColumn("Number", "int", false);
-        column.DefaultExpression = "0";
+        column.ColumnDefault = "0";
         Assert.Equal(("int, required, Default value: 0", "None"), Summarize(column, null,
-            Property(ComparedPropertyEnum.DataType), Property(ComparedPropertyEnum.IsNullable), Property(ComparedPropertyEnum.DefaultExpression), Property(ComparedPropertyEnum.IsComputed)));
+            Property(ComparedPropertyEnum.DataType), Property(ComparedPropertyEnum.IsNullable), Property(ComparedPropertyEnum.ColumnDefault), Property(ComparedPropertyEnum.IsGenerated)));
 
         IIndex CreateIndex(bool isUnique) => Factory.CreateIndex("IX", isUnique, [Factory.CreateIndexColumn(column, null, false)]);
         Assert.Equal(("Number, unique", "Number, not unique"), Summarize(CreateIndex(true), CreateIndex(false), Property(ComparedPropertyEnum.Columns), Property(ComparedPropertyEnum.IsUnique, true)));

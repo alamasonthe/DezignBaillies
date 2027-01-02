@@ -36,7 +36,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
 
         foreach (var table in plan.ComparedTables)
         {
-            foreach (var column in table.Columns.Where(column => column.IsComputed && plan.TouchedColumns.Contains(column)))
+            foreach (var column in table.Columns.Where(column => column.IsGenerated && plan.TouchedColumns.Contains(column)))
                 script.Add($"Computed column {SqlText.Quote(column.Name)} of {SqlText.GetName(table)}, created again below", GetColumnDeletion(table, column));
         }
     }
@@ -132,7 +132,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var fullName = $"{SqlText.Quote(column.Name)} of {SqlText.GetName(table)}";
         if (TableText.HasBoundDefault(column))
             script.AddOmission($"Column {fullName}: its default is a separate object, a deprecated feature. The column is created without default.");
-        if (!column.IsComputed || column.ComputedExpression is not null)
+        if (!column.IsGenerated || column.GenerationExpression is not null)
             return true;
 
         script.AddOmission($"Column {fullName} is computed, but its calculation was not read.");
@@ -148,15 +148,15 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var table in plan.ComparedTables)
         {
             ProposeRenaming(table);
-            foreach (var column in plan.GetNew<IColumn>(table).Where(column => !column.IsComputed))
+            foreach (var column in plan.GetNew<IColumn>(table).Where(column => !column.IsGenerated))
                 AddColumn(table, column);
-            foreach (var column in table.Columns.Where(column => !column.IsComputed && plan.IsChosen(column)))
+            foreach (var column in table.Columns.Where(column => !column.IsGenerated && plan.IsChosen(column)))
                 ChangeColumn(table, plan.GetFinal(column), column);
 
             // After the columns that they use.
-            foreach (var column in plan.GetNew<IColumn>(table).Where(column => column.IsComputed))
+            foreach (var column in plan.GetNew<IColumn>(table).Where(column => column.IsGenerated))
                 AddColumn(table, column);
-            foreach (var column in table.Columns.Where(column => column.IsComputed))
+            foreach (var column in table.Columns.Where(column => column.IsGenerated))
                 ChangeComputedColumn(table, plan.GetFinal(column), column);
         }
 
@@ -172,9 +172,9 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     private void ProposeRenaming(ITable table)
     {
         var removed = plan.GetRemoved<IColumn>().Where(difference => difference.ComparedOwner == table).Select(difference => (IColumn)difference.ComparedObject!).ToList();
-        foreach (var column in plan.GetNew<IColumn>(table).Where(column => !column.IsComputed))
+        foreach (var column in plan.GetNew<IColumn>(table).Where(column => !column.IsGenerated))
         {
-            foreach (var old in removed.Where(old => !old.IsComputed && TypeComparer.IsLossless(old.DataType, column.DataType)))
+            foreach (var old in removed.Where(old => !old.IsGenerated && TypeComparer.IsLossless(old.DataType, column.DataType)))
                 script.AddInactive($"Perhaps the column {SqlText.Quote(old.Name)} of {SqlText.GetName(table)} was only renamed to {SqlText.Quote(column.Name)}. "
                     + "Then use this command, and delete the one that adds the column below.",
                     $"EXEC sys.sp_rename {SqlText.GetText($"{SqlText.GetName(table)}.{SqlText.Quote(old.Name)}")}, {SqlText.GetText(column.Name)}, 'COLUMN';");
@@ -193,7 +193,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             return;
 
         // SQL Server fills the existing rows itself with a default, a number or a row version.
-        var isRefused = !column.IsNullable && !column.IsComputed && !column.IsAutoIncrement && !TableText.HasOwnDefault(column) && column.DataType is not ("timestamp" or "rowversion");
+        var isRefused = !column.IsNullable && !column.IsGenerated && !column.IsAutoIncrement && !TableText.HasOwnDefault(column) && column.DataType is not ("timestamp" or "rowversion");
         var model = plan.GetReferenceColumns(table);
         var isMoved = model.Skip(model.IndexOf(column) + 1).Any(next => table.Columns.Any(item => SqlText.AreSame(item.Name, next.Name)));
         script.Add($"New column {name}{(isMoved ? ". SQL Server adds it at the end, so the order of the columns is not the one of the model" : "")}", $"ALTER TABLE {SqlText.GetName(table)} ADD {plan.Text.GetDefinition(column)};",
@@ -216,22 +216,22 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
 
         if (GetAutoIncrementRule(reference) != GetAutoIncrementRule(compared))
             script.AddOmission($"Column {name}: the start or the step of its auto-increment is different. SQL Server cannot change it without another column.");
-        if (new[] { reference, compared }.Any(TableText.HasBoundDefault) && reference.DefaultExpression != compared.DefaultExpression)
+        if (new[] { reference, compared }.Any(TableText.HasBoundDefault) && reference.ColumnDefault != compared.ColumnDefault)
             script.AddOmission($"Column {name}: one of the defaults is a separate object, a deprecated feature. The script does not change it.");
 
         // A default prevents SQL Server from changing the type, but not the length.
         var isTypeChanged = change == ColumnChangeEnum.Alter && (TypeComparer.GetBaseName(plan.Text.GetDataType(reference)) != TypeComparer.GetBaseName(plan.Text.GetDataType(compared))
             || SqlText.GetProperty(reference, PropertyNames.Collation) != SqlText.GetProperty(compared, PropertyNames.Collation));
-        var hasOtherDefault = reference.DefaultExpression != compared.DefaultExpression;
+        var hasOtherDefault = reference.ColumnDefault != compared.ColumnDefault;
         var isDefaultMoved = (hasOtherDefault || isTypeChanged) && !TableText.HasBoundDefault(reference) && !TableText.HasBoundDefault(compared);
-        if (isDefaultMoved && compared.DefaultExpression is not null)
-            script.Add($"Remove the present default of the column {name}: {compared.DefaultExpression}", GetDefaultDeletion(table, compared),
-                reference.DefaultExpression is null ? new MigrationWarning("The model has no default for this column. A program that does not give this value can fail.") : null);
+        if (isDefaultMoved && compared.ColumnDefault is not null)
+            script.Add($"Remove the present default of the column {name}: {compared.ColumnDefault}", GetDefaultDeletion(table, compared),
+                reference.ColumnDefault is null ? new MigrationWarning("The model has no default for this column. A program that does not give this value can fail.") : null);
         if (change == ColumnChangeEnum.Alter)
             AlterColumn(table, reference, compared, name);
-        if (isDefaultMoved && reference.DefaultExpression is not null)
+        if (isDefaultMoved && reference.ColumnDefault is not null)
             script.Add($"Default of the column {name}. The existing rows keep their values.",
-                $"ALTER TABLE {SqlText.GetName(table)} ADD DEFAULT ({reference.DefaultExpression}) FOR {SqlText.Quote(compared.Name)};");
+                $"ALTER TABLE {SqlText.GetName(table)} ADD DEFAULT ({reference.ColumnDefault}) FOR {SqlText.Quote(compared.Name)};");
     }
 
     private void AlterColumn(ITable table, IColumn reference, IColumn compared, string name)
@@ -269,10 +269,10 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         }
         if (reference.IsAutoIncrement != compared.IsAutoIncrement)
             return $"it {(reference.IsAutoIncrement ? "becomes" : "is no longer")} an auto-increment column. SQL Server cannot change that: the table must be created again and its rows copied.";
-        if (reference.IsComputed != compared.IsComputed)
-            return reference.IsComputed ? "it becomes a computed column. The present values would be lost, so the script does not replace it."
+        if (reference.IsGenerated != compared.IsGenerated)
+            return reference.IsGenerated ? "it becomes a computed column. The present values would be lost, so the script does not replace it."
                 : "it is no longer computed. The column must be created again, then filled.";
-        return reference.IsComputed ? "its new calculation was not read." : "SQL Server cannot change a row version column.";
+        return reference.IsGenerated ? "its new calculation was not read." : "SQL Server cannot change a row version column.";
     }
 
     private void ChangeComputedColumn(ITable table, IColumn reference, IColumn compared)
@@ -494,7 +494,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var users = GetUsers(table, column);
         script.AddInactive($"Delete the column {name}{(users.Count == 0 ? "" : $". First delete what uses it: {string.Join(", ", users)}")}",
             $"{(TableText.HasOwnDefault(column) ? $"{GetDefaultDeletion(table, column)}\n" : "")}{GetColumnDeletion(table, column)}",
-            column.IsComputed ? null : new MigrationWarning("All the values of this column are lost.", true));
+            column.IsGenerated ? null : new MigrationWarning("All the values of this column are lost.", true));
     }
 
     private IList<string> GetUsers(ITable table, IColumn column)
@@ -503,7 +503,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
                 || SqlText.Uses(index.FilterExpression, column.Name)).Select(index => index.Name)
             .Concat(table.UniqueConstraints.Where(item => item.Columns.Contains(column)).Select(item => item.Name))
             .Concat(table.CheckConstraints.Where(item => SqlText.Uses(item.Expression, column.Name)).Select(item => item.Name))
-            .Concat(table.Columns.Where(item => item.IsComputed && SqlText.Uses(item.ComputedExpression, column.Name)).Select(item => item.Name))
+            .Concat(table.Columns.Where(item => item.IsGenerated && SqlText.Uses(item.GenerationExpression, column.Name)).Select(item => item.Name))
             .Concat(plan.ComparedTables.SelectMany(item => item.ForeignKeys).Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column || pair.ReferencedColumn == column)).Select(key => key.Name))
             .Append(table.PrimaryKey?.Columns.Contains(column) == true ? table.PrimaryKey.Name : null);
         return names.OfType<string>().Distinct().Select(SqlText.Quote).ToList();

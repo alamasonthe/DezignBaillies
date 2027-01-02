@@ -120,7 +120,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         {
             var saved = (await Structures.GetAsync(id))!;
             Assert.Null(saved.TextsError);
-            Assert.Equal($"Secret default {id}", saved.Tables[0].Columns[0].DefaultExpression);
+            Assert.Equal($"Secret default {id}", saved.Tables[0].Columns[0].ColumnDefault);
             Assert.Equal([$"Secret property {id}", null], saved.Tables[0].Columns[0].SpecificProperties.Select(property => property.Value));
             Assert.Equal($"Secret view {id}", saved.Views[0].Definition);
             var item = saved.SpecificKinds[0].Objects[0];
@@ -194,9 +194,9 @@ public sealed class SqlTextProtectionTests : IDisposable
     private IDatabaseStructure CreateStructure()
     {
         var columns = new[] { Factory.CreateColumn("Id", "int", false), Factory.CreateColumn("Total", "int", false) };
-        columns[0].DefaultExpression = "Secret default";
-        columns[1].IsComputed = true;
-        columns[1].ComputedExpression = "Secret calculation";
+        columns[0].ColumnDefault = "Secret default";
+        columns[1].IsGenerated = true;
+        columns[1].GenerationExpression = "Secret calculation";
         var table = Factory.CreateTable("dbo", "Orders", columns, Factory.CreatePrimaryKey("PK", [columns[0]]), []);
         table.ForeignKeys.Add(Factory.CreateForeignKey("FK", table, [(columns[1], columns[0])]));
         table.UniqueConstraints = [Factory.CreateUniqueConstraint("UQ", [columns[1]])];
@@ -230,7 +230,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         var rule = structure.SpecificKinds[0].Objects[0];
         return
         [
-            table.Columns[0].DefaultExpression, table.Columns[1].ComputedExpression, table.CheckConstraints[0].Expression, table.Triggers[0].Definition,
+            table.Columns[0].ColumnDefault, table.Columns[1].GenerationExpression, table.CheckConstraints[0].Expression, table.Triggers[0].Definition,
             index.Columns[0].Expression, index.FilterExpression, index.Definition, .. owners.Select(owner => owner.SpecificProperties[0].Value),
             view.Definition, view.DependenciesError, view.Triggers[0].Definition, structure.StoredProcedures[0].Definition,
             .. structure.Functions.Select(function => function.Definition), rule.Properties[0].Value, rule.Definition

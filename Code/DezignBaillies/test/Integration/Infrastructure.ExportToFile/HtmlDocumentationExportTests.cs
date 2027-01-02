@@ -28,7 +28,7 @@ public sealed class HtmlDocumentationExportTests : IDisposable
     public async Task NoTextOfTheDatabaseBecomesHtml()
     {
         var table = Factory.CreateTable("dbo", Trap, [Factory.CreateColumn(Trap, Trap, false)], null, []);
-        table.Columns[0].DefaultExpression = Trap;
+        table.Columns[0].ColumnDefault = Trap;
         table.CheckConstraints.Add(Factory.CreateCheckConstraint(Trap, Trap));
         var view = Factory.CreateView("dbo", "View", [], $"\r\n  SELECT 1\r\n{Trap}");
         view.Dependencies = Factory.CreateDependencies([table], [], [], []);

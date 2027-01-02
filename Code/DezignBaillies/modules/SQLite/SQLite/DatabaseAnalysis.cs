@@ -111,7 +111,7 @@ namespace SQLite
                 ReadForeignKeys(command, table, tables, texts.GetValueOrDefault(table));
             foreach (var (table, text) in texts)
                 AddTextDetails(table, text);
-            var hasUnknownExpressions = tables.Values.SelectMany(table => table.Columns).Any(column => column is { IsComputed: true, ComputedExpression: null });
+            var hasUnknownExpressions = tables.Values.SelectMany(table => table.Columns).Any(column => column is { IsGenerated: true, GenerationExpression: null });
             foreach (var table in tables.Values)
                 ReadIndexes(command, table);
             var views = ReadViews(command, tables);
@@ -144,8 +144,8 @@ namespace SQLite
 
             foreach (var (name, expression) in text.Checks)
                 table.CheckConstraints.Add(_factory.CreateCheckConstraint(name, expression));
-            foreach (var column in table.Columns.Where(column => column.IsComputed))
-                column.ComputedExpression = text.Calculations.TryGetValue(column.Name, out var expression) ? expression : null;
+            foreach (var column in table.Columns.Where(column => column.IsGenerated))
+                column.GenerationExpression = text.Calculations.TryGetValue(column.Name, out var expression) ? expression : null;
             foreach (var conflicts in text.Conflicts.GroupBy(conflict => conflict.ColumnName, conflict => conflict.Action))
                 Add(FindColumn(table, conflicts.Key) ?? (ISpecificDetails)table, PropertyNames.OnConflict, string.Join(", ", conflicts.Order(StringComparer.Ordinal)));
         }
@@ -319,10 +319,10 @@ namespace SQLite
             while (reader.Read())
             {
                 var column = _factory.CreateColumn(reader.GetString(0), reader.GetString(1), !reader.GetBoolean(3));
-                column.DefaultExpression = reader.IsDBNull(4) ? null : reader.GetString(4);
-                column.IsComputed = reader.GetBoolean(5);
+                column.ColumnDefault = reader.IsDBNull(4) ? null : reader.GetString(4);
+                column.IsGenerated = reader.GetBoolean(5);
                 table.Columns.Add(column);
-                if (column.IsComputed)
+                if (column.IsGenerated)
                     Add(column, PropertyNames.IsStored, GetText(reader.GetBoolean(6)));
                 if (raw.sqlite3_table_column_metadata(command.Connection!.Handle, "main", table.Name, column.Name, out _, out var collation, out _, out _, out _) == raw.SQLITE_OK
                     && collation is not null && !string.Equals(collation, "BINARY", StringComparison.OrdinalIgnoreCase))

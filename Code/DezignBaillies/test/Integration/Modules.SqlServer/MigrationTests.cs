@@ -98,8 +98,8 @@ public partial class MigrationTests(TemporaryServer server)
         {
             foreach (var column in table.Columns)
             {
-                column.DefaultExpression = Add(column.DefaultExpression);
-                column.ComputedExpression = Add(column.ComputedExpression);
+                column.ColumnDefault = Add(column.ColumnDefault);
+                column.GenerationExpression = Add(column.GenerationExpression);
             }
             foreach (var constraint in table.CheckConstraints)
                 constraint.Expression = Add(constraint.Expression);

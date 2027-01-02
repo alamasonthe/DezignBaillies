@@ -17,7 +17,7 @@ internal static class TableCreationWriter
         var omissions = new List<string>();
 
         // The rest of the table is still useful without what the analysis could not read.
-        foreach (var column in table.Columns.Where(column => column is { IsComputed: true, ComputedExpression: null }))
+        foreach (var column in table.Columns.Where(column => column is { IsGenerated: true, GenerationExpression: null }))
         {
             design.Columns.Remove(column);
             omissions.Add($"Column {SqlText.Quote(column.Name)} of {name} is computed, but its calculation was not read.");

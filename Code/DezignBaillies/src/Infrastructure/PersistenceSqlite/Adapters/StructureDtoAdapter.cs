@@ -185,9 +185,9 @@ internal class StructureDtoAdapter
             Name = column.Name,
             DataType = column.DataType,
             IsNullable = column.IsNullable,
-            DefaultExpression = column.DefaultExpression,
-            IsComputed = column.IsComputed,
-            ComputedExpression = column.ComputedExpression,
+            DefaultExpression = column.ColumnDefault,
+            IsComputed = column.IsGenerated,
+            ComputedExpression = column.GenerationExpression,
             IsAutoIncrement = column.IsAutoIncrement,
             SpecificProperties = ToSpecificProperties(column.SpecificProperties)
         };

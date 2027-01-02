@@ -61,7 +61,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
 
     private static string RemainingOpposite { get; set; } = """
         Table customers: ColumnOrder
-        Column customers.state: DataType, DefaultExpression
+        Column customers.state: DataType, ColumnDefault
         Table orders: ColumnOrder
         Type mood: Values
         Type place: Attributes
@@ -247,7 +247,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         foreach (var table in structure.Tables)
         {
             foreach (var column in table.Columns)
-                column.ComputedExpression = Add(column.ComputedExpression);
+                column.GenerationExpression = Add(column.GenerationExpression);
             foreach (var constraint in table.CheckConstraints)
                 constraint.Expression = Add(constraint.Expression);
             foreach (var index in table.Indexes)

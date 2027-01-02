@@ -147,10 +147,10 @@ internal class MigrationPlan
         || (difference.State != DifferenceEnum.OnlyInCompared && difference.ReferenceObject is IPrimaryKey or IForeignKey or IUniqueConstraint or ICheckConstraint);
 
     // ALTER TABLE ADD accepts only a constant default, and no stored calculation. A required column needs a value for the present rows.
-    private static bool CanAdd(IColumn column) => column.IsComputed
+    private static bool CanAdd(IColumn column) => column.IsGenerated
         ? column.IsNullable && SqlText.GetProperty(column, PropertyNames.IsStored) != "Yes"
-        : column.DefaultExpression is null ? column.IsNullable
-        : IsConstant(column.DefaultExpression) && (column.IsNullable || !SqlText.AreSame(column.DefaultExpression, "NULL"));
+        : column.ColumnDefault is null ? column.IsNullable
+        : IsConstant(column.ColumnDefault) && (column.IsNullable || !SqlText.AreSame(column.ColumnDefault, "NULL"));
 
     private static bool IsConstant(string value)
     {
@@ -160,7 +160,7 @@ internal class MigrationPlan
     }
 
     // ALTER TABLE can add a column with its own foreign key, when the present rows reference nothing.
-    private IForeignKey? GetOwnForeignKey(ITable table, IColumn column) => column.IsComputed || column.DefaultExpression is not null ? null
+    private IForeignKey? GetOwnForeignKey(ITable table, IColumn column) => column.IsGenerated || column.ColumnDefault is not null ? null
         : GetNew<IForeignKey>(table).FirstOrDefault(key => key.ColumnPairs.Count == 1 && key.ColumnPairs[0].SourceColumn == column);
 
     /// <summary>Why the analysis is not enough to create the present table again without losing something, or null.</summary>
@@ -168,12 +168,12 @@ internal class MigrationPlan
     {
         var parts = new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.ComputedColumns, StructureKindEnum.SpecificProperties, StructureKindEnum.Indexes, StructureKindEnum.Triggers };
         if (parts.Any(part => !Compared.Readings.TryGetValue(part, out var reading) || reading.State != ReadingStateEnum.Complete)
-            || table.Columns.Any(column => column is { IsComputed: true, ComputedExpression: null })
+            || table.Columns.Any(column => column is { IsGenerated: true, GenerationExpression: null })
             || table.ForeignKeys.Any(key => SqlText.GetProperty(key, PropertyNames.IsDeferred) is null))
             return "The table must be created again, but its analysis did not read everything that it contains. Analyze the database again.";
         if (new TableDesign(table).FindConflictProblem() is { } problem)
             return problem;
-        var expressions = table.CheckConstraints.Select(constraint => constraint.Expression).Concat(table.Columns.Select(column => column.ComputedExpression));
+        var expressions = table.CheckConstraints.Select(constraint => constraint.Expression).Concat(table.Columns.Select(column => column.GenerationExpression));
         return expressions.Any(text => SqlText.UsesAsOwner(text, table.Name))
             ? "The table must be created again under another name for a moment, but one of its conditions or calculations contains its present name." : null;
     }
@@ -242,7 +242,7 @@ internal class MigrationPlan
     {
         if (compared is null)
         {
-            if (reference.Columns.Any(column => column is { IsComputed: true, ComputedExpression: null }) || reference.CheckConstraints.Any(constraint => constraint.Expression is null))
+            if (reference.Columns.Any(column => column is { IsGenerated: true, GenerationExpression: null }) || reference.CheckConstraints.Any(constraint => constraint.Expression is null))
                 return "A calculation or a condition was not read.";
             return null;
         }
@@ -278,15 +278,15 @@ internal class MigrationPlan
     {
         if (SqlText.GetProperty(reference, PropertyNames.OnConflict) is not null && change.After.FindConflictProblem() is { } conflict)
             return conflict;
-        if (reference.IsComputed)
+        if (reference.IsGenerated)
         {
-            if (reference.ComputedExpression is null)
+            if (reference.GenerationExpression is null)
                 return "Its calculation was not read.";
-            if (compared is { IsComputed: false })
+            if (compared is { IsGenerated: false })
                 return "It becomes a computed column. The present values would be lost, so the script does not replace it.";
-            if (SqlText.UsesAsOwner(reference.ComputedExpression, owner.Name))
+            if (SqlText.UsesAsOwner(reference.GenerationExpression, owner.Name))
                 return "Its calculation contains the name of the table, which must be created again under another name for a moment.";
-            if (GetMissing(GetMissingColumns(change.Present, GetUsedColumns(reference.ComputedExpression, owner))) is { } missing)
+            if (GetMissing(GetMissingColumns(change.Present, GetUsedColumns(reference.GenerationExpression, owner))) is { } missing)
                 return missing;
         }
         if (reference.IsAutoIncrement && change.After.FindAutoIncrementProblem() is { } problem)

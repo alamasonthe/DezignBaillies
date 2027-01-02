@@ -56,7 +56,7 @@ public class ComparisonSetup
                 CreateDifference(DatabaseObjectTypeEnum.Column, "Id", DifferenceEnum.Different, "Orders",
                     factory.CreateColumn("Id", "int", false), factory.CreateColumn("Id", "bigint", false),
                     new PropertyDifference { Property = ComparedPropertyEnum.DataType, State = PropertyStateEnum.Different },
-                    new PropertyDifference { Property = ComparedPropertyEnum.DefaultExpression, IsComparedRead = false, State = PropertyStateEnum.Unknown }),
+                    new PropertyDifference { Property = ComparedPropertyEnum.ColumnDefault, IsComparedRead = false, State = PropertyStateEnum.Unknown }),
                 CreateDifference(DatabaseObjectTypeEnum.Index, "IX_Orders", DifferenceEnum.OnlyInCompared, "Orders"),
                 CreateDifference(DatabaseObjectTypeEnum.View, "OrderList", DifferenceEnum.Different, null,
                     factory.CreateView("dbo", "OrderList", [], "SELECT 1"), factory.CreateView("dbo", "OrderList", [], "SELECT 2"),

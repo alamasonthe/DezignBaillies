@@ -57,7 +57,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
         var before = plan.Tables.Single(change => change.Present == table).After;
         var after = before.Copy();
         var deleted = new List<IDifference>();
-        foreach (var difference in differences.Where(difference => difference.ComparedObject is not IColumn).Concat(differences.Where(difference => difference.ComparedObject is IColumn).OrderBy(difference => !((IColumn)difference.ComparedObject!).IsComputed)))
+        foreach (var difference in differences.Where(difference => difference.ComparedObject is not IColumn).Concat(differences.Where(difference => difference.ComparedObject is IColumn).OrderBy(difference => !((IColumn)difference.ComparedObject!).IsGenerated)))
         {
             var next = after.Copy();
             if (Remove(next, difference.ComparedObject!) is { } reason)
@@ -81,7 +81,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
         var lostIndexes = before.Indexes.Except(after.Indexes).Select(index => index.Name).ToList();
         script.AddInactive($"Delete from {SqlText.Quote(table.Name)}: {string.Join(", ", deleted.Select(difference => $"{DifferenceText.GetDatabaseObjectType(difference).ToLowerInvariant()} {GetName(difference)}"))}"
             + $"{(lostIndexes.Count == 0 ? "" : $", with the indexes that use these columns: {SqlText.Join(lostIndexes)}")}. To delete only a part, choose only this part in the list of the differences", commands,
-            columns.Any(column => !column.IsComputed) ? new MigrationWarning($"All the values of these columns are lost: {SqlText.Join(columns.Where(column => !column.IsComputed).Select(column => column.Name))}.", true) : null,
+            columns.Any(column => !column.IsGenerated) ? new MigrationWarning($"All the values of these columns are lost: {SqlText.Join(columns.Where(column => !column.IsGenerated).Select(column => column.Name))}.", true) : null,
             GetUseWarning(columns.SelectMany(column => FindUsers([table.Name, column.Name]))));
     }
 
@@ -131,7 +131,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
     private string? RemoveColumn(TableDesign table, IColumn column)
     {
         table.Columns.Remove(column);
-        if (table.Columns.All(item => item.IsComputed))
+        if (table.Columns.All(item => item.IsGenerated))
             return "A table needs at least one ordinary column.";
 
         var removedIndexes = plan.GetRemoved<IIndex>().Select(difference => difference.ComparedObject).ToHashSet();
@@ -141,7 +141,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
             .Concat(table.UniqueConstraints.Where(constraint => constraint.Columns.Any(item => SqlText.AreSame(item.Name, column.Name))).Select(_ => "a unique constraint"))
             .Concat(table.CheckConstraints.Where(constraint => SqlText.Uses(constraint.Expression, column.Name)).Select(_ => "a check constraint"))
             .Concat(table.ForeignKeys.Where(key => key.ColumnPairs.Any(pair => SqlText.AreSame(pair.SourceColumn.Name, column.Name))).Select(_ => "a foreign key"))
-            .Concat(table.Columns.Where(item => SqlText.Uses(item.ComputedExpression, column.Name)).Select(item => $"column {SqlText.Quote(item.Name)}")).Distinct().ToList();
+            .Concat(table.Columns.Where(item => SqlText.Uses(item.GenerationExpression, column.Name)).Select(item => $"column {SqlText.Quote(item.Name)}")).Distinct().ToList();
         table.Indexes = table.Indexes.Except(indexes).ToList();
         return users.Count == 0 ? null : $"Something that stays uses it: {string.Join(", ", users)}. Choose to delete it too.";
     }

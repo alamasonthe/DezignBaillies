@@ -49,9 +49,9 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var change in plan.Tables)
         {
             var removed = plan.GetRemoved<IColumn>().Where(difference => difference.ComparedOwner == change.Present).Select(difference => (IColumn)difference.ComparedObject!).ToList();
-            foreach (var column in plan.GetNew<IColumn>(change.Present).Where(column => !column.IsComputed))
+            foreach (var column in plan.GetNew<IColumn>(change.Present).Where(column => !column.IsGenerated))
             {
-                foreach (var old in removed.Where(old => !old.IsComputed && SqlText.AreSame(old.DataType, column.DataType)))
+                foreach (var old in removed.Where(old => !old.IsGenerated && SqlText.AreSame(old.DataType, column.DataType)))
                     script.AddInactive($"Perhaps the column {SqlText.Quote(old.Name)} of {SqlText.Quote(change.Present.Name)} was only renamed to {SqlText.Quote(column.Name)}. "
                         + "Then run this command alone, analyze the database again, and write a new script.",
                         [new($"ALTER TABLE {SqlText.Quote(change.Present.Name)} RENAME COLUMN {SqlText.Quote(old.Name)} TO {SqlText.Quote(column.Name)};")]);
@@ -132,7 +132,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         // Other objects, for example a search index, can keep the number of a row.
         if (!after.HasRowIdKey && !after.IsWithoutRowId && !before.IsWithoutRowId && after.GetRowIdName() is { } targetId && before.GetRowIdName() is { } sourceId)
             columns.Add((targetId, sourceId));
-        foreach (var column in after.Columns.Where(column => !column.IsComputed))
+        foreach (var column in after.Columns.Where(column => !column.IsGenerated))
         {
             if (before.FindColumn(column.Name) is { } present)
                 columns.Add((SqlText.Quote(column.Name), SqlText.Quote(present.Name)));
@@ -146,7 +146,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     }
 
     private static bool IsValueMissing(TableDesign after, IColumn column) =>
-        column is { IsNullable: false, IsComputed: false, DefaultExpression: null } && !(after.HasRowIdKey && after.IsInKey(column));
+        column is { IsNullable: false, IsGenerated: false, ColumnDefault: null } && !(after.HasRowIdKey && after.IsInKey(column));
 
     #endregion
 
@@ -179,9 +179,9 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     {
         column.DataType.Length == 0 ? "no type" : column.DataType,
         column.IsNullable ? "accepting NULL" : "required",
-        column.DefaultExpression is { } value ? $"default {value}" : null,
+        column.ColumnDefault is { } value ? $"default {value}" : null,
         column.IsAutoIncrement ? "auto-incremented" : null,
-        column.IsComputed ? $"computed as {column.ComputedExpression}{(SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes" ? " and stored" : "")}" : null,
+        column.IsGenerated ? $"computed as {column.GenerationExpression}{(SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes" ? " and stored" : "")}" : null,
         SqlText.GetProperty(column, PropertyNames.OnConflict) is { } rule ? $"ON CONFLICT {rule}" : null,
         SqlText.GetProperty(column, PropertyNames.Collation) is { } collation ? $"collation {collation}" : null
     }.OfType<string>());
@@ -190,7 +190,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     {
         var warnings = new List<MigrationWarning?>();
         var (before, after) = (change.Before, change.After);
-        foreach (var column in after.Columns.Where(column => !column.IsComputed))
+        foreach (var column in after.Columns.Where(column => !column.IsGenerated))
         {
             var name = SqlText.Quote(column.Name);
             if (before.FindColumn(column.Name) is not { } present)
@@ -205,7 +205,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             if (present.IsNullable && !column.IsNullable && !(before.HasRowIdKey && before.IsInKey(column)))
                 warnings.Add(new($"The column {name} becomes required. If a row contains NULL, nothing is changed. Before, fill these rows with your own value: "
                     + $"UPDATE {SqlText.Quote(after.Name)} SET {name} = <your value> WHERE {name} IS NULL;"));
-            if (present.IsComputed)
+            if (present.IsGenerated)
                 warnings.Add(new($"The column {name} is no longer computed. It keeps the present results as ordinary values."));
         }
 

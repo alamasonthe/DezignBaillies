@@ -93,7 +93,7 @@ public static class PropertyDifferenceAdapter
         property.Property is not (ComparedPropertyEnum.Name or ComparedPropertyEnum.Definition) && (difference.ReferenceObject ?? difference.ComparedObject) switch
         {
             IColumn column when property.Property == ComparedPropertyEnum.IsAutoIncrement => column.IsAutoIncrement,
-            IColumn column when property.Property == ComparedPropertyEnum.IsComputed => column.IsComputed,
+            IColumn column when property.Property == ComparedPropertyEnum.IsGenerated => column.IsGenerated,
             IIndex index when property.Property == ComparedPropertyEnum.IsUnique => index.IsUnique,
             ITrigger trigger when property.Property == ComparedPropertyEnum.IsEnabled => trigger.IsEnabled,
             _ => GetValue(property, difference, difference.ReferenceObject is not null) is not null
@@ -129,10 +129,10 @@ public static class PropertyDifferenceAdapter
     {
         ComparedPropertyEnum.DataType => "Type",
         ComparedPropertyEnum.IsNullable => "Accepts NULL",
-        ComparedPropertyEnum.DefaultExpression => "Default value",
+        ComparedPropertyEnum.ColumnDefault => "Default value",
         ComparedPropertyEnum.IsAutoIncrement => "Auto-increment",
-        ComparedPropertyEnum.IsComputed => "Computed",
-        ComparedPropertyEnum.ComputedExpression => "Calculation",
+        ComparedPropertyEnum.IsGenerated => "Computed",
+        ComparedPropertyEnum.GenerationExpression => "Calculation",
         ComparedPropertyEnum.ColumnOrder => "Column order",
         ComparedPropertyEnum.ReferencedColumns => "Referenced columns",
         ComparedPropertyEnum.DeleteAction => "ON DELETE",
@@ -190,10 +190,10 @@ public static class PropertyDifferenceAdapter
     {
         ComparedPropertyEnum.DataType => column.DataType,
         ComparedPropertyEnum.IsNullable => GetText(column.IsNullable),
-        ComparedPropertyEnum.DefaultExpression => column.DefaultExpression,
+        ComparedPropertyEnum.ColumnDefault => column.ColumnDefault,
         ComparedPropertyEnum.IsAutoIncrement => GetText(column.IsAutoIncrement),
-        ComparedPropertyEnum.IsComputed => GetText(column.IsComputed),
-        ComparedPropertyEnum.ComputedExpression => column.ComputedExpression,
+        ComparedPropertyEnum.IsGenerated => GetText(column.IsGenerated),
+        ComparedPropertyEnum.GenerationExpression => column.GenerationExpression,
         _ => null
     };
 

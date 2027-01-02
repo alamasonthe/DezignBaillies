@@ -406,13 +406,13 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 table.Columns.Add(column);
                 Columns.Add((id, row.GetInt32(1)), column);
                 column.IsAutoIncrement = row.GetBoolean(8);
-                column.IsComputed = row.GetBoolean(9);
-                column.ComputedExpression = ExpressionText.RemoveParentheses(GetText(row, 10));
-                column.DefaultExpression = ExpressionText.RemoveParentheses(GetText(row, 12));
+                column.IsGenerated = row.GetBoolean(9);
+                column.GenerationExpression = ExpressionText.RemoveParentheses(GetText(row, 10));
+                column.ColumnDefault = ExpressionText.RemoveParentheses(GetText(row, 12));
                 AddColumnProperties(column, row);
-                if (column.IsComputed && column.ComputedExpression is null)
+                if (column.IsGenerated && column.GenerationExpression is null)
                     CountUnreadableText(StructureKindEnum.ComputedColumns);
-                if (row.GetInt32(11) != 0 && column.DefaultExpression is null)
+                if (row.GetInt32(11) != 0 && column.ColumnDefault is null)
                     CountUnreadableText(StructureKindEnum.ColumnDefaults);
             }
         });

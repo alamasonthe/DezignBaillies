@@ -6,10 +6,10 @@ public enum ComparedPropertyEnum
     Name,
     DataType,
     IsNullable,
-    DefaultExpression,
+    ColumnDefault,
     IsAutoIncrement,
-    IsComputed,
-    ComputedExpression,
+    IsGenerated,
+    GenerationExpression,
 
     /// <summary>The columns of a key or of an index, or their number in a view.</summary>
     Columns,

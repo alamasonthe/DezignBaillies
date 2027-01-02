@@ -96,15 +96,15 @@ internal class MigrationPlan
 
     internal ColumnChangeEnum GetChange(IColumn reference, IColumn compared, ITable table)
     {
-        if (reference.IsComputed != compared.IsComputed || reference.IsAutoIncrement != compared.IsAutoIncrement || IsHistory(table, Compared))
+        if (reference.IsGenerated != compared.IsGenerated || reference.IsAutoIncrement != compared.IsAutoIncrement || IsHistory(table, Compared))
             return ColumnChangeEnum.Impossible;
 
-        if (reference.IsComputed)
+        if (reference.IsGenerated)
         {
             // The type of a calculation follows the columns that it uses.
-            var isSame = reference.ComputedExpression == compared.ComputedExpression
+            var isSame = reference.GenerationExpression == compared.GenerationExpression
                 && SqlText.GetProperty(reference, PropertyNames.IsStored) == SqlText.GetProperty(compared, PropertyNames.IsStored);
-            return reference.ComputedExpression is null || (!isSame && BlockedColumns.Contains(compared)) ? ColumnChangeEnum.Impossible : isSame ? ColumnChangeEnum.None : ColumnChangeEnum.Rebuild;
+            return reference.GenerationExpression is null || (!isSame && BlockedColumns.Contains(compared)) ? ColumnChangeEnum.Impossible : isSame ? ColumnChangeEnum.None : ColumnChangeEnum.Rebuild;
         }
 
         if (Text.GetTypeAndRule(reference) == Text.GetTypeAndRule(compared))
@@ -192,7 +192,7 @@ internal class MigrationPlan
         foreach (var table in ComparedTables)
         {
             var touched = table.Columns.Where(TouchedColumns.Contains).ToList();
-            foreach (var column in table.Columns.Where(column => column.IsComputed && touched.Any(item => SqlText.Uses(column.ComputedExpression, item.Name))))
+            foreach (var column in table.Columns.Where(column => column.IsGenerated && touched.Any(item => SqlText.Uses(column.GenerationExpression, item.Name))))
                 TouchedColumns.Add(column);
         }
     }
@@ -307,7 +307,7 @@ internal class MigrationPlan
     private IList<string> GetMissingObjects(IDifference difference) => (difference.ReferenceObject, difference.ReferenceOwner) switch
     {
         (ITable table, _) when difference.State == DifferenceEnum.OnlyInReference => GetMissingObjects(table.Columns, table.CheckConstraints.Select(constraint => constraint.Expression)),
-        (IColumn column, ITable table) => [.. GetMissingObjects([column], []), .. GetMissingColumns(table, GetUsedColumns(column.ComputedExpression, table.Columns))],
+        (IColumn column, ITable table) => [.. GetMissingObjects([column], []), .. GetMissingColumns(table, GetUsedColumns(column.GenerationExpression, table.Columns))],
         (ICheckConstraint constraint, ITable table) => [.. GetMissingObjects([], [constraint.Expression]), .. GetMissingColumns(table, GetUsedColumns(constraint.Expression, table.Columns))],
         (IPrimaryKey key, ITable table) => GetMissingColumns(table, key.Columns),
         (IUniqueConstraint constraint, ITable table) => GetMissingColumns(table, constraint.Columns),
@@ -321,7 +321,7 @@ internal class MigrationPlan
     // The types, the functions and the sequences that a table uses.
     private IList<string> GetMissingObjects(IList<IColumn> columns, IEnumerable<string?> conditions)
     {
-        var expressions = columns.SelectMany(column => new[] { column.DefaultExpression, column.ComputedExpression }).Concat(conditions).ToList();
+        var expressions = columns.SelectMany(column => new[] { column.ColumnDefault, column.GenerationExpression }).Concat(conditions).ToList();
         var types = GetNames(Reference, KindNames.Type).Where(name => columns.Any(column => Text.GetDataType(column) == name));
         return types.Concat(GetNames(Reference, KindNames.Sequence).Concat(GetFunctionNames(Reference)).Where(name => expressions.Any(expression => expression?.Contains(name, StringComparison.OrdinalIgnoreCase) == true)))
             .Except(GetNames(Compared, KindNames.Type).Concat(GetNames(Compared, KindNames.Sequence)).Concat(GetFunctionNames(Compared)), StringComparer.OrdinalIgnoreCase)

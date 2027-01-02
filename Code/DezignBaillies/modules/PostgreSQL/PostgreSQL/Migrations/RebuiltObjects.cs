@@ -16,7 +16,7 @@ internal class RebuiltObjects
     internal ISet<object> Parts { get; set; } = CreateSet();
 
     /// <summary>Computed columns to delete, then to create again.</summary>
-    internal ISet<object> ComputedColumns { get; set; } = CreateSet();
+    internal ISet<object> GeneratedColumns { get; set; } = CreateSet();
 
     /// <summary>Columns whose default value is removed, then given again.</summary>
     internal ISet<object> Defaults { get; set; } = CreateSet();
@@ -45,9 +45,9 @@ internal class RebuiltObjects
 
     private static HashSet<object> CreateSet() => new(ReferenceEqualityComparer.Instance);
 
-    private int Count => Modules.Count + Parts.Count + ComputedColumns.Count + Defaults.Count + ConvertedColumns.Count;
+    private int Count => Modules.Count + Parts.Count + GeneratedColumns.Count + Defaults.Count + ConvertedColumns.Count;
 
-    private bool IsTouched(IColumn column) => ConvertedColumns.Contains(column) || ComputedColumns.Contains(column);
+    private bool IsTouched(IColumn column) => ConvertedColumns.Contains(column) || GeneratedColumns.Contains(column);
 
     // The object cannot stay when a module that it uses is deleted.
     private bool UsesRebuilt(string? sql) => Modules.Cast<IDependentObject>()
@@ -62,17 +62,17 @@ internal class RebuiltObjects
         {
             var final = Plan.GetFinal(column);
             var isTouchedAbove = parents.SelectMany(parent => parent.Columns).Any(item => item.Name == column.Name && IsTouched(item));
-            if (column.IsComputed && final.IsComputed)
+            if (column.IsGenerated && final.IsGenerated)
             {
-                if (isTouchedAbove || Plan.IsChosen(column) || UsesRebuilt(column.ComputedExpression)
-                    || table.Columns.Any(item => IsTouched(item) && item != column && SqlText.MentionsColumn(column.ComputedExpression, item.Name)))
-                    ComputedColumns.Add(column);
+                if (isTouchedAbove || Plan.IsChosen(column) || UsesRebuilt(column.GenerationExpression)
+                    || table.Columns.Any(item => IsTouched(item) && item != column && SqlText.MentionsColumn(column.GenerationExpression, item.Name)))
+                    GeneratedColumns.Add(column);
                 continue;
             }
 
             if (isTouchedAbove || MigrationPlan.HasOtherType(final, column))
                 ConvertedColumns.Add(column);
-            if (!column.IsComputed && column.DefaultExpression is not null && (MigrationPlan.HasOtherType(final, column) || UsesRebuilt(column.DefaultExpression)))
+            if (!column.IsGenerated && column.ColumnDefault is not null && (MigrationPlan.HasOtherType(final, column) || UsesRebuilt(column.ColumnDefault)))
                 Defaults.Add(column);
         }
 
@@ -89,7 +89,7 @@ internal class RebuiltObjects
 
         // PostgreSQL itself builds the indexes and the constraints again when a type changes.
         var isKept = part.ConstraintText is not null || part.Source is IIndex;
-        if (table.Columns.Any(column => (isKept ? ComputedColumns.Contains(column) : IsTouched(column)) && SqlText.MentionsColumn(part.Creation, column.Name)))
+        if (table.Columns.Any(column => (isKept ? GeneratedColumns.Contains(column) : IsTouched(column)) && SqlText.MentionsColumn(part.Creation, column.Name)))
             return true;
 
         // A rule or a policy can also read other tables.

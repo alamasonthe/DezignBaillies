@@ -161,12 +161,12 @@ internal class TableDesign
         var conflict = GetConflict(column);
         if (!column.IsNullable && (!isRowId || conflict.Length > 0))
             parts.Add($"NOT NULL{conflict}");
-        if (column.DefaultExpression is { } value)
+        if (column.ColumnDefault is { } value)
             parts.Add($"DEFAULT {GetDefault(value)}");
         if (SqlText.GetProperty(column, PropertyNames.Collation) is { } collation)
             parts.Add($"COLLATE {SqlText.Quote(collation)}");
-        if (column.IsComputed)
-            parts.Add($"GENERATED ALWAYS AS ({column.ComputedExpression}) {(SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes" ? "STORED" : "VIRTUAL")}");
+        if (column.IsGenerated)
+            parts.Add($"GENERATED ALWAYS AS ({column.GenerationExpression}) {(SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes" ? "STORED" : "VIRTUAL")}");
         return string.Join(' ', parts) + key;
     }
 
@@ -208,7 +208,7 @@ internal class TableDesign
     internal MigrationCommand CreateColumnsCheck(string description) => MigrationCommand.CreateCheck(description,
         $"(SELECT Columns FROM temp.migration_columns WHERE TableName = {SqlText.GetText(Name)})",
         SqlText.GetText(string.Join(" | ", Columns.Select(column =>
-            $"{column.Name}, {column.DataType}, {(column.IsNullable && !IsInKey(column) ? 0 : 1)}, {GetKeyPosition(column)}, {GetHidden(column)}, {column.DefaultExpression}"))));
+            $"{column.Name}, {column.DataType}, {(column.IsNullable && !IsInKey(column) ? 0 : 1)}, {GetKeyPosition(column)}, {GetHidden(column)}, {column.ColumnDefault}"))));
 
     /// <summary>What the table has beside its columns, and what a new one would lose if the analysis did not know it.</summary>
     internal MigrationCommand CreatePartsCheck(string description)
@@ -224,7 +224,7 @@ internal class TableDesign
     private int GetKeyPosition(IColumn column) =>
         (PrimaryKey?.Columns.Select((item, index) => (item, index)).Where(pair => SqlText.AreSame(pair.item.Name, column.Name)).Select(pair => pair.index + 1).FirstOrDefault()).GetValueOrDefault();
 
-    private static int GetHidden(IColumn column) => !column.IsComputed ? 0 : SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes" ? 3 : 2;
+    private static int GetHidden(IColumn column) => !column.IsGenerated ? 0 : SqlText.GetProperty(column, PropertyNames.IsStored) == "Yes" ? 3 : 2;
 
     #endregion
 }

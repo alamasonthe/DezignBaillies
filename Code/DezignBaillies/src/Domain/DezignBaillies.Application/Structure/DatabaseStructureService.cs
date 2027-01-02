@@ -97,8 +97,8 @@ public class DatabaseStructureService : IDatabaseStructureService
             ("unique constraints", tables.Sum(table => table.UniqueConstraints.Count)),
             ("check constraints", tables.Sum(table => table.CheckConstraints.Count)),
             ("triggers", tables.Sum(table => table.Triggers.Count) + views.Sum(view => view.Triggers.Count)),
-            ("default values", columns.Count(column => column.DefaultExpression is not null)),
-            ("computed columns", columns.Count(column => column.IsComputed)),
+            ("default values", columns.Count(column => column.ColumnDefault is not null)),
+            ("computed columns", columns.Count(column => column.IsGenerated)),
             ("auto-increment columns", columns.Count(column => column.IsAutoIncrement)),
             ("foreign keys with an ON DELETE or ON UPDATE action", actions)
         };

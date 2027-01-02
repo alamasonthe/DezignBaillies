@@ -84,7 +84,7 @@ public class DatabaseComparisonServiceTests
     {
         var orders = structure.Tables[0];
         foreach (var column in orders.Columns)
-            (column.DefaultExpression, column.ComputedExpression) = (null, null);
+            (column.ColumnDefault, column.GenerationExpression) = (null, null);
         orders.CheckConstraints[0].Expression = null;
         orders.Triggers[0].Definition = null;
         orders.Indexes[^1].Definition = orders.Indexes[^1].Columns[0].Expression = null;
@@ -267,9 +267,9 @@ public class DatabaseComparisonServiceTests
         var orders = compared.Tables.Single(table => table.Name == "Orders");
         orders.Columns[1].DataType = "bigint";
         orders.Columns[2].IsNullable = false;
-        orders.Columns[2].DefaultExpression = "(1)";
+        orders.Columns[2].ColumnDefault = "(1)";
         orders.Columns[0].IsAutoIncrement = false;
-        orders.Columns[3].ComputedExpression = "[Price]*3";
+        orders.Columns[3].GenerationExpression = "[Price]*3";
         orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.Cascade;
         orders.Indexes[0].IsUnique = true;
         orders.CheckConstraints[0].Expression = "[Price]>1";
@@ -284,8 +284,8 @@ public class DatabaseComparisonServiceTests
             [
                 "Orders.Id: IsAutoIncrement",
                 "Orders.CustomerId: DataType",
-                "Orders.Price: IsNullable, DefaultExpression",
-                "Orders.Total: ComputedExpression",
+                "Orders.Price: IsNullable, ColumnDefault",
+                "Orders.Total: GenerationExpression",
                 "Orders.FK_Orders: DeleteAction",
                 "Orders.IX_Orders: IsUnique",
                 "Orders.CK_Orders: Expression",
@@ -368,7 +368,7 @@ public class DatabaseComparisonServiceTests
     public async Task PropertyNotReadIsUnknownWithoutADifference()
     {
         var reference = Read([CreateTable("Orders", CreateColumn("Id", "int"))]);
-        reference.Tables[0].Columns[0].DefaultExpression = "(0)";
+        reference.Tables[0].Columns[0].ColumnDefault = "(0)";
         var compared = Read([CreateTable("Orders", CreateColumn("Id", "bigint"))]);
         compared.Readings[StructureKindEnum.ColumnDefaults] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
         compared.Readings[StructureKindEnum.AutoIncrements] = Factory.CreateStructureReading(ReadingStateEnum.NotRead, null);
@@ -376,7 +376,7 @@ public class DatabaseComparisonServiceTests
         // Listed for its type only.
         var difference = Assert.Single((await CompareAsync(reference, compared)).Differences);
         Assert.Equal(ComparedPropertyEnum.DataType, Assert.Single(difference.Properties, property => property.State == PropertyStateEnum.Different).Property);
-        Assert.All(difference.Properties.Where(property => property.Property is ComparedPropertyEnum.DefaultExpression or ComparedPropertyEnum.IsAutoIncrement), property =>
+        Assert.All(difference.Properties.Where(property => property.Property is ComparedPropertyEnum.ColumnDefault or ComparedPropertyEnum.IsAutoIncrement), property =>
             Assert.Equal((PropertyStateEnum.Unknown, false), (property.State, property.IsComparedRead)));
     }
 
@@ -603,9 +603,9 @@ public class DatabaseComparisonServiceTests
         var customers = CreateTable("Customers", CreateColumn("Id", "int"));
         var orders = CreateTable("Orders", CreateColumn("Id", "int"), CreateColumn("CustomerId", "int"), CreateColumn("Price", "money", true), CreateColumn("Total", "money"));
         orders.Columns[0].IsAutoIncrement = true;
-        orders.Columns[2].DefaultExpression = "(0)";
-        orders.Columns[3].IsComputed = true;
-        orders.Columns[3].ComputedExpression = "[Price]*2";
+        orders.Columns[2].ColumnDefault = "(0)";
+        orders.Columns[3].IsGenerated = true;
+        orders.Columns[3].GenerationExpression = "[Price]*2";
         orders.PrimaryKey = Factory.CreatePrimaryKey("PK_Orders", [orders.Columns[0]]);
         orders.ForeignKeys.Add(Factory.CreateForeignKey("FK_Orders", customers, [(orders.Columns[1], customers.Columns[0])]));
         orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.NoAction;

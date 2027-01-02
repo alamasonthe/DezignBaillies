@@ -191,8 +191,8 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.All(structure.Tables, table => Assert.Null(table.SchemaName));
         Assert.All(structure.Views, view => Assert.Null(view.SchemaName));
         var children = structure.Tables[0];
-        Assert.Equal([null, "1 + 1", null, "5", null, null], children.Columns.Select(column => column.DefaultExpression));
-        Assert.Equal((true, "Quantity * 2"), (children.Columns[4].IsComputed, children.Columns[4].ComputedExpression));
+        Assert.Equal([null, "1 + 1", null, "5", null, null], children.Columns.Select(column => column.ColumnDefault));
+        Assert.Equal((true, "Quantity * 2"), (children.Columns[4].IsGenerated, children.Columns[4].GenerationExpression));
         Assert.Equal(["Id"], structure.Tables.SelectMany(table => table.Columns).Where(column => column.IsAutoIncrement).Select(column => column.Name));
         Assert.True(structure.Tables.Single(table => table.Name == "Parents").Columns[0].IsAutoIncrement);
         Assert.Equal([(ReferentialActionEnum.Restrict, ReferentialActionEnum.SetNull), (ReferentialActionEnum.Cascade, ReferentialActionEnum.SetDefault)],
@@ -236,7 +236,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.Equal([("not empty", "\"check\" <> ')'"), (null, "Size > (0)"), ("Both", "Id > 0 AND Size IN (1, 2)")],
             tables[0].CheckConstraints.Select(item => (item.Name, item.Expression!)));
         Assert.All(tables.Skip(1), table => Assert.Empty(table.CheckConstraints));
-        Assert.Equal(["Size * 2", "Size / 2"], tables[0].Columns.Where(column => column.IsComputed).Select(column => column.ComputedExpression));
+        Assert.Equal(["Size * 2", "Size / 2"], tables[0].Columns.Where(column => column.IsGenerated).Select(column => column.GenerationExpression));
         Assert.Equal("""
             A: WITHOUT ROWID=Yes | STRICT=No | ON CONFLICT=REPLACE for PRIMARY KEY
             A.check: Collation=NOCASE

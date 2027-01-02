@@ -6,7 +6,7 @@ namespace PostgreSQL.Migrations;
 internal static class ColumnText
 {
     /// <summary>A sequence that belongs to the column gives its numbers, in its default value. PostgreSQL calls it "serial".</summary>
-    internal static bool IsSerial(IColumn column) => GetAutoIncrementKind(column) == PropertyNames.Serial && SqlText.FindSequence(column.DefaultExpression) is not null;
+    internal static bool IsSerial(IColumn column) => GetAutoIncrementKind(column) == PropertyNames.Serial && SqlText.FindSequence(column.ColumnDefault) is not null;
 
     internal static bool IsIdentity(IColumn column) => GetAutoIncrementKind(column) is { } kind && kind != PropertyNames.Serial;
 
@@ -19,9 +19,9 @@ internal static class ColumnText
 
     internal static string GetDefinition(IColumn column)
     {
-        var value = column.IsComputed ? $" GENERATED ALWAYS AS ({column.ComputedExpression}) {(SqlText.GetProperty(column, PropertyNames.IsStored) == "No" ? "VIRTUAL" : "STORED")}"
+        var value = column.IsGenerated ? $" GENERATED ALWAYS AS ({column.GenerationExpression}) {(SqlText.GetProperty(column, PropertyNames.IsStored) == "No" ? "VIRTUAL" : "STORED")}"
             : IsIdentity(column) ? $" {GetIdentity(column)}"
-            : column.DefaultExpression is { } expression ? $" DEFAULT ({expression})" : "";
+            : column.ColumnDefault is { } expression ? $" DEFAULT ({expression})" : "";
         return $"{SqlText.Quote(column.Name)} {GetType(column)}{value}{(column.IsNullable ? "" : " NOT NULL")}";
     }
 
@@ -43,7 +43,7 @@ internal static class ColumnText
 
     /// <summary>The sequence of a "serial" column must exist before the column.</summary>
     internal static string GetSequenceCreation(IColumn column) =>
-        $"CREATE SEQUENCE {SqlText.FindSequence(column.DefaultExpression)}{(TypeComparer.IsInteger(column.DataType) ? $" AS {column.DataType}" : "")} {GetNumbering(column)};";
+        $"CREATE SEQUENCE {SqlText.FindSequence(column.ColumnDefault)}{(TypeComparer.IsInteger(column.DataType) ? $" AS {column.DataType}" : "")} {GetNumbering(column)};";
 
-    internal static string GetSequenceOwner(IColumn column, string tableName) => $"ALTER SEQUENCE {SqlText.FindSequence(column.DefaultExpression)} OWNED BY {tableName}.{SqlText.Quote(column.Name)};";
+    internal static string GetSequenceOwner(IColumn column, string tableName) => $"ALTER SEQUENCE {SqlText.FindSequence(column.ColumnDefault)} OWNED BY {tableName}.{SqlText.Quote(column.Name)};";
 }

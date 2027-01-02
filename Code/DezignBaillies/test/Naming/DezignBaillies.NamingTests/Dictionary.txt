@@ -9,6 +9,15 @@ Connection
 DatabaseManagementSystem
 DatabaseObject
 DatabaseObjectType
+Table
+Column
+DataType
+IsNullable
+ColumnDefault
+IsGenerated
+GenerationExpression
+IsAutoIncrement
+PrimaryKey
 
 # Transverse
 Settings

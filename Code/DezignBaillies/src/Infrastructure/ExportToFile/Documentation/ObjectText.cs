@@ -53,15 +53,15 @@ internal static class ObjectText
             rules.Add("primary key");
         if (IsLink(table, column))
             rules.Add("link");
-        if (column.IsComputed)
-            rules.Add(column.ComputedExpression is { } expression ? $"computed: {GetExpression(expression)}" : "computed");
+        if (column.IsGenerated)
+            rules.Add(column.GenerationExpression is { } expression ? $"computed: {GetExpression(expression)}" : "computed");
         else if (!isInPrimaryKey)
             rules.Add(column.IsNullable ? "optional" : "required");
         if (isUnique)
             rules.Add("unique");
         if (column.IsAutoIncrement)
             rules.Add("automatic number");
-        else if (column.DefaultExpression is { } value)
+        else if (column.ColumnDefault is { } value)
             rules.Add($"default {GetExpression(value)}");
         return Capitalize(string.Join(", ", rules));
     }

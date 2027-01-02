@@ -19,19 +19,19 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
             var name = SqlText.GetName(table);
             var parts = plan.GetParts(table).Where(part => !part.IsLate && rebuilt.Parts.Contains(part.Source)).ToList();
             var columns = table.Columns.Where(column => !plan.IsInherited(table, column.Name)).ToList();
-            var computed = columns.Where(rebuilt.ComputedColumns.Contains).ToList();
+            var generated = columns.Where(rebuilt.GeneratedColumns.Contains).ToList();
             var defaults = columns.Where(rebuilt.Defaults.Contains).ToList();
             yield return new MigrationStep
             {
                 SchemaName = table.SchemaName,
                 Name = table.Name,
-                References = string.Join('\n', parts.Select(part => part.Creation).Concat(computed.Concat(defaults).Select(ColumnText.GetDefinition))),
+                References = string.Join('\n', parts.Select(part => part.Creation).Concat(generated.Concat(defaults).Select(ColumnText.GetDefinition))),
                 Commands =
                 [
                     .. parts.AsEnumerable().Reverse().Select(Remove),
-                    .. computed.Select(column => MigrationCommand.Create($"Computed column {SqlText.Quote(column.Name)} of {name}, created again below", $"ALTER TABLE {name} DROP COLUMN {SqlText.Quote(column.Name)};",
+                    .. generated.Select(column => MigrationCommand.Create($"Computed column {SqlText.Quote(column.Name)} of {name}, created again below", $"ALTER TABLE {name} DROP COLUMN {SqlText.Quote(column.Name)};",
                         new MigrationWarning("The permissions and the comments of this column are lost."))),
-                    .. defaults.Select(column => MigrationCommand.Create($"Default of the column {SqlText.Quote(column.Name)} of {name}, removed because it prevents a change: {column.DefaultExpression}",
+                    .. defaults.Select(column => MigrationCommand.Create($"Default of the column {SqlText.Quote(column.Name)} of {name}, removed because it prevents a change: {column.ColumnDefault}",
                         $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} DROP DEFAULT;"))
                 ]
             };
@@ -69,7 +69,7 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
     private static IEnumerable<string> GetUnreadParts(ITable table) => table.CheckConstraints.Where(item => item.Expression is null).Select(item => $"Check constraint {SqlText.Quote(item.Name ?? "")}")
         .Concat(table.Indexes.Where(item => item.Definition is null).Select(item => $"Index {SqlText.Quote(item.Name)}"))
         .Concat(table.Triggers.Where(item => item.Definition is null).Select(item => $"Trigger {SqlText.Quote(item.Name)}"))
-        .Concat(table.Columns.Where(item => item is { IsComputed: true, ComputedExpression: null }).Select(item => $"Calculation of the column {SqlText.Quote(item.Name)}"));
+        .Concat(table.Columns.Where(item => item is { IsGenerated: true, GenerationExpression: null }).Select(item => $"Calculation of the column {SqlText.Quote(item.Name)}"));
 
     private MigrationStep Create(ITable table)
     {
@@ -113,9 +113,9 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
             var parent = parents.SelectMany(item => item.Columns).FirstOrDefault(item => item.Name == column.Name);
             if (parent is null)
                 continue;
-            if (parent.DefaultExpression != column.DefaultExpression)
+            if (parent.ColumnDefault != column.ColumnDefault)
                 yield return MigrationCommand.Create($"Default of the column {SqlText.Quote(column.Name)} of {name}",
-                    $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} {(column.DefaultExpression is null ? "DROP DEFAULT" : $"SET DEFAULT {column.DefaultExpression}")};");
+                    $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} {(column.ColumnDefault is null ? "DROP DEFAULT" : $"SET DEFAULT {column.ColumnDefault}")};");
             if (parent.IsNullable && !column.IsNullable)
                 yield return MigrationCommand.Create($"Column {SqlText.Quote(column.Name)} of {name} is required", $"ALTER TABLE {name} ALTER COLUMN {SqlText.Quote(column.Name)} SET NOT NULL;");
         }

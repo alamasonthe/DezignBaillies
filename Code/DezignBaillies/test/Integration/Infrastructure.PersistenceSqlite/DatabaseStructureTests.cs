@@ -388,10 +388,10 @@ public sealed class DatabaseStructureTests : IDisposable
 
     private void AddDetails(ITable table, IView view)
     {
-        table.Columns[0].DefaultExpression = "((1))";
+        table.Columns[0].ColumnDefault = "((1))";
         table.Columns[0].IsAutoIncrement = true;
-        table.Columns[1].IsComputed = true;
-        table.Columns[1].ComputedExpression = "[Number] * 2";
+        table.Columns[1].IsGenerated = true;
+        table.Columns[1].GenerationExpression = "[Number] * 2";
 
         // The order of the columns is not the one of the table, and one is an expression.
         var index = Factory.CreateIndex("IX_Year", true, [Factory.CreateIndexColumn(table.Columns[1], null, true),
@@ -492,7 +492,7 @@ public sealed class DatabaseStructureTests : IDisposable
         from table in structure.Tables
         select $"{table.SchemaName}.{table.Name} {table.CreatedFor}{DescribeProperties(table.SpecificProperties)}{DescribeProperties(table.PrimaryKey?.SpecificProperties ?? [])}"
             + $" [{string.Join(", ", table.Columns.Select(column => $"{column.Name} {column.DataType} {column.IsNullable}"
-                + $" {column.DefaultExpression} {column.IsComputed} {column.ComputedExpression} {column.IsAutoIncrement}{DescribeProperties(column.SpecificProperties)}"))}]"
+                + $" {column.ColumnDefault} {column.IsGenerated} {column.GenerationExpression} {column.IsAutoIncrement}{DescribeProperties(column.SpecificProperties)}"))}]"
             + DescribeIndexes(table.Indexes) + DescribeTriggers(table.Triggers)
             + string.Concat(table.UniqueConstraints.Select(item => $" unique {item.Name} {item.IsNameGenerated} {string.Join(", ", item.Columns.Select(column => column.Name))}{DescribeProperties(item.SpecificProperties)}"))
             + string.Concat(table.CheckConstraints.Select(item => $" check {item.Name} {item.IsNameGenerated} {item.Expression}{DescribeProperties(item.SpecificProperties)}"))
