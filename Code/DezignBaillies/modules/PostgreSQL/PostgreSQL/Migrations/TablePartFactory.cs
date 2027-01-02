@@ -15,13 +15,13 @@ internal class TablePartFactory(IDatabaseStructure structure)
         [
             .. table.PrimaryKey is { } key ? [CreatePrimaryKey(key, table)] : Array.Empty<TablePart>(),
             .. table.UniqueConstraints.Select(constraint => CreateUnique(constraint, table)),
-            .. table.CheckConstraints.Where(constraint => constraint.Expression is not null).Select(constraint => CreateCheck(constraint, name)),
-            .. GetSpecificObjects(KindNames.ExclusionConstraint, table).Select(item => CreateExclusion(item, name)),
+            .. table.CheckConstraints.Where(constraint => constraint.CheckClause is not null).Select(constraint => CreateCheck(constraint, name)),
+            .. GetSpecificDatabaseObjects(SpecificDatabaseObjectTypeNames.ExclusionConstraint, table).Select(item => CreateExclusion(item, name)),
             .. table.Indexes.Where(index => index.Definition is not null).Select(index => CreateIndex(index, table.SchemaName, name, isPartitioned)),
             .. table.ForeignKeys.Select(item => CreateForeignKey(item, table)),
             .. table.Triggers.Where(trigger => trigger.Definition is not null).Select(trigger => CreateTrigger(trigger, name)),
-            .. GetSpecificObjects(KindNames.Rule, table).Select(item => CreateRule(item, name)),
-            .. GetSpecificObjects(KindNames.Policy, table).Select(item => CreatePolicy(item, name))
+            .. GetSpecificDatabaseObjects(SpecificDatabaseObjectTypeNames.Rule, table).Select(item => CreateRule(item, name)),
+            .. GetSpecificDatabaseObjects(SpecificDatabaseObjectTypeNames.Policy, table).Select(item => CreatePolicy(item, name))
         ];
     }
 
@@ -32,12 +32,12 @@ internal class TablePartFactory(IDatabaseStructure structure)
         [
             .. view.Indexes.Where(index => index.Definition is not null).Select(index => CreateIndex(index, view.SchemaName, name, false)),
             .. view.Triggers.Where(trigger => trigger.Definition is not null).Select(trigger => CreateTrigger(trigger, name)),
-            .. GetSpecificObjects(KindNames.Rule, view).Select(item => CreateRule(item, name))
+            .. GetSpecificDatabaseObjects(SpecificDatabaseObjectTypeNames.Rule, view).Select(item => CreateRule(item, name))
         ];
     }
 
-    private IEnumerable<ISpecificObject> GetSpecificObjects(string kind, object owner) =>
-        structure.SpecificKinds.Where(item => item.Name == kind).SelectMany(item => item.Objects).Where(item => item.Table == owner || item.View == owner);
+    private IEnumerable<ISpecificDatabaseObject> GetSpecificDatabaseObjects(string type, object owner) =>
+        structure.SpecificDatabaseObjects.Where(item => item.SpecificDatabaseObjectType == type).Where(item => item.Table == owner || item.View == owner);
 
     #region Constraints
 
@@ -91,12 +91,12 @@ internal class TablePartFactory(IDatabaseStructure structure)
     {
         var validity = GetValidity(constraint);
         var part = CreateConstraint(constraint, "Check constraint", constraint.Name ?? "", ownerName,
-            $"CHECK ({constraint.Expression}){(SqlText.GetProperty(constraint, PropertyNames.Inherited) is null ? "" : " NO INHERIT")}{validity}");
+            $"CHECK ({constraint.CheckClause}){(SqlText.GetProperty(constraint, PropertyNames.Inherited) is null ? "" : " NO INHERIT")}{validity}");
         part.Risk = validity.Length > 0 ? "As in the model, the existing rows are not checked." : $"If a row does not meet this condition, {Refusal}";
         return part;
     }
 
-    private static TablePart CreateExclusion(ISpecificObject source, string ownerName)
+    private static TablePart CreateExclusion(ISpecificDatabaseObject source, string ownerName)
     {
         var part = CreateConstraint(source, "Exclusion constraint", source.Name, ownerName, SqlText.GetProperty(source, PropertyNames.Condition) ?? "");
         part.Risk = $"If two rows exclude each other, {Refusal}";
@@ -108,12 +108,12 @@ internal class TablePartFactory(IDatabaseStructure structure)
         var period = SqlText.GetProperty(key, PropertyNames.EndsWithPeriod) is not null;
         var deleteColumns = SqlText.FindColumns(SqlText.GetProperty(key, PropertyNames.DeleteActionColumns), table.Columns) ?? [];
         var validity = GetValidity(key);
-        var part = CreateConstraint(key, "Foreign key", key.Name, SqlText.GetName(table),
+        var part = CreateConstraint(key, "Foreign key", key.Name!, SqlText.GetName(table),
             $"FOREIGN KEY ({GetColumns(key.ColumnPairs.Select(pair => pair.SourceColumn).ToList(), period)}) "
             + $"REFERENCES {SqlText.GetName(key.ReferencedTable)} ({GetColumns(key.ColumnPairs.Select(pair => pair.ReferencedColumn).ToList(), period)})"
             + (SqlText.GetProperty(key, PropertyNames.Match) is null ? "" : " MATCH FULL")
-            + GetAction("DELETE", key.DeleteAction) + (deleteColumns.Count == 0 ? "" : $" ({SqlText.Join(deleteColumns)})")
-            + GetAction("UPDATE", key.UpdateAction) + GetCheckTime(key) + validity);
+            + GetAction("DELETE", key.DeleteRule) + (deleteColumns.Count == 0 ? "" : $" ({SqlText.Join(deleteColumns)})")
+            + GetAction("UPDATE", key.UpdateRule) + GetCheckTime(key) + validity);
         part.IsLate = true;
         part.Risk = validity.Length > 0 ? "As in the model, the existing rows are not checked." : $"If a row references nothing, {Refusal}";
         return part;
@@ -160,14 +160,14 @@ internal class TablePartFactory(IDatabaseStructure structure)
         return part;
     }
 
-    private static TablePart CreateRule(ISpecificObject rule, string ownerName)
+    private static TablePart CreateRule(ISpecificDatabaseObject rule, string ownerName)
     {
         var part = CreateOwned(rule, "Rule", rule.Name, ownerName, rule.Definition ?? "");
         SetState(part, SqlText.GetProperty(rule, PropertyNames.Enabled) != "No");
         return part;
     }
 
-    private static TablePart CreatePolicy(ISpecificObject policy, string ownerName)
+    private static TablePart CreatePolicy(ISpecificDatabaseObject policy, string ownerName)
     {
         var roles = SqlText.GetProperty(policy, PropertyNames.Roles)?.Split(", ").Select(role => role == PropertyNames.EveryRole ? "PUBLIC" : SqlText.Quote(role)) ?? ["PUBLIC"];
         var statements = SqlText.GetProperty(policy, PropertyNames.Statements);

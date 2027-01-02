@@ -4,7 +4,7 @@ namespace SqlServer.Migrations;
 
 /// <summary>Writes the parts of a table as they are in the commands CREATE TABLE and ALTER TABLE.</summary>
 /// <param name="types">The alias types that the script can use. The analysis gives their name without their schema.</param>
-internal class TableText(IList<ISpecificObject> types)
+internal class TableText(IList<ISpecificDatabaseObject> types)
 {
     private static IList<string> BuiltInTypes { get; set; } = [.. new SqlSyntax().Types.Select(type => type.ToLowerInvariant()), "sysname"];
 
@@ -65,11 +65,11 @@ internal class TableText(IList<ISpecificObject> types)
 
     internal static string GetKey(IUniqueConstraint constraint, bool canBeClustered = true) => $"UNIQUE {GetKeyKind(constraint, canBeClustered)} ({SqlText.Join(constraint.Columns)})";
 
-    internal static string GetCheck(ICheckConstraint constraint) => $"CHECK ({constraint.Expression})";
+    internal static string GetCheck(ICheckConstraint constraint) => $"CHECK ({constraint.CheckClause})";
 
     internal static string GetForeignKey(IForeignKey key) =>
         $"FOREIGN KEY ({SqlText.Join(key.ColumnPairs.Select(pair => pair.SourceColumn))}) REFERENCES {SqlText.GetName(key.ReferencedTable)} "
-        + $"({SqlText.Join(key.ColumnPairs.Select(pair => pair.ReferencedColumn))}) ON DELETE {GetAction(key.DeleteAction)} ON UPDATE {GetAction(key.UpdateAction)}";
+        + $"({SqlText.Join(key.ColumnPairs.Select(pair => pair.ReferencedColumn))}) ON DELETE {GetAction(key.DeleteRule)} ON UPDATE {GetAction(key.UpdateRule)}";
 
     private static string GetAction(ReferentialActionEnum? action) => action switch
     {
@@ -87,7 +87,10 @@ internal class TableText(IList<ISpecificObject> types)
     internal static bool IsClustered(ISpecificDetails source) => GetKind(source).StartsWith("CLUSTERED", StringComparison.Ordinal);
 
     /// <summary>The start of the constraint. SQL Server chooses the name when the reference has none of its own.</summary>
-    internal static string GetNamePart(string? name, bool? isGenerated) => name is null || isGenerated == true ? "" : $"CONSTRAINT {SqlText.Quote(name)} ";
+    internal static string GetNamePart(IConstraint constraint) => FindChosenName(constraint) is { } name ? $"CONSTRAINT {SqlText.Quote(name)} " : "";
+
+    /// <summary>Null when the database chose the name.</summary>
+    internal static string? FindChosenName(IConstraint constraint) => constraint.SpecificDatabaseObjectProperties.Any(property => property.ReplacesName) ? null : constraint.Name;
 
     internal static bool IsEnabled(ISpecificDetails source) => SqlText.GetProperty(source, PropertyNames.Enabled) != "No";
 

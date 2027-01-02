@@ -38,5 +38,5 @@ public class DatabaseDto
     public IList<StoredProcedureDto> StoredProcedures { get; set; } = [];
     public IList<FunctionDto> Functions { get; set; } = [];
     public IList<StructureReadingDto> Readings { get; set; } = [];
-    public IList<SpecificKindDto> SpecificKinds { get; set; } = [];
+    public IList<SpecificDatabaseObjectReadingDto> SpecificDatabaseObjectReadings { get; set; } = [];
 }

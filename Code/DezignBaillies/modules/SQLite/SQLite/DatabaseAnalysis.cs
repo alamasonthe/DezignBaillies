@@ -130,7 +130,7 @@ namespace SQLite
                     "The moment and the events of some triggers are not recognized in their SQL text.");
             if (hasUnknownTexts)
             {
-                foreach (var kind in new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.SpecificProperties })
+                foreach (var kind in new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.SpecificDatabaseObjectProperties })
                     structure.Readings[kind] = _factory.CreateStructureReading(ReadingStateEnum.Partial,
                         "SQLite gives some details only inside the SQL text of their table, and some of these texts are not recognized.");
             }
@@ -152,9 +152,9 @@ namespace SQLite
 
         private void Add(ISpecificDetails owner, string name, string value, bool isSql = false)
         {
-            var property = _factory.CreateSpecificProperty(name, value);
+            var property = _factory.CreateSpecificDatabaseObjectProperty(name, value);
             property.IsSql = isSql;
-            owner.SpecificProperties.Add(property);
+            owner.SpecificDatabaseObjectProperties.Add(property);
         }
 
         private static string GetText(bool value) => value ? "Yes" : "No";
@@ -347,7 +347,7 @@ namespace SQLite
                 SELECT id, seq, "table", "from", "to", on_delete, on_update
                 FROM pragma_foreign_key_list($name, 'main') ORDER BY id, seq
                 """;
-            var rows = new List<(int Id, string Table, string Source, string? Target, string DeleteAction, string UpdateAction)>();
+            var rows = new List<(int Id, string Table, string Source, string? Target, string DeleteRule, string UpdateRule)>();
             using (var reader = command.ExecuteReader())
             {
                 while (reader.Read())
@@ -365,9 +365,10 @@ namespace SQLite
                 if (tables.TryGetValue(targetName, out var target) && GetColumnPairs(table, target, links) is { } pairs)
                 {
                     var key = _factory.CreateForeignKey(name, target, pairs);
-                    key.IsNameGenerated = true;
-                    key.DeleteAction = GetAction(foreignKey.First().DeleteAction);
-                    key.UpdateAction = GetAction(foreignKey.First().UpdateAction);
+                    Add(key, PropertyNames.NameGenerated, GetText(true));
+                    key.SpecificDatabaseObjectProperties[^1].ReplacesName = true;
+                    key.DeleteRule = GetAction(foreignKey.First().DeleteRule);
+                    key.UpdateRule = GetAction(foreignKey.First().UpdateRule);
                     table.ForeignKeys.Add(key);
 
                     // SQLite gives the last foreign key of the text first.

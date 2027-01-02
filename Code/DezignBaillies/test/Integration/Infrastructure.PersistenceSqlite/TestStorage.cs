@@ -141,6 +141,14 @@ internal class TwentySecondVersionMigration : AddSchemaNames;
 internal class TwentyThirdVersionMigration : RemoveSchemas;
 
 [DbContext(typeof(NextVersionDbContext))]
+[Migration("20270102151916_MoveCreatedFor")]
+internal class TwentyFourthVersionMigration : MoveCreatedFor;
+
+[DbContext(typeof(NextVersionDbContext))]
+[Migration("20270102154752_RenameSpecificDatabaseObjects")]
+internal class TwentyFifthVersionMigration : RenameSpecificDatabaseObjects;
+
+[DbContext(typeof(NextVersionDbContext))]
 [Migration("29990101000000_AddNotes")]
 internal class NextVersionMigration : Migration
 {

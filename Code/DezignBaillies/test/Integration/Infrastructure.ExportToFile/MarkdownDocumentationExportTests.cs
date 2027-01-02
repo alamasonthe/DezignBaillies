@@ -73,11 +73,21 @@ public sealed class MarkdownDocumentationExportTests : IDisposable
         Assert.Contains("| Column | Type | Rules |\n| --- | --- | --- |\n| **x\\|y** | \\<b\\> | Primary key, default \\`a\\` \\| \\*b\\* \\\\ |\n", (await CreateAsync(table))[1].Text);
 
         var structure = Factory.CreateDatabaseStructure([], [], [], []);
-        structure.SpecificKinds.Add(Factory.CreateSpecificKind("Type", "Types", Factory.CreateStructureReading(ReadingStateEnum.Complete, null),
-            [Factory.CreateSpecificObject(null, "State", [Factory.CreateSpecificProperty("Values", "'a|b',\n'c'")], "SELECT '```'\r\nFROM a\r\n")]));
+        structure.SpecificDatabaseObjectReadings.Add(Factory.CreateSpecificDatabaseObjectReading("Type", "Types", ReadingStateEnum.Complete, null));
+        structure.SpecificDatabaseObjects.Add(Factory.CreateSpecificDatabaseObject("Type", null, "State", [Factory.CreateSpecificDatabaseObjectProperty("Values", "'a|b',\n'c'")], "SELECT '```'\r\nFROM a\r\n"));
         var text = (await CreateAsync(structure))[1].Text;
         Assert.Contains("| Property | Value |\n| --- | --- |\n| Values | 'a\\|b', 'c' |\n", text);
         Assert.EndsWith("````sql\nSELECT '```'\nFROM a\n````\n", text);
+    }
+
+    [Fact]
+    public async Task ValueThatReplacesTheNameOfATableIsNotShown()
+    {
+        var table = CreateTable("Generated_1");
+        var replacement = Factory.CreateSpecificDatabaseObjectProperty("Completes", "dbo.Others");
+        replacement.ReplacesName = true;
+        table.SpecificDatabaseObjectProperties.Add(replacement);
+        Assert.DoesNotContain("Completes", (await CreateAsync(table))[1].Text);
     }
 
     private ITable CreateTable(string name, string columnName = "Id", string dataType = "int") => Factory.CreateTable("dbo", name, [Factory.CreateColumn(columnName, dataType, false)], null, []);

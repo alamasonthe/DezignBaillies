@@ -39,36 +39,39 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         structure.Readings.TryGetValue(part, out var reading) ? (reading, false)
             : (new StructureReading { State = OldParts.Contains(part) ? ReadingStateEnum.Partial : ReadingStateEnum.NotRead }, true);
 
-    // Each specific kind has its own reading. A kind is absent when the analysis did not know it.
-    private static (IStructureReading Reading, bool IsOutdated) GetReading(IDatabaseStructure structure, ISpecificKind kind)
+    // Each type of specific objects has its own reading. It is absent when the analysis did not know this type.
+    private static (IStructureReading Reading, bool IsOutdated) GetReading(IDatabaseStructure structure, string specificDatabaseObjectType)
     {
-        if (structure.SpecificKinds.FirstOrDefault(item => item.Name == kind.Name) is { } found)
-            return (found.Reading, false);
+        if (structure.SpecificDatabaseObjectReadings.FirstOrDefault(item => item.SpecificDatabaseObjectType == specificDatabaseObjectType) is { } found)
+            return (found, false);
 
-        var all = GetReading(structure, StructureKindEnum.SpecificObjects);
+        var all = GetReading(structure, StructureKindEnum.SpecificDatabaseObjects);
         return all.Reading.State == ReadingStateEnum.NotRead ? all : (new StructureReading { State = ReadingStateEnum.NotRead }, true);
     }
 
     private static (IStructureReading Reading, bool IsOutdated) GetReading(IDatabaseStructure structure, ComparableElement element) =>
-        element.SpecificKind is { } kind ? GetReading(structure, kind) : GetReading(structure, element.Part);
+        element.SpecificDatabaseObjectType is { } type ? GetReading(structure, type) : GetReading(structure, element.Part);
 
     private IList<IUnreadPart> CompareReadings()
     {
         var parts = Enum.GetValues<StructureKindEnum>().Select(part => CompareReadings(part, null, GetReading(reference, part), GetReading(compared, part)));
 
-        // When an analysis did not read any specific kind, one line tells it for all of them.
-        var hasSpecificKinds = new[] { reference, compared }.All(structure => GetReading(structure, StructureKindEnum.SpecificObjects).Reading.State != ReadingStateEnum.NotRead);
-        var kinds = hasSpecificKinds ? reference.SpecificKinds.Concat(compared.SpecificKinds).DistinctBy(kind => kind.Name) : [];
+        // When an analysis did not read any specific object, one line tells it for all of them.
+        var hasSpecificObjects = new[] { reference, compared }.All(structure => GetReading(structure, StructureKindEnum.SpecificDatabaseObjects).Reading.State != ReadingStateEnum.NotRead);
+        var readings = hasSpecificObjects
+            ? reference.SpecificDatabaseObjectReadings.Concat(compared.SpecificDatabaseObjectReadings).DistinctBy(reading => reading.SpecificDatabaseObjectType) : [];
         return parts
-            .Concat(kinds.Select(kind => CompareReadings(StructureKindEnum.SpecificObjects, kind, GetReading(reference, kind), GetReading(compared, kind))))
+            .Concat(readings.Select(reading => CompareReadings(StructureKindEnum.SpecificDatabaseObjects, reading,
+                GetReading(reference, reading.SpecificDatabaseObjectType), GetReading(compared, reading.SpecificDatabaseObjectType))))
             .Where(part => part.Reference.State != ReadingStateEnum.Complete || part.Compared.State != ReadingStateEnum.Complete).ToList();
     }
 
-    private static IUnreadPart CompareReadings(StructureKindEnum part, ISpecificKind? kind, (IStructureReading Reading, bool IsOutdated) first, (IStructureReading Reading, bool IsOutdated) second) =>
+    private static IUnreadPart CompareReadings(StructureKindEnum part, ISpecificDatabaseObjectReading? specific, (IStructureReading Reading, bool IsOutdated) first, (IStructureReading Reading, bool IsOutdated) second) =>
         new UnreadPart
         {
             Part = part,
-            SpecificKind = kind,
+            SpecificDatabaseObjectType = specific?.SpecificDatabaseObjectType,
+            SpecificDatabaseObjectTypePluralName = specific?.SpecificDatabaseObjectTypePluralName,
             Reference = first.Reading,
             Compared = second.Reading,
             IsReferenceOutdated = first.IsOutdated,
@@ -91,7 +94,7 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         var elements = first.Select(element => (Element: element, Other: matches.GetValueOrDefault(element), State: DifferenceEnum.OnlyInReference))
             .Concat(second.Where(element => !matched.Contains(element)).Select(element => (Element: element, Other: (ComparableElement?)null, State: DifferenceEnum.OnlyInCompared)))
             .OrderBy(item => item.Element.Part)
-            .ThenBy(item => item.Element.Part == StructureKindEnum.SpecificObjects ? types.IndexOf(item.Element.Type) : 0)
+            .ThenBy(item => item.Element.Part == StructureKindEnum.SpecificDatabaseObjects ? types.IndexOf(item.Element.Type) : 0)
             .ThenBy(item => item.Element.SchemaName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => types.IndexOf(item.Element.Type))
             .ThenBy(item => item.Element.DatabaseObjectType == DatabaseObjectTypeEnum.Column ? "" : item.Element.Name ?? item.Element.Content, StringComparer.OrdinalIgnoreCase);
@@ -159,7 +162,8 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
     private static IDifference CreatePart(Difference owner, ComparableElement part, bool isReference) => new Difference
     {
         DatabaseObjectType = part.DatabaseObjectType,
-        SpecificKind = part.SpecificKind,
+        SpecificDatabaseObjectType = part.SpecificDatabaseObjectType,
+        SpecificDatabaseObjectTypePluralName = part.SpecificDatabaseObjectTypePluralName,
         SchemaName = owner.SchemaName,
         OwnerType = owner.DatabaseObjectType,
         OwnerName = owner.Name,
@@ -218,7 +222,8 @@ internal class StructureComparer(IDatabaseStructure reference, IDatabaseStructur
         return new Difference
         {
             DatabaseObjectType = element.DatabaseObjectType,
-            SpecificKind = element.SpecificKind,
+            SpecificDatabaseObjectType = element.SpecificDatabaseObjectType,
+            SpecificDatabaseObjectTypePluralName = element.SpecificDatabaseObjectTypePluralName,
             SchemaName = owner?.Reference.SchemaName ?? element.SchemaName,
             OwnerType = owner?.Reference.DatabaseObjectType,
             OwnerName = owner?.Reference.Name,

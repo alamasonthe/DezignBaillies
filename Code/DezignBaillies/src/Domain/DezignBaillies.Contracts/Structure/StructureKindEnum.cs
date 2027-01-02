@@ -16,9 +16,9 @@ public enum StructureKindEnum
     CheckConstraints,
     Triggers,
 
-    /// <summary>The list of the specific kinds. Each of these kinds then has its own reading.</summary>
-    SpecificObjects,
+    /// <summary>The objects that the domain does not describe. Each of their types then has its own reading.</summary>
+    SpecificDatabaseObjects,
 
-    /// <summary>The characteristics of the tables, of their columns, keys, constraints and indexes that the other types of databases may not have.</summary>
-    SpecificProperties
+    /// <summary>The characteristics of the tables, of their columns, keys, constraints and indexes that the domain does not describe.</summary>
+    SpecificDatabaseObjectProperties
 }

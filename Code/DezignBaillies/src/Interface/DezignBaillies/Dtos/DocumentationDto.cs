@@ -11,8 +11,5 @@ public class DocumentationDto
     /// <summary>What is perhaps missing in the documentation.</summary>
     public IList<string> Notices { get; set; } = [];
 
-    /// <summary>The types of objects that the database does not contain. Empty when there are none.</summary>
-    public string AbsentText { get; set; } = "";
-
     public IList<(string Title, IList<DocumentedObjectDto> Sheets)> Chapters { get; set; } = [];
 }

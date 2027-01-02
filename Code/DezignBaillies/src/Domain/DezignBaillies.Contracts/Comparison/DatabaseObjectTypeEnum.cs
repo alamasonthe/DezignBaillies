@@ -15,6 +15,6 @@ public enum DatabaseObjectTypeEnum
     StoredProcedure,
     Function,
 
-    /// <summary>An object of a specific kind. Only the module that read it knows what it is.</summary>
-    Specific
+    /// <summary>An object that the domain does not describe. Its module gives its type and its properties.</summary>
+    SpecificDatabaseObject
 }

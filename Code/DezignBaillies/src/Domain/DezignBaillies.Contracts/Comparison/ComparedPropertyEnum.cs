@@ -24,13 +24,13 @@ public enum ComparedPropertyEnum
     Parameter,
 
     ReferencedColumns,
-    DeleteAction,
-    UpdateAction,
+    DeleteRule,
+    UpdateRule,
     IsUnique,
     FilterExpression,
 
-    /// <summary>The expression of a check constraint.</summary>
-    Expression,
+    /// <summary>The condition of a check constraint.</summary>
+    CheckClause,
 
     /// <summary>The timing and the events of a trigger.</summary>
     Events,
@@ -39,5 +39,5 @@ public enum ComparedPropertyEnum
     Definition,
 
     /// <summary>A characteristic that only its module knows. The item of the property gives its name and its value.</summary>
-    Specific
+    SpecificDatabaseObjectProperty
 }

@@ -93,7 +93,7 @@ internal static class DocumentedObjectAdapter
 
     #region SQL text and notices
 
-    internal static string GetSqlText(object item) => (item as IDependentObject)?.Definition ?? (item as ISpecificObject)?.Definition ?? "";
+    internal static string GetSqlText(object item) => (item as IDependentObject)?.Definition ?? (item as ISpecificDatabaseObject)?.Definition ?? "";
 
     /// <summary>What the analysis could not read about an object.</summary>
     internal static IList<string> GetNotices(object item, string databaseObjectType)
@@ -101,7 +101,7 @@ internal static class DocumentedObjectAdapter
         var notices = new List<string>();
         if (item is IFunction)
             notices.Add("The analysis does not read the parameters of the functions.");
-        if (item is IDependentObject { Definition: null } or ISpecificObject { IsDefinitionReadable: false })
+        if (item is IDependentObject { Definition: null } or ISpecificDatabaseObject { IsDefinitionReadable: false })
             notices.Add($"The SQL text of this {databaseObjectType} cannot be read.");
         if (item is IDependentObject { Dependencies: null } source)
             notices.Add($"What this {databaseObjectType} uses is not known. {source.DependenciesError ?? "Analyze the database again to read it."}");
@@ -113,7 +113,7 @@ internal static class DocumentedObjectAdapter
     #region Technical details
 
     internal static IList<KeyValuePair<string, string>> GetProperties(object item) =>
-        item is ISpecificObject specific ? specific.Properties.Select(property => KeyValuePair.Create(property.Name, GetValue(property))).ToList() : [];
+        item is ISpecificDatabaseObject specific ? specific.Properties.Select(property => KeyValuePair.Create(property.Name, GetValue(property))).ToList() : [];
 
     internal static void TakeDetails(DocumentedObjectDto sheet, object item, Func<object, string> getName)
     {
@@ -130,14 +130,14 @@ internal static class DocumentedObjectAdapter
     // The columns already say which ones are in a key. Only the characteristics that depend on the type of database are missing.
     private static IList<TechnicalDetailDto> CreateDetails(ITable table, Func<object, string> getName) =>
     [
-        .. table.SpecificProperties.Select(property => CreateDetail("Table detail", property.Name, GetValue(property))),
-        .. new[] { table.PrimaryKey }.OfType<IPrimaryKey>().Where(key => key.SpecificProperties.Count > 0).Select(key => CreateDetail("Primary key", key.Name, AddProperties("", key))),
-        .. table.ForeignKeys.Where(key => key.SpecificProperties.Count > 0).Select(key => CreateDetail("Foreign key", key.Name, AddProperties($"to {getName(key.ReferencedTable)}", key))),
+        .. GetShownProperties(table).Select(property => CreateDetail("Table detail", property.Name, GetValue(property))),
+        .. new[] { table.PrimaryKey }.OfType<IPrimaryKey>().Where(key => GetShownProperties(key).Any()).Select(key => CreateDetail("Primary key", key.Name, AddProperties("", key))),
+        .. table.ForeignKeys.Where(key => GetShownProperties(key).Any()).Select(key => CreateDetail("Foreign key", key.Name, AddProperties($"to {getName(key.ReferencedTable)}", key))),
         .. table.Indexes.Select(CreateDetail),
         .. table.UniqueConstraints.Select(constraint => CreateDetail("Unique constraint", constraint.Name, AddProperties($"on {string.Join(", ", constraint.Columns.Select(column => column.Name))}", constraint))),
-        .. table.CheckConstraints.Select(constraint => CreateDetail("Check", constraint.Name, AddProperties(constraint.Expression is { } expression ? GetExpression(expression) : "", constraint))),
+        .. table.CheckConstraints.Select(constraint => CreateDetail("Check", constraint.Name, AddProperties(constraint.CheckClause is { } expression ? GetExpression(expression) : "", constraint))),
         .. table.Triggers.Select(CreateDetail),
-        .. table.Columns.Where(column => column.SpecificProperties.Count > 0).Select(column => CreateDetail("Column detail", column.Name, AddProperties("", column)))
+        .. table.Columns.Where(column => column.SpecificDatabaseObjectProperties.Count > 0).Select(column => CreateDetail("Column detail", column.Name, AddProperties("", column)))
     ];
 
     private static TechnicalDetailDto CreateDetail(string category, string? name, string explanation) => new() { Category = category, Name = name ?? "", Explanation = explanation };
@@ -170,11 +170,13 @@ internal static class DocumentedObjectAdapter
         return CreateDetail("Trigger", trigger.Name, AddProperties(string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)), trigger));
     }
 
-    private static string GetValue(ISpecificProperty property) => property.IsReadable ? property.Value ?? "" : "not given by the database";
+    private static string GetValue(ISpecificDatabaseObjectProperty property) => property.IsReadable ? property.Value ?? "" : "not given by the database";
 
-    /// <summary>Completes an explanation with the characteristics that the other types of databases may not have.</summary>
+    private static IEnumerable<ISpecificDatabaseObjectProperty> GetShownProperties(ISpecificDetails owner) => owner.SpecificDatabaseObjectProperties.Where(property => !property.ReplacesName);
+
+    /// <summary>Completes an explanation with the characteristics that the domain does not describe.</summary>
     private static string AddProperties(string explanation, ISpecificDetails owner) =>
-        string.Join("; ", owner.SpecificProperties.Select(property => $"{Uncapitalize(property.Name)}: {GetValue(property)}").Prepend(explanation).Where(part => part.Length > 0));
+        string.Join("; ", GetShownProperties(owner).Select(property => $"{Uncapitalize(property.Name)}: {GetValue(property)}").Prepend(explanation).Where(part => part.Length > 0));
 
     #endregion
 }

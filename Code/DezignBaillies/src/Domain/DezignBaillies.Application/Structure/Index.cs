@@ -10,5 +10,5 @@ public class Index : IIndex
     public bool IsFiltered { get; set; }
     public string? FilterExpression { get; set; }
     public string? Definition { get; set; }
-    public IList<ISpecificProperty> SpecificProperties { get; set; } = [];
+    public IList<ISpecificDatabaseObjectProperty> SpecificDatabaseObjectProperties { get; set; } = [];
 }

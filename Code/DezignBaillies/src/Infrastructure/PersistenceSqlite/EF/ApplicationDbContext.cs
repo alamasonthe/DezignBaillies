@@ -21,8 +21,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<CheckConstraintDto> CheckConstraints { get; set; }
     public DbSet<TriggerDto> Triggers { get; set; }
     public DbSet<StructureReadingDto> StructureReadings { get; set; }
-    public DbSet<SpecificKindDto> SpecificKinds { get; set; }
-    public DbSet<SpecificObjectDto> SpecificObjects { get; set; }
+    public DbSet<SpecificDatabaseObjectReadingDto> SpecificDatabaseObjectReadings { get; set; }
+    public DbSet<SpecificDatabaseObjectDto> SpecificDatabaseObjects { get; set; }
     public DbSet<ViewDto> Views { get; set; }
     public DbSet<ViewColumnDto> ViewColumns { get; set; }
     public DbSet<ViewDependencyDto> ViewDependencies { get; set; }
@@ -92,8 +92,8 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<ForeignKeyDto>().HasOne(item => item.ReferencedTable).WithMany();
         modelBuilder.Entity<ForeignKeyDto>().HasMany(item => item.ColumnPairs).WithOne().HasForeignKey(item => item.ForeignKeyId);
         ConfigureDetails(modelBuilder);
-        ConfigureSpecificObjects(modelBuilder);
-        ConfigureSpecificProperties(modelBuilder);
+        ConfigureSpecificDatabaseObjects(modelBuilder);
+        ConfigureSpecificDatabaseObjectProperties(modelBuilder);
         ConfigureUniqueNames(modelBuilder);
         database.HasMany(item => item.Views).WithOne().HasForeignKey(item => item.DatabaseId);
         modelBuilder.Entity<ViewDto>().HasMany(item => item.Columns).WithOne().HasForeignKey(item => item.ViewId);
@@ -204,31 +204,31 @@ public class ApplicationDbContext : DbContext
         trigger.PrimitiveCollection(item => item.Events).ElementType().HasConversion<string>();
     }
 
-    private static void ConfigureSpecificObjects(ModelBuilder modelBuilder)
+    private static void ConfigureSpecificDatabaseObjects(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<DatabaseDto>().HasMany(item => item.SpecificKinds).WithOne().HasForeignKey(item => item.DatabaseId);
-        var kind = modelBuilder.Entity<SpecificKindDto>();
-        kind.HasIndex(item => new { item.DatabaseId, item.Name }).IsUnique();
-        kind.Property(item => item.State).HasConversion<string>();
-        kind.HasMany(item => item.Objects).WithOne().HasForeignKey(item => item.SpecificKindId);
+        modelBuilder.Entity<DatabaseDto>().HasMany(item => item.SpecificDatabaseObjectReadings).WithOne().HasForeignKey(item => item.DatabaseId);
+        var reading = modelBuilder.Entity<SpecificDatabaseObjectReadingDto>();
+        reading.HasIndex(item => new { item.DatabaseId, item.SpecificDatabaseObjectType }).IsUnique();
+        reading.Property(item => item.State).HasConversion<string>();
+        reading.HasMany(item => item.SpecificDatabaseObjects).WithOne().HasForeignKey(item => item.SpecificDatabaseObjectReadingId);
 
-        var specificObject = modelBuilder.Entity<SpecificObjectDto>();
+        var specificObject = modelBuilder.Entity<SpecificDatabaseObjectDto>();
         specificObject.HasOne(item => item.Table).WithMany().HasForeignKey(item => item.TableId).OnDelete(DeleteBehavior.Cascade);
         specificObject.HasOne(item => item.View).WithMany().HasForeignKey(item => item.ViewId).OnDelete(DeleteBehavior.Cascade);
-        specificObject.ToTable(item => item.HasCheckConstraint("CK_SpecificObjects_Owner", "TableId IS NULL OR ViewId IS NULL"));
+        specificObject.ToTable(item => item.HasCheckConstraint("CK_SpecificDatabaseObjects_Owner", "TableId IS NULL OR ViewId IS NULL"));
         specificObject.ComplexCollection(item => item.Properties, item => item.ToJson());
     }
 
     // They are always read with their object, so they do not need their own table.
-    private static void ConfigureSpecificProperties(ModelBuilder modelBuilder)
+    private static void ConfigureSpecificDatabaseObjectProperties(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<TableDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<TableDto>().ComplexCollection(item => item.SpecificDatabaseObjectProperties, item => item.ToJson());
         modelBuilder.Entity<TableDto>().ComplexCollection(item => item.PrimaryKeyProperties, item => item.ToJson());
-        modelBuilder.Entity<ColumnDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
-        modelBuilder.Entity<ForeignKeyDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
-        modelBuilder.Entity<IndexDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
-        modelBuilder.Entity<UniqueConstraintDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
-        modelBuilder.Entity<CheckConstraintDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
-        modelBuilder.Entity<TriggerDto>().ComplexCollection(item => item.SpecificProperties, item => item.ToJson());
+        modelBuilder.Entity<ColumnDto>().ComplexCollection(item => item.SpecificDatabaseObjectProperties, item => item.ToJson());
+        modelBuilder.Entity<ForeignKeyDto>().ComplexCollection(item => item.SpecificDatabaseObjectProperties, item => item.ToJson());
+        modelBuilder.Entity<IndexDto>().ComplexCollection(item => item.SpecificDatabaseObjectProperties, item => item.ToJson());
+        modelBuilder.Entity<UniqueConstraintDto>().ComplexCollection(item => item.SpecificDatabaseObjectProperties, item => item.ToJson());
+        modelBuilder.Entity<CheckConstraintDto>().ComplexCollection(item => item.SpecificDatabaseObjectProperties, item => item.ToJson());
+        modelBuilder.Entity<TriggerDto>().ComplexCollection(item => item.SpecificDatabaseObjectProperties, item => item.ToJson());
     }
 }

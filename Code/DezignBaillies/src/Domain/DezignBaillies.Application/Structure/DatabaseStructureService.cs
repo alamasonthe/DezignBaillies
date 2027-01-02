@@ -90,7 +90,7 @@ public class DatabaseStructureService : IDatabaseStructureService
         var views = structure.Views;
         var columns = tables.SelectMany(table => table.Columns).ToList();
         var actions = tables.SelectMany(table => table.ForeignKeys)
-            .Count(key => key.DeleteAction is not (null or ReferentialActionEnum.NoAction) || key.UpdateAction is not (null or ReferentialActionEnum.NoAction));
+            .Count(key => key.DeleteRule is not (null or ReferentialActionEnum.NoAction) || key.UpdateRule is not (null or ReferentialActionEnum.NoAction));
         var counts = new (string Name, int Count)[]
         {
             ("indexes", tables.Sum(table => table.Indexes.Count) + views.Sum(view => view.Indexes.Count)),
@@ -104,12 +104,13 @@ public class DatabaseStructureService : IDatabaseStructureService
         };
         _logger.Log(LogLevelEnum.Information,
             $"Details of database '{database.Name}': {string.Join(", ", counts.Select(item => $"{item.Name} {item.Count}"))}.");
-        if (structure.SpecificKinds.Count > 0)
+        if (structure.SpecificDatabaseObjectReadings.Count > 0)
             _logger.Log(LogLevelEnum.Information,
-                $"Specific objects of database '{database.Name}': {string.Join(", ", structure.SpecificKinds.Select(kind => $"{kind.PluralName} {kind.Objects.Count}"))}.");
+                $"Specific objects of database '{database.Name}': {string.Join(", ", structure.SpecificDatabaseObjectReadings.Select(reading =>
+                    $"{reading.SpecificDatabaseObjectTypePluralName} {structure.SpecificDatabaseObjects.Count(item => item.SpecificDatabaseObjectType == reading.SpecificDatabaseObjectType)}"))}.");
 
         var readings = structure.Readings.Select(item => (Name: item.Key.ToString(), Reading: item.Value))
-            .Concat(structure.SpecificKinds.Select(kind => (Name: kind.PluralName, kind.Reading)));
+            .Concat(structure.SpecificDatabaseObjectReadings.Select(reading => (Name: reading.SpecificDatabaseObjectTypePluralName, Reading: (IStructureReading)reading)));
         foreach (var (kind, reading) in readings.Where(item => item.Reading.State != ReadingStateEnum.Complete))
         {
             var state = reading.State == ReadingStateEnum.Partial ? "partly read" : "not read";

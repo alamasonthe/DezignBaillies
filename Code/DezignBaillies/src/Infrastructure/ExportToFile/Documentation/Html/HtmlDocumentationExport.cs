@@ -79,8 +79,6 @@ internal class HtmlDocumentationExport(TimeProvider time) : IExport<IDatabaseDoc
                 page.Append($"<tr><td><a href=\"#{item.Id}\">{Encode(item.Name)}</a></td><td class=\"muted\">{Encode(item.ColumnCountText)}</td></tr>\n");
             page.Append("</tbody></table></section>\n");
         }
-        if (content.AbsentText.Length > 0)
-            page.Append($"<p class=\"muted absent\">{Encode(content.AbsentText)}</p>\n");
         page.Append("</div>\n");
     }
 

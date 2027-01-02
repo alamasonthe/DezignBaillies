@@ -93,7 +93,7 @@ internal class RebuiltObjects
             return true;
 
         // A rule or a policy can also read other tables.
-        return part.Source is ISpecificObject && !isKept && MigrationPlan.GetTables(Plan.Compared)
+        return part.Source is ISpecificDatabaseObject && !isKept && MigrationPlan.GetTables(Plan.Compared)
             .Any(other => other != table && SqlText.Mentions(part.Creation, other.SchemaName, other.Name) && other.Columns.Any(column => IsTouched(column) && SqlText.MentionsColumn(part.Creation, column.Name)));
     }
 

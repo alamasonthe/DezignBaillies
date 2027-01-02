@@ -44,12 +44,12 @@ internal static partial class SqlText
 
     #region Reading
 
-    internal static string? GetProperty(ISpecificDetails source, string name) => GetValue(source.SpecificProperties, name);
+    internal static string? GetProperty(ISpecificDetails source, string name) => GetValue(source.SpecificDatabaseObjectProperties, name);
 
-    internal static string? GetProperty(ISpecificObject source, string name) => GetValue(source.Properties, name);
+    internal static string? GetProperty(ISpecificDatabaseObject source, string name) => GetValue(source.Properties, name);
 
     // An analysis saved before a name changed still has the old one. Without it, the script would forget the property.
-    private static string? GetValue(IList<ISpecificProperty> properties, string name) => (properties.FirstOrDefault(property => property.Name == name)
+    private static string? GetValue(IList<ISpecificDatabaseObjectProperty> properties, string name) => (properties.FirstOrDefault(property => property.Name == name)
         ?? properties.FirstOrDefault(property => PropertyNames.OldNames.TryGetValue(name, out var oldName) && property.Name == oldName))?.Value;
 
     /// <summary>PostgreSQL adds quotation marks only to the names that need them, so both forms are searched.</summary>

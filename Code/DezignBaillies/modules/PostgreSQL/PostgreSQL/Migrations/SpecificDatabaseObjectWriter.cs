@@ -3,23 +3,23 @@ using DezignBaillies.Contracts.Structure;
 namespace PostgreSQL.Migrations;
 
 /// <summary>Writes the sequences, the types, the extensions and the event triggers.</summary>
-internal class SpecificObjectWriter(MigrationPlan plan)
+internal class SpecificDatabaseObjectWriter(MigrationPlan plan)
 {
-    private static string? Get(ISpecificObject source, string property) => SqlText.GetProperty(source, property);
+    private static string? Get(ISpecificDatabaseObject source, string property) => SqlText.GetProperty(source, property);
 
-    private static string GetName(ISpecificObject source) => SqlText.GetName(source.SchemaName, source.Name);
+    private static string GetName(ISpecificDatabaseObject source) => SqlText.GetName(source.SchemaName, source.Name);
 
     /// <summary>The chosen objects of one kind, with the present ones. The removed ones are not there.</summary>
-    private IEnumerable<(ISpecificObject Reference, ISpecificObject? Compared)> GetChanges(string kind) => plan.Changes
-        .Where(change => change.Difference.SpecificKind?.Name == kind && change.Reference is ISpecificObject).Select(change => ((ISpecificObject)change.Reference!, change.Compared as ISpecificObject));
+    private IEnumerable<(ISpecificDatabaseObject Reference, ISpecificDatabaseObject? Compared)> GetChanges(string kind) => plan.Changes
+        .Where(change => change.Difference.SpecificDatabaseObjectType == kind && change.Reference is ISpecificDatabaseObject).Select(change => ((ISpecificDatabaseObject)change.Reference!, change.Compared as ISpecificDatabaseObject));
 
-    internal IEnumerable<MigrationStep> GetSteps() => GetChanges(KindNames.Type).Select(change => CreateStep(change.Reference, change.Compared is { } compared ? ChangeType(change.Reference, compared) : [CreateType(change.Reference)]))
-        .Concat(GetChanges(KindNames.Sequence).Select(change => CreateStep(change.Reference, [WriteSequence(change.Reference, change.Compared)])));
+    internal IEnumerable<MigrationStep> GetSteps() => GetChanges(SpecificDatabaseObjectTypeNames.Type).Select(change => CreateStep(change.Reference, change.Compared is { } compared ? ChangeType(change.Reference, compared) : [CreateType(change.Reference)]))
+        .Concat(GetChanges(SpecificDatabaseObjectTypeNames.Sequence).Select(change => CreateStep(change.Reference, [WriteSequence(change.Reference, change.Compared)])));
 
-    private MigrationStep CreateStep(ISpecificObject source, IEnumerable<MigrationCommand> commands) =>
+    private MigrationStep CreateStep(ISpecificDatabaseObject source, IEnumerable<MigrationCommand> commands) =>
         new() { SchemaName = source.SchemaName, Name = source.Name, References = plan.GetReferences(source), Commands = commands.ToList() };
 
-    private static MigrationCommand WriteSequence(ISpecificObject reference, ISpecificObject? compared) => MigrationCommand.Create(
+    private static MigrationCommand WriteSequence(ISpecificDatabaseObject reference, ISpecificDatabaseObject? compared) => MigrationCommand.Create(
         $"Sequence {GetName(reference)}{(compared is null ? "" : ". Its next number still follows the last one.")}",
         $"{(compared is null ? "CREATE" : "ALTER")} SEQUENCE {GetName(reference)} AS {Get(reference, PropertyNames.DataType)} INCREMENT BY {Get(reference, PropertyNames.Increment)} "
         + $"MINVALUE {Get(reference, PropertyNames.Minimum)} MAXVALUE {Get(reference, PropertyNames.Maximum)} START WITH {Get(reference, PropertyNames.Start)} "
@@ -29,7 +29,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
 
     #region Types
 
-    private static MigrationCommand CreateType(ISpecificObject type)
+    private static MigrationCommand CreateType(ISpecificDatabaseObject type)
     {
         var (name, kind) = (GetName(type), Get(type, PropertyNames.Kind));
         if (kind == PropertyNames.Domain)
@@ -46,7 +46,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
             kind == PropertyNames.Range ? new MigrationWarning("The analysis only reads the type of the limits. Check the other options of this range.") : null);
     }
 
-    private static IEnumerable<MigrationCommand> ChangeType(ISpecificObject reference, ISpecificObject compared)
+    private static IEnumerable<MigrationCommand> ChangeType(ISpecificDatabaseObject reference, ISpecificDatabaseObject compared)
     {
         var (name, kind) = (GetName(compared), Get(reference, PropertyNames.Kind));
         if (kind != Get(compared, PropertyNames.Kind) || kind == PropertyNames.Range)
@@ -55,7 +55,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
             : kind == PropertyNames.CompositeType ? ChangeComposite(name, reference, compared) : ChangeDomain(name, reference, compared);
     }
 
-    private static IEnumerable<MigrationCommand> ChangeEnumeration(string name, ISpecificObject reference, ISpecificObject compared)
+    private static IEnumerable<MigrationCommand> ChangeEnumeration(string name, ISpecificDatabaseObject reference, ISpecificDatabaseObject compared)
     {
         var (wanted, present) = (SqlText.Split(Get(reference, PropertyNames.Values)), SqlText.Split(Get(compared, PropertyNames.Values)));
         foreach (var (value, index) in wanted.Select((value, index) => (value, index)).Where(item => !present.Contains(item.value)))
@@ -73,7 +73,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
             yield return MigrationCommand.CreateOmission($"Type {name}: the order of the values is not the same, and PostgreSQL cannot change it.");
     }
 
-    private static IEnumerable<MigrationCommand> ChangeComposite(string name, ISpecificObject reference, ISpecificObject compared)
+    private static IEnumerable<MigrationCommand> ChangeComposite(string name, ISpecificDatabaseObject reference, ISpecificDatabaseObject compared)
     {
         var (wanted, present) = (SqlText.Split(Get(reference, PropertyNames.Attributes)), SqlText.Split(Get(compared, PropertyNames.Attributes)));
         var presentNames = present.Select(GetAttributeName).ToList();
@@ -90,7 +90,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
 
     private static string GetAttributeName(string attribute) => attribute[..SqlText.FindOutside(attribute, " ")];
 
-    private static IEnumerable<MigrationCommand> ChangeDomain(string name, ISpecificObject reference, ISpecificObject compared)
+    private static IEnumerable<MigrationCommand> ChangeDomain(string name, ISpecificDatabaseObject reference, ISpecificDatabaseObject compared)
     {
         if (Get(reference, PropertyNames.BaseType) != Get(compared, PropertyNames.BaseType))
             yield return MigrationCommand.CreateOmission($"Domain {name}: PostgreSQL cannot change its base type from {Get(compared, PropertyNames.BaseType)} to {Get(reference, PropertyNames.BaseType)}.");
@@ -126,7 +126,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
 
     internal IEnumerable<MigrationCommand> GetExtensions()
     {
-        foreach (var (reference, compared) in GetChanges(KindNames.Extension))
+        foreach (var (reference, compared) in GetChanges(SpecificDatabaseObjectTypeNames.Extension))
         {
             var (name, version, schema) = (SqlText.Quote(reference.Name), Get(reference, PropertyNames.Version) ?? "", Get(reference, PropertyNames.Schema) ?? "public");
             var warning = new MigrationWarning("Its files must be on the server in this version. Otherwise, PostgreSQL refuses it and nothing is changed.");
@@ -149,7 +149,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
     /// <summary>They come last, because they react to the commands of the script.</summary>
     internal IEnumerable<MigrationCommand> GetEventTriggers()
     {
-        foreach (var (reference, compared) in GetChanges(KindNames.EventTrigger))
+        foreach (var (reference, compared) in GetChanges(SpecificDatabaseObjectTypeNames.EventTrigger))
         {
             var name = SqlText.Quote(reference.Name);
             var creation = GetCreation(reference);
@@ -164,7 +164,7 @@ internal class SpecificObjectWriter(MigrationPlan plan)
         }
     }
 
-    private static string GetCreation(ISpecificObject trigger)
+    private static string GetCreation(ISpecificDatabaseObject trigger)
     {
         var tags = Get(trigger, PropertyNames.OnlyFor)?.Split(", ").Select(SqlText.GetText);
         return $"CREATE EVENT TRIGGER {SqlText.Quote(trigger.Name)} ON {Get(trigger, PropertyNames.Event)}{(tags is null ? "" : $" WHEN TAG IN ({string.Join(", ", tags)})")} EXECUTE FUNCTION {Get(trigger, PropertyNames.Function)};";

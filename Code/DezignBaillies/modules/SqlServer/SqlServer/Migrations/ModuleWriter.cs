@@ -48,7 +48,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
     }
 
     private static bool IsUsedByTables(IDependentObject function, IDatabaseStructure structure) => structure.Tables
-        .SelectMany(table => table.Columns.SelectMany(column => new[] { column.ColumnDefault, column.GenerationExpression }).Concat(table.CheckConstraints.Select(item => item.Expression)))
+        .SelectMany(table => table.Columns.SelectMany(column => new[] { column.ColumnDefault, column.GenerationExpression }).Concat(table.CheckConstraints.Select(item => item.CheckClause)))
         .Any(expression => expression?.Contains($"{GetName(function)}(", StringComparison.OrdinalIgnoreCase) == true);
 
     internal void WriteModules()
@@ -208,8 +208,8 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
                 WriteTrigger(plan.GetFinal(trigger), plan.RebuiltModules.Contains(owner) ? null : trigger, schemaName, SqlText.GetName(schemaName, name));
         }
 
-        foreach (var difference in plan.Differences.Where(difference => difference.SpecificKind?.Name == KindNames.DatabaseTrigger && difference.ReferenceObject is ISpecificObject))
-            WriteDatabaseTrigger((ISpecificObject)difference.ReferenceObject!, difference.ComparedObject as ISpecificObject);
+        foreach (var difference in plan.Differences.Where(difference => difference.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.DatabaseTrigger && difference.ReferenceObject is ISpecificDatabaseObject))
+            WriteDatabaseTrigger((ISpecificDatabaseObject)difference.ReferenceObject!, difference.ComparedObject as ISpecificDatabaseObject);
     }
 
     private void WriteTrigger(ITrigger trigger, ITrigger? compared, string? schemaName, string ownerName)
@@ -220,7 +220,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
             WriteState(name, ownerName, trigger.IsEnabled, trigger.Definition is null && compared is null);
     }
 
-    private void WriteDatabaseTrigger(ISpecificObject trigger, ISpecificObject? compared)
+    private void WriteDatabaseTrigger(ISpecificDatabaseObject trigger, ISpecificDatabaseObject? compared)
     {
         WriteTrigger($"Database trigger {SqlText.Quote(trigger.Name)}", trigger.Definition, compared?.Definition, compared is not null, null, trigger.Name);
         var isEnabled = SqlText.GetProperty(trigger, PropertyNames.Enabled) != "No";
@@ -253,7 +253,7 @@ internal class ModuleWriter(MigrationPlan plan, MigrationScript script)
     {
         foreach (var difference in plan.GetRemoved<ITrigger>())
             script.AddInactive($"Delete the trigger {SqlText.GetName(difference.SchemaName, difference.Name)}", $"DROP TRIGGER {SqlText.GetName(difference.SchemaName, difference.Name)};");
-        foreach (var difference in plan.Differences.Where(difference => difference.SpecificKind?.Name == KindNames.DatabaseTrigger && difference.State == DifferenceEnum.OnlyInCompared))
+        foreach (var difference in plan.Differences.Where(difference => difference.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.DatabaseTrigger && difference.State == DifferenceEnum.OnlyInCompared))
             script.AddInactive($"Delete the database trigger {SqlText.Quote(difference.Name)}", $"DROP TRIGGER {SqlText.Quote(difference.Name)} ON DATABASE;");
 
         // The ones that use others are deleted first.

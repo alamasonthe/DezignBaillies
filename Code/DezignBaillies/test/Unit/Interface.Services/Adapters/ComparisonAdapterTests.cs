@@ -21,10 +21,12 @@ public class ComparisonAdapterTests
         (id.IsAutoIncrement, name.ColumnDefault, name.GenerationExpression) = (true, "(0)", "[Id]*2");
         var table = Factory.CreateTable("dbo", "Orders", [id, name], null, []);
         var key = Factory.CreateForeignKey("FK", table, [(name, id)]);
-        (key.DeleteAction, key.UpdateAction) = (ReferentialActionEnum.SetNull, ReferentialActionEnum.NoAction);
+        (key.DeleteRule, key.UpdateRule) = (ReferentialActionEnum.SetNull, ReferentialActionEnum.NoAction);
         var index = Factory.CreateIndex("IX", true, [Factory.CreateIndexColumn(id, null, true), Factory.CreateIndexColumn(null, "lower(x)", false)]);
         var check = Factory.CreateCheckConstraint("CK", "[Id]>0");
-        check.IsNameGenerated = true;
+        var replacement = Factory.CreateSpecificDatabaseObjectProperty("Generated name", "Yes");
+        replacement.ReplacesName = true;
+        check.SpecificDatabaseObjectProperties.Add(replacement);
         var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.InsteadOf, [TriggerEventEnum.Update, TriggerEventEnum.Insert], null);
         var parameter = Factory.CreateProcedureParameter("@Id", "int", ParameterDirectionEnum.InputOutput);
         var procedure = Factory.CreateStoredProcedure("dbo", "Add", [parameter], "SELECT 1");
@@ -40,11 +42,11 @@ public class ComparisonAdapterTests
             [
                 Write(id, ComparedPropertyEnum.DataType), Write(name, ComparedPropertyEnum.IsNullable), Write(name, ComparedPropertyEnum.ColumnDefault),
                 Write(id, ComparedPropertyEnum.IsAutoIncrement), Write(id, ComparedPropertyEnum.IsGenerated), Write(name, ComparedPropertyEnum.GenerationExpression), Write(table, ComparedPropertyEnum.ColumnOrder),
-                Write(key, ComparedPropertyEnum.Columns), Write(key, ComparedPropertyEnum.ReferencedColumns), Write(key, ComparedPropertyEnum.DeleteAction), Write(key, ComparedPropertyEnum.UpdateAction),
+                Write(key, ComparedPropertyEnum.Columns), Write(key, ComparedPropertyEnum.ReferencedColumns), Write(key, ComparedPropertyEnum.DeleteRule), Write(key, ComparedPropertyEnum.UpdateRule),
                 Write(index, ComparedPropertyEnum.Columns), Write(index, ComparedPropertyEnum.IsUnique), Write(index, ComparedPropertyEnum.FilterExpression),
-                Write(check, ComparedPropertyEnum.Name), Write(check, ComparedPropertyEnum.Expression), Write(trigger, ComparedPropertyEnum.Events), Write(trigger, ComparedPropertyEnum.IsEnabled),
+                Write(check, ComparedPropertyEnum.Name), Write(check, ComparedPropertyEnum.CheckClause), Write(trigger, ComparedPropertyEnum.Events), Write(trigger, ComparedPropertyEnum.IsEnabled),
                 Write(procedure, ComparedPropertyEnum.Parameter, parameter), Write(view, ComparedPropertyEnum.Columns), Write(view, ComparedPropertyEnum.ViewColumn, name),
-                Write(table, ComparedPropertyEnum.Specific, Factory.CreateSpecificProperty("Detail", "1"))
+                Write(table, ComparedPropertyEnum.SpecificDatabaseObjectProperty, Factory.CreateSpecificDatabaseObjectProperty("Detail", "1"))
             ]);
     }
 
@@ -68,7 +70,7 @@ public class ComparisonAdapterTests
         var table = Factory.CreateTable("dbo", "Orders", [Factory.CreateColumn("Id", "int", false)], null, []);
         table.PrimaryKey = Factory.CreatePrimaryKey(null, [table.Columns[0]]);
         var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.After, [], null);
-        trigger.SpecificProperties.Add(Factory.CreateSpecificProperty("Other event", "START"));
+        trigger.SpecificDatabaseObjectProperties.Add(Factory.CreateSpecificDatabaseObjectProperty("Other event", "START"));
         Difference CreatePart(DatabaseObjectTypeEnum type, string name, object part) => new() { DatabaseObjectType = type, Name = name, State = DifferenceEnum.OnlyInCompared, ComparedObject = part };
         var difference = new Difference
         {
@@ -129,10 +131,18 @@ public class ComparisonAdapterTests
     public void EachUnreadPartHasItsName()
     {
         var reading = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
-        IUnreadPart CreatePart(StructureKindEnum part, ISpecificKind? kind = null) => new UnreadPart { Part = part, SpecificKind = kind, Reference = reading, Compared = reading, IsComparedOutdated = true };
+        IUnreadPart CreatePart(StructureKindEnum part, string? type = null, string? pluralName = null) => new UnreadPart
+        {
+            Part = part,
+            SpecificDatabaseObjectType = type,
+            SpecificDatabaseObjectTypePluralName = pluralName,
+            Reference = reading,
+            Compared = reading,
+            IsComparedOutdated = true
+        };
 
         Assert.Equal(("Computed columns", "Views", "Aliases"), (UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.ComputedColumns)), UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.Views)),
-            UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.SpecificObjects, Factory.CreateSpecificKind("Alias", "Aliases", reading, [])))));
+            UnreadPartAdapter.GetName(CreatePart(StructureKindEnum.SpecificDatabaseObjects, "Alias", "Aliases"))));
     }
 
     #endregion

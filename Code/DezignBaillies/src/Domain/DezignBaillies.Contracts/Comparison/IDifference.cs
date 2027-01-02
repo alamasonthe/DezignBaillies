@@ -7,8 +7,11 @@ public interface IDifference
 {
     DatabaseObjectTypeEnum DatabaseObjectType { get; set; }
 
-    /// <summary>The kind of a specific object, with the names that its module gives. Null for the other objects.</summary>
-    ISpecificKind? SpecificKind { get; set; }
+    /// <summary>The type of a specific object, as its module writes it. Null for the other objects.</summary>
+    string? SpecificDatabaseObjectType { get; set; }
+
+    /// <summary>Title of a list of these specific objects. Null for the other objects.</summary>
+    string? SpecificDatabaseObjectTypePluralName { get; set; }
 
     string? SchemaName { get; set; }
 

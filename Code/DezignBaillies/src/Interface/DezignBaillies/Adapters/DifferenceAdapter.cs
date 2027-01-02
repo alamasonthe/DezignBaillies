@@ -100,7 +100,7 @@ public static class DifferenceAdapter
     public static string GetName(IDifference difference) => difference.Name.Length > 0 ? difference.Name : (difference.ReferenceObject ?? difference.ComparedObject) switch
     {
         IUniqueConstraint constraint => $"({string.Join(", ", constraint.Columns.Select(column => column.Name))})",
-        ICheckConstraint constraint => constraint.Expression ?? "(no name)",
+        ICheckConstraint constraint => constraint.CheckClause ?? "(no name)",
         _ => DatabaseObjectTypeAdapter.GetName(difference)
     };
 

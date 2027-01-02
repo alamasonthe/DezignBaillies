@@ -2,7 +2,7 @@
 
 Ce vocabulaire fixe les mots de la solution. Un mot désigne une seule notion, et une notion n’a qu’un mot, dans le code, à l’écran et dans la documentation.
 
-Un nom se compose d’un terme métier, suivi si besoin d’un suffixe qui donne le rôle de la classe. Par exemple, `CatalogService` est le service du catalog.
+Un nom se compose d’un terme métier, suivi si besoin d’un suffixe qui donne le rôle de la classe. Par exemple, `SettingsRepository` donne accès aux réglages conservés.
 
 Un nom dit le concept exact. Les mots génériques, comme Result, Kind, Data ou Info, ne disent pas ce qu’est la chose et ne sont pas utilisés.
 
@@ -10,10 +10,10 @@ Un nom dit le concept exact. Les mots génériques, comme Result, Kind, Data ou 
 
 - **Domaine**
   - [Database](Domaine/Database.md) : la base de données relationnelle et ce qu’elle contient.
-  - [Modules](Domaine/Modules.md) : les modules qui complètent l’application.
-  - [Tooling](Domaine/Tooling.md) : les outils qui aident l’utilisateur à parcourir et à découvrir une base.
+  - [Modules](Domaine/Modules.md)
+  - [Tooling](Domaine/Tooling.md)
 - [Transverse](Transverse.md) : ce qui sert à toute la solution.
-- [Hexagonal architecture](HexagonalArchitecture.md) : les parties de la solution et les suffixes des classes.
+- [Hexagonal architecture](HexagonalArchitecture.md) : les suffixes des classes.
 
 ## Normes
 
@@ -35,4 +35,3 @@ Les deux normes emploient parfois un même mot pour deux notions. La solution do
 | La base de données | `Database` | database | catalog |
 | La description complète d’une base | `Structure` | schema, décrit comme la description de la « structure of a database » | |
 | Le texte qui précède le nom d’un objet, par exemple `dbo` ou `public` | `SchemaName` | | schema name |
-| L’ensemble des contributions des modules | `Catalog` | | |

@@ -11,5 +11,5 @@ public class Column : IColumn
     public bool IsGenerated { get; set; }
     public string? GenerationExpression { get; set; }
     public bool IsAutoIncrement { get; set; }
-    public IList<ISpecificProperty> SpecificProperties { get; set; } = [];
+    public IList<ISpecificDatabaseObjectProperty> SpecificDatabaseObjectProperties { get; set; } = [];
 }

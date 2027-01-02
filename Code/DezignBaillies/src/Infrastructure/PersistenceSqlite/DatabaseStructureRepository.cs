@@ -29,14 +29,14 @@ public class DatabaseStructureRepository : IDatabaseStructureRepository
     {
         await using var context = _storage.OpenContext();
         var dto = await context.Databases.AsSplitQuery().Include(item => item.Tables).Include(item => item.Views)
-            .Include(item => item.StoredProcedures).Include(item => item.Functions).Include(item => item.Readings).Include(item => item.SpecificKinds).FindSavedAsync(database, cancellationToken);
+            .Include(item => item.StoredProcedures).Include(item => item.Functions).Include(item => item.Readings).Include(item => item.SpecificDatabaseObjectReadings).FindSavedAsync(database, cancellationToken);
 
-        // The previous objects are deleted with their content, because they no longer belong to the database. The readings and the specific kinds too.
+        // The previous objects are deleted with their content, because they no longer belong to the database. The readings too.
         dto.IsAnalyzed = true;
         dto.LastAnalyzedAt = analyzedAt;
         var adapter = new StructureDtoAdapter();
         adapter.FillObjects(dto, structure);
-        dto.SpecificKinds = adapter.ToSpecificKinds(structure);
+        dto.SpecificDatabaseObjectReadings = adapter.ToSpecificDatabaseObjectReadings(structure);
         dto.Readings = structure.Readings
             .Select(item => new StructureReadingDto { Kind = item.Key, State = item.Value.State, Reason = item.Value.Reason })
             .ToList();

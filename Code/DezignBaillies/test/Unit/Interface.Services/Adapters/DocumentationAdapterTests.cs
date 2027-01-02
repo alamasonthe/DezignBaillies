@@ -81,34 +81,39 @@ public class DocumentationAdapterTests
     public void ObjectsOfTheTypeOfDatabaseComeAfterTheOtherOnes()
     {
         var (orders, invoices) = (Factory.CreateTable("dbo", "Orders", [], null, []), Factory.CreateTable("dbo", "Invoices", [], null, []));
-        var hidden = Factory.CreateSpecificProperty("Condition", null);
+        var hidden = Factory.CreateSpecificDatabaseObjectProperty("Condition", null);
         hidden.IsReadable = false;
-        ISpecificObject CreatePolicy(ITable table)
+        ISpecificDatabaseObject CreatePolicy(ITable table)
         {
-            var policy = Factory.CreateSpecificObject(null, "own_rows", [hidden], null);
+            var policy = Factory.CreateSpecificDatabaseObject("Row security policy", null, "own_rows", [hidden], null);
             policy.Table = table;
             return policy;
         }
-        var trigger = Factory.CreateSpecificObject(null, "Audit", [], null);
+        var trigger = Factory.CreateSpecificDatabaseObject("Database trigger", null, "Audit", [], null);
         trigger.IsDefinitionReadable = false;
-        ISpecificKind CreateKind(string name, string pluralName, string? reason, params IList<ISpecificObject> objects) => Factory.CreateSpecificKind(name, pluralName,
-            Factory.CreateStructureReading(reason is null ? ReadingStateEnum.Complete : ReadingStateEnum.Partial, reason), objects);
+        ISpecificDatabaseObjectReading CreateReading(string type, string pluralName, string? reason) =>
+            Factory.CreateSpecificDatabaseObjectReading(type, pluralName, reason is null ? ReadingStateEnum.Complete : ReadingStateEnum.Partial, reason);
         var structure = Factory.CreateDatabaseStructure([orders, invoices], [], [], []);
-        structure.Readings[StructureKindEnum.SpecificObjects] = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
-        structure.SpecificKinds = [
-            CreateKind("Sequence", "Sequences", "No right.", Factory.CreateSpecificObject("dbo", "Numbers", [Factory.CreateSpecificProperty("Start", "1")], null)),
-            CreateKind("Synonym", "Synonyms", "No right."),
-            CreateKind("Rule", "Rules", null),
-            CreateKind("Type", "Types", null, Factory.CreateSpecificObject("dbo", "Numbers", [], null)),
-            CreateKind("Row security policy", "Row security policies", null, CreatePolicy(orders), CreatePolicy(invoices)),
-            CreateKind("Database trigger", "Database triggers", null, trigger),
-            Factory.CreateSpecificKind("Extension", "Extensions", Factory.CreateStructureReading(ReadingStateEnum.NotRead, "Too old."), [])];
+        structure.Readings[StructureKindEnum.SpecificDatabaseObjects] = Factory.CreateStructureReading(ReadingStateEnum.Complete, null);
+        structure.SpecificDatabaseObjectReadings = [
+            CreateReading("Sequence", "Sequences", "No right."),
+            CreateReading("Synonym", "Synonyms", "No right."),
+            CreateReading("Rule", "Rules", null),
+            CreateReading("Type", "Types", null),
+            CreateReading("Row security policy", "Row security policies", null),
+            CreateReading("Database trigger", "Database triggers", null),
+            Factory.CreateSpecificDatabaseObjectReading("Extension", "Extensions", ReadingStateEnum.NotRead, "Too old.")];
+        structure.SpecificDatabaseObjects = [
+            Factory.CreateSpecificDatabaseObject("Sequence", "dbo", "Numbers", [Factory.CreateSpecificDatabaseObjectProperty("Start", "1")], null),
+            Factory.CreateSpecificDatabaseObject("Type", "dbo", "Numbers", [], null),
+            CreatePolicy(orders), CreatePolicy(invoices), trigger];
 
         var documentation = Create(null, structure);
+
+        // The rules were read and there are none, so nothing mentions them.
         Assert.Equal(["Tables", "Sequences", "Types", "Row security policies", "Database triggers"], documentation.Chapters.Select(chapter => chapter.Title));
         Assert.Equal("2 tables, 1 sequence, 1 type, 2 row security policies, 1 database trigger", documentation.Summary);
         Assert.Equal(["The analysis could not read everything about these objects: sequences, synonyms. No right.", "These objects were not read: extensions. Too old."], documentation.Notices);
-        Assert.Equal("None in this database: rules", documentation.AbsentText);
 
         var sequence = Assert.Single(documentation.Chapters[1].Sheets);
         Assert.Equal(("Numbers", "sequence", "Start", "1"), (sequence.Name, sequence.DatabaseObjectType, sequence.Properties[0].Key, sequence.Properties[0].Value));
@@ -128,7 +133,12 @@ public class DocumentationAdapterTests
         table.ForeignKeys.Add(Factory.CreateForeignKey("FK", table, [(table.Columns[1], table.Columns[0])]));
         table.Indexes.Add(Factory.CreateIndex("IX", false, [Factory.CreateIndexColumn(table.Columns[1], null, false)]));
         foreach (var (owner, name) in new (ISpecificDetails, string)[] { (table, "Row security"), (table.PrimaryKey, "Index kind"), (table.ForeignKeys[0], "Enabled"), (table.Indexes[0], "Included columns"), (table.Columns[0], "Collation") })
-            owner.SpecificProperties.Add(Factory.CreateSpecificProperty(name, "Value"));
+            owner.SpecificDatabaseObjectProperties.Add(Factory.CreateSpecificDatabaseObjectProperty(name, "Value"));
+
+        // It only recognizes the table, so it is not shown.
+        var replacement = Factory.CreateSpecificDatabaseObjectProperty("Completes", "dbo.Others");
+        replacement.ReplacesName = true;
+        table.SpecificDatabaseObjectProperties.Add(replacement);
 
         var sheet = Create([table]).Chapters[0].Sheets[0];
         Assert.Equal("1 table detail, 1 primary key, 1 foreign key, 1 index, 1 column detail", sheet.TechnicalDetailsText);

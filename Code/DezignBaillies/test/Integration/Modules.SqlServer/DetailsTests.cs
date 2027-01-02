@@ -78,11 +78,12 @@ public class DetailsTests(TemporaryServer server)
             Database triggers: .TR_Tables | Enabled=No | Events=CREATE_VIEW; DDL_TABLE_EVENTS | unknown
             Partition functions: .Years | Data type=date | A limit belongs to=The next partition (RIGHT) | Limits=2025-01-01; 2026-01-01
             Partition schemes: .ByYear | Partition function=Years | Filegroups=PRIMARY; PRIMARY; PRIMARY
-            """, string.Join("\n", structure.SpecificKinds.SelectMany(kind => kind.Objects, (kind, item) => $"{kind.PluralName}: {item.SchemaName}.{item.Name} | "
+            """, string.Join("\n", structure.SpecificDatabaseObjects.Select(item =>
+                $"{structure.SpecificDatabaseObjectReadings.Single(reading => reading.SpecificDatabaseObjectType == item.SpecificDatabaseObjectType).SpecificDatabaseObjectTypePluralName}: {item.SchemaName}.{item.Name} | "
                 + string.Join(" | ", item.Properties.Select(property => $"{property.Name}={property.Value}"))
                 + (item.IsDefinitionReadable ? item.Definition is null ? "" : $" | {item.Definition}" : " | unknown"))), ignoreLineEndingDifferences: true);
         Assert.Equal([("Database trigger", "SQL Server does not give the text of some of them (1).")],
-            structure.SpecificKinds.Where(kind => kind.Reading.State != ReadingStateEnum.Complete).Select(kind => (kind.Name, kind.Reading.Reason)));
+            structure.SpecificDatabaseObjectReadings.Where(reading => reading.State != ReadingStateEnum.Complete).Select(reading => (reading.SpecificDatabaseObjectType, reading.Reason)));
     }
 
     [Fact]
@@ -103,6 +104,7 @@ public class DetailsTests(TemporaryServer server)
             Children index IX_Columns: Index kind=Nonclustered columnstore | Enabled=Yes | Included columns=OtherId, Quantity
             Children index IX_Computed: Index kind=Nonclustered | Enabled=No
             Children index IX_Filtered: Index kind=Nonclustered | Enabled=Yes | Included columns=OtherId
+            history of dbo.Prices: Current table=dbo.Prices
             history of dbo.Prices index ix_history of dbo.Prices: Index kind=Clustered | Enabled=Yes
             OldRates index ix_OldRates: Index kind=Clustered | Enabled=Yes
             Parents key: Index kind=Clustered
@@ -131,9 +133,9 @@ public class DetailsTests(TemporaryServer server)
         var structure = await Analysis.ExtractStructureAsync(server.CreateLimitedSettings("Details").ToJson());
 
         var table = Assert.Single(structure.Tables);
-        Assert.All(table.CheckConstraints, constraint => Assert.Null(constraint.Expression));
-        var readings = structure.Readings.Where(item => item.Key != StructureKindEnum.SpecificObjects).Select(item => item.Value)
-            .Concat(structure.SpecificKinds.Select(kind => kind.Reading)).ToList();
+        Assert.All(table.CheckConstraints, constraint => Assert.Null(constraint.CheckClause));
+        var readings = structure.Readings.Where(item => item.Key != StructureKindEnum.SpecificDatabaseObjects).Select(item => item.Value)
+            .Concat(structure.SpecificDatabaseObjectReadings).ToList();
         Assert.All(readings, reading => Assert.Equal(ReadingStateEnum.Partial, reading.State));
         Assert.All(readings, reading => Assert.Contains("VIEW DEFINITION", reading.Reason));
         Assert.Contains("(2)", structure.Readings[StructureKindEnum.CheckConstraints].Reason);
@@ -141,7 +143,7 @@ public class DetailsTests(TemporaryServer server)
     }
 
     // SQL Server ends the names that it chooses with other characters each time.
-    private static string GetName(string? name, bool? isGenerated) => isGenerated == true ? "generated" : $"{name}{(isGenerated is null ? "?" : "")}";
+    private static string GetName(IConstraint constraint) => constraint.SpecificDatabaseObjectProperties.Any(property => property.ReplacesName) ? "generated" : constraint.Name!;
 
     private static IEnumerable<string> DescribeProperties(ITable table) => new[]
         {
@@ -149,29 +151,33 @@ public class DetailsTests(TemporaryServer server)
             table.PrimaryKey is null ? "" : DescribeProperties(" key", table.PrimaryKey)
         }
         .Concat(table.Columns.Select(item => DescribeProperties($".{item.Name}", item)))
-        .Concat(table.ForeignKeys.Select(item => DescribeProperties($" foreign {GetName(item.Name, item.IsNameGenerated)}", item)))
-        .Concat(table.UniqueConstraints.Select(item => DescribeProperties($" unique {GetName(item.Name, item.IsNameGenerated)}", item)))
-        .Concat(table.CheckConstraints.Select(item => DescribeProperties($" check {GetName(item.Name, item.IsNameGenerated)}", item)))
+        .Concat(table.ForeignKeys.Select(item => DescribeProperties($" foreign {GetName(item)}", item)))
+        .Concat(table.UniqueConstraints.Select(item => DescribeProperties($" unique {GetName(item)}", item)))
+        .Concat(table.CheckConstraints.Select(item => DescribeProperties($" check {GetName(item)}", item)))
         .Concat(table.Indexes.Select(item => DescribeProperties($" index {item.Name.Replace(table.Name, GetName(table))}", item)))
         .Where(text => text.Length > 0)
         .Select(text => GetName(table) + text);
 
-    private static string DescribeProperties(string name, ISpecificDetails item) => item.SpecificProperties.Count == 0 ? ""
-        : $"{name}: {string.Join(" | ", item.SpecificProperties.Select(property => $"{property.Name}={property.Value}"))}";
+    // GetName already tells that the name of a constraint is generated.
+    private static string DescribeProperties(string name, ISpecificDetails item)
+    {
+        var properties = item.SpecificDatabaseObjectProperties.Where(property => item is not IConstraint || !property.ReplacesName).ToList();
+        return properties.Count == 0 ? "" : $"{name}: {string.Join(" | ", properties.Select(property => $"{property.Name}={property.Value}"))}";
+    }
 
     // The name of a history table contains a number that changes each time.
-    private static string GetName(ITable table) => table.CreatedFor is null ? table.Name : $"history of {table.CreatedFor}";
+    private static string GetName(ITable table) => table.SpecificDatabaseObjectProperties.FirstOrDefault(property => property.ReplacesName) is { } current ? $"history of {current.Value}" : table.Name;
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
             .. structure.Tables.Select(table => string.Join("\n  ",
                 [
-                    $"{GetName(table)}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey.Name, table.PrimaryKey.IsNameGenerated)}")}",
+                    $"{GetName(table)}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey)}")}",
                     .. table.Columns.Where(column => column.ColumnDefault is not null || column.IsGenerated || column.IsAutoIncrement)
                         .Select(column => $"{column.Name}: {(column.IsAutoIncrement ? "auto " : "")}{(column.IsGenerated ? $"computed {column.GenerationExpression}" : $"default {column.ColumnDefault ?? "none"}")}"),
-                    .. table.ForeignKeys.Select(key => $"foreign {GetName(key.Name, key.IsNameGenerated)} {key.DeleteAction} {key.UpdateAction}"),
-                    .. table.UniqueConstraints.Select(constraint => $"unique {GetName(constraint.Name, constraint.IsNameGenerated)} {GetNames(constraint.Columns)}"),
-                    .. table.CheckConstraints.Select(constraint => $"check {GetName(constraint.Name, constraint.IsNameGenerated)} {constraint.Expression ?? "unknown"}"),
+                    .. table.ForeignKeys.Select(key => $"foreign {GetName(key)} {key.DeleteRule} {key.UpdateRule}"),
+                    .. table.UniqueConstraints.Select(constraint => $"unique {GetName(constraint)} {GetNames(constraint.Columns)}"),
+                    .. table.CheckConstraints.Select(constraint => $"check {GetName(constraint)} {constraint.CheckClause ?? "unknown"}"),
                     .. DescribeIndexes(table.Indexes).Select(text => text.Replace(table.Name, GetName(table))),
                     .. DescribeTriggers(table.Triggers)
                 ])),

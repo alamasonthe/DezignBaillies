@@ -43,8 +43,6 @@ internal class MarkdownDocumentationExport(TimeProvider time) : IExport<IDatabas
                 text.Append($"- {CreateLink(item.Name, item.Path)}{columns}\n");
             }
         }
-        if (index.AbsentText.Length > 0)
-            text.Append($"\n{MarkdownText.Escape(index.AbsentText)}\n");
         return text.ToString();
     }
 

@@ -66,7 +66,7 @@ public static class PropertyDifferenceAdapter
         IDependentObject code => code.Definition,
         ITrigger trigger => trigger.Definition,
         IIndex index => index.Definition,
-        ISpecificObject specific => specific.Definition,
+        ISpecificDatabaseObject specific => specific.Definition,
         _ => null
     };
 
@@ -117,7 +117,7 @@ public static class PropertyDifferenceAdapter
         var text = string.Join(' ', (GetValue(property, difference, isReference) ?? "None").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (text.Length > 80)
             text = $"{text[..79]}…";
-        return property.Property is ComparedPropertyEnum.DataType or ComparedPropertyEnum.Columns or ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.Expression or ComparedPropertyEnum.Events
+        return property.Property is ComparedPropertyEnum.DataType or ComparedPropertyEnum.Columns or ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.CheckClause or ComparedPropertyEnum.Events
             ? text : $"{name}: {text}";
     }
 
@@ -135,14 +135,14 @@ public static class PropertyDifferenceAdapter
         ComparedPropertyEnum.GenerationExpression => "Calculation",
         ComparedPropertyEnum.ColumnOrder => "Column order",
         ComparedPropertyEnum.ReferencedColumns => "Referenced columns",
-        ComparedPropertyEnum.DeleteAction => "ON DELETE",
-        ComparedPropertyEnum.UpdateAction => "ON UPDATE",
+        ComparedPropertyEnum.DeleteRule => "ON DELETE",
+        ComparedPropertyEnum.UpdateRule => "ON UPDATE",
         ComparedPropertyEnum.IsUnique => "Unique",
-        ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.Expression => "Condition",
+        ComparedPropertyEnum.FilterExpression or ComparedPropertyEnum.CheckClause => "Condition",
         ComparedPropertyEnum.Events => "Moment",
         ComparedPropertyEnum.IsEnabled => "Enabled",
         ComparedPropertyEnum.Definition => "SQL text",
-        ComparedPropertyEnum.ViewColumn or ComparedPropertyEnum.Parameter or ComparedPropertyEnum.Specific => GetItemName(property.ReferenceItem ?? property.ComparedItem),
+        ComparedPropertyEnum.ViewColumn or ComparedPropertyEnum.Parameter or ComparedPropertyEnum.SpecificDatabaseObjectProperty => GetItemName(property.ReferenceItem ?? property.ComparedItem),
         _ => property.Property.ToString()
     };
 
@@ -150,7 +150,7 @@ public static class PropertyDifferenceAdapter
     {
         IColumn column => $"Column {column.Name}",
         IProcedureParameter parameter => $"Parameter {parameter.Name}",
-        ISpecificProperty property => property.Name,
+        ISpecificDatabaseObjectProperty property => property.Name,
         _ => ""
     };
 
@@ -166,7 +166,7 @@ public static class PropertyDifferenceAdapter
         {
             IColumn column => DescribeColumn(column),
             IProcedureParameter parameter => $"{parameter.DataType}, {GetDirection(parameter)}, position {((IStoredProcedure)source!).Parameters.IndexOf(parameter) + 1}",
-            ISpecificProperty specific => specific.Value,
+            ISpecificDatabaseObjectProperty specific => specific.Value,
             _ => GetValue(property.Property, source)
         };
     }
@@ -175,10 +175,10 @@ public static class PropertyDifferenceAdapter
     {
         ITable table when property == ComparedPropertyEnum.ColumnOrder => GetNames(table.Columns),
         IColumn column => GetValue(property, column),
-        IPrimaryKey key => property == ComparedPropertyEnum.Name ? GetConstraintName(key.Name, key.IsNameGenerated) : GetNames(key.Columns),
+        IPrimaryKey key => property == ComparedPropertyEnum.Name ? GetConstraintName(key) : GetNames(key.Columns),
         IForeignKey key => GetValue(property, key),
-        IUniqueConstraint constraint => property == ComparedPropertyEnum.Name ? GetConstraintName(constraint.Name, constraint.IsNameGenerated) : GetNames(constraint.Columns),
-        ICheckConstraint constraint => property == ComparedPropertyEnum.Name ? GetConstraintName(constraint.Name, constraint.IsNameGenerated) : constraint.Expression,
+        IUniqueConstraint constraint => property == ComparedPropertyEnum.Name ? GetConstraintName(constraint) : GetNames(constraint.Columns),
+        ICheckConstraint constraint => property == ComparedPropertyEnum.Name ? GetConstraintName(constraint) : constraint.CheckClause,
         IIndex index => GetValue(property, index),
         ITrigger trigger when property == ComparedPropertyEnum.Events => GetMoment(trigger),
         ITrigger trigger when property == ComparedPropertyEnum.IsEnabled => GetText(trigger.IsEnabled),
@@ -199,11 +199,11 @@ public static class PropertyDifferenceAdapter
 
     private static string? GetValue(ComparedPropertyEnum property, IForeignKey key) => property switch
     {
-        ComparedPropertyEnum.Name => GetConstraintName(key.Name, key.IsNameGenerated),
+        ComparedPropertyEnum.Name => GetConstraintName(key),
         ComparedPropertyEnum.Columns => GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn)),
         ComparedPropertyEnum.ReferencedColumns => GetReferencedColumns(key),
-        ComparedPropertyEnum.DeleteAction => GetText(key.DeleteAction),
-        ComparedPropertyEnum.UpdateAction => GetText(key.UpdateAction),
+        ComparedPropertyEnum.DeleteRule => GetText(key.DeleteRule),
+        ComparedPropertyEnum.UpdateRule => GetText(key.UpdateRule),
         _ => null
     };
 
@@ -223,14 +223,14 @@ public static class PropertyDifferenceAdapter
         IPrimaryKey key => GetNames(key.Columns),
         IForeignKey key => $"{GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn))} to {GetReferencedColumns(key)}",
         IUniqueConstraint constraint => GetNames(constraint.Columns),
-        ICheckConstraint constraint => constraint.Expression,
+        ICheckConstraint constraint => constraint.CheckClause,
         IIndex index => index.IsUnique ? $"{GetColumns(index)}, unique" : GetColumns(index),
-        ITrigger trigger => string.Join(", ", new[] { GetMoment(trigger), GetValues(trigger.SpecificProperties) }.Where(text => !string.IsNullOrEmpty(text))),
-        ISpecificObject specific => GetValues(specific.Properties),
+        ITrigger trigger => string.Join(", ", new[] { GetMoment(trigger), GetValues(trigger.SpecificDatabaseObjectProperties) }.Where(text => !string.IsNullOrEmpty(text))),
+        ISpecificDatabaseObject specific => GetValues(specific.Properties),
         _ => null
     };
 
-    private static string GetValues(IList<ISpecificProperty> properties) =>
+    private static string GetValues(IList<ISpecificDatabaseObjectProperty> properties) =>
         string.Join(", ", properties.Where(property => property.Value is not null).Select(property => $"{property.Name}: {property.Value}"));
 
     private static string GetText(bool value) => value ? "Yes" : "No";
@@ -250,7 +250,8 @@ public static class PropertyDifferenceAdapter
     private static string GetDirection(IProcedureParameter parameter) =>
         parameter.Direction == ParameterDirectionEnum.InputOutput ? "input and output" : parameter.Direction.ToString().ToLowerInvariant();
 
-    private static string? GetConstraintName(string? name, bool? isGenerated) => isGenerated == true ? "Chosen by the database" : name;
+    private static string? GetConstraintName(IConstraint constraint) =>
+        constraint.SpecificDatabaseObjectProperties.Any(property => property.ReplacesName) ? "Chosen by the database" : constraint.Name;
 
     private static string GetNames(IEnumerable<IColumn> columns) => string.Join(", ", columns.Select(column => column.Name));
 

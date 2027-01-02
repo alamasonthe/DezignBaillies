@@ -66,7 +66,7 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
         ];
     }
 
-    private static IEnumerable<string> GetUnreadParts(ITable table) => table.CheckConstraints.Where(item => item.Expression is null).Select(item => $"Check constraint {SqlText.Quote(item.Name ?? "")}")
+    private static IEnumerable<string> GetUnreadParts(ITable table) => table.CheckConstraints.Where(item => item.CheckClause is null).Select(item => $"Check constraint {SqlText.Quote(item.Name ?? "")}")
         .Concat(table.Indexes.Where(item => item.Definition is null).Select(item => $"Index {SqlText.Quote(item.Name)}"))
         .Concat(table.Triggers.Where(item => item.Definition is null).Select(item => $"Trigger {SqlText.Quote(item.Name)}"))
         .Concat(table.Columns.Where(item => item is { IsGenerated: true, GenerationExpression: null }).Select(item => $"Calculation of the column {SqlText.Quote(item.Name)}"));
@@ -77,7 +77,7 @@ internal class TableWriter(MigrationPlan plan, RebuiltObjects rebuilt)
         var partitionOf = SqlText.GetProperty(table, PropertyNames.PartitionOf);
         var parents = MigrationPlan.GetParents(table, plan.Reference);
         var parts = plan.GetParts(table).Where(part => !part.IsLate && !(partitionOf is not null && part.Source is IPrimaryKey && parents.Any(parent => parent.PrimaryKey is not null))).ToList();
-        var inside = parts.Where(part => part.ConstraintText is { } text && !text.EndsWith(" NOT VALID", StringComparison.Ordinal) && part.Source is not ISpecificObject).ToList();
+        var inside = parts.Where(part => part.ConstraintText is { } text && !text.EndsWith(" NOT VALID", StringComparison.Ordinal) && part.Source is not ISpecificDatabaseObject).ToList();
         var constraints = inside.Select(part => $"CONSTRAINT {SqlText.Quote(part.Name)} {part.ConstraintText}");
         var lines = (partitionOf is null ? table.Columns.Select(ColumnText.GetDefinition) : []).Concat(constraints).ToList();
         var list = $"\n(\n    {string.Join(",\n    ", lines)}\n)";

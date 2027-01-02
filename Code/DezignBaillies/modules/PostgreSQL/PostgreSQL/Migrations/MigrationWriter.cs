@@ -16,7 +16,7 @@ internal class MigrationWriter(IMigration migration)
         var rebuilt = new RebuiltObjects(plan);
         var tables = new TableWriter(plan, rebuilt);
         var modules = new ModuleWriter(plan, rebuilt, tables);
-        var others = new SpecificObjectWriter(plan);
+        var others = new SpecificDatabaseObjectWriter(plan);
         var script = new MigrationScript();
 
         script.AddSection("SCHEMAS AND EXTENSIONS", [.. GetSchemas(plan), .. others.GetExtensions()]);
@@ -38,7 +38,7 @@ internal class MigrationWriter(IMigration migration)
     {
         var existing = MigrationPlan.GetTables(plan.Compared).Select(table => table.SchemaName)
             .Concat(MigrationPlan.GetViews(plan.Compared).Concat(MigrationPlan.GetRoutines(plan.Compared)).Select(module => module.SchemaName)).Append("public").ToHashSet();
-        var extensions = plan.GetNew<ISpecificObject>().Where(item => item.Table is null && item.View is null).Select(item => SqlText.GetProperty(item, PropertyNames.Schema));
+        var extensions = plan.GetNew<ISpecificDatabaseObject>().Where(item => item.Table is null && item.View is null).Select(item => SqlText.GetProperty(item, PropertyNames.Schema));
         return plan.Changes.Where(change => change.Compared is null).Select(change => change.Difference.SchemaName).Concat(extensions).OfType<string>()
             .Where(name => name.Length > 0 && !name.StartsWith("pg_", StringComparison.Ordinal) && !existing.Contains(name)).Distinct()
             .Select(name => MigrationCommand.Create($"Schema {SqlText.Quote(name)}", $"CREATE SCHEMA IF NOT EXISTS {SqlText.Quote(name)};"));

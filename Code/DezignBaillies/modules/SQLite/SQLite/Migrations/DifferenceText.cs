@@ -14,7 +14,7 @@ internal static class DifferenceText
         DatabaseObjectTypeEnum.UniqueConstraint => "Unique constraint",
         DatabaseObjectTypeEnum.CheckConstraint => "Check constraint",
         DatabaseObjectTypeEnum.StoredProcedure => "Stored procedure",
-        DatabaseObjectTypeEnum.Specific => difference.SpecificKind!.Name,
+        DatabaseObjectTypeEnum.SpecificDatabaseObject => difference.SpecificDatabaseObjectType!,
         _ => difference.DatabaseObjectType.ToString()
     };
 
@@ -22,7 +22,7 @@ internal static class DifferenceText
     internal static string GetName(IDifference difference) => difference.Name.Length > 0 ? difference.Name : (difference.ReferenceObject ?? difference.ComparedObject) switch
     {
         IUniqueConstraint constraint => $"({string.Join(", ", constraint.Columns.Select(column => column.Name))})",
-        ICheckConstraint constraint => constraint.Expression ?? "(no name)",
+        ICheckConstraint constraint => constraint.CheckClause ?? "(no name)",
         _ => GetDatabaseObjectType(difference)
     };
 
@@ -38,7 +38,7 @@ internal static class DifferenceText
     /// <summary>The part, and what this means for the script.</summary>
     internal static string GetUnreadPart(IUnreadPart part)
     {
-        var name = part.SpecificKind?.PluralName ?? part.Part switch
+        var name = part.SpecificDatabaseObjectTypePluralName ?? part.Part switch
         {
             StructureKindEnum.StoredProcedures => "Stored procedures",
             StructureKindEnum.ColumnDefaults => "Default values",
@@ -47,8 +47,8 @@ internal static class DifferenceText
             StructureKindEnum.ForeignKeyRules => "ON DELETE and ON UPDATE",
             StructureKindEnum.UniqueConstraints => "Unique constraints",
             StructureKindEnum.CheckConstraints => "Check constraints",
-            StructureKindEnum.SpecificObjects => "Other objects of this type of database",
-            StructureKindEnum.SpecificProperties => "Other details of the tables and of their columns, keys and indexes",
+            StructureKindEnum.SpecificDatabaseObjects => "Other objects of this type of database",
+            StructureKindEnum.SpecificDatabaseObjectProperties => "Other details of the tables and of their columns, keys and indexes",
             _ => part.Part.ToString()
         };
         return $"{name}: At least one analysis did not read all of them. Differences may be missing here.";
@@ -60,7 +60,7 @@ internal static class DifferenceText
         if (property.Property == ComparedPropertyEnum.ColumnOrder)
             return ("Column order", GetColumns(difference.ReferenceObject), GetColumns(difference.ComparedObject));
 
-        var (reference, compared) = (property.ReferenceItem as ISpecificProperty, property.ComparedItem as ISpecificProperty);
+        var (reference, compared) = (property.ReferenceItem as ISpecificDatabaseObjectProperty, property.ComparedItem as ISpecificDatabaseObjectProperty);
         return ((reference ?? compared)!.Name, reference?.Value, compared?.Value);
     }
 

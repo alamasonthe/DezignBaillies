@@ -132,7 +132,7 @@ internal class TableDesign
         if (PrimaryKey is { } key && !IsKeyInColumn)
             lines.Add($"PRIMARY KEY ({JoinNames(key.Columns)}){GetConflict(ConflictRules, "PRIMARY KEY")}");
         lines.AddRange(UniqueConstraints.Select(constraint => $"{GetNamePart(constraint.Name)}UNIQUE ({JoinNames(constraint.Columns)}){GetConflict(ConflictRules, GetUniqueRule(constraint.Columns))}"));
-        lines.AddRange(CheckConstraints.Select(constraint => $"{GetNamePart(constraint.Name)}CHECK ({constraint.Expression})"));
+        lines.AddRange(CheckConstraints.Select(constraint => $"{GetNamePart(constraint.Name)}CHECK ({constraint.CheckClause})"));
         lines.AddRange(ForeignKeys.Select(key => $"FOREIGN KEY ({JoinNames(key.ColumnPairs.Select(pair => pair.SourceColumn))}) {GetReference(key)}"));
         var options = new[] { IsStrict ? "STRICT" : null, IsWithoutRowId ? "WITHOUT ROWID" : null }.OfType<string>().ToList();
         return $"""
@@ -181,7 +181,7 @@ internal class TableDesign
     {
         var isDeferred = SqlText.GetProperty(key, PropertyNames.IsDeferred)?.StartsWith("Yes", StringComparison.Ordinal) == true;
         return $"REFERENCES {SqlText.Quote(key.ReferencedTable.Name)} ({JoinNames(key.ColumnPairs.Select(pair => pair.ReferencedColumn))})"
-            + $"{GetAction("DELETE", key.DeleteAction)}{GetAction("UPDATE", key.UpdateAction)}{(isDeferred ? " DEFERRABLE INITIALLY DEFERRED" : "")}";
+            + $"{GetAction("DELETE", key.DeleteRule)}{GetAction("UPDATE", key.UpdateRule)}{(isDeferred ? " DEFERRABLE INITIALLY DEFERRED" : "")}";
     }
 
     private static string GetAction(string moment, ReferentialActionEnum? action) => action switch

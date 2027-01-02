@@ -73,12 +73,12 @@ public sealed class SqlTextProtectionTests : IDisposable
         Assert.Contains("Select Analyze", saved.TextsError);
         Assert.Equal(["Id", "Total"], saved.Tables[0].Columns.Select(column => column.Name));
         StructureKindEnum[] complete = [StructureKindEnum.Tables, StructureKindEnum.AutoIncrements, StructureKindEnum.ForeignKeyRules,
-            StructureKindEnum.UniqueConstraints, StructureKindEnum.SpecificObjects];
+            StructureKindEnum.UniqueConstraints, StructureKindEnum.SpecificDatabaseObjects];
         Assert.Equal(complete, saved.Readings.Where(item => item.Value.State == ReadingStateEnum.Complete).Select(item => item.Key));
         Assert.All(saved.Readings.Where(item => !complete.Contains(item.Key)), item => Assert.Contains(saved.TextsError!, item.Value.Reason));
-        Assert.Equal(ReadingStateEnum.Partial, saved.SpecificKinds[0].Reading.State);
-        Assert.False(saved.SpecificKinds[0].Objects[0].IsDefinitionReadable);
-        Assert.False(saved.SpecificKinds[0].Objects[0].Properties[0].IsReadable);
+        Assert.Equal(ReadingStateEnum.Partial, saved.SpecificDatabaseObjectReadings[0].State);
+        Assert.False(saved.SpecificDatabaseObjects[0].IsDefinitionReadable);
+        Assert.False(saved.SpecificDatabaseObjects[0].Properties[0].IsReadable);
 
         // The new analysis has a new key, which this account can read.
         Protection.IsOtherAccount = false;
@@ -121,9 +121,9 @@ public sealed class SqlTextProtectionTests : IDisposable
             var saved = (await Structures.GetAsync(id))!;
             Assert.Null(saved.TextsError);
             Assert.Equal($"Secret default {id}", saved.Tables[0].Columns[0].ColumnDefault);
-            Assert.Equal([$"Secret property {id}", null], saved.Tables[0].Columns[0].SpecificProperties.Select(property => property.Value));
+            Assert.Equal([$"Secret property {id}", null], saved.Tables[0].Columns[0].SpecificDatabaseObjectProperties.Select(property => property.Value));
             Assert.Equal($"Secret view {id}", saved.Views[0].Definition);
-            var item = saved.SpecificKinds[0].Objects[0];
+            var item = saved.SpecificDatabaseObjects[0];
             Assert.Equal(($"Secret object {id}", $"Secret condition {id}"), (item.Definition, item.Properties[0].Value));
         }
         Assert.DoesNotContain(Logger.Messages, message => message.Contains("Secret"));
@@ -207,7 +207,7 @@ public sealed class SqlTextProtectionTests : IDisposable
         table.Indexes = [index];
         ISpecificDetails[] owners = [table, table.PrimaryKey!, columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         foreach (var (position, owner) in owners.Index())
-            owner.SpecificProperties = [Factory.CreateSpecificProperty("Detail", $"Secret property {position}")];
+            owner.SpecificDatabaseObjectProperties = [Factory.CreateSpecificDatabaseObjectProperty("Detail", $"Secret property {position}")];
 
         var view = Factory.CreateView("dbo", "Totals", [], "Secret view");
         view.DependenciesError = "Secret error";
@@ -217,8 +217,8 @@ public sealed class SqlTextProtectionTests : IDisposable
         var structure = Factory.CreateDatabaseStructure([table], [view], [procedure], functions);
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
-        structure.SpecificKinds = [Factory.CreateSpecificKind("Rule", "Rules", Factory.CreateStructureReading(ReadingStateEnum.Complete, null),
-            [Factory.CreateSpecificObject("dbo", "Rule", [Factory.CreateSpecificProperty("Condition", "Secret rule condition")], "Secret rule")])];
+        structure.SpecificDatabaseObjectReadings = [Factory.CreateSpecificDatabaseObjectReading("Rule", "Rules", ReadingStateEnum.Complete, null)];
+        structure.SpecificDatabaseObjects = [Factory.CreateSpecificDatabaseObject("Rule", "dbo", "Rule", [Factory.CreateSpecificDatabaseObjectProperty("Condition", "Secret rule condition")], "Secret rule")];
         return structure;
     }
 
@@ -227,11 +227,11 @@ public sealed class SqlTextProtectionTests : IDisposable
         var (table, view) = (structure.Tables[0], structure.Views[0]);
         var index = table.Indexes[0];
         ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], index, table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
-        var rule = structure.SpecificKinds[0].Objects[0];
+        var rule = structure.SpecificDatabaseObjects[0];
         return
         [
-            table.Columns[0].ColumnDefault, table.Columns[1].GenerationExpression, table.CheckConstraints[0].Expression, table.Triggers[0].Definition,
-            index.Columns[0].Expression, index.FilterExpression, index.Definition, .. owners.Select(owner => owner.SpecificProperties[0].Value),
+            table.Columns[0].ColumnDefault, table.Columns[1].GenerationExpression, table.CheckConstraints[0].CheckClause, table.Triggers[0].Definition,
+            index.Columns[0].Expression, index.FilterExpression, index.Definition, .. owners.Select(owner => owner.SpecificDatabaseObjectProperties[0].Value),
             view.Definition, view.DependenciesError, view.Triggers[0].Definition, structure.StoredProcedures[0].Definition,
             .. structure.Functions.Select(function => function.Definition), rule.Properties[0].Value, rule.Definition
         ];

@@ -1,6 +1,6 @@
 namespace SqlServer;
 
-/// <summary>Names and values of the properties that only SQL Server has. The reading writes them and the scripts use them.</summary>
+/// <summary>Names and values of the properties that the domain does not describe. The reading writes them and the scripts use them.</summary>
 internal static class PropertyNames
 {
     internal static string AutoIncrementStart { get; set; } = "Auto-increment start";
@@ -13,6 +13,12 @@ internal static class PropertyNames
     internal static string IncludedColumns { get; set; } = "Included columns";
     internal static string PeriodColumns { get; set; } = "Period columns";
     internal static string HistoryTable { get; set; } = "History table";
+
+    /// <summary>On a history table whose name SQL Server chose: the table that has this history.</summary>
+    internal static string CurrentTable { get; set; } = "Current table";
+
+    /// <summary>On a constraint whose name SQL Server chose.</summary>
+    internal static string NameGenerated { get; set; } = "Name chosen by the database";
     internal static string DataType { get; set; } = "Data type";
     internal static string Start { get; set; } = "Start";
     internal static string Increment { get; set; } = "Increment";
@@ -29,7 +35,8 @@ internal static class PropertyNames
     internal static IDictionary<string, string> OldNames { get; set; } = new Dictionary<string, string>
     {
         [IncludedColumns] = "Included fields",
-        [PeriodColumns] = "Period fields"
+        [PeriodColumns] = "Period fields",
+        [CurrentTable] = "CreatedFor"
     };
 
     /// <summary>Shown instead of a name that is not the same in each database, and never means anything.</summary>

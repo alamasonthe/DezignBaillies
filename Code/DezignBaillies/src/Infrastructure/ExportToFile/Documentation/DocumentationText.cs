@@ -3,7 +3,7 @@ using DezignBaillies.Contracts.Structure;
 
 namespace ExportToFile.Documentation;
 
-/// <summary>Says in words what the exported files contain, whatever their format. An object is a table, a view, a procedure, a function or an object of a specific kind.</summary>
+/// <summary>Says in words what the exported files contain, whatever their format. An object is a table, a view, a procedure, a function or a specific object.</summary>
 internal class DocumentationText(IDatabaseDocumentation documentation)
 {
     #region Database
@@ -25,18 +25,12 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
             ("Views", "view", structure.Views),
             ("Procedures", "procedure", structure.StoredProcedures),
             ("Functions", "function", structure.Functions),
-            .. documentation.Structure.SpecificKinds.Select(kind => (kind.PluralName, ObjectText.Uncapitalize(kind.Name), (IEnumerable<object>)kind.Objects))];
+            .. structure.SpecificDatabaseObjectReadings.Select(reading => (reading.SpecificDatabaseObjectTypePluralName, ObjectText.Uncapitalize(reading.SpecificDatabaseObjectType),
+                (IEnumerable<object>)GetObjects(reading)))];
         return chapters
             .Select(chapter => (chapter.Title, chapter.DatabaseObjectType, Objects: (IList<object>)chapter.Objects
                 .OrderBy(GetName, StringComparer.InvariantCultureIgnoreCase).ThenBy(GetName, StringComparer.Ordinal).ToList()))
             .Where(chapter => chapter.Objects.Count > 0).ToList();
-    }
-
-    /// <summary>The specific kinds without object. One that was not entirely read is in the notices instead.</summary>
-    internal string GetAbsentText()
-    {
-        var kinds = documentation.Structure.SpecificKinds.Where(kind => kind.Objects.Count == 0 && kind.Reading.State == ReadingStateEnum.Complete).ToList();
-        return kinds.Count == 0 ? "" : $"None in this database: {GetNames(kinds)}";
     }
 
     /// <summary>What is perhaps missing in the documentation.</summary>
@@ -47,13 +41,13 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
             .Select(reading => $"The analysis could not read everything. {reading.Reason}".TrimEnd()).Distinct().ToList();
 
         // A structure saved by a version that did not know these objects has no reading for them.
-        if (!structure.Readings.TryGetValue(StructureKindEnum.SpecificObjects, out var specific) || specific.State == ReadingStateEnum.NotRead)
+        if (!structure.Readings.TryGetValue(StructureKindEnum.SpecificDatabaseObjects, out var specific) || specific.State == ReadingStateEnum.NotRead)
             notices.Add($"The objects that only this type of database has were not read. {specific?.Reason ?? "Analyze the database again to see them."}");
 
-        // The same reason often hides several kinds of objects.
-        notices.AddRange(structure.SpecificKinds.Where(kind => kind.Reading.State != ReadingStateEnum.Complete).GroupBy(kind => (kind.Reading.State, kind.Reading.Reason))
-            .Select(kinds => (kinds.Key.State == ReadingStateEnum.NotRead ? "These objects were not read" : "The analysis could not read everything about these objects")
-                + $": {GetNames(kinds)}. {kinds.Key.Reason}".TrimEnd()));
+        // The same reason often hides several types of objects.
+        notices.AddRange(structure.SpecificDatabaseObjectReadings.Where(reading => reading.State != ReadingStateEnum.Complete).GroupBy(reading => (reading.State, reading.Reason))
+            .Select(readings => (readings.Key.State == ReadingStateEnum.NotRead ? "These objects were not read" : "The analysis could not read everything about these objects")
+                + $": {GetNames(readings)}. {readings.Key.Reason}".TrimEnd()));
         if (structure.TextsError is { } error)
             notices.Add(error);
         if (documentation.ObjectsWithUnknownTables.Count is > 0 and var count)
@@ -61,7 +55,11 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
         return notices;
     }
 
-    private static string GetNames(IEnumerable<ISpecificKind> kinds) => string.Join(", ", kinds.Select(kind => ObjectText.Uncapitalize(kind.PluralName)));
+    private static string GetNames(IEnumerable<ISpecificDatabaseObjectReading> readings) =>
+        string.Join(", ", readings.Select(reading => ObjectText.Uncapitalize(reading.SpecificDatabaseObjectTypePluralName)));
+
+    private IEnumerable<ISpecificDatabaseObject> GetObjects(ISpecificDatabaseObjectReading reading) =>
+        documentation.Structure.SpecificDatabaseObjects.Where(item => item.SpecificDatabaseObjectType == reading.SpecificDatabaseObjectType);
 
     #endregion
 
@@ -72,13 +70,13 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
     {
         ITable table => GetName(table.SchemaName, table.Name),
         IDependentObject source => GetName(source.SchemaName, source.Name),
-        ISpecificObject specific => GetName(specific.SchemaName, specific.Name) + (GetOwner(specific) is { } owner ? $" on {GetName(owner)}" : ""),
+        ISpecificDatabaseObject specific => GetName(specific.SchemaName, specific.Name) + (GetOwner(specific) is { } owner ? $" on {GetName(owner)}" : ""),
         _ => ""
     };
 
     private string GetName(string? schemaName, string name) => documentation.HasSeveralSchemas && schemaName is not null ? $"{schemaName}.{name}" : name;
 
-    private static object? GetOwner(ISpecificObject item) => (object?)item.Table ?? item.View;
+    private static object? GetOwner(ISpecificDatabaseObject item) => (object?)item.Table ?? item.View;
 
     internal IList<(string Name, string DataType, string Rules, bool IsKey)> GetColumns(object item) => item switch
     {
@@ -109,10 +107,11 @@ internal class DocumentationText(IDatabaseDocumentation documentation)
         }
         if (item is IDependentObject { Dependencies: { } used })
             links.Add(("Uses", used.Tables.Concat<object>(used.Views).Concat(used.StoredProcedures).Concat(used.Functions).Select(target => (target, ObjectText.GetDatabaseObjectType(target)))));
-        if (item is ISpecificObject specific && GetOwner(specific) is { } owner)
+        if (item is ISpecificDatabaseObject specific && GetOwner(specific) is { } owner)
             links.Add(("Belongs to", [(owner, ObjectText.GetDatabaseObjectType(owner))]));
         if (item is ITable or IView)
-            links.AddRange(documentation.Structure.SpecificKinds.Select(kind => (kind.PluralName, kind.Objects.Where(part => GetOwner(part) == item).Select(part => ((object)part, "")))));
+            links.AddRange(documentation.Structure.SpecificDatabaseObjectReadings.Select(reading => (reading.SpecificDatabaseObjectTypePluralName,
+                GetObjects(reading).Where(part => GetOwner(part) == item).Select(part => ((object)part, "")))));
 
         return links.Select(list => (list.Title, Links: (IList<(object Target, string Explanation)>)list.Links.OrderBy(link => GetName(link.Target), StringComparer.InvariantCultureIgnoreCase).ToList()))
             .Where(list => list.Links.Count > 0).ToList();

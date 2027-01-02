@@ -166,14 +166,14 @@ internal class MigrationPlan
     /// <summary>Why the analysis is not enough to create the present table again without losing something, or null.</summary>
     internal string? GetRebuildObstacle(ITable table)
     {
-        var parts = new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.ComputedColumns, StructureKindEnum.SpecificProperties, StructureKindEnum.Indexes, StructureKindEnum.Triggers };
+        var parts = new[] { StructureKindEnum.CheckConstraints, StructureKindEnum.ComputedColumns, StructureKindEnum.SpecificDatabaseObjectProperties, StructureKindEnum.Indexes, StructureKindEnum.Triggers };
         if (parts.Any(part => !Compared.Readings.TryGetValue(part, out var reading) || reading.State != ReadingStateEnum.Complete)
             || table.Columns.Any(column => column is { IsGenerated: true, GenerationExpression: null })
             || table.ForeignKeys.Any(key => SqlText.GetProperty(key, PropertyNames.IsDeferred) is null))
             return "The table must be created again, but its analysis did not read everything that it contains. Analyze the database again.";
         if (new TableDesign(table).FindConflictProblem() is { } problem)
             return problem;
-        var expressions = table.CheckConstraints.Select(constraint => constraint.Expression).Concat(table.Columns.Select(column => column.GenerationExpression));
+        var expressions = table.CheckConstraints.Select(constraint => constraint.CheckClause).Concat(table.Columns.Select(column => column.GenerationExpression));
         return expressions.Any(text => SqlText.UsesAsOwner(text, table.Name))
             ? "The table must be created again under another name for a moment, but one of its conditions or calculations contains its present name." : null;
     }
@@ -242,7 +242,7 @@ internal class MigrationPlan
     {
         if (compared is null)
         {
-            if (reference.Columns.Any(column => column is { IsGenerated: true, GenerationExpression: null }) || reference.CheckConstraints.Any(constraint => constraint.Expression is null))
+            if (reference.Columns.Any(column => column is { IsGenerated: true, GenerationExpression: null }) || reference.CheckConstraints.Any(constraint => constraint.CheckClause is null))
                 return "A calculation or a condition was not read.";
             return null;
         }
@@ -259,9 +259,9 @@ internal class MigrationPlan
             IColumn column => GetColumnObstacle(column, difference.ComparedObject as IColumn, owner, change),
             IPrimaryKey key => GetMissing(GetMissingColumns(change.Present, key.Columns)) ?? change.After.FindAutoIncrementProblem() ?? change.After.FindConflictProblem(),
             IUniqueConstraint constraint => GetMissing(GetMissingColumns(change.Present, constraint.Columns)),
-            ICheckConstraint constraint => constraint.Expression is null ? "Its condition was not read."
-                : GetMissing(GetMissingColumns(change.Present, GetUsedColumns(constraint.Expression, owner)))
-                    ?? (SqlText.UsesAsOwner(constraint.Expression, owner.Name) ? "Its condition contains the name of the table, which must be created again under another name for a moment." : null),
+            ICheckConstraint constraint => constraint.CheckClause is null ? "Its condition was not read."
+                : GetMissing(GetMissingColumns(change.Present, GetUsedColumns(constraint.CheckClause, owner)))
+                    ?? (SqlText.UsesAsOwner(constraint.CheckClause, owner.Name) ? "Its condition contains the name of the table, which must be created again under another name for a moment." : null),
             IForeignKey key => GetMissing(GetMissingColumns(change.Present, key.ColumnPairs.Select(pair => pair.SourceColumn))) ?? GetForeignKeyObstacle(key),
             _ => null
         };

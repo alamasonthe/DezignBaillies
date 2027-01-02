@@ -17,7 +17,6 @@ internal static class HtmlAdapter
             DatabaseName = documentation.DatabaseName,
             Summary = text.GetSummary(),
             AnalysisText = ObjectText.GetAnalysisText(documentation.AnalyzedAt, time),
-            AbsentText = text.GetAbsentText(),
             Notices = text.GetNotices(),
             Chapters = chapters.Select(chapter => (chapter.Title, (IList<HtmlObjectDto>)chapter.Objects.Select(item => CreateObject(item, chapter.DatabaseObjectType, text, ids)).ToList())).ToList()
         };

@@ -122,6 +122,17 @@ DIAGRAMME
 
 11. Export PNG et PDF
 
+40. Le diagramme, un vrai concept du domaine
+    Aujourd'hui, ce n'est pas clair :
+    IDiagramGeneration rend un simple texte (string),
+    IDiagramVisualization reçoit ce même texte,
+    et IDatabaseDiagram porte à la fois le texte,
+    son format et l'objet qui l'affiche.
+    Refactoriser pour que cet ensemble soit cohérent :
+    un type Diagram à la place du string.
+    Risque d'évolution majeure.
+    Hors du chantier de vocabulaire en cours.
+
 
 TECHNIQUE
 

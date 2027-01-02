@@ -1,9 +1,9 @@
 namespace PersistenceSqlite.Dtos;
 
-public class SpecificObjectDto
+public class SpecificDatabaseObjectDto
 {
     public int Id { get; set; }
-    public int SpecificKindId { get; set; }
+    public int SpecificDatabaseObjectReadingId { get; set; }
 
     // The table or the view that contains the object. Both are empty for an object of the database itself.
     public int? TableId { get; set; }
@@ -15,7 +15,7 @@ public class SpecificObjectDto
     public required string Name { get; set; }
 
     // The properties are always read together, so they do not need their own table.
-    public List<SpecificPropertyDto> Properties { get; set; } = [];
+    public List<SpecificDatabaseObjectPropertyDto> Properties { get; set; } = [];
     public string? Definition { get; set; }
     public bool IsDefinitionReadable { get; set; }
 }

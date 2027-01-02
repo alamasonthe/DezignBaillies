@@ -58,9 +58,9 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, CreateReading(kind));
 
-        // The kinds are always the same. Each of them tells how its objects were read.
-        structure.Readings[StructureKindEnum.SpecificObjects] = factory.CreateStructureReading(ReadingStateEnum.Complete, null);
-        structure.SpecificKinds = await new SpecificObjectReader(connection, factory, CanSeeEverything ? null : HiddenReason).ReadAsync();
+        // The types are always the same. Each of them has a reading that tells how its objects were read.
+        structure.Readings[StructureKindEnum.SpecificDatabaseObjects] = factory.CreateStructureReading(ReadingStateEnum.Complete, null);
+        await new SpecificDatabaseObjectReader(connection, factory, CanSeeEverything ? null : HiddenReason).ReadAsync(structure);
         return structure;
     }
 
@@ -136,8 +136,10 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             // The history table may be hidden to the login.
             var isGenerated = row.GetBoolean(2);
             Tables.TryGetValue(row.GetInt32(1), out var history);
-            if (isGenerated)
-                history?.CreatedFor = $"{table.SchemaName}.{table.Name}";
+            if (isGenerated && history is not null)
+            {
+                AddNameReplacement(history, PropertyNames.CurrentTable, $"{table.SchemaName}.{table.Name}");
+            }
             Add(table, PropertyNames.HistoryTable, isGenerated ? PropertyNames.GeneratedName : history is null ? null : $"{history.SchemaName}.{history.Name}");
         });
     }
@@ -433,7 +435,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             Add(column, PropertyNames.Collation, collation);
     }
 
-    private void Add(ISpecificDetails owner, string name, string? value) => owner.SpecificProperties.Add(factory.CreateSpecificProperty(name, value));
+    private void Add(ISpecificDetails owner, string name, string? value) => owner.SpecificDatabaseObjectProperties.Add(factory.CreateSpecificDatabaseObjectProperty(name, value));
 
     private static string GetText(bool value) => value ? "Yes" : "No";
 
@@ -459,7 +461,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (table.PrimaryKey is null)
             {
                 table.PrimaryKey = factory.CreatePrimaryKey(row.GetString(1), []);
-                table.PrimaryKey.IsNameGenerated = row.GetBoolean(3);
+                AddGeneratedName(table.PrimaryKey, row.GetBoolean(3));
                 Add(table.PrimaryKey, PropertyNames.IndexKind, GetIndexKind(row.GetString(4)));
             }
             table.PrimaryKey.Columns.Add(column);
@@ -493,15 +495,28 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (!foreignKeys.TryGetValue(row.GetInt32(0), out var foreignKey))
             {
                 foreignKey = factory.CreateForeignKey(name, Tables[row.GetInt32(4)], []);
-                foreignKey.IsNameGenerated = row.GetBoolean(6);
-                foreignKey.DeleteAction = GetAction(row.GetInt32(7));
-                foreignKey.UpdateAction = GetAction(row.GetInt32(8));
+                AddGeneratedName(foreignKey, row.GetBoolean(6));
+                foreignKey.DeleteRule = GetAction(row.GetInt32(7));
+                foreignKey.UpdateRule = GetAction(row.GetInt32(8));
                 AddState(foreignKey, row, 9);
                 foreignKeys.Add(row.GetInt32(0), foreignKey);
                 Tables[row.GetInt32(2)].ForeignKeys.Add(foreignKey);
             }
             foreignKey.ColumnPairs.Add((source, referenced));
         });
+    }
+
+    private void AddGeneratedName(IConstraint constraint, bool isGenerated)
+    {
+        if (isGenerated)
+            AddNameReplacement(constraint, PropertyNames.NameGenerated, GetText(true));
+    }
+
+    private void AddNameReplacement(ISpecificDetails owner, string name, string? value)
+    {
+        var property = factory.CreateSpecificDatabaseObjectProperty(name, value);
+        property.ReplacesName = true;
+        owner.SpecificDatabaseObjectProperties.Add(property);
     }
 
     // SQL Server does not trust a constraint when some rows were added without checking it.
@@ -600,7 +615,7 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
             if (!constraints.TryGetValue(row.GetInt32(1), out var constraint))
             {
                 constraint = factory.CreateUniqueConstraint(row.GetString(2), []);
-                constraint.IsNameGenerated = row.GetBoolean(3);
+                AddGeneratedName(constraint, row.GetBoolean(3));
                 Add(constraint, PropertyNames.IndexKind, GetIndexKind(row.GetString(5)));
                 constraints.Add(row.GetInt32(1), constraint);
                 Tables[row.GetInt32(0)].UniqueConstraints.Add(constraint);
@@ -622,9 +637,9 @@ internal class StructureReader(SqlConnection connection, IEntityFactory factory,
                 return;
 
             var constraint = factory.CreateCheckConstraint(row.GetString(1), ExpressionText.RemoveParentheses(GetText(row, 3)));
-            constraint.IsNameGenerated = row.GetBoolean(2);
+            AddGeneratedName(constraint, row.GetBoolean(2));
             AddState(constraint, row, 4);
-            if (constraint.Expression is null)
+            if (constraint.CheckClause is null)
                 CountUnreadableText(StructureKindEnum.CheckConstraints);
             table.CheckConstraints.Add(constraint);
         });

@@ -1,7 +1,7 @@
 namespace PostgreSQL;
 
-/// <summary>The kinds of objects that not all the databases have. The reading writes them and the scripts use them.</summary>
-internal static class KindNames
+/// <summary>The types of the objects that the domain does not describe. The reading writes them and the scripts use them.</summary>
+internal static class SpecificDatabaseObjectTypeNames
 {
     internal static string Sequence { get; set; } = "Sequence";
     internal static string Type { get; set; } = "Type";

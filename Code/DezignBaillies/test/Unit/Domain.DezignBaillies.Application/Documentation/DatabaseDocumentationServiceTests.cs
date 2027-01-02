@@ -44,12 +44,11 @@ public class DatabaseDocumentationServiceTests
     }
 
     [Fact]
-    public void SpecificObjectsCountAmongTheSchemas()
+    public void SpecificDatabaseObjectsCountAmongTheSchemas()
     {
         var structure = Factory.CreateDatabaseStructure([Factory.CreateTable("a", "Item", [], null, [])], [], [], []);
         bool HasSeveralSchemas() => Service.Create(Factory.CreateDatabase(1, "Shop", null, null, null), null, structure).HasSeveralSchemas;
-        void AddSequence(string? schemaName) => structure.SpecificKinds.Add(Factory.CreateSpecificKind("Sequence", "Sequences",
-            Factory.CreateStructureReading(ReadingStateEnum.Complete, null), [Factory.CreateSpecificObject(schemaName, "Numbers", [], null)]));
+        void AddSequence(string? schemaName) => structure.SpecificDatabaseObjects.Add(Factory.CreateSpecificDatabaseObject("Sequence", schemaName, "Numbers", [], null));
 
         AddSequence(null);
         Assert.False(HasSeveralSchemas());

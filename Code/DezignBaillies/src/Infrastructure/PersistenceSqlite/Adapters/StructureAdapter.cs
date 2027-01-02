@@ -38,33 +38,49 @@ internal class StructureAdapter(IEntityFactory factory)
 
         foreach (var reading in database.Readings.OrderBy(dto => dto.Kind))
             structure.Readings.Add(reading.Kind, factory.CreateStructureReading(reading.State, reading.Reason));
-        structure.SpecificKinds = database.SpecificKinds.OrderBy(dto => dto.Position).Select(ToSpecificKind).ToList();
+        foreach (var reading in database.SpecificDatabaseObjectReadings.OrderBy(dto => dto.Position))
+        {
+            structure.SpecificDatabaseObjectReadings.Add(factory.CreateSpecificDatabaseObjectReading(reading.SpecificDatabaseObjectType, reading.SpecificDatabaseObjectTypePluralName, reading.State, reading.Reason));
+            foreach (var item in reading.SpecificDatabaseObjects.OrderBy(dto => dto.Position))
+                structure.SpecificDatabaseObjects.Add(ToSpecificDatabaseObject(item, reading.SpecificDatabaseObjectType));
+        }
         return structure;
     }
 
-    private ISpecificKind ToSpecificKind(SpecificKindDto dto)
+    private ISpecificDatabaseObject ToSpecificDatabaseObject(SpecificDatabaseObjectDto dto, string specificDatabaseObjectType)
     {
-        var objects = dto.Objects.OrderBy(item => item.Position).Select(ToSpecificObject).ToList();
-        return factory.CreateSpecificKind(dto.Name, dto.PluralName, factory.CreateStructureReading(dto.State, dto.Reason), objects);
-    }
-
-    private ISpecificObject ToSpecificObject(SpecificObjectDto dto)
-    {
-        var item = factory.CreateSpecificObject(dto.SchemaName, dto.Name, ToSpecificProperties(dto.Properties), dto.Definition);
+        var item = factory.CreateSpecificDatabaseObject(specificDatabaseObjectType, dto.SchemaName, dto.Name, ToSpecificDatabaseObjectProperties(dto.Properties), dto.Definition);
         item.Table = dto.TableId is { } tableId ? _tables[tableId] : null;
         item.View = dto.ViewId is { } viewId ? _views[viewId] : null;
         item.IsDefinitionReadable = dto.IsDefinitionReadable;
         return item;
     }
 
-    private IList<ISpecificProperty> ToSpecificProperties(IEnumerable<SpecificPropertyDto> dtos) => dtos.Select(ToSpecificProperty).ToList();
+    private IList<ISpecificDatabaseObjectProperty> ToSpecificDatabaseObjectProperties(IEnumerable<SpecificDatabaseObjectPropertyDto> dtos) => dtos.Select(ToSpecificDatabaseObjectProperty).ToList();
 
-    private ISpecificProperty ToSpecificProperty(SpecificPropertyDto dto)
+    // The previous versions saved apart that the database chose the name.
+    private IList<ISpecificDatabaseObjectProperty> ToConstraintProperties(IEnumerable<SpecificDatabaseObjectPropertyDto> dtos, bool? isNameGenerated)
     {
-        var property = factory.CreateSpecificProperty(dto.Name, dto.Value);
+        var properties = ToSpecificDatabaseObjectProperties(dtos);
+        if (isNameGenerated == true)
+            properties.Add(CreateNameReplacement("IsNameGenerated", "Yes"));
+        return properties;
+    }
+
+    private ISpecificDatabaseObjectProperty CreateNameReplacement(string name, string value)
+    {
+        var property = factory.CreateSpecificDatabaseObjectProperty(name, value);
+        property.ReplacesName = true;
+        return property;
+    }
+
+    private ISpecificDatabaseObjectProperty ToSpecificDatabaseObjectProperty(SpecificDatabaseObjectPropertyDto dto)
+    {
+        var property = factory.CreateSpecificDatabaseObjectProperty(dto.Name, dto.Value);
         property.IsReadable = dto.IsReadable;
         property.IsSql = dto.IsSql;
         property.IsMinor = dto.IsMinor;
+        property.ReplacesName = dto.ReplacesName;
         return property;
     }
 
@@ -131,16 +147,20 @@ internal class StructureAdapter(IEntityFactory factory)
             .Select(column => _columns[column.Id])
             .ToList();
         var primaryKey = key.Count == 0 ? null : factory.CreatePrimaryKey(dto.PrimaryKeyName, key);
-        primaryKey?.IsNameGenerated = dto.IsPrimaryKeyNameGenerated;
-        primaryKey?.SpecificProperties = ToSpecificProperties(dto.PrimaryKeyProperties);
+        primaryKey?.SpecificDatabaseObjectProperties = ToConstraintProperties(dto.PrimaryKeyProperties, dto.IsPrimaryKeyNameGenerated);
 
         var table = factory.CreateTable(dto.SchemaName, dto.Name, columns, primaryKey, []);
         table.Indexes = ToIndexes(dto.Indexes);
         table.UniqueConstraints = dto.UniqueConstraints.OrderBy(constraint => constraint.Position).Select(ToUniqueConstraint).ToList();
         table.CheckConstraints = dto.CheckConstraints.OrderBy(constraint => constraint.Position).Select(ToCheckConstraint).ToList();
         table.Triggers = ToTriggers(dto.Triggers);
-        table.CreatedFor = dto.CreatedFor;
-        table.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
+        table.SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(dto.SpecificDatabaseObjectProperties);
+
+        // Only the module knows the present name of this property, so it keeps the one of the previous versions.
+        if (dto.PreviousCreatedFor is { } createdFor)
+        {
+            table.SpecificDatabaseObjectProperties.Add(CreateNameReplacement("CreatedFor", createdFor));
+        }
         _tables.Add(dto.Id, table);
         return table;
     }
@@ -152,7 +172,7 @@ internal class StructureAdapter(IEntityFactory factory)
         column.IsGenerated = dto.IsComputed;
         column.GenerationExpression = dto.ComputedExpression;
         column.IsAutoIncrement = dto.IsAutoIncrement;
-        column.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
+        column.SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(dto.SpecificDatabaseObjectProperties);
         _columns.Add(dto.Id, column);
         return column;
     }
@@ -172,7 +192,7 @@ internal class StructureAdapter(IEntityFactory factory)
         index.IsFiltered = dto.IsFiltered;
         index.FilterExpression = dto.FilterExpression;
         index.Definition = dto.Definition;
-        index.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
+        index.SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(dto.SpecificDatabaseObjectProperties);
         return index;
     }
 
@@ -186,16 +206,14 @@ internal class StructureAdapter(IEntityFactory factory)
     {
         var columns = dto.Columns.OrderBy(column => column.Position).Select(column => _columns[column.ColumnId]).ToList();
         var constraint = factory.CreateUniqueConstraint(dto.Name, columns);
-        constraint.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
-        constraint.IsNameGenerated = dto.IsNameGenerated;
+        constraint.SpecificDatabaseObjectProperties = ToConstraintProperties(dto.SpecificDatabaseObjectProperties, dto.IsNameGenerated);
         return constraint;
     }
 
     private ICheckConstraint ToCheckConstraint(CheckConstraintDto dto)
     {
         var constraint = factory.CreateCheckConstraint(dto.Name, dto.Expression);
-        constraint.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
-        constraint.IsNameGenerated = dto.IsNameGenerated;
+        constraint.SpecificDatabaseObjectProperties = ToConstraintProperties(dto.SpecificDatabaseObjectProperties, dto.IsNameGenerated);
         return constraint;
     }
 
@@ -205,7 +223,7 @@ internal class StructureAdapter(IEntityFactory factory)
     {
         var trigger = factory.CreateTrigger(dto.Name, dto.Timing, dto.Events, dto.Definition);
         trigger.IsEnabled = dto.IsEnabled;
-        trigger.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
+        trigger.SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(dto.SpecificDatabaseObjectProperties);
         return trigger;
     }
 
@@ -216,10 +234,9 @@ internal class StructureAdapter(IEntityFactory factory)
             .Select(pair => (_columns[pair.SourceColumnId], _columns[pair.ReferencedColumnId]))
             .ToList();
         var foreignKey = factory.CreateForeignKey(dto.Name, _tables[dto.ReferencedTableId], pairs);
-        foreignKey.IsNameGenerated = dto.IsNameGenerated;
-        foreignKey.DeleteAction = dto.DeleteAction;
-        foreignKey.UpdateAction = dto.UpdateAction;
-        foreignKey.SpecificProperties = ToSpecificProperties(dto.SpecificProperties);
+        foreignKey.DeleteRule = dto.DeleteAction;
+        foreignKey.UpdateRule = dto.UpdateAction;
+        foreignKey.SpecificDatabaseObjectProperties = ToConstraintProperties(dto.SpecificDatabaseObjectProperties, dto.IsNameGenerated);
         return foreignKey;
     }
 }

@@ -107,7 +107,7 @@ public class DiagramContentService : IDiagramContentService
         foreach (var (table, copy) in copies)
         {
             foreach (var key in table.ForeignKeys)
-                copy.ForeignKeys.Add(_factory.CreateForeignKey(key.Name, copies.GetValueOrDefault(key.ReferencedTable, key.ReferencedTable), key.ColumnPairs));
+                copy.ForeignKeys.Add(_factory.CreateForeignKey(key.Name!, copies.GetValueOrDefault(key.ReferencedTable, key.ReferencedTable), key.ColumnPairs));
         }
 
         return copies;

@@ -9,6 +9,7 @@ public class DatabaseStructure : IDatabaseStructure
     public IList<IStoredProcedure> StoredProcedures { get; set; } = [];
     public IList<IFunction> Functions { get; set; } = [];
     public IDictionary<StructureKindEnum, IStructureReading> Readings { get; set; } = new Dictionary<StructureKindEnum, IStructureReading>();
-    public IList<ISpecificKind> SpecificKinds { get; set; } = [];
+    public IList<ISpecificDatabaseObject> SpecificDatabaseObjects { get; set; } = [];
+    public IList<ISpecificDatabaseObjectReading> SpecificDatabaseObjectReadings { get; set; } = [];
     public string? TextsError { get; set; }
 }

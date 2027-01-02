@@ -5,34 +5,35 @@ using Microsoft.Data.SqlClient;
 
 namespace SqlServer;
 
-/// <summary>Reads the objects that the other types of databases may not have. Nothing here changes when the database is only used.</summary>
+/// <summary>Reads the objects that the domain does not describe. Nothing here changes when the database is only used.</summary>
 /// <param name="hiddenReason">Why SQL Server may hide some objects, or null.</param>
-internal class SpecificObjectReader(SqlConnection connection, IEntityFactory factory, string? hiddenReason)
+internal class SpecificDatabaseObjectReader(SqlConnection connection, IEntityFactory factory, string? hiddenReason)
 {
-    internal async Task<IList<ISpecificKind>> ReadAsync() =>
-    [
-        CreateKind(KindNames.Sequence, "Sequences", await ReadSequencesAsync()),
-        CreateKind(KindNames.Synonym, "Synonyms", await ReadSynonymsAsync()),
-        CreateKind(KindNames.Type, "Types", [.. await ReadAliasTypesAsync(), .. await ReadTableTypesAsync()]),
-        CreateKind(KindNames.DatabaseTrigger, "Database triggers", await ReadDatabaseTriggersAsync()),
-        CreateKind("Partition function", "Partition functions", await ReadPartitionFunctionsAsync()),
-        CreateKind("Partition scheme", "Partition schemes", await ReadPartitionSchemesAsync())
-    ];
+    internal async Task ReadAsync(IDatabaseStructure structure)
+    {
+        Add(structure, SpecificDatabaseObjectTypeNames.Sequence, "Sequences", await ReadSequencesAsync());
+        Add(structure, SpecificDatabaseObjectTypeNames.Synonym, "Synonyms", await ReadSynonymsAsync());
+        Add(structure, SpecificDatabaseObjectTypeNames.Type, "Types", [.. await ReadAliasTypesAsync(), .. await ReadTableTypesAsync()]);
+        Add(structure, SpecificDatabaseObjectTypeNames.DatabaseTrigger, "Database triggers", await ReadDatabaseTriggersAsync());
+        Add(structure, SpecificDatabaseObjectTypeNames.PartitionFunction, "Partition functions", await ReadPartitionFunctionsAsync());
+        Add(structure, SpecificDatabaseObjectTypeNames.PartitionScheme, "Partition schemes", await ReadPartitionSchemesAsync());
+    }
 
-    private ISpecificKind CreateKind(string name, string pluralName, IList<ISpecificObject> objects)
+    private void Add(IDatabaseStructure structure, string type, string pluralName, IList<ISpecificDatabaseObject> objects)
     {
         var hiddenCount = objects.Count(item => !item.IsDefinitionReadable);
         var reason = hiddenReason ?? (hiddenCount == 0 ? null : $"SQL Server does not give the text of some of them ({hiddenCount}).");
-        return factory.CreateSpecificKind(name, pluralName,
-            factory.CreateStructureReading(reason is null ? ReadingStateEnum.Complete : ReadingStateEnum.Partial, reason), objects);
+        structure.SpecificDatabaseObjectReadings.Add(factory.CreateSpecificDatabaseObjectReading(type, pluralName, reason is null ? ReadingStateEnum.Complete : ReadingStateEnum.Partial, reason));
+        foreach (var item in objects)
+            structure.SpecificDatabaseObjects.Add(item);
     }
 
-    private ISpecificObject Create(string? schemaName, string name, params IList<ISpecificProperty> properties) =>
-        factory.CreateSpecificObject(schemaName, name, properties, null);
+    private ISpecificDatabaseObject Create(string type, string? schemaName, string name, params IList<ISpecificDatabaseObjectProperty> properties) =>
+        factory.CreateSpecificDatabaseObject(type, schemaName, name, properties, null);
 
-    private ISpecificProperty CreateProperty(string name, string? value) => factory.CreateSpecificProperty(name, value);
+    private ISpecificDatabaseObjectProperty CreateProperty(string name, string? value) => factory.CreateSpecificDatabaseObjectProperty(name, value);
 
-    private ISpecificProperty CreateSql(string name, string? value)
+    private ISpecificDatabaseObjectProperty CreateSql(string name, string? value)
     {
         var property = CreateProperty(name, value);
         property.IsSql = true;
@@ -40,7 +41,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
     }
 
     // Several rows can complete the same property, because an object cannot have two properties with the same name.
-    private void AddOrComplete(ISpecificObject owner, string name, string? value)
+    private void AddOrComplete(ISpecificDatabaseObject owner, string name, string? value)
     {
         var property = owner.Properties.FirstOrDefault(item => item.Name == name);
         if (property is null)
@@ -57,7 +58,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
 
     #region Sequences and synonyms
 
-    private Task<IList<ISpecificObject>> ReadSequencesAsync()
+    private Task<IList<ISpecificDatabaseObject>> ReadSequencesAsync()
     {
         // The current value changes each time a number is taken, so it is not read.
         var query = $"""
@@ -74,7 +75,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             start.IsMinor = true;
             var cache = CreateProperty(PropertyNames.Cache, !row.GetBoolean(11) ? "No" : row.IsDBNull(12) ? PropertyNames.DefaultSize : row.GetInt32(12).ToString(CultureInfo.InvariantCulture));
             cache.IsMinor = true;
-            return Create(row.GetString(0), row.GetString(1),
+            return Create(SpecificDatabaseObjectTypeNames.Sequence, row.GetString(0), row.GetString(1),
                 CreateProperty(PropertyNames.DataType, ColumnTypeText.Read(row, 2)),
                 start,
                 CreateProperty(PropertyNames.Increment, row.GetString(7)),
@@ -85,7 +86,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         });
     }
 
-    private Task<IList<ISpecificObject>> ReadSynonymsAsync()
+    private Task<IList<ISpecificDatabaseObject>> ReadSynonymsAsync()
     {
         // The name of the database itself is removed: a copy of the database with another name has the same synonyms.
         var query = """
@@ -97,14 +98,14 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             WHERE is_ms_shipped = 0
             ORDER BY SCHEMA_NAME(schema_id), name
             """;
-        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1), CreateSql(PropertyNames.Target, row.GetString(2))));
+        return ReadAsync(query, row => Create(SpecificDatabaseObjectTypeNames.Synonym, row.GetString(0), row.GetString(1), CreateSql(PropertyNames.Target, row.GetString(2))));
     }
 
     #endregion
 
     #region Types
 
-    private Task<IList<ISpecificObject>> ReadAliasTypesAsync()
+    private Task<IList<ISpecificDatabaseObject>> ReadAliasTypesAsync()
     {
         // The base type is shown, not the name of the type itself.
         var query = """
@@ -113,24 +114,24 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             WHERE is_user_defined = 1 AND is_table_type = 0 AND is_assembly_type = 0
             ORDER BY SCHEMA_NAME(schema_id), name
             """;
-        return ReadAsync(query, row => Create(row.GetString(0), row.GetString(1),
+        return ReadAsync(query, row => Create(SpecificDatabaseObjectTypeNames.Type, row.GetString(0), row.GetString(1),
             CreateProperty(PropertyNames.Kind, PropertyNames.AliasType),
             CreateProperty(PropertyNames.BaseType, ColumnTypeText.Read(row, 2)),
             CreateProperty(PropertyNames.AcceptsNull, GetText(row.GetBoolean(6)))));
     }
 
-    private async Task<IList<ISpecificObject>> ReadTableTypesAsync()
+    private async Task<IList<ISpecificDatabaseObject>> ReadTableTypesAsync()
     {
-        var types = new Dictionary<int, ISpecificObject>();
+        var types = new Dictionary<int, ISpecificDatabaseObject>();
         await ReadRowsAsync("SELECT type_table_object_id, SCHEMA_NAME(schema_id), name FROM sys.table_types WHERE is_user_defined = 1 ORDER BY SCHEMA_NAME(schema_id), name",
-            row => types.Add(row.GetInt32(0), Create(row.GetString(1), row.GetString(2), CreateProperty(PropertyNames.Kind, PropertyNames.TableType))));
+            row => types.Add(row.GetInt32(0), Create(SpecificDatabaseObjectTypeNames.Type, row.GetString(1), row.GetString(2), CreateProperty(PropertyNames.Kind, PropertyNames.TableType))));
         await ReadTableTypeColumnsAsync(types);
         await ReadTableTypeKeysAsync(types);
         await ReadTableTypeChecksAsync(types);
         return types.Values.ToList();
     }
 
-    private Task ReadTableTypeColumnsAsync(IDictionary<int, ISpecificObject> types)
+    private Task ReadTableTypeColumnsAsync(IDictionary<int, ISpecificDatabaseObject> types)
     {
         var query = $"""
             SELECT c.object_id, c.name, {ColumnTypeText.GetColumns("c")}, c.is_nullable, c.is_identity, k.definition, d.definition
@@ -157,7 +158,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         });
     }
 
-    private async Task ReadTableTypeKeysAsync(IDictionary<int, ISpecificObject> types)
+    private async Task ReadTableTypeKeysAsync(IDictionary<int, ISpecificDatabaseObject> types)
     {
         var query = """
             SELECT i.object_id, i.index_id, i.is_primary_key, i.is_unique_constraint, i.is_unique, i.name, c.name, k.is_descending_key
@@ -184,7 +185,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             AddOrComplete(types[typeId], name, text);
     }
 
-    private Task ReadTableTypeChecksAsync(IDictionary<int, ISpecificObject> types)
+    private Task ReadTableTypeChecksAsync(IDictionary<int, ISpecificDatabaseObject> types)
     {
         var query = """
             SELECT k.parent_object_id, k.definition
@@ -199,7 +200,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
 
     #region Triggers and partitions
 
-    private async Task<IList<ISpecificObject>> ReadDatabaseTriggersAsync()
+    private async Task<IList<ISpecificDatabaseObject>> ReadDatabaseTriggersAsync()
     {
         // A group, for example DDL_TABLE_EVENTS, is shown instead of each of its events.
         var query = """
@@ -210,12 +211,12 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             WHERE t.parent_class = 0 AND t.is_ms_shipped = 0
             ORDER BY t.name, 5
             """;
-        var triggers = new Dictionary<int, ISpecificObject>();
+        var triggers = new Dictionary<int, ISpecificDatabaseObject>();
         await ReadRowsAsync(query, row =>
         {
             if (!triggers.TryGetValue(row.GetInt32(0), out var trigger))
             {
-                trigger = Create(null, row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(!row.GetBoolean(2))));
+                trigger = Create(SpecificDatabaseObjectTypeNames.DatabaseTrigger, null, row.GetString(1), CreateProperty(PropertyNames.Enabled, GetText(!row.GetBoolean(2))));
                 trigger.Definition = row.IsDBNull(3) ? null : row.GetString(3);
                 trigger.IsDefinitionReadable = trigger.Definition is not null;
                 triggers.Add(row.GetInt32(0), trigger);
@@ -225,7 +226,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         return triggers.Values.ToList();
     }
 
-    private async Task<IList<ISpecificObject>> ReadPartitionFunctionsAsync()
+    private async Task<IList<ISpecificDatabaseObject>> ReadPartitionFunctionsAsync()
     {
         var query = $"""
             SELECT f.function_id, f.name, f.boundary_value_on_right, {ColumnTypeText.GetColumns("p")}, v.boundary_id, v.value
@@ -235,12 +236,12 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             WHERE f.is_system = 0
             ORDER BY f.name, v.boundary_id
             """;
-        var functions = new Dictionary<int, ISpecificObject>();
+        var functions = new Dictionary<int, ISpecificDatabaseObject>();
         await ReadRowsAsync(query, row =>
         {
             if (!functions.TryGetValue(row.GetInt32(0), out var function))
             {
-                function = Create(null, row.GetString(1),
+                function = Create(SpecificDatabaseObjectTypeNames.PartitionFunction, null, row.GetString(1),
                     CreateProperty(PropertyNames.DataType, ColumnTypeText.Read(row, 3)),
                     CreateProperty("A limit belongs to", row.GetBoolean(2) ? "The next partition (RIGHT)" : "The previous partition (LEFT)"));
                 functions.Add(row.GetInt32(0), function);
@@ -262,7 +263,7 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""
     };
 
-    private async Task<IList<ISpecificObject>> ReadPartitionSchemesAsync()
+    private async Task<IList<ISpecificDatabaseObject>> ReadPartitionSchemesAsync()
     {
         // A scheme can have one more filegroup, ready for the next partition. It is not used yet.
         var query = """
@@ -274,12 +275,12 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
             WHERE s.is_system = 0
             ORDER BY s.name, d.destination_id
             """;
-        var schemes = new Dictionary<int, ISpecificObject>();
+        var schemes = new Dictionary<int, ISpecificDatabaseObject>();
         await ReadRowsAsync(query, row =>
         {
             if (!schemes.TryGetValue(row.GetInt32(0), out var scheme))
             {
-                scheme = Create(null, row.GetString(1), CreateProperty("Partition function", row.GetString(2)));
+                scheme = Create(SpecificDatabaseObjectTypeNames.PartitionScheme, null, row.GetString(1), CreateProperty("Partition function", row.GetString(2)));
                 schemes.Add(row.GetInt32(0), scheme);
             }
             AddOrComplete(scheme, "Filegroups", row.GetString(3));
@@ -289,9 +290,9 @@ internal class SpecificObjectReader(SqlConnection connection, IEntityFactory fac
 
     #endregion
 
-    private async Task<IList<ISpecificObject>> ReadAsync(string query, Func<SqlDataReader, ISpecificObject> create)
+    private async Task<IList<ISpecificDatabaseObject>> ReadAsync(string query, Func<SqlDataReader, ISpecificDatabaseObject> create)
     {
-        var objects = new List<ISpecificObject>();
+        var objects = new List<ISpecificDatabaseObject>();
         await ReadRowsAsync(query, row => objects.Add(create(row)));
         return objects;
     }

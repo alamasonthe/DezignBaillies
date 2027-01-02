@@ -7,8 +7,11 @@ public interface IUnreadPart
 {
     StructureKindEnum Part { get; set; }
 
-    /// <summary>The kind whose objects were not all read, when the part is the specific objects. Null when it is all the specific kinds.</summary>
-    ISpecificKind? SpecificKind { get; set; }
+    /// <summary>The type whose objects were not all read, when the part is the specific objects. Null when it is all their types.</summary>
+    string? SpecificDatabaseObjectType { get; set; }
+
+    /// <summary>Title of a list of the objects of this type, or null without type.</summary>
+    string? SpecificDatabaseObjectTypePluralName { get; set; }
 
     IStructureReading Reference { get; set; }
     IStructureReading Compared { get; set; }

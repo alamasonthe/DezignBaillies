@@ -129,31 +129,31 @@ public class DetailsTests(TemporaryServer server)
                 .Concat(table.UniqueConstraints.Select(item => ($" unique {item.Name}", (ISpecificDetails?)item)))
                 .Concat(table.CheckConstraints.Select(item => ($" check {item.Name}", (ISpecificDetails?)item)))
                 .Concat(table.Indexes.Select(item => ($" index {item.Name}", (ISpecificDetails?)item)))
-                .Where(item => item.Item2?.SpecificProperties.Count > 0)
-                .Select(item => $"{table.Name}{item.Item1}: {DescribeProperties(item.Item2!.SpecificProperties)}")),
-            .. structure.SpecificKinds.SelectMany(kind => kind.Objects, (kind, item) =>
-                $"{kind.PluralName} {item.SchemaName}{item.Table?.Name}{item.View?.Name}.{item.Name}: {DescribeProperties(item.Properties)}{item.Definition}")
+                .Where(item => item.Item2?.SpecificDatabaseObjectProperties.Count > 0)
+                .Select(item => $"{table.Name}{item.Item1}: {DescribeProperties(item.Item2!.SpecificDatabaseObjectProperties)}")),
+            .. structure.SpecificDatabaseObjects.Select(item =>
+                $"{structure.SpecificDatabaseObjectReadings.Single(reading => reading.SpecificDatabaseObjectType == item.SpecificDatabaseObjectType).SpecificDatabaseObjectTypePluralName} {item.SchemaName}{item.Table?.Name}{item.View?.Name}.{item.Name}: {DescribeProperties(item.Properties)}{item.Definition}")
         ]);
 
-    private static string DescribeProperties(IList<ISpecificProperty> properties) => string.Join(" | ", properties.Select(property => $"{property.Name}={property.Value}"));
+    private static string DescribeProperties(IList<ISpecificDatabaseObjectProperty> properties) => string.Join(" | ", properties.Select(property => $"{property.Name}={property.Value}"));
 
     // PostgreSQL does not tell who chose the name.
-    private static string GetName(string? name, bool? isGenerated)
+    private static string GetName(IConstraint constraint)
     {
-        Assert.Null(isGenerated);
-        return name!;
+        Assert.DoesNotContain(constraint.SpecificDatabaseObjectProperties, property => property.ReplacesName);
+        return constraint.Name!;
     }
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
             .. structure.Tables.Select(table => string.Join("\n  ",
                 [
-                    $"{table.Name}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey.Name, table.PrimaryKey.IsNameGenerated)}")}",
+                    $"{table.Name}{(table.PrimaryKey is null ? "" : $"; key {GetName(table.PrimaryKey)}")}",
                     .. table.Columns.Where(column => column.ColumnDefault is not null || column.IsGenerated || column.IsAutoIncrement)
                         .Select(column => $"{column.Name}: {(column.IsAutoIncrement ? "auto " : "")}{(column.IsGenerated ? $"computed {column.GenerationExpression}" : $"default {column.ColumnDefault ?? "none"}")}"),
-                    .. table.ForeignKeys.Select(key => $"foreign {GetName(key.Name, key.IsNameGenerated)} {key.DeleteAction} {key.UpdateAction}"),
-                    .. table.UniqueConstraints.Select(constraint => $"unique {GetName(constraint.Name, constraint.IsNameGenerated)} {GetNames(constraint.Columns)}"),
-                    .. table.CheckConstraints.Select(constraint => $"check {GetName(constraint.Name, constraint.IsNameGenerated)} {constraint.Expression ?? "unknown"}"),
+                    .. table.ForeignKeys.Select(key => $"foreign {GetName(key)} {key.DeleteRule} {key.UpdateRule}"),
+                    .. table.UniqueConstraints.Select(constraint => $"unique {GetName(constraint)} {GetNames(constraint.Columns)}"),
+                    .. table.CheckConstraints.Select(constraint => $"check {GetName(constraint)} {constraint.CheckClause ?? "unknown"}"),
                     .. DescribeIndexes(table.Indexes),
                     .. DescribeTriggers(table.Triggers)
                 ])),
@@ -168,5 +168,5 @@ public class DetailsTests(TemporaryServer server)
             .Select(item => $"{item.Column?.Name ?? $"[{item.Expression}]"}{(item.IsDescending ? " desc" : "")}"))}){(index.IsFiltered ? $" where {index.FilterExpression}" : "")}");
 
     private static IEnumerable<string> DescribeTriggers(IEnumerable<ITrigger> triggers) => triggers.Select(trigger =>
-        $"trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)}{(trigger.SpecificProperties.Count == 0 ? "" : $" {DescribeProperties(trigger.SpecificProperties)}")}{(trigger.IsEnabled ? "" : " off")}{(trigger.Definition is null ? " unknown" : "")}");
+        $"trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)}{(trigger.SpecificDatabaseObjectProperties.Count == 0 ? "" : $" {DescribeProperties(trigger.SpecificDatabaseObjectProperties)}")}{(trigger.IsEnabled ? "" : " off")}{(trigger.Definition is null ? " unknown" : "")}");
 }

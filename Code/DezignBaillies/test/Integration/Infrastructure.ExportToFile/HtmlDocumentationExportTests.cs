@@ -34,8 +34,8 @@ public sealed class HtmlDocumentationExportTests : IDisposable
         view.Dependencies = Factory.CreateDependencies([table], [], [], []);
         var structure = Factory.CreateDatabaseStructure([table], [view], [], []);
         structure.TextsError = Trap;
-        structure.SpecificKinds.Add(Factory.CreateSpecificKind("Sequence", "Sequences", Factory.CreateStructureReading(ReadingStateEnum.Complete, null),
-            [Factory.CreateSpecificObject("dbo", "Numbers", [Factory.CreateSpecificProperty(Trap, Trap)], null)]));
+        structure.SpecificDatabaseObjectReadings.Add(Factory.CreateSpecificDatabaseObjectReading("Sequence", "Sequences", ReadingStateEnum.Complete, null));
+        structure.SpecificDatabaseObjects.Add(Factory.CreateSpecificDatabaseObject("Sequence", "dbo", "Numbers", [Factory.CreateSpecificDatabaseObjectProperty(Trap, Trap)], null));
 
         var page = await CreateAsync(Trap, structure);
         Assert.DoesNotContain("<img", page);

@@ -84,7 +84,7 @@ internal static class ObjectText
 
     #region SQL text and notices
 
-    internal static string GetSqlText(object item) => (item as IDependentObject)?.Definition ?? (item as ISpecificObject)?.Definition ?? "";
+    internal static string GetSqlText(object item) => (item as IDependentObject)?.Definition ?? (item as ISpecificDatabaseObject)?.Definition ?? "";
 
     /// <summary>What the analysis could not read about an object.</summary>
     internal static IList<string> GetNotices(object item, string databaseObjectType)
@@ -92,7 +92,7 @@ internal static class ObjectText
         var notices = new List<string>();
         if (item is IFunction)
             notices.Add("The analysis does not read the parameters of the functions.");
-        if (item is IDependentObject { Definition: null } or ISpecificObject { IsDefinitionReadable: false })
+        if (item is IDependentObject { Definition: null } or ISpecificDatabaseObject { IsDefinitionReadable: false })
             notices.Add($"The SQL text of this {databaseObjectType} cannot be read.");
         if (item is IDependentObject { Dependencies: null } source)
             notices.Add($"What this {databaseObjectType} uses is not known. {source.DependenciesError ?? "Analyze the database again to read it."}");
@@ -104,7 +104,7 @@ internal static class ObjectText
     #region Technical details
 
     internal static IList<(string Name, string Value)> GetProperties(object item) =>
-        item is ISpecificObject specific ? specific.Properties.Select(property => (property.Name, GetValue(property))).ToList() : [];
+        item is ISpecificDatabaseObject specific ? specific.Properties.Select(property => (property.Name, GetValue(property))).ToList() : [];
 
     /// <summary>For example "3 indexes, 1 check, 1 trigger".</summary>
     internal static string GetSummary(IList<(string Category, string Name, string Explanation)> details) =>
@@ -113,14 +113,14 @@ internal static class ObjectText
     // The columns already say which ones are in a key. Only the characteristics that depend on the type of database are missing.
     internal static IList<(string Category, string Name, string Explanation)> GetDetails(ITable table, Func<object, string> getName) =>
     [
-        .. table.SpecificProperties.Select(property => ("Table detail", property.Name, GetValue(property))),
-        .. new[] { table.PrimaryKey }.OfType<IPrimaryKey>().Where(key => key.SpecificProperties.Count > 0).Select(key => ("Primary key", key.Name ?? "", AddProperties("", key))),
-        .. table.ForeignKeys.Where(key => key.SpecificProperties.Count > 0).Select(key => ("Foreign key", key.Name ?? "", AddProperties($"to {getName(key.ReferencedTable)}", key))),
+        .. GetShownProperties(table).Select(property => ("Table detail", property.Name, GetValue(property))),
+        .. new[] { table.PrimaryKey }.OfType<IPrimaryKey>().Where(key => GetShownProperties(key).Any()).Select(key => ("Primary key", key.Name ?? "", AddProperties("", key))),
+        .. table.ForeignKeys.Where(key => GetShownProperties(key).Any()).Select(key => ("Foreign key", key.Name ?? "", AddProperties($"to {getName(key.ReferencedTable)}", key))),
         .. table.Indexes.Select(GetDetail),
         .. table.UniqueConstraints.Select(constraint => ("Unique constraint", constraint.Name ?? "", AddProperties($"on {string.Join(", ", constraint.Columns.Select(column => column.Name))}", constraint))),
-        .. table.CheckConstraints.Select(constraint => ("Check", constraint.Name ?? "", AddProperties(constraint.Expression is { } expression ? GetExpression(expression) : "", constraint))),
+        .. table.CheckConstraints.Select(constraint => ("Check", constraint.Name ?? "", AddProperties(constraint.CheckClause is { } expression ? GetExpression(expression) : "", constraint))),
         .. table.Triggers.Select(GetDetail),
-        .. table.Columns.Where(column => column.SpecificProperties.Count > 0).Select(column => ("Column detail", column.Name, AddProperties("", column)))
+        .. table.Columns.Where(column => column.SpecificDatabaseObjectProperties.Count > 0).Select(column => ("Column detail", column.Name, AddProperties("", column)))
     ];
 
     internal static IList<(string Category, string Name, string Explanation)> GetDetails(IView view) => [.. view.Indexes.Select(GetDetail), .. view.Triggers.Select(GetDetail)];
@@ -153,11 +153,13 @@ internal static class ObjectText
         return ("Trigger", trigger.Name, AddProperties(string.Join(", ", new[] { start, trigger.IsEnabled ? "" : "disabled" }.Where(part => part.Length > 0)), trigger));
     }
 
-    private static string GetValue(ISpecificProperty property) => property.IsReadable ? property.Value ?? "" : "not given by the database";
+    private static string GetValue(ISpecificDatabaseObjectProperty property) => property.IsReadable ? property.Value ?? "" : "not given by the database";
 
-    /// <summary>Completes an explanation with the characteristics that the other types of databases may not have.</summary>
+    private static IEnumerable<ISpecificDatabaseObjectProperty> GetShownProperties(ISpecificDetails owner) => owner.SpecificDatabaseObjectProperties.Where(property => !property.ReplacesName);
+
+    /// <summary>Completes an explanation with the characteristics that the domain does not describe.</summary>
     private static string AddProperties(string explanation, ISpecificDetails owner) =>
-        string.Join("; ", owner.SpecificProperties.Select(property => $"{Uncapitalize(property.Name)}: {GetValue(property)}").Prepend(explanation).Where(part => part.Length > 0));
+        string.Join("; ", GetShownProperties(owner).Select(property => $"{Uncapitalize(property.Name)}: {GetValue(property)}").Prepend(explanation).Where(part => part.Length > 0));
 
     #endregion
 }

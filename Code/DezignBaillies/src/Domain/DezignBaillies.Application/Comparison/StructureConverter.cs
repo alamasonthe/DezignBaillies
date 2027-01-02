@@ -6,7 +6,7 @@ namespace DezignBaillies.Application.Comparison;
 /// <summary>Converts the objects of a structure to the common form of the comparison.</summary>
 internal class StructureConverter(IDatabaseStructure structure)
 {
-    internal IList<ComparableElement> Convert() => ConvertCommonObjects().Concat(ConvertSpecificObjects(item => item.Table is null && item.View is null)).ToList();
+    internal IList<ComparableElement> Convert() => ConvertCommonObjects().Concat(ConvertSpecificDatabaseObjects(item => item.Table is null && item.View is null)).ToList();
 
     private IEnumerable<ComparableElement> ConvertCommonObjects() => structure.Tables.Select(Convert)
         .Concat(structure.Views.Select(Convert))
@@ -17,6 +17,7 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     private ComparableElement Convert(ITable table)
     {
+        var replacement = FindNameReplacement(table);
         var element = new ComparableElement
         {
             Source = table,
@@ -25,10 +26,9 @@ internal class StructureConverter(IDatabaseStructure structure)
             SchemaName = table.SchemaName,
             Name = table.Name,
 
-            // The database chose its name, so the table that it completes recognizes it.
-            HasOwnName = table.CreatedFor is null,
-            Content = table.CreatedFor,
-            Properties = ConvertSpecificProperties(table),
+            HasOwnName = replacement is null,
+            Content = replacement?.Value,
+            Properties = ConvertSpecificDatabaseObjectProperties(table),
             Children = table.Columns.Select(Convert).ToList()
         };
         if (table.PrimaryKey is { } key)
@@ -38,10 +38,12 @@ internal class StructureConverter(IDatabaseStructure structure)
             .Concat(table.CheckConstraints.Select(Convert))
             .Concat(table.Indexes.Select(index => Convert(index, table)))
             .Concat(table.Triggers.Select(Convert))
-            .Concat(ConvertSpecificObjects(item => item.Table == table)))
+            .Concat(ConvertSpecificDatabaseObjects(item => item.Table == table)))
             element.Children.Add(child);
         return element;
     }
+
+    private static ISpecificDatabaseObjectProperty? FindNameReplacement(ISpecificDetails source) => source.SpecificDatabaseObjectProperties.FirstOrDefault(property => property.ReplacesName);
 
     private ComparableElement Convert(IColumn column)
     {
@@ -62,7 +64,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         };
         if (column.IsGenerated)
             element.Properties.Add(new() { Property = ComparedPropertyEnum.GenerationExpression, Value = column.GenerationExpression, IsUnreadable = column.GenerationExpression is null, IsSql = true });
-        AddSpecificProperties(element, column);
+        AddSpecificDatabaseObjectProperties(element, column);
         return element;
     }
 
@@ -87,7 +89,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         Name = key.Name,
         HasOwnName = false,
         Content = "",
-        Properties = [CreateName(key.Name, key.IsNameGenerated), CreateColumns(key.Columns), .. ConvertSpecificProperties(key)]
+        Properties = [CreateName(key), CreateColumns(key.Columns), .. ConvertSpecificDatabaseObjectProperties(key)]
     };
 
     private static ComparableElement Convert(IForeignKey key)
@@ -100,16 +102,16 @@ internal class StructureConverter(IDatabaseStructure structure)
             DatabaseObjectType = DatabaseObjectTypeEnum.ForeignKey,
             Part = StructureKindEnum.Tables,
             Name = key.Name,
-            HasOwnName = key.IsNameGenerated != true,
+            HasOwnName = FindNameReplacement(key) is null,
             Content = $"{GetNames(key.ColumnPairs.Select(pair => pair.SourceColumn))} > {referenced}",
             Properties =
             [
-                CreateName(key.Name, key.IsNameGenerated),
+                CreateName(key),
                 CreateColumns(key.ColumnPairs.Select(pair => pair.SourceColumn)),
                 new() { Property = ComparedPropertyEnum.ReferencedColumns, Value = referenced },
-                new() { Property = ComparedPropertyEnum.DeleteAction, Value = key.DeleteAction, Part = StructureKindEnum.ForeignKeyRules },
-                new() { Property = ComparedPropertyEnum.UpdateAction, Value = key.UpdateAction, Part = StructureKindEnum.ForeignKeyRules },
-                .. ConvertSpecificProperties(key)
+                new() { Property = ComparedPropertyEnum.DeleteRule, Value = key.DeleteRule, Part = StructureKindEnum.ForeignKeyRules },
+                new() { Property = ComparedPropertyEnum.UpdateRule, Value = key.UpdateRule, Part = StructureKindEnum.ForeignKeyRules },
+                .. ConvertSpecificDatabaseObjectProperties(key)
             ]
         };
     }
@@ -120,9 +122,9 @@ internal class StructureConverter(IDatabaseStructure structure)
         DatabaseObjectType = DatabaseObjectTypeEnum.UniqueConstraint,
         Part = StructureKindEnum.UniqueConstraints,
         Name = constraint.Name,
-        HasOwnName = constraint.Name is not null && constraint.IsNameGenerated != true,
+        HasOwnName = constraint.Name is not null && FindNameReplacement(constraint) is null,
         Content = GetNames(constraint.Columns),
-        Properties = [CreateName(constraint.Name, constraint.IsNameGenerated), CreateColumns(constraint.Columns), .. ConvertSpecificProperties(constraint)]
+        Properties = [CreateName(constraint), CreateColumns(constraint.Columns), .. ConvertSpecificDatabaseObjectProperties(constraint)]
     };
 
     private static ComparableElement Convert(ICheckConstraint constraint) => new()
@@ -131,23 +133,22 @@ internal class StructureConverter(IDatabaseStructure structure)
         DatabaseObjectType = DatabaseObjectTypeEnum.CheckConstraint,
         Part = StructureKindEnum.CheckConstraints,
         Name = constraint.Name,
-        HasOwnName = constraint.Name is not null && constraint.IsNameGenerated != true,
-        Content = constraint.Expression,
+        HasOwnName = constraint.Name is not null && FindNameReplacement(constraint) is null,
+        Content = constraint.CheckClause,
         Properties =
         [
-            CreateName(constraint.Name, constraint.IsNameGenerated),
-            new() { Property = ComparedPropertyEnum.Expression, Value = constraint.Expression, IsUnreadable = constraint.Expression is null, IsSql = true },
-            .. ConvertSpecificProperties(constraint)
+            CreateName(constraint),
+            new() { Property = ComparedPropertyEnum.CheckClause, Value = constraint.CheckClause, IsUnreadable = constraint.CheckClause is null, IsSql = true },
+            .. ConvertSpecificDatabaseObjectProperties(constraint)
         ]
     };
 
     // Some databases end the names that they choose with other characters each time. Two such names are the same.
-    private static ComparableProperty CreateName(string? name, bool? isGenerated) => new()
+    private static ComparableProperty CreateName(IConstraint constraint)
     {
-        Property = ComparedPropertyEnum.Name,
-        Value = isGenerated == true ? isGenerated : name,
-        IsMinor = isGenerated == true
-    };
+        var isReplaced = FindNameReplacement(constraint) is not null;
+        return new() { Property = ComparedPropertyEnum.Name, Value = isReplaced ? isReplaced : constraint.Name, IsMinor = isReplaced };
+    }
 
     private static ComparableProperty CreateColumns(IEnumerable<IColumn> columns) => new() { Property = ComparedPropertyEnum.Columns, Value = GetNames(columns) };
 
@@ -155,10 +156,10 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     #region Indexes and triggers
 
-    // An index of a table that the database created can have the name of this table inside its own.
+    // The index of a table whose name means nothing can have this name inside its own.
     private static ComparableElement Convert(IIndex index, ITable? table)
     {
-        var hasOwnName = table?.CreatedFor is null || !index.Name.Contains(table.Name);
+        var hasOwnName = table is null || FindNameReplacement(table) is null || !index.Name.Contains(table.Name);
         var columns = string.Join(", ", index.Columns.Select(item => $"{item.Column?.Name ?? item.Expression}{(item.IsDescending ? " DESC" : "")}"));
         var element = new ComparableElement
         {
@@ -190,7 +191,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         };
         if (index.Definition is not null)
             element.Properties.Add(new() { Property = ComparedPropertyEnum.Definition, Value = index.Definition, Part = StructureKindEnum.Indexes, IsSql = true });
-        AddSpecificProperties(element, index);
+        AddSpecificDatabaseObjectProperties(element, index);
         return element;
     }
 
@@ -210,7 +211,7 @@ internal class StructureConverter(IDatabaseStructure structure)
             },
             new() { Property = ComparedPropertyEnum.IsEnabled, Value = trigger.IsEnabled },
             CreateDefinition(trigger.Definition),
-            .. ConvertSpecificProperties(trigger)
+            .. ConvertSpecificDatabaseObjectProperties(trigger)
         ]
     };
 
@@ -227,7 +228,7 @@ internal class StructureConverter(IDatabaseStructure structure)
         foreach (var column in view.Columns)
             element.Properties.Add(new() { Property = ComparedPropertyEnum.ViewColumn, Item = column, ItemName = column.Name, Value = (column.DataType, column.IsNullable) });
         element.Children = view.Indexes.Select(index => Convert(index, null)).Concat(view.Triggers.Select(Convert))
-            .Concat(ConvertSpecificObjects(item => item.View == view)).ToList();
+            .Concat(ConvertSpecificDatabaseObjects(item => item.View == view)).ToList();
         return element;
     }
 
@@ -253,17 +254,18 @@ internal class StructureConverter(IDatabaseStructure structure)
 
     #region Specific objects and properties
 
-    private IEnumerable<ComparableElement> ConvertSpecificObjects(Func<ISpecificObject, bool> isWanted) =>
-        structure.SpecificKinds.SelectMany(kind => kind.Objects.Where(isWanted).Select(item => Convert(kind, item)));
+    private IEnumerable<ComparableElement> ConvertSpecificDatabaseObjects(Func<ISpecificDatabaseObject, bool> isWanted) =>
+        structure.SpecificDatabaseObjects.Where(isWanted).Select(Convert);
 
-    private static ComparableElement Convert(ISpecificKind kind, ISpecificObject source)
+    private ComparableElement Convert(ISpecificDatabaseObject source)
     {
         var element = new ComparableElement
         {
             Source = source,
-            DatabaseObjectType = DatabaseObjectTypeEnum.Specific,
-            SpecificKind = kind,
-            Part = StructureKindEnum.SpecificObjects,
+            DatabaseObjectType = DatabaseObjectTypeEnum.SpecificDatabaseObject,
+            SpecificDatabaseObjectType = source.SpecificDatabaseObjectType,
+            SpecificDatabaseObjectTypePluralName = structure.SpecificDatabaseObjectReadings.First(reading => reading.SpecificDatabaseObjectType == source.SpecificDatabaseObjectType).SpecificDatabaseObjectTypePluralName,
+            Part = StructureKindEnum.SpecificDatabaseObjects,
             SchemaName = source.SchemaName,
             Name = source.Name,
             Properties = source.Properties.Select(Convert).ToList()
@@ -273,22 +275,23 @@ internal class StructureConverter(IDatabaseStructure structure)
         return element;
     }
 
-    private static IList<ComparableProperty> ConvertSpecificProperties(ISpecificDetails source) => source.SpecificProperties.Select(property =>
+    // The value that replaces a name already recognizes the object, so it is not compared again.
+    private static IList<ComparableProperty> ConvertSpecificDatabaseObjectProperties(ISpecificDetails source) => source.SpecificDatabaseObjectProperties.Where(property => !property.ReplacesName).Select(property =>
     {
         var converted = Convert(property);
-        converted.Part = StructureKindEnum.SpecificProperties;
+        converted.Part = StructureKindEnum.SpecificDatabaseObjectProperties;
         return converted;
     }).ToList();
 
-    private static void AddSpecificProperties(ComparableElement element, ISpecificDetails source)
+    private static void AddSpecificDatabaseObjectProperties(ComparableElement element, ISpecificDetails source)
     {
-        foreach (var property in ConvertSpecificProperties(source))
+        foreach (var property in ConvertSpecificDatabaseObjectProperties(source))
             element.Properties.Add(property);
     }
 
-    private static ComparableProperty Convert(ISpecificProperty property) => new()
+    private static ComparableProperty Convert(ISpecificDatabaseObjectProperty property) => new()
     {
-        Property = ComparedPropertyEnum.Specific,
+        Property = ComparedPropertyEnum.SpecificDatabaseObjectProperty,
         Item = property,
         ItemName = property.Name,
         Value = property.Value,

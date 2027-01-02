@@ -208,7 +208,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
         await server.ExecuteAsync(target, $"DROP TABLE {names} CASCADE");
 
         // A table can need another one that does not exist yet, so the partitions wait, then the keys.
-        var lines = tables.OrderBy(table => table.SpecificProperties.Any(property => property.Name is "Inherits from" or "Partition of"))
+        var lines = tables.OrderBy(table => table.SpecificDatabaseObjectProperties.Any(property => property.Name is "Inherits from" or "Partition of"))
             .SelectMany(table => new SqlSyntax().WriteTableCreation(table, structure)!.ReplaceLineEndings("\n").Split('\n')).ToList();
         var output = await server.RunSqlAsync(target, string.Join('\n', lines.Where(line => !line.Contains(" FOREIGN KEY ")).Concat(lines.Where(line => line.Contains(" FOREIGN KEY ")))), false);
         Assert.Equal("", GetErrors(output));
@@ -249,7 +249,7 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
             foreach (var column in table.Columns)
                 column.GenerationExpression = Add(column.GenerationExpression);
             foreach (var constraint in table.CheckConstraints)
-                constraint.Expression = Add(constraint.Expression);
+                constraint.CheckClause = Add(constraint.CheckClause);
             foreach (var index in table.Indexes)
                 index.FilterExpression = Add(index.FilterExpression);
         }
@@ -282,8 +282,8 @@ public class MigrationTests(TemporaryServer server) : IAsyncDisposable
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
-            .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
-        return $"{difference.SpecificKind?.Name ?? difference.DatabaseObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+            .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificDatabaseObjectProperty)?.Name ?? property.Property.ToString());
+        return $"{difference.SpecificDatabaseObjectType ?? difference.DatabaseObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     private async Task<string> ReadAsync(string database, string query)

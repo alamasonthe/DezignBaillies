@@ -6,7 +6,7 @@ namespace DezignBaillies.Adapters;
 public static class DatabaseObjectTypeAdapter
 {
     /// <summary>For example "Primary key".</summary>
-    public static string GetName(IDifference difference) => difference.SpecificKind?.Name ?? GetName(difference.DatabaseObjectType);
+    public static string GetName(IDifference difference) => difference.SpecificDatabaseObjectType ?? GetName(difference.DatabaseObjectType);
 
     private static string GetName(DatabaseObjectTypeEnum type) => type switch
     {
@@ -28,6 +28,6 @@ public static class DatabaseObjectTypeAdapter
         DatabaseObjectTypeEnum.View => "Views",
         DatabaseObjectTypeEnum.StoredProcedure => "Stored procedures",
         DatabaseObjectTypeEnum.Function => "Functions",
-        _ => difference.SpecificKind?.PluralName ?? ""
+        _ => difference.SpecificDatabaseObjectTypePluralName ?? ""
     };
 }

@@ -50,7 +50,7 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         var structure = factory.CreateDatabaseStructure(Tables.Values.ToList(), Views.Values.ToList(), StoredProcedures.Values.ToList(), Functions.Values.ToList());
         foreach (var kind in Enum.GetValues<StructureKindEnum>())
             structure.Readings.Add(kind, factory.CreateStructureReading(ReadingStateEnum.Complete, null));
-        structure.SpecificKinds = await new SpecificObjectReader(connection, factory, UserSchemaCondition, GetExtensionCondition, Tables, Views).ReadAsync();
+        await new SpecificDatabaseObjectReader(connection, factory, UserSchemaCondition, GetExtensionCondition, Tables, Views).ReadAsync(structure);
         return structure;
     }
 
@@ -88,9 +88,9 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
         if (value is null)
             return;
 
-        var property = factory.CreateSpecificProperty(name, value);
+        var property = factory.CreateSpecificDatabaseObjectProperty(name, value);
         property.IsSql = isSql;
-        owner.SpecificProperties.Add(property);
+        owner.SpecificDatabaseObjectProperties.Add(property);
     }
 
     private static string GetText(bool value) => value ? "Yes" : "No";
@@ -250,8 +250,8 @@ internal class StructureReader(NpgsqlConnection connection, IEntityFactory facto
             if (!foreignKeys.TryGetValue(GetId(row, 0), out var foreignKey))
             {
                 foreignKey = factory.CreateForeignKey(name, Tables[GetId(row, 4)], []);
-                foreignKey.DeleteAction = GetAction(row.GetString(6));
-                foreignKey.UpdateAction = GetAction(row.GetString(7));
+                foreignKey.DeleteRule = GetAction(row.GetString(6));
+                foreignKey.UpdateRule = GetAction(row.GetString(7));
                 Add(foreignKey, PropertyNames.Match, GetText(row, 8));
                 AddConstraintProperties(foreignKey, row, 9);
                 foreignKeys.Add(GetId(row, 0), foreignKey);

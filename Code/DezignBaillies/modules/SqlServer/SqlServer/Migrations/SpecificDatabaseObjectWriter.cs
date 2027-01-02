@@ -4,35 +4,35 @@ using DezignBaillies.Contracts.Structure;
 namespace SqlServer.Migrations;
 
 /// <summary>Writes the sequences, the synonyms and the types.</summary>
-internal class SpecificObjectWriter(MigrationPlan plan, MigrationScript script)
+internal class SpecificDatabaseObjectWriter(MigrationPlan plan, MigrationScript script)
 {
-    private static IList<string> WrittenKinds { get; set; } = [KindNames.Synonym, KindNames.Type, KindNames.Sequence];
+    private static IList<string> WrittenTypes { get; set; } = [SpecificDatabaseObjectTypeNames.Synonym, SpecificDatabaseObjectTypeNames.Type, SpecificDatabaseObjectTypeNames.Sequence];
 
     internal void Write()
     {
-        foreach (var kind in WrittenKinds)
+        foreach (var kind in WrittenTypes)
         {
-            foreach (var difference in GetDifferences().Where(difference => difference.SpecificKind?.Name == kind && difference.ReferenceObject is not null))
-                Write(difference, (ISpecificObject)difference.ReferenceObject!, difference.ComparedObject as ISpecificObject);
+            foreach (var difference in GetDifferences().Where(difference => difference.SpecificDatabaseObjectType == kind && difference.ReferenceObject is not null))
+                Write(difference, (ISpecificDatabaseObject)difference.ReferenceObject!, difference.ComparedObject as ISpecificDatabaseObject);
         }
 
         // The triggers of the database are written with the other ones.
-        foreach (var difference in GetDifferences().Where(difference => !WrittenKinds.Contains(difference.SpecificKind!.Name) && difference.SpecificKind?.Name != KindNames.DatabaseTrigger))
+        foreach (var difference in GetDifferences().Where(difference => !WrittenTypes.Contains(difference.SpecificDatabaseObjectType!) && difference.SpecificDatabaseObjectType != SpecificDatabaseObjectTypeNames.DatabaseTrigger))
             script.AddOmission($"{DifferenceText.GetDatabaseObjectType(difference)} {GetName(difference)} is {(difference.State == DifferenceEnum.Different ? "different"
                 : difference.State == DifferenceEnum.OnlyInReference ? "missing" : "only in this database")}. The script does not handle this kind of object.");
     }
 
     private IEnumerable<IDifference> GetDifferences() =>
-        plan.Differences.Where(difference => (difference.ReferenceObject ?? difference.ComparedObject) is ISpecificObject);
+        plan.Differences.Where(difference => (difference.ReferenceObject ?? difference.ComparedObject) is ISpecificDatabaseObject);
 
     private static string GetName(IDifference difference) => SqlText.GetName(difference.SchemaName, difference.Name);
 
-    private void Write(IDifference difference, ISpecificObject reference, ISpecificObject? compared)
+    private void Write(IDifference difference, ISpecificDatabaseObject reference, ISpecificDatabaseObject? compared)
     {
         var name = GetName(difference);
-        if (difference.SpecificKind?.Name == KindNames.Synonym)
+        if (difference.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.Synonym)
             script.Add($"Synonym {name}", $"{(compared is null ? "" : $"DROP SYNONYM {name};{Environment.NewLine}")}CREATE SYNONYM {name} FOR {SqlText.GetProperty(reference, PropertyNames.Target)};");
-        else if (difference.SpecificKind?.Name == KindNames.Sequence)
+        else if (difference.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.Sequence)
             WriteSequence(name, reference, compared);
         else if (SqlText.GetProperty(reference, PropertyNames.Kind) != PropertyNames.AliasType)
             script.AddOmission($"Type {name} is a table type. The script does not handle this kind of type.");
@@ -42,7 +42,7 @@ internal class SpecificObjectWriter(MigrationPlan plan, MigrationScript script)
             script.Add($"Type {name}", $"CREATE TYPE {name} FROM {SqlText.GetProperty(reference, PropertyNames.BaseType)} {(SqlText.GetProperty(reference, PropertyNames.AcceptsNull) == "No" ? "NOT NULL" : "NULL")};");
     }
 
-    private void WriteSequence(string name, ISpecificObject reference, ISpecificObject? compared)
+    private void WriteSequence(string name, ISpecificDatabaseObject reference, ISpecificDatabaseObject? compared)
     {
         var cache = SqlText.GetProperty(reference, PropertyNames.Cache);
         var rules = $"INCREMENT BY {SqlText.GetProperty(reference, PropertyNames.Increment)} MINVALUE {SqlText.GetProperty(reference, PropertyNames.Minimum)} "
@@ -61,10 +61,10 @@ internal class SpecificObjectWriter(MigrationPlan plan, MigrationScript script)
 
     internal void WriteDeletions()
     {
-        foreach (var difference in GetDifferences().Where(difference => difference.State == DifferenceEnum.OnlyInCompared && WrittenKinds.Contains(difference.SpecificKind!.Name)))
+        foreach (var difference in GetDifferences().Where(difference => difference.State == DifferenceEnum.OnlyInCompared && WrittenTypes.Contains(difference.SpecificDatabaseObjectType!)))
         {
             script.AddInactive($"Delete the {DifferenceText.GetDatabaseObjectType(difference).ToLowerInvariant()} {GetName(difference)}", $"DROP {DifferenceText.GetDatabaseObjectType(difference).ToUpperInvariant()} {GetName(difference)};",
-                difference.SpecificKind?.Name == KindNames.Sequence ? new MigrationWarning("The number that the sequence reached is lost.", true) : null);
+                difference.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.Sequence ? new MigrationWarning("The number that the sequence reached is lost.", true) : null);
         }
     }
 }

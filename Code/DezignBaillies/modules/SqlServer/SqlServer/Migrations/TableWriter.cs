@@ -11,7 +11,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     internal void DeleteRebuiltParts()
     {
         foreach (var (table, key) in plan.ComparedTables.SelectMany(table => table.ForeignKeys.Select(key => (table, key))).Where(item => plan.Rebuilt.Contains(item.key)))
-            script.Add($"Foreign key {SqlText.Quote(key.Name)} of {SqlText.GetName(table)}, created again below", GetConstraintDeletion(table, key.Name));
+            script.Add($"Foreign key {SqlText.Quote(key.Name!)} of {SqlText.GetName(table)}, created again below", GetConstraintDeletion(table, key.Name));
 
         foreach (var table in plan.ComparedTables)
         {
@@ -88,7 +88,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
 
     // The table whose history is in this one.
     private ITable? FindHistoryOwner(ITable table) => plan.Reference.Tables.FirstOrDefault(item =>
-        table.CreatedFor == $"{item.SchemaName}.{item.Name}" || SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");
+        SqlText.GetProperty(table, PropertyNames.CurrentTable) == $"{item.SchemaName}.{item.Name}" || SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");
 
     private void CreateTable(ITable table)
     {
@@ -98,11 +98,11 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         foreach (var column in table.Columns.Where(column => IsReadable(table, column)))
             lines.Add(plan.Text.GetDefinition(column, period?.IndexOf(column) switch { 0 => "START", 1 => "END", _ => null }));
         if (table.PrimaryKey is { } key)
-            lines.Add($"{TableText.GetNamePart(key.Name, key.IsNameGenerated)}{TableText.GetKey(key)}");
+            lines.Add($"{TableText.GetNamePart(key)}{TableText.GetKey(key)}");
         foreach (var constraint in table.UniqueConstraints)
-            lines.Add($"{TableText.GetNamePart(constraint.Name, constraint.IsNameGenerated)}{TableText.GetKey(constraint)}");
+            lines.Add($"{TableText.GetNamePart(constraint)}{TableText.GetKey(constraint)}");
         foreach (var constraint in table.CheckConstraints.Where(IsSimple))
-            lines.Add($"{TableText.GetNamePart(constraint.Name, constraint.IsNameGenerated)}{TableText.GetCheck(constraint)}");
+            lines.Add($"{TableText.GetNamePart(constraint)}{TableText.GetCheck(constraint)}");
         if (period is { Count: 2 })
             lines.Add($"PERIOD FOR SYSTEM_TIME ({SqlText.Join(period)})");
 
@@ -118,7 +118,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             CreateIndex(index, name, table.Columns, false);
     }
 
-    private static bool IsSimple(ICheckConstraint constraint) => constraint.Expression is not null && TableText.IsEnabled(constraint) && TableText.IsChecked(constraint);
+    private static bool IsSimple(ICheckConstraint constraint) => constraint.CheckClause is not null && TableText.IsEnabled(constraint) && TableText.IsChecked(constraint);
 
     private string GetHistory(ITable table)
     {
@@ -304,15 +304,15 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             var parts = new List<(ISpecificDetails Part, Action<string?> Write)>();
             // The present ones come first, so a new clustered index never takes their place.
             if (table.PrimaryKey is { } present)
-                AddChanged(present, "Primary key", item => item.Name, item => item.IsNameGenerated, TableText.GetKey);
+                AddChanged(present, "Primary key", TableText.GetKey);
             foreach (var constraint in table.UniqueConstraints)
-                AddChanged(constraint, "Unique constraint", item => item.Name, item => item.IsNameGenerated, TableText.GetKey);
+                AddChanged(constraint, "Unique constraint", TableText.GetKey);
             foreach (var index in table.Indexes.Where(plan.Rebuilt.Contains))
                 parts.Add((plan.GetFinal(index), other => CreateIndex(plan.GetFinal(index), name, plan.IsChosen(index) ? columns : table.Columns, plan.IsChosen(index), other)));
             foreach (var key in plan.GetNew<IPrimaryKey>(table))
-                parts.Add((key, other => CreateKey(table, "Primary key", key.Name, key.IsNameGenerated, TableText.GetKey(key, other is null), true, other)));
+                parts.Add((key, other => CreateKey(table, "Primary key", key, TableText.GetKey(key, other is null), true, other)));
             foreach (var constraint in plan.GetNew<IUniqueConstraint>(table))
-                parts.Add((constraint, other => CreateKey(table, "Unique constraint", constraint.Name, constraint.IsNameGenerated, TableText.GetKey(constraint, other is null), true, other)));
+                parts.Add((constraint, other => CreateKey(table, "Unique constraint", constraint, TableText.GetKey(constraint, other is null), true, other)));
             foreach (var index in plan.GetNew<IIndex>(table))
                 parts.Add((index, other => CreateIndex(index, name, columns, true, other)));
 
@@ -326,13 +326,13 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             }
             CreateChecks(table);
 
-            void AddChanged<T>(T compared, string kind, Func<T, string?> getName, Func<T, bool?> isGenerated, Func<T, bool, string> getKey) where T : class, ISpecificDetails
+            void AddChanged<T>(T compared, string kind, Func<T, bool, string> getKey) where T : class, IConstraint
             {
                 var final = plan.GetFinal(compared);
                 if (plan.Rebuilt.Contains(compared))
-                    parts.Add((final, other => CreateKey(table, kind, getName(final), isGenerated(final), getKey(final, other is null), getKey(final, true) != getKey(compared, true), other)));
+                    parts.Add((final, other => CreateKey(table, kind, final, getKey(final, other is null), getKey(final, true) != getKey(compared, true), other)));
                 else if (plan.IsChosen(compared))
-                    RenameConstraint(table, kind, getName(compared), getName(final), isGenerated(final));
+                    RenameConstraint(table, kind, compared, final);
             }
         }
     }
@@ -350,17 +350,17 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         : new($"It is clustered in the model, but a table has only one clustered index and this one already has {otherName}. It is therefore not clustered here.");
 
     /// <param name="otherName">Another clustered index that takes the place of this one, or null.</param>
-    private void CreateKey(ITable table, string kind, string? name, bool? isGenerated, string definition, bool isNew, string? otherName) =>
-        script.Add(GetDescription(kind, name, isGenerated, table), $"ALTER TABLE {SqlText.GetName(table)} ADD {TableText.GetNamePart(name, isGenerated)}{definition};",
+    private void CreateKey(ITable table, string kind, IConstraint constraint, string definition, bool isNew, string? otherName) =>
+        script.Add(GetDescription(kind, constraint, table), $"ALTER TABLE {SqlText.GetName(table)} ADD {TableText.GetNamePart(constraint)}{definition};",
             isNew ? new MigrationWarning("If two rows have the same values in these columns, SQL Server refuses it and the script stops.") : null, GetClusteredWarning(otherName));
 
-    private static string GetDescription(string kind, string? name, bool? isGenerated, ITable table) =>
-        $"{kind} {(name is null || isGenerated == true ? "" : $"{SqlText.Quote(name)} ")}of {SqlText.GetName(table)}";
+    private static string GetDescription(string kind, IConstraint constraint, ITable table) =>
+        $"{kind} {(TableText.FindChosenName(constraint) is { } name ? $"{SqlText.Quote(name)} " : "")}of {SqlText.GetName(table)}";
 
-    private void RenameConstraint(ITable table, string kind, string? oldName, string? newName, bool? isGenerated)
+    private void RenameConstraint(ITable table, string kind, IConstraint compared, IConstraint final)
     {
-        if (newName is null || oldName is null || isGenerated == true)
-            script.AddOmission($"{kind} {SqlText.Quote(oldName ?? "")} of {SqlText.GetName(table)} is the same, but the database chose its name in the model. It keeps its name here.");
+        if (TableText.FindChosenName(final) is not { } newName || compared.Name is not { } oldName)
+            script.AddOmission($"{kind} {SqlText.Quote(compared.Name ?? "")} of {SqlText.GetName(table)} is the same, but the database chose its name in the model. It keeps its name here.");
         else
             script.Add($"New name of the {kind.ToLowerInvariant()} of {SqlText.GetName(table)}",
                 $"EXEC sys.sp_rename {SqlText.GetText(SqlText.GetName(table.SchemaName, oldName))}, {SqlText.GetText(newName)}, 'OBJECT';");
@@ -393,31 +393,31 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             if (plan.Rebuilt.Contains(constraint))
                 CreateCheck(table, final, TableText.GetCheck(final) != TableText.GetCheck(constraint));
             else if (plan.IsChosen(constraint))
-                RenameConstraint(table, "Check constraint", constraint.Name, final.Name, final.IsNameGenerated);
+                RenameConstraint(table, "Check constraint", constraint, final);
         }
     }
 
     private void CreateCheck(ITable table, ICheckConstraint constraint, bool isNew)
     {
-        var description = GetDescription("Check constraint", constraint.Name, constraint.IsNameGenerated, table);
-        if (constraint.Expression is null)
+        var description = GetDescription("Check constraint", constraint, table);
+        if (constraint.CheckClause is null)
         {
             script.AddOmission($"{description}: its condition was not read.");
             return;
         }
 
-        AddCheckedConstraint(description, table, constraint.Name, constraint.IsNameGenerated, TableText.GetCheck(constraint), constraint,
+        AddCheckedConstraint(description, table, constraint, TableText.GetCheck(constraint),
             isNew ? "If a row does not meet this condition, SQL Server refuses it and the script stops." : null);
     }
 
-    private void AddCheckedConstraint(string description, ITable table, string? name, bool? isGenerated, string definition, ISpecificDetails source, string? risk)
+    private void AddCheckedConstraint(string description, ITable table, IConstraint constraint, string definition, string? risk)
     {
-        var isChecked = TableText.IsChecked(source);
-        var sql = $"ALTER TABLE {SqlText.GetName(table)} WITH {(isChecked ? "CHECK" : "NOCHECK")} ADD {TableText.GetNamePart(name, isGenerated)}{definition};";
+        var isChecked = TableText.IsChecked(constraint);
+        var sql = $"ALTER TABLE {SqlText.GetName(table)} WITH {(isChecked ? "CHECK" : "NOCHECK")} ADD {TableText.GetNamePart(constraint)}{definition};";
         script.Add(description, sql, !isChecked ? new MigrationWarning("As in the model, the existing rows are not checked.") : risk is null ? null : new MigrationWarning(risk));
-        if (TableText.IsEnabled(source))
+        if (TableText.IsEnabled(constraint))
             return;
-        if (name is null || isGenerated == true)
+        if (TableText.FindChosenName(constraint) is not { } name)
             script.AddOmission($"{description} is disabled in the model. SQL Server chooses its name here, so the script cannot disable it.");
         else
             script.Add($"{description} is disabled in the model", $"ALTER TABLE {SqlText.GetName(table)} NOCHECK CONSTRAINT {SqlText.Quote(name)};");
@@ -437,7 +437,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
                 if (plan.Rebuilt.Contains(key))
                     CreateForeignKey(table, final, TableText.GetForeignKey(final) != TableText.GetForeignKey(key));
                 else if (plan.IsChosen(key))
-                    RenameConstraint(table, "Foreign key", key.Name, final.Name, final.IsNameGenerated);
+                    RenameConstraint(table, "Foreign key", key, final);
             }
         }
     }
@@ -445,13 +445,13 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
     private void CreateForeignKey(ITable table, IForeignKey key, bool isNew)
     {
         // The other foreign keys are differences of their own, so the plan already refused them.
-        var description = $"{GetDescription("Foreign key", key.Name, key.IsNameGenerated, table)} to {SqlText.GetName(key.ReferencedTable)}";
+        var description = $"{GetDescription("Foreign key", key, table)} to {SqlText.GetName(key.ReferencedTable)}";
         if (plan.GetMissingColumns(table, key) is { Count: > 0 } missing)
             script.AddOmission($"{description}: It needs what is missing and was not chosen: {string.Join(", ", missing)}.");
         else if (plan.HasOtherTypes(table, key))
             script.AddOmission($"{description}: the two columns that it links would not have the same type. Their changes must be chosen too, and be possible.");
         else
-            AddCheckedConstraint(description, table, key.Name, key.IsNameGenerated, TableText.GetForeignKey(key), key,
+            AddCheckedConstraint(description, table, key, TableText.GetForeignKey(key),
                 isNew ? "If a row references nothing, SQL Server refuses it and the script stops." : null);
     }
 
@@ -502,7 +502,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
         var names = table.Indexes.Where(index => index.Columns.Any(item => item.Column == column) || TableText.GetIncludedColumns(index, table.Columns)?.Contains(column) == true
                 || SqlText.Uses(index.FilterExpression, column.Name)).Select(index => index.Name)
             .Concat(table.UniqueConstraints.Where(item => item.Columns.Contains(column)).Select(item => item.Name))
-            .Concat(table.CheckConstraints.Where(item => SqlText.Uses(item.Expression, column.Name)).Select(item => item.Name))
+            .Concat(table.CheckConstraints.Where(item => SqlText.Uses(item.CheckClause, column.Name)).Select(item => item.Name))
             .Concat(table.Columns.Where(item => item.IsGenerated && SqlText.Uses(item.GenerationExpression, column.Name)).Select(item => item.Name))
             .Concat(plan.ComparedTables.SelectMany(item => item.ForeignKeys).Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == column || pair.ReferencedColumn == column)).Select(key => key.Name))
             .Append(table.PrimaryKey?.Columns.Contains(column) == true ? table.PrimaryKey.Name : null);
@@ -518,7 +518,7 @@ internal class TableWriter(MigrationPlan plan, MigrationScript script)
             return;
         }
 
-        var keys = plan.ComparedTables.Where(item => item != table).SelectMany(item => item.ForeignKeys).Where(key => key.ReferencedTable == table).Select(key => SqlText.Quote(key.Name)).ToList();
+        var keys = plan.ComparedTables.Where(item => item != table).SelectMany(item => item.ForeignKeys).Where(key => key.ReferencedTable == table).Select(key => SqlText.Quote(key.Name!)).ToList();
         var hasHistory = SqlText.GetProperty(table, PropertyNames.HistoryTable) is not null;
         script.AddInactive($"Delete the table {name}{(keys.Count == 0 ? "" : $". First delete the foreign keys that reference it: {string.Join(", ", keys)}")}",
             $"{(hasHistory ? $"ALTER TABLE {name} SET (SYSTEM_VERSIONING = OFF);\n" : "")}DROP TABLE {name};",

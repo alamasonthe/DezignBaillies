@@ -102,7 +102,7 @@ public partial class MigrationTests(TemporaryServer server)
                 column.GenerationExpression = Add(column.GenerationExpression);
             }
             foreach (var constraint in table.CheckConstraints)
-                constraint.Expression = Add(constraint.Expression);
+                constraint.CheckClause = Add(constraint.CheckClause);
             foreach (var index in table.Indexes)
                 index.FilterExpression = Add(index.FilterExpression);
         }
@@ -141,7 +141,7 @@ public partial class MigrationTests(TemporaryServer server)
             """);
 
         var syntax = new SqlSyntax();
-        var scripts = structure.Tables.Where(table => table.CreatedFor is null).Select(table => syntax.WriteTableCreation(table, structure)!).ToList();
+        var scripts = structure.Tables.Where(table => !table.SpecificDatabaseObjectProperties.Any(property => property.ReplacesName)).Select(table => syntax.WriteTableCreation(table, structure)!).ToList();
         Assert.All(scripts, script => Assert.Empty(syntax.Check(script)!));
 
         // A table can reference another one that does not exist yet, so its keys wait. They are at the end of its script.
@@ -154,10 +154,37 @@ public partial class MigrationTests(TemporaryServer server)
         Assert.All(remaining.Except(["View Bound: OnlyInReference", "View Labels: OnlyInReference"]), text => Assert.StartsWith("Trigger ", text));
     }
 
-    private Task<IDatabaseStructure> ExtractAsync(string database) =>
-        new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(server.CreateSettings(database).ToJson());
+    #endregion
+
+    #region Names chosen by SQL Server
+
+    /// <summary>SQL Server puts the number of the table in the name of its history table, and this number depends on what was created before.</summary>
+    [Fact]
+    public async Task HistoryTablesWithDifferentGeneratedNamesAreTheSame()
+    {
+        var (model, target) = (await server.CreateDatabaseFromAsync("MigrationModel"), await server.CreateDatabaseFromAsync("MigrationModel"));
+        await server.ExecuteAsync(model, CreateVersionedTable);
+        await server.ExecuteAsync(target, $"CREATE TABLE dbo.Before (Id int); DROP TABLE dbo.Before; {CreateVersionedTable}");
+
+        var (reference, compared) = (await ExtractAsync(model), await ExtractAsync(target));
+        var (first, second) = (FindHistory(reference), FindHistory(compared));
+        Assert.NotEqual(first.Name, second.Name);
+        Assert.Empty((await CompareAsync(model, target)).Differences);
+    }
+
+    private static string CreateVersionedTable { get; set; } = """
+        CREATE TABLE dbo.Versioned (Id int NOT NULL CONSTRAINT PK_Versioned PRIMARY KEY, Price int NOT NULL,
+            Started datetime2 GENERATED ALWAYS AS ROW START NOT NULL, Ended datetime2 GENERATED ALWAYS AS ROW END NOT NULL,
+            PERIOD FOR SYSTEM_TIME (Started, Ended)) WITH (SYSTEM_VERSIONING = ON)
+        """;
+
+    private static ITable FindHistory(IDatabaseStructure structure) =>
+        structure.Tables.Single(table => table.SpecificDatabaseObjectProperties.Any(property => property is { ReplacesName: true, Value: "dbo.Versioned" }));
 
     #endregion
+
+    private Task<IDatabaseStructure> ExtractAsync(string database) =>
+        new DatabaseAnalysis(new EntityFactory(), new TestLogger()).ExtractStructureAsync(server.CreateSettings(database).ToJson());
 
     private static string Write(IDatabaseComparison comparison, IList<IDifference>? differences) => new SqlSyntax().WriteMigration(new Migration
     {
@@ -171,8 +198,8 @@ public partial class MigrationTests(TemporaryServer server)
     {
         var name = difference.OwnerName is null ? difference.Name : $"{difference.OwnerName}.{difference.Name}";
         var properties = difference.Properties.Where(property => property.State == PropertyStateEnum.Different)
-            .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificProperty)?.Name ?? property.Property.ToString());
-        return $"{difference.SpecificKind?.Name ?? difference.DatabaseObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
+            .Select(property => ((property.ReferenceItem ?? property.ComparedItem) as ISpecificDatabaseObjectProperty)?.Name ?? property.Property.ToString());
+        return $"{difference.SpecificDatabaseObjectType ?? difference.DatabaseObjectType.ToString()} {name}: {(difference.State == DifferenceEnum.Different ? string.Join(", ", properties) : difference.State)}";
     }
 
     private async Task<IList<string>> RunAsync(string database, string script)

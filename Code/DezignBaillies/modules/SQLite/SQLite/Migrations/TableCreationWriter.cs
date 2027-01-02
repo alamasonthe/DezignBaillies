@@ -22,7 +22,7 @@ internal static class TableCreationWriter
             design.Columns.Remove(column);
             omissions.Add($"Column {SqlText.Quote(column.Name)} of {name} is computed, but its calculation was not read.");
         }
-        foreach (var constraint in table.CheckConstraints.Where(constraint => constraint.Expression is null))
+        foreach (var constraint in table.CheckConstraints.Where(constraint => constraint.CheckClause is null))
         {
             design.CheckConstraints.Remove(constraint);
             omissions.Add($"Check constraint {SqlText.Quote(constraint.Name ?? "")} of {name}: its condition was not read.");

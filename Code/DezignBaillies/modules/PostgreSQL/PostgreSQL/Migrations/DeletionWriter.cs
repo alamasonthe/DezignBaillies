@@ -7,14 +7,14 @@ internal class DeletionWriter(MigrationPlan plan)
 {
     internal IEnumerable<MigrationCommand> GetCommands() =>
     [
-        .. GetRemoved(KindNames.EventTrigger).Select(item => MigrationCommand.CreateInactive($"Delete the event trigger {SqlText.Quote(item.Name)}", $"DROP EVENT TRIGGER {SqlText.Quote(item.Name)};")),
+        .. GetRemoved(SpecificDatabaseObjectTypeNames.EventTrigger).Select(item => MigrationCommand.CreateInactive($"Delete the event trigger {SqlText.Quote(item.Name)}", $"DROP EVENT TRIGGER {SqlText.Quote(item.Name)};")),
         .. GetParts(),
         .. MigrationStep.Order(GetSteps().ToList()).Reverse().SelectMany(step => step.Commands),
         .. GetFreeSequences(),
-        .. GetRemoved(KindNames.Extension).Select(item => MigrationCommand.CreateInactive($"Delete the extension {SqlText.Quote(item.Name)}", $"DROP EXTENSION {SqlText.Quote(item.Name)};"))
+        .. GetRemoved(SpecificDatabaseObjectTypeNames.Extension).Select(item => MigrationCommand.CreateInactive($"Delete the extension {SqlText.Quote(item.Name)}", $"DROP EXTENSION {SqlText.Quote(item.Name)};"))
     ];
 
-    private IEnumerable<ISpecificObject> GetRemoved(string kind) => plan.Changes.Where(change => change.Reference is null && change.Difference.SpecificKind?.Name == kind).Select(change => (ISpecificObject)change.Compared!);
+    private IEnumerable<ISpecificDatabaseObject> GetRemoved(string kind) => plan.Changes.Where(change => change.Reference is null && change.Difference.SpecificDatabaseObjectType == kind).Select(change => (ISpecificDatabaseObject)change.Compared!);
 
     // The foreign keys come first, because they need the keys of the other tables.
     private IEnumerable<MigrationCommand> GetParts()
@@ -23,7 +23,7 @@ internal class DeletionWriter(MigrationPlan plan)
         return MigrationPlan.GetTables(plan.Compared).Concat<object>(MigrationPlan.GetViews(plan.Compared)).SelectMany(plan.GetParts).Where(part => sources.Contains(part.Source))
             .OrderByDescending(part => part.Source is IForeignKey).ThenByDescending(part => part.IsLate)
             .Select(part => MigrationCommand.CreateInactive($"Delete the {part.Kind.ToLowerInvariant()} {SqlText.Quote(part.Name)} of {part.OwnerName}", part.Deletion,
-                part.Source is ISpecificObject && part.Kind == "Policy" ? new MigrationWarning("The users can see other rows without this policy.") : null));
+                part.Source is ISpecificDatabaseObject && part.Kind == "Policy" ? new MigrationWarning("The users can see other rows without this policy.") : null));
     }
 
     private MigrationCommand DeleteColumn(ITable table, IColumn column)
@@ -41,7 +41,7 @@ internal class DeletionWriter(MigrationPlan plan)
 
     private IEnumerable<MigrationStep> GetSteps()
     {
-        foreach (var kind in new[] { KindNames.Type, KindNames.Sequence })
+        foreach (var kind in new[] { SpecificDatabaseObjectTypeNames.Type, SpecificDatabaseObjectTypeNames.Sequence })
         {
             foreach (var item in GetRemoved(kind))
                 yield return CreateStep(item, item.SchemaName, item.Name, $"Delete the {kind.ToLowerInvariant()} {SqlText.GetName(item.SchemaName, item.Name)}{GetUsers(item.SchemaName, item.Name)}", $"DROP {kind.ToUpperInvariant()} {SqlText.GetName(item.SchemaName, item.Name)};");
@@ -71,8 +71,8 @@ internal class DeletionWriter(MigrationPlan plan)
 
             // Two deleted tables can reference each other. The key can already be deleted with its table.
             var sql = string.Concat(keys.Where(item => removed.Contains(item.Table))
-                .Select(item => $"ALTER TABLE IF EXISTS {SqlText.GetName(item.Table)} DROP CONSTRAINT IF EXISTS {SqlText.Quote(item.Key.Name)};\n"));
-            var others = keys.Where(item => !removed.Contains(item.Table)).Select(item => item.Key.Name).ToList();
+                .Select(item => $"ALTER TABLE IF EXISTS {SqlText.GetName(item.Table)} DROP CONSTRAINT IF EXISTS {SqlText.Quote(item.Key.Name!)};\n"));
+            var others = keys.Where(item => !removed.Contains(item.Table)).Select(item => item.Key.Name!).ToList();
             var step = CreateStep(table, table.SchemaName, table.Name, $"Delete the table {name}{(others.Count == 0 ? "" : $". First delete the foreign keys that reference it: {SqlText.Join(others)}")}{GetUsers(table.SchemaName, table.Name)}",
                 $"{sql}DROP TABLE {name};", new MigrationWarning("All the rows of this table are lost.", true));
             step.References += $"\n{string.Join('\n', plan.GetParts(table).Select(part => part.Creation))}";

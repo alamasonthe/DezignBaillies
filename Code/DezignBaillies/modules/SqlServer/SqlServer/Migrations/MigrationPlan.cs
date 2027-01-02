@@ -41,8 +41,8 @@ internal class MigrationPlan
         Reference = migration.Comparison.Reference;
         Compared = migration.Comparison.Compared;
         Differences = migration.Differences.Where(difference => difference.State != DifferenceEnum.NotComparable).ToList();
-        Text = new TableText(new[] { Reference, Compared }.SelectMany(structure => structure.SpecificKinds)
-            .Where(kind => kind.Name == KindNames.Type).SelectMany(kind => kind.Objects).ToList());
+        Text = new TableText(new[] { Reference, Compared }.SelectMany(structure => structure.SpecificDatabaseObjects)
+            .Where(item => item.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.Type).ToList());
 
         FindRefused();
         foreach (var difference in Differences.Where(difference => difference.State == DifferenceEnum.Different))
@@ -59,7 +59,7 @@ internal class MigrationPlan
     {
         Reference = Compared = structure;
         Differences = [];
-        Text = new TableText(structure.SpecificKinds.Where(kind => kind.Name == KindNames.Type).SelectMany(kind => kind.Objects).ToList());
+        Text = new TableText(structure.SpecificDatabaseObjects.Where(item => item.SpecificDatabaseObjectType == SpecificDatabaseObjectTypeNames.Type).ToList());
     }
 
     private static HashSet<object> CreateSet() => new(ReferenceEqualityComparer.Instance);
@@ -91,7 +91,7 @@ internal class MigrationPlan
     #region Columns
 
     // SQL Server changes the history with its table.
-    internal static bool IsHistory(ITable table, IDatabaseStructure structure) => table.CreatedFor is not null
+    internal static bool IsHistory(ITable table, IDatabaseStructure structure) => SqlText.GetProperty(table, PropertyNames.CurrentTable) is not null
         || structure.Tables.Any(item => SqlText.GetProperty(item, PropertyNames.HistoryTable) == $"{table.SchemaName}.{table.Name}");
 
     internal ColumnChangeEnum GetChange(IColumn reference, IColumn compared, ITable table)
@@ -170,7 +170,7 @@ internal class MigrationPlan
         IsChosen(compared) && GetChange(GetFinal(compared), compared, table) != ColumnChangeEnum.Impossible ? GetFinal(compared).DataType : compared.DataType;
 
     internal IList<string> GetForeignKeyNames(IColumn compared) => ComparedTables.SelectMany(table => table.ForeignKeys)
-        .Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == compared || pair.ReferencedColumn == compared)).Select(key => key.Name).ToList();
+        .Where(key => key.ColumnPairs.Any(pair => pair.SourceColumn == compared || pair.ReferencedColumn == compared)).Select(key => key.Name!).ToList();
 
     private void FindTouchedColumns()
     {
@@ -210,7 +210,7 @@ internal class MigrationPlan
                 Rebuilt.Add(key);
             foreach (var constraint in table.UniqueConstraints.Where(item => item.Columns.Any(TouchedColumns.Contains) || HasOtherContent(item, constraint => TableText.GetKey(constraint))))
                 Rebuilt.Add(constraint);
-            foreach (var constraint in table.CheckConstraints.Where(item => touched.Any(column => SqlText.Uses(item.Expression, column.Name)) || HasOtherContent(item, GetContent)))
+            foreach (var constraint in table.CheckConstraints.Where(item => touched.Any(column => SqlText.Uses(item.CheckClause, column.Name)) || HasOtherContent(item, GetContent)))
                 Rebuilt.Add(constraint);
             foreach (var index in table.Indexes.Where(index => IsChosen(index) || touched.Any(column => Uses(index, column, table.Columns))))
                 Rebuilt.Add(index);
@@ -297,7 +297,7 @@ internal class MigrationPlan
             return null;
         if (difference.ReferenceObject is IIndex index && new[] { index, difference.ComparedObject }.OfType<IIndex>().Any(item => !TableText.CanWrite(item)))
             return "The script does not handle this kind of index.";
-        if (difference.ReferenceObject is ICheckConstraint { Expression: null })
+        if (difference.ReferenceObject is ICheckConstraint { CheckClause: null })
             return "Its condition was not read.";
 
         var missing = GetMissingObjects(difference);
@@ -306,9 +306,9 @@ internal class MigrationPlan
 
     private IList<string> GetMissingObjects(IDifference difference) => (difference.ReferenceObject, difference.ReferenceOwner) switch
     {
-        (ITable table, _) when difference.State == DifferenceEnum.OnlyInReference => GetMissingObjects(table.Columns, table.CheckConstraints.Select(constraint => constraint.Expression)),
+        (ITable table, _) when difference.State == DifferenceEnum.OnlyInReference => GetMissingObjects(table.Columns, table.CheckConstraints.Select(constraint => constraint.CheckClause)),
         (IColumn column, ITable table) => [.. GetMissingObjects([column], []), .. GetMissingColumns(table, GetUsedColumns(column.GenerationExpression, table.Columns))],
-        (ICheckConstraint constraint, ITable table) => [.. GetMissingObjects([], [constraint.Expression]), .. GetMissingColumns(table, GetUsedColumns(constraint.Expression, table.Columns))],
+        (ICheckConstraint constraint, ITable table) => [.. GetMissingObjects([], [constraint.CheckClause]), .. GetMissingColumns(table, GetUsedColumns(constraint.CheckClause, table.Columns))],
         (IPrimaryKey key, ITable table) => GetMissingColumns(table, key.Columns),
         (IUniqueConstraint constraint, ITable table) => GetMissingColumns(table, constraint.Columns),
         (IForeignKey key, ITable table) => GetMissingColumns(table, key),
@@ -322,17 +322,17 @@ internal class MigrationPlan
     private IList<string> GetMissingObjects(IList<IColumn> columns, IEnumerable<string?> conditions)
     {
         var expressions = columns.SelectMany(column => new[] { column.ColumnDefault, column.GenerationExpression }).Concat(conditions).ToList();
-        var types = GetNames(Reference, KindNames.Type).Where(name => columns.Any(column => Text.GetDataType(column) == name));
-        return types.Concat(GetNames(Reference, KindNames.Sequence).Concat(GetFunctionNames(Reference)).Where(name => expressions.Any(expression => expression?.Contains(name, StringComparison.OrdinalIgnoreCase) == true)))
-            .Except(GetNames(Compared, KindNames.Type).Concat(GetNames(Compared, KindNames.Sequence)).Concat(GetFunctionNames(Compared)), StringComparer.OrdinalIgnoreCase)
-            .Except(Differences.Where(item => item is { State: DifferenceEnum.OnlyInReference, ReferenceObject: ISpecificObject or IFunction }).Select(item => SqlText.GetName(item.SchemaName, item.Name)))
+        var types = GetNames(Reference, SpecificDatabaseObjectTypeNames.Type).Where(name => columns.Any(column => Text.GetDataType(column) == name));
+        return types.Concat(GetNames(Reference, SpecificDatabaseObjectTypeNames.Sequence).Concat(GetFunctionNames(Reference)).Where(name => expressions.Any(expression => expression?.Contains(name, StringComparison.OrdinalIgnoreCase) == true)))
+            .Except(GetNames(Compared, SpecificDatabaseObjectTypeNames.Type).Concat(GetNames(Compared, SpecificDatabaseObjectTypeNames.Sequence)).Concat(GetFunctionNames(Compared)), StringComparer.OrdinalIgnoreCase)
+            .Except(Differences.Where(item => item is { State: DifferenceEnum.OnlyInReference, ReferenceObject: ISpecificDatabaseObject or IFunction }).Select(item => SqlText.GetName(item.SchemaName, item.Name)))
             .ToList();
     }
 
     private static IEnumerable<string> GetFunctionNames(IDatabaseStructure structure) => GetModules(structure).OfType<IFunction>().Select(function => SqlText.GetName(function.SchemaName, function.Name));
 
-    private static IEnumerable<string> GetNames(IDatabaseStructure structure, string kind) =>
-        structure.SpecificKinds.Where(item => item.Name == kind).SelectMany(item => item.Objects).Select(item => SqlText.GetName(item.SchemaName, item.Name));
+    private static IEnumerable<string> GetNames(IDatabaseStructure structure, string type) =>
+        structure.SpecificDatabaseObjects.Where(item => item.SpecificDatabaseObjectType == type).Select(item => SqlText.GetName(item.SchemaName, item.Name));
 
     private IList<string> GetMissingObjects(IDependentObject module) => module.Dependencies is not { } used ? []
         : used.Tables.Where(table => FindTable(table) is null).Select(SqlText.GetName)

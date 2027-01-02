@@ -25,7 +25,7 @@ internal class MigrationWriter(IMigration migration)
         tables.DeleteRebuiltParts();
 
         Script.StartSection("SYNONYMS, TYPES, SEQUENCES AND FUNCTIONS THAT THE TABLES USE");
-        new SpecificObjectWriter(plan, Script).Write();
+        new SpecificDatabaseObjectWriter(plan, Script).Write();
         modules.WriteFunctionsOfTables();
 
         Script.StartSection("NEW TABLES");
@@ -49,7 +49,7 @@ internal class MigrationWriter(IMigration migration)
         Script.StartSection("DELETIONS: REMOVE THE COMMENT MARKS OF THE ONES THAT YOU REALLY WANT");
         modules.WriteDeletions();
         tables.WriteDeletions();
-        new SpecificObjectWriter(plan, Script).WriteDeletions();
+        new SpecificDatabaseObjectWriter(plan, Script).WriteDeletions();
 
         Script.StartSection("OTHER DIFFERENCES");
         foreach (var (difference, reason) in plan.Refused)

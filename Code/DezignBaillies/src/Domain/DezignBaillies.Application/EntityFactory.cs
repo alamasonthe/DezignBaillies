@@ -131,7 +131,7 @@ public class EntityFactory : IEntityFactory
 
     public ICheckConstraint CreateCheckConstraint(string? name, string? expression)
     {
-        return new CheckConstraint { Name = name, Expression = expression };
+        return new CheckConstraint { Name = name, CheckClause = expression };
     }
 
     public ITrigger CreateTrigger(string name, TriggerTimingEnum? timing, IList<TriggerEventEnum> events, string? definition)
@@ -144,19 +144,26 @@ public class EntityFactory : IEntityFactory
         return new StructureReading { State = state, Reason = reason };
     }
 
-    public ISpecificKind CreateSpecificKind(string name, string pluralName, IStructureReading reading, IList<ISpecificObject> objects)
+    public ISpecificDatabaseObjectReading CreateSpecificDatabaseObjectReading(string specificDatabaseObjectType, string pluralName, ReadingStateEnum state, string? reason)
     {
-        return new SpecificKind { Name = name, PluralName = pluralName, Reading = reading, Objects = new List<ISpecificObject>(objects) };
+        return new SpecificDatabaseObjectReading { SpecificDatabaseObjectType = specificDatabaseObjectType, SpecificDatabaseObjectTypePluralName = pluralName, State = state, Reason = reason };
     }
 
-    public ISpecificObject CreateSpecificObject(string? schemaName, string name, IList<ISpecificProperty> properties, string? definition)
+    public ISpecificDatabaseObject CreateSpecificDatabaseObject(string specificDatabaseObjectType, string? schemaName, string name, IList<ISpecificDatabaseObjectProperty> properties, string? definition)
     {
-        return new SpecificObject { SchemaName = schemaName, Name = name, Properties = new List<ISpecificProperty>(properties), Definition = definition };
+        return new SpecificDatabaseObject
+        {
+            SpecificDatabaseObjectType = specificDatabaseObjectType,
+            SchemaName = schemaName,
+            Name = name,
+            Properties = new List<ISpecificDatabaseObjectProperty>(properties),
+            Definition = definition
+        };
     }
 
-    public ISpecificProperty CreateSpecificProperty(string name, string? value)
+    public ISpecificDatabaseObjectProperty CreateSpecificDatabaseObjectProperty(string name, string? value)
     {
-        return new SpecificProperty { Name = name, Value = value };
+        return new SpecificDatabaseObjectProperty { Name = name, Value = value };
     }
 
     public IView CreateView(string? schemaName, string name, IList<IColumn> columns, string? definition)

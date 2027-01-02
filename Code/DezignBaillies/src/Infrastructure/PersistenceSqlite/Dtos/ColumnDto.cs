@@ -15,5 +15,5 @@ public class ColumnDto
 
     // Null when the column does not belong to the primary key.
     public int? PrimaryKeyPosition { get; set; }
-    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
+    public List<SpecificDatabaseObjectPropertyDto> SpecificDatabaseObjectProperties { get; set; } = [];
 }

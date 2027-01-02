@@ -1,8 +1,8 @@
 namespace DezignBaillies.Contracts.Structure;
 
-/// <summary>An object that every type of database has, but with characteristics that only some of them have.</summary>
+/// <summary>An object that the domain describes, but that can also have characteristics that the domain does not describe.</summary>
 public interface ISpecificDetails
 {
     /// <summary>A characteristic is absent when the object cannot have it, or when the analysis did not read it.</summary>
-    IList<ISpecificProperty> SpecificProperties { get; set; }
+    IList<ISpecificDatabaseObjectProperty> SpecificDatabaseObjectProperties { get; set; }
 }

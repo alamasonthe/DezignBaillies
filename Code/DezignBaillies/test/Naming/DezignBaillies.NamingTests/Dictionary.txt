@@ -9,6 +9,8 @@ Connection
 DatabaseManagementSystem
 DatabaseObject
 DatabaseObjectType
+SpecificDatabaseObject
+SpecificDatabaseObjectProperty
 Table
 Column
 DataType
@@ -18,6 +20,13 @@ IsGenerated
 GenerationExpression
 IsAutoIncrement
 PrimaryKey
+Constraint
+ForeignKey
+UniqueConstraint
+CheckConstraint
+CheckClause
+DeleteRule
+UpdateRule
 
 # Transverse
 Settings

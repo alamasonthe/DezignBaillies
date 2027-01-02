@@ -8,6 +8,8 @@ public class ForeignKeyDto
     public int TableId { get; set; }
     public int Position { get; set; }
     public required string Name { get; set; }
+
+    // Only for the analyses of the previous versions. It is now a specific property.
     public bool? IsNameGenerated { get; set; }
 
     // Null when the analysis was made by a version that did not read them.
@@ -16,5 +18,5 @@ public class ForeignKeyDto
     public int ReferencedTableId { get; set; }
     public required TableDto ReferencedTable { get; set; }
     public IList<ForeignKeyColumnDto> ColumnPairs { get; set; } = [];
-    public List<SpecificPropertyDto> SpecificProperties { get; set; } = [];
+    public List<SpecificDatabaseObjectPropertyDto> SpecificDatabaseObjectProperties { get; set; } = [];
 }

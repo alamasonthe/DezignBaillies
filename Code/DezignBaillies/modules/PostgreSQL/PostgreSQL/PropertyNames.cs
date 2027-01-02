@@ -1,6 +1,6 @@
 namespace PostgreSQL;
 
-/// <summary>Names and values of the properties that not all the databases have. The reading writes them and the scripts use them.</summary>
+/// <summary>Names and values of the properties that the domain does not describe. The reading writes them and the scripts use them.</summary>
 internal static class PropertyNames
 {
     internal static string Kind { get; set; } = "Kind";

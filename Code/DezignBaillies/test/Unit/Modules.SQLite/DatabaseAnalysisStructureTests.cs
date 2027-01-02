@@ -196,8 +196,8 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
         Assert.Equal(["Id"], structure.Tables.SelectMany(table => table.Columns).Where(column => column.IsAutoIncrement).Select(column => column.Name));
         Assert.True(structure.Tables.Single(table => table.Name == "Parents").Columns[0].IsAutoIncrement);
         Assert.Equal([(ReferentialActionEnum.Restrict, ReferentialActionEnum.SetNull), (ReferentialActionEnum.Cascade, ReferentialActionEnum.SetDefault)],
-            children.ForeignKeys.Select(key => (key.DeleteAction!.Value, key.UpdateAction!.Value)));
-        Assert.All(children.ForeignKeys, key => Assert.True(key.IsNameGenerated));
+            children.ForeignKeys.Select(key => (key.DeleteRule!.Value, key.UpdateRule!.Value)));
+        Assert.All(children.ForeignKeys, key => Assert.Contains(key.SpecificDatabaseObjectProperties, property => property.ReplacesName));
 
         // The internal indexes of the key and of the unique constraint are not in the list.
         Assert.Equal(["Label"], Assert.Single(children.UniqueConstraints).Columns.Select(column => column.Name));
@@ -234,7 +234,7 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
 
         var tables = structure.Tables;
         Assert.Equal([("not empty", "\"check\" <> ')'"), (null, "Size > (0)"), ("Both", "Id > 0 AND Size IN (1, 2)")],
-            tables[0].CheckConstraints.Select(item => (item.Name, item.Expression!)));
+            tables[0].CheckConstraints.Select(item => (item.Name, item.CheckClause!)));
         Assert.All(tables.Skip(1), table => Assert.Empty(table.CheckConstraints));
         Assert.Equal(["Size * 2", "Size / 2"], tables[0].Columns.Where(column => column.IsGenerated).Select(column => column.GenerationExpression));
         Assert.Equal("""
@@ -252,8 +252,9 @@ public sealed class DatabaseAnalysisStructureTests : IDisposable
             """, string.Join("\n", tables.SelectMany(table => new[] { (Name: table.Name, Item: (ISpecificDetails)table) }
                 .Concat(table.Columns.Select(column => (Name: $"{table.Name}.{column.Name}", Item: (ISpecificDetails)column)))
                 .Concat(table.ForeignKeys.Select(key => (Name: $"{table.Name} {key.ColumnPairs[0].SourceColumn.Name}", Item: (ISpecificDetails)key))))
-                .Where(item => item.Item.SpecificProperties.Count > 0)
-                .Select(item => $"{item.Name}: {string.Join(" | ", item.Item.SpecificProperties.Select(property => $"{property.Name}={property.Value}"))}")), ignoreLineEndingDifferences: true);
+                .Select(item => (item.Name, Properties: item.Item.SpecificDatabaseObjectProperties.Where(property => !property.ReplacesName).ToList()))
+                .Where(item => item.Properties.Count > 0)
+                .Select(item => $"{item.Name}: {string.Join(" | ", item.Properties.Select(property => $"{property.Name}={property.Value}"))}")), ignoreLineEndingDifferences: true);
         Assert.All(structure.Readings.Values, reading => Assert.Equal(ReadingStateEnum.Complete, reading.State));
     }
 

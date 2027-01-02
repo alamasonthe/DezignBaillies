@@ -60,19 +60,19 @@ internal class MigrationPlan
     internal static IEnumerable<IDependentObject> GetRoutines(IDatabaseStructure structure) =>
         structure.Functions.Concat<IDependentObject>(structure.StoredProcedures);
 
-    internal static IEnumerable<ISpecificObject> GetSpecificObjects(IDatabaseStructure structure, string kind) =>
-        structure.SpecificKinds.Where(item => item.Name == kind).SelectMany(item => item.Objects);
+    internal static IEnumerable<ISpecificDatabaseObject> GetSpecificDatabaseObjects(IDatabaseStructure structure, string type) =>
+        structure.SpecificDatabaseObjects.Where(item => item.SpecificDatabaseObjectType == type);
 
     // The names that PostgreSQL writes with their schema.
     private static IEnumerable<(string? SchemaName, string Name)> GetNames(IDatabaseStructure structure) => GetNames(GetTables(structure).Concat<object>(GetViews(structure))
-        .Concat(GetRoutines(structure)).Concat(GetSpecificObjects(structure, KindNames.Sequence)).Concat(GetSpecificObjects(structure, KindNames.Type)));
+        .Concat(GetRoutines(structure)).Concat(GetSpecificDatabaseObjects(structure, SpecificDatabaseObjectTypeNames.Sequence)).Concat(GetSpecificDatabaseObjects(structure, SpecificDatabaseObjectTypeNames.Type)));
 
     private static IEnumerable<(string? SchemaName, string Name)> GetNames(IEnumerable<object> objects) => objects.Select(source => source switch
     {
         ITable table => (table.SchemaName, table.Name),
         IView view => (view.SchemaName, view.Name),
         IDependentObject routine => (routine.SchemaName, new RoutineText(routine).Name),
-        ISpecificObject item => (item.SchemaName, item.Name),
+        ISpecificDatabaseObject item => (item.SchemaName, item.Name),
         _ => ("", "")
     });
 
@@ -115,7 +115,7 @@ internal class MigrationPlan
         parent.Columns.Concat(GetTables(Reference).FirstOrDefault(item => item.SchemaName == parent.SchemaName && item.Name == parent.Name)?.Columns ?? []).Any(column => column.Name == columnName));
 
     /// <summary>A sequence that belongs to no column already has the name of the one that this column needs.</summary>
-    internal bool HasSequence(IColumn column) => GetSpecificObjects(Compared, KindNames.Sequence).Any(item => SqlText.Mentions(column.ColumnDefault, item.SchemaName, item.Name));
+    internal bool HasSequence(IColumn column) => GetSpecificDatabaseObjects(Compared, SpecificDatabaseObjectTypeNames.Sequence).Any(item => SqlText.Mentions(column.ColumnDefault, item.SchemaName, item.Name));
 
     #endregion
 
@@ -225,7 +225,7 @@ internal class MigrationPlan
 
         var names = GetTables(Compared).SelectMany(item => item.ForeignKeys.Select(GetFinal).Select(final => (Table: item, Key: final)))
             .Where(item => item.Key.ColumnPairs.Any(pair => IsSame(item.Table, pair.SourceColumn) || IsSame(item.Key.ReferencedTable, pair.ReferencedColumn)) && HasOtherTypes(item.Table, item.Key))
-            .Select(item => SqlText.Quote(item.Key.Name)).ToList();
+            .Select(item => SqlText.Quote(item.Key.Name!)).ToList();
         if (names.Count > 0)
             return $"Its type changes from {compared.DataType} to {reference.DataType}, but a column that a foreign key links to it keeps a type that PostgreSQL cannot compare with it: {string.Join(", ", names)}.";
         if (TypeComparer.AreComparable(reference.DataType, compared.DataType))
@@ -274,7 +274,7 @@ internal class MigrationPlan
             var broken = GetTables(Compared).SelectMany(item => item.ForeignKeys).Select(GetFinal).Where(item => FindTable(item.ReferencedTable) == owner
                 && old.KeyColumns.ToHashSet().SetEquals(item.ColumnPairs.Select(pair => pair.ReferencedColumn.Name)) && !HasKey(owner, item.ColumnPairs.Select(pair => pair.ReferencedColumn))).ToList();
             if (broken.Count > 0)
-                return $"These foreign keys need the present columns: {SqlText.Join(broken.Select(item => item.Name))}.";
+                return $"These foreign keys need the present columns: {SqlText.Join(broken.Select(item => item.Name!))}.";
         }
         return GetMissingReason(GetMissing(part)) ?? GetNewValueReason(part.Creation);
     }
@@ -318,8 +318,8 @@ internal class MigrationPlan
     // The analysis does not read what an extension contains. A name that it does not know in the schema of an extension comes from it.
     private IEnumerable<string> GetMissingExtensions(string sql)
     {
-        var present = GetSpecificObjects(Compared, KindNames.Extension).Concat(GetNew<ISpecificObject>()).Select(item => item.Name).ToHashSet();
-        foreach (var extension in GetSpecificObjects(Reference, KindNames.Extension).Where(item => !present.Contains(item.Name)))
+        var present = GetSpecificDatabaseObjects(Compared, SpecificDatabaseObjectTypeNames.Extension).Concat(GetNew<ISpecificDatabaseObject>()).Select(item => item.Name).ToHashSet();
+        foreach (var extension in GetSpecificDatabaseObjects(Reference, SpecificDatabaseObjectTypeNames.Extension).Where(item => !present.Contains(item.Name)))
         {
             var schema = SqlText.GetProperty(extension, PropertyNames.Schema) ?? "";
             var sequences = GetTables(Reference).SelectMany(table => table.Columns).Select(column => SqlText.FindSequence(column.ColumnDefault));
@@ -340,7 +340,7 @@ internal class MigrationPlan
     // The default value can use the sequence of another column.
     private IEnumerable<string> GetMissingSequence(IColumn column)
     {
-        if (ColumnText.IsSerial(column) || SqlText.FindSequence(column.ColumnDefault) is not { } sequence || GetSpecificObjects(Reference, KindNames.Sequence).Concat(GetSpecificObjects(Compared, KindNames.Sequence))
+        if (ColumnText.IsSerial(column) || SqlText.FindSequence(column.ColumnDefault) is not { } sequence || GetSpecificDatabaseObjects(Reference, SpecificDatabaseObjectTypeNames.Sequence).Concat(GetSpecificDatabaseObjects(Compared, SpecificDatabaseObjectTypeNames.Sequence))
             .Any(item => SqlText.Mentions(column.ColumnDefault, item.SchemaName, item.Name)))
             return [];
 
@@ -364,9 +364,9 @@ internal class MigrationPlan
     // PostgreSQL adds a value to an enumeration, but refuses to use it before the end of the transaction.
     private string? GetNewValueReason(string sql)
     {
-        foreach (var reference in GetSpecificObjects(Reference, KindNames.Type).Where(type => SqlText.GetProperty(type, PropertyNames.Kind) == PropertyNames.Enumeration))
+        foreach (var reference in GetSpecificDatabaseObjects(Reference, SpecificDatabaseObjectTypeNames.Type).Where(type => SqlText.GetProperty(type, PropertyNames.Kind) == PropertyNames.Enumeration))
         {
-            var present = GetSpecificObjects(Compared, KindNames.Type).FirstOrDefault(type => type.SchemaName == reference.SchemaName && type.Name == reference.Name);
+            var present = GetSpecificDatabaseObjects(Compared, SpecificDatabaseObjectTypeNames.Type).FirstOrDefault(type => type.SchemaName == reference.SchemaName && type.Name == reference.Name);
             if (present is null || !SqlText.Mentions(sql, reference.SchemaName, reference.Name))
                 continue;
 
@@ -388,7 +388,7 @@ internal class MigrationPlan
         IColumn column => ColumnText.GetDefinition(column),
         IView view => view.Definition ?? "",
         IDependentObject routine => new RoutineText(routine).References,
-        ISpecificObject { Table: null, View: null } item => string.Join('\n', item.Properties.Select(property => property.Value)),
+        ISpecificDatabaseObject { Table: null, View: null } item => string.Join('\n', item.Properties.Select(property => property.Value)),
         _ => PartsBySource.TryGetValue(source, out var part) ? part.Creation : ""
     };
 

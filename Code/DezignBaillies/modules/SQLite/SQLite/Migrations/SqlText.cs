@@ -34,5 +34,5 @@ internal static class SqlText
         return words.Zip(words.Skip(1)).Any(pair => pair.Second == "." && AreSame(SqlWords.GetName(pair.First), name));
     }
 
-    internal static string? GetProperty(ISpecificDetails source, string name) => source.SpecificProperties.FirstOrDefault(property => property.Name == name)?.Value;
+    internal static string? GetProperty(ISpecificDetails source, string name) => source.SpecificDatabaseObjectProperties.FirstOrDefault(property => property.Name == name)?.Value;
 }

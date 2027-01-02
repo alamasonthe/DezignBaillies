@@ -86,7 +86,7 @@ public sealed class DatabaseStructureTests : IDisposable
         structure.StoredProcedures[2].Dependencies!.Views.Clear();
         structure.Functions[2].Dependencies!.Views.Clear();
         structure.StoredProcedures[2].Name = "Renamed";
-        structure.SpecificKinds[0].Objects.RemoveAt(2);
+        structure.SpecificDatabaseObjects.RemoveAt(2);
 
         await SaveAsync(database, structure, AnalyzedAt.AddDays(1));
 
@@ -96,7 +96,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal(3L, Read("SELECT COUNT(*) FROM StoredProcedures"));
         Assert.Equal(5L, Read("SELECT COUNT(*) FROM StoredProcedureDependencies"));
         Assert.Equal(3L, Read("SELECT COUNT(*) FROM Functions"));
-        Assert.Equal(2L, Read("SELECT COUNT(*) FROM SpecificObjects"));
+        Assert.Equal(2L, Read("SELECT COUNT(*) FROM SpecificDatabaseObjects"));
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal([("dbo", "Totals")], server.Views.Select(view => (view.SchemaName, view.Name)));
         Assert.Equal([("dbo", "Refresh")], server.StoredProcedures.Select(procedure => (procedure.SchemaName, procedure.Name)));
         Assert.Equal([("main", "GetTotal")], server.Functions.Select(function => (function.SchemaName, function.Name)));
-        Assert.Equal([(null, "Alone"), ("dbo", "Inside")], server.SpecificKinds[0].Objects.Select(item => (item.SchemaName, item.Name)));
+        Assert.Equal([(null, "Alone"), ("dbo", "Inside")], server.SpecificDatabaseObjects.Select(item => (item.SchemaName, item.Name)));
         Assert.Equal("-,main", Read("SELECT group_concat(IFNULL(SchemaName, '-'), ',' ORDER BY DisplayModelId) FROM FavoriteColumns"));
         foreach (var table in new[] { "PerspectiveTables", "PerspectiveFavoriteColumns" })
             Assert.Equal("-,main", Read($"SELECT group_concat(IFNULL(SchemaName, '-'), ',' ORDER BY PerspectiveId) FROM {table}"));
@@ -372,17 +372,18 @@ public sealed class DatabaseStructureTests : IDisposable
         refresh.Dependencies.UsedColumns.Add(orders, null);
 
         AddDetails(orders, names);
-        AddSpecificProperties(orders);
-        customers.CreatedFor = "main.Orders";
-        customers.PrimaryKey!.IsNameGenerated = true;
-        orders.ForeignKeys[0].IsNameGenerated = false;
-        orders.ForeignKeys[0].DeleteAction = ReferentialActionEnum.Cascade;
-        orders.ForeignKeys[0].UpdateAction = ReferentialActionEnum.NoAction;
+        AddSpecificDatabaseObjectProperties(orders);
+        var replacement = Factory.CreateSpecificDatabaseObjectProperty("Completes", "main.Orders");
+        replacement.ReplacesName = true;
+        customers.SpecificDatabaseObjectProperties.Add(replacement);
+        customers.PrimaryKey!.SpecificDatabaseObjectProperties.Add(replacement);
+        orders.ForeignKeys[0].DeleteRule = ReferentialActionEnum.Cascade;
+        orders.ForeignKeys[0].UpdateRule = ReferentialActionEnum.NoAction;
 
         var structure = Factory.CreateDatabaseStructure([orders, customers, archives, notes], [names, broken, both], [start, compiled, refresh], [twice, native, getTotal]);
         structure.Readings.Add(StructureKindEnum.Triggers, Factory.CreateStructureReading(ReadingStateEnum.Partial, "One is encrypted."));
         structure.Readings.Add(StructureKindEnum.Indexes, Factory.CreateStructureReading(ReadingStateEnum.Complete, null));
-        AddSpecificObjects(structure, orders, names);
+        AddSpecificDatabaseObjects(structure, orders, names);
         return structure;
     }
 
@@ -403,10 +404,8 @@ public sealed class DatabaseStructureTests : IDisposable
         view.Indexes.Add(Factory.CreateIndex("IX_Year", false, [Factory.CreateIndexColumn(view.Columns[1], null, false)]));
 
         var named = Factory.CreateUniqueConstraint("UQ", [table.Columns[2], table.Columns[0]]);
-        named.IsNameGenerated = false;
         table.UniqueConstraints = [named, Factory.CreateUniqueConstraint(null, [table.Columns[0]]), Factory.CreateUniqueConstraint(null, [table.Columns[1]])];
         table.CheckConstraints = [Factory.CreateCheckConstraint("CK", "([Year] > 1)"), Factory.CreateCheckConstraint(null, null)];
-        table.CheckConstraints[0].IsNameGenerated = true;
 
         var trigger = Factory.CreateTrigger("TR", TriggerTimingEnum.After, [TriggerEventEnum.Update, TriggerEventEnum.Insert], "CREATE TRIGGER");
         trigger.IsEnabled = false;
@@ -415,52 +414,53 @@ public sealed class DatabaseStructureTests : IDisposable
     }
 
     // A different value for each object, and one object of each sort without any.
-    private void AddSpecificProperties(ITable table)
+    private void AddSpecificDatabaseObjectProperties(ITable table)
     {
         ISpecificDetails[] owners = [table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0], table.Indexes[0], table.UniqueConstraints[0], table.CheckConstraints[0], table.Triggers[0]];
         foreach (var (position, owner) in owners.Index())
         {
-            var hidden = Factory.CreateSpecificProperty("Hidden", null);
+            var hidden = Factory.CreateSpecificDatabaseObjectProperty("Hidden", null);
             hidden.IsReadable = false;
-            var sql = Factory.CreateSpecificProperty("Condition", $"(x > 'é{position}')");
+            var sql = Factory.CreateSpecificDatabaseObjectProperty("Condition", $"(x > 'é{position}')");
             sql.IsSql = true;
             sql.IsMinor = true;
-            owner.SpecificProperties = [sql, hidden];
+            owner.SpecificDatabaseObjectProperties = [sql, hidden];
         }
     }
 
-    // One object of the database itself, one of a table and one of a view, then a kind without object.
-    private void AddSpecificObjects(IDatabaseStructure structure, ITable table, IView view)
+    // One object of the database itself, one of a table and one of a view, then a type without object.
+    private void AddSpecificDatabaseObjects(IDatabaseStructure structure, ITable table, IView view)
     {
-        var hidden = Factory.CreateSpecificProperty("Hidden", null);
+        var hidden = Factory.CreateSpecificDatabaseObjectProperty("Hidden", null);
         hidden.IsReadable = false;
-        var sql = Factory.CreateSpecificProperty("Condition", "(x > 'é')");
+        var sql = Factory.CreateSpecificDatabaseObjectProperty("Condition", "(x > 'é')");
         sql.IsSql = true;
         sql.IsMinor = true;
-        var free = Factory.CreateSpecificObject("main", "Free", [sql, hidden], "CREATE RULE");
-        var ofTable = Factory.CreateSpecificObject(null, "Same", [], null);
+        var free = Factory.CreateSpecificDatabaseObject("Rule", "main", "Free", [sql, hidden], "CREATE RULE");
+        var ofTable = Factory.CreateSpecificDatabaseObject("Rule", null, "Same", [], null);
         ofTable.Table = table;
         ofTable.IsDefinitionReadable = false;
-        var ofView = Factory.CreateSpecificObject(null, "Same", [], null);
+        var ofView = Factory.CreateSpecificDatabaseObject("Rule", null, "Same", [], null);
         ofView.View = view;
-        structure.SpecificKinds =
+        structure.SpecificDatabaseObjects = [free, ofTable, ofView];
+        structure.SpecificDatabaseObjectReadings =
         [
-            Factory.CreateSpecificKind("Rule", "Rules", Factory.CreateStructureReading(ReadingStateEnum.Partial, "One is hidden."), [free, ofTable, ofView]),
-            Factory.CreateSpecificKind("Alias", "Aliases", Factory.CreateStructureReading(ReadingStateEnum.Complete, null), [])
+            Factory.CreateSpecificDatabaseObjectReading("Rule", "Rules", ReadingStateEnum.Partial, "One is hidden."),
+            Factory.CreateSpecificDatabaseObjectReading("Alias", "Aliases", ReadingStateEnum.Complete, null)
         ];
     }
 
-    private static string DescribeSpecificKind(ISpecificKind kind) => $"{kind.Name} {kind.PluralName} {kind.Reading.State} {kind.Reading.Reason}"
-        + string.Concat(kind.Objects.Select(item => $" {item.SchemaName}.{item.Name} of {item.Table?.Name}{item.View?.Name} {item.Definition} {item.IsDefinitionReadable}"
-            + DescribeProperties(item.Properties)));
+    private static string DescribeSpecificDatabaseObject(ISpecificDatabaseObject item) =>
+        $"{item.SpecificDatabaseObjectType} {item.SchemaName}.{item.Name} of {item.Table?.Name}{item.View?.Name} {item.Definition} {item.IsDefinitionReadable}" + DescribeProperties(item.Properties);
 
-    private static string DescribeProperties(IList<ISpecificProperty> properties) =>
-        string.Concat(properties.Select(property => $" {property.Name}={property.Value} {property.IsReadable} {property.IsSql} {property.IsMinor}"));
+    private static string DescribeProperties(IList<ISpecificDatabaseObjectProperty> properties) =>
+        string.Concat(properties.Select(property => $" {property.Name}={property.Value} {property.IsReadable} {property.IsSql} {property.IsMinor} {property.ReplacesName}"));
 
     private static string Describe(IDatabaseStructure structure) => string.Join("\n",
         [
             DescribeTables(structure),
-            .. structure.SpecificKinds.Select(DescribeSpecificKind),
+            .. structure.SpecificDatabaseObjects.Select(DescribeSpecificDatabaseObject),
+            .. structure.SpecificDatabaseObjectReadings.Select(item => $"{item.SpecificDatabaseObjectType} {item.SpecificDatabaseObjectTypePluralName} {item.State} {item.Reason}"),
             .. structure.Readings.OrderBy(item => item.Key).Select(item => $"{item.Key} {item.Value.State} {item.Value.Reason}"),
             .. structure.Views.Select(view => $"{view.SchemaName}.{view.Name} {view.Definition}"
                 + string.Concat(view.Columns.Select(column => $" {column.Name} {column.DataType} {column.IsNullable}"))
@@ -482,22 +482,22 @@ public sealed class DatabaseStructureTests : IDisposable
             + string.Concat(dependencies.Functions.Select(used => $" function {used.SchemaName}.{used.Name}"));
 
     private static string DescribeIndexes(IList<IIndex> indexes) => string.Concat(indexes.Select(index =>
-        $" index {index.Name} {index.IsUnique} {index.IsFiltered} {index.FilterExpression} {index.Definition}{DescribeProperties(index.SpecificProperties)}"
+        $" index {index.Name} {index.IsUnique} {index.IsFiltered} {index.FilterExpression} {index.Definition}{DescribeProperties(index.SpecificDatabaseObjectProperties)}"
             + string.Concat(index.Columns.Select(item => $" {item.Column?.Name} {item.Expression} {item.IsDescending}"))));
 
     private static string DescribeTriggers(IList<ITrigger> triggers) => string.Concat(triggers.Select(trigger =>
-        $" trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}{DescribeProperties(trigger.SpecificProperties)}"));
+        $" trigger {trigger.Name} {trigger.Timing} {string.Join("+", trigger.Events)} {trigger.IsEnabled} {trigger.Definition}{DescribeProperties(trigger.SpecificDatabaseObjectProperties)}"));
 
     private static string DescribeTables(IDatabaseStructure structure) => string.Join("\n",
         from table in structure.Tables
-        select $"{table.SchemaName}.{table.Name} {table.CreatedFor}{DescribeProperties(table.SpecificProperties)}{DescribeProperties(table.PrimaryKey?.SpecificProperties ?? [])}"
+        select $"{table.SchemaName}.{table.Name}{DescribeProperties(table.SpecificDatabaseObjectProperties)}{DescribeProperties(table.PrimaryKey?.SpecificDatabaseObjectProperties ?? [])}"
             + $" [{string.Join(", ", table.Columns.Select(column => $"{column.Name} {column.DataType} {column.IsNullable}"
-                + $" {column.ColumnDefault} {column.IsGenerated} {column.GenerationExpression} {column.IsAutoIncrement}{DescribeProperties(column.SpecificProperties)}"))}]"
+                + $" {column.ColumnDefault} {column.IsGenerated} {column.GenerationExpression} {column.IsAutoIncrement}{DescribeProperties(column.SpecificDatabaseObjectProperties)}"))}]"
             + DescribeIndexes(table.Indexes) + DescribeTriggers(table.Triggers)
-            + string.Concat(table.UniqueConstraints.Select(item => $" unique {item.Name} {item.IsNameGenerated} {string.Join(", ", item.Columns.Select(column => column.Name))}{DescribeProperties(item.SpecificProperties)}"))
-            + string.Concat(table.CheckConstraints.Select(item => $" check {item.Name} {item.IsNameGenerated} {item.Expression}{DescribeProperties(item.SpecificProperties)}"))
-            + $" {table.PrimaryKey?.IsNameGenerated} {table.PrimaryKey?.Name}({string.Join(", ", table.PrimaryKey?.Columns.Select(column => column.Name) ?? [])})"
-            + string.Concat(table.ForeignKeys.Select(key => $" {key.Name} {key.IsNameGenerated} {key.DeleteAction} {key.UpdateAction}{DescribeProperties(key.SpecificProperties)}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
+            + string.Concat(table.UniqueConstraints.Select(item => $" unique {item.Name} {string.Join(", ", item.Columns.Select(column => column.Name))}{DescribeProperties(item.SpecificDatabaseObjectProperties)}"))
+            + string.Concat(table.CheckConstraints.Select(item => $" check {item.Name} {item.CheckClause}{DescribeProperties(item.SpecificDatabaseObjectProperties)}"))
+            + $" {table.PrimaryKey?.Name}({string.Join(", ", table.PrimaryKey?.Columns.Select(column => column.Name) ?? [])})"
+            + string.Concat(table.ForeignKeys.Select(key => $" {key.Name} {key.DeleteRule} {key.UpdateRule}{DescribeProperties(key.SpecificDatabaseObjectProperties)}->{key.ReferencedTable.SchemaName}.{key.ReferencedTable.Name}"
                 + $"({string.Join(", ", key.ColumnPairs.Select(pair => $"{pair.SourceColumn.Name}={pair.ReferencedColumn.Name}"))})")));
 
     [Fact]
@@ -518,17 +518,77 @@ public sealed class DatabaseStructureTests : IDisposable
         await PrepareAsync();
         var structure = (await Structures.GetAsync(1))!;
         Assert.Empty(structure.Readings);
-        Assert.Empty(structure.SpecificKinds);
+        Assert.Empty(structure.SpecificDatabaseObjects);
+        Assert.Empty(structure.SpecificDatabaseObjectReadings);
         var table = Assert.Single(structure.Tables);
-        Assert.Null(table.PrimaryKey!.IsNameGenerated);
-        Assert.Equal((null, null, null), (table.ForeignKeys[0].DeleteAction, table.ForeignKeys[0].UpdateAction, table.ForeignKeys[0].IsNameGenerated));
+        Assert.Equal((null, null), (table.ForeignKeys[0].DeleteRule, table.ForeignKeys[0].UpdateRule));
         Assert.Empty(table.Indexes);
-        Assert.Null(table.CreatedFor);
-        Assert.All<ISpecificDetails>([table, table.PrimaryKey, table.Columns[0], table.ForeignKeys[0]], item => Assert.Empty(item.SpecificProperties));
+        Assert.All<ISpecificDetails>([table, table.PrimaryKey!, table.Columns[0], table.ForeignKeys[0]], item => Assert.Empty(item.SpecificDatabaseObjectProperties));
 
         // A new analysis then completes it.
         await SaveAsync(Assert.Single(await Repository.GetAllAsync()), CreateStructure());
         Assert.Equal(2, (await Structures.GetAsync(1))!.Readings.Count);
+    }
+
+    [Fact]
+    public async Task TableRecognizedByAnotherOneInThePreviousVersionKeepsIt()
+    {
+        await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options))
+        {
+            await context.Database.MigrateAsync("20270102125305_RemoveSchemas", TestContext.Current.CancellationToken);
+        }
+        Read("""
+            INSERT INTO DisplayModels (Id, Name) VALUES (1, 'Server');
+            INSERT INTO Databases (Id, Name, ContributionId, IsAnalyzed, OwnDisplayModelId, DisplayModelId) VALUES (1, 'Server', 'other', 1, 1, 1);
+            INSERT INTO Tables (Id, DatabaseId, Position, Name, CreatedFor, SpecificProperties, PrimaryKeyProperties)
+            VALUES (1, 1, 0, 'Orders', NULL, '[{"Name":"Detail","Value":null,"IsReadable":true,"IsSql":false,"IsMinor":false}]', '[]'), (2, 1, 1, 'Generated_1', 'main.Orders', '[]', '[]');
+            """);
+
+        await PrepareAsync();
+
+        var structure = (await Structures.GetAsync(1))!;
+        Assert.False(Assert.Single(structure.Tables[0].SpecificDatabaseObjectProperties).ReplacesName);
+        var property = Assert.Single(structure.Tables[1].SpecificDatabaseObjectProperties);
+        Assert.Equal(("CreatedFor", "main.Orders", true), (property.Name, property.Value, property.ReplacesName));
+
+        // The next save writes it with the other properties.
+        await SaveAsync(Assert.Single(await Repository.GetAllAsync()), structure);
+        Assert.Equal(0L, Read("SELECT COUNT(*) FROM Tables WHERE PreviousCreatedFor IS NOT NULL"));
+        Assert.True(Assert.Single((await Structures.GetAsync(1))!.Tables[1].SpecificDatabaseObjectProperties).ReplacesName);
+    }
+
+    [Fact]
+    public async Task NameThatThePreviousVersionSavedAsGeneratedStaysGenerated()
+    {
+        await using (var context = new ApplicationDbContext(new DbContextOptionsBuilder()
+            .UseSqlite(ApplicationDbContext.GetConnectionString(DatabasePath)).Options))
+        {
+            await context.Database.MigrateAsync("20270102125305_RemoveSchemas", TestContext.Current.CancellationToken);
+        }
+        Read("""
+            INSERT INTO DisplayModels (Id, Name) VALUES (1, 'Server');
+            INSERT INTO Databases (Id, Name, ContributionId, IsAnalyzed, OwnDisplayModelId, DisplayModelId) VALUES (1, 'Server', 'other', 1, 1, 1);
+            INSERT INTO Tables (Id, DatabaseId, Position, Name, PrimaryKeyName, IsPrimaryKeyNameGenerated, SpecificProperties, PrimaryKeyProperties) VALUES (1, 1, 0, 'Orders', 'PK_1', 1, '[]', '[]');
+            INSERT INTO Columns (Id, TableId, Position, Name, DataType, IsNullable, PrimaryKeyPosition, SpecificProperties) VALUES (1, 1, 0, 'Id', 'int', 0, 0, '[]');
+            INSERT INTO UniqueConstraints (Id, TableId, Position, Name, IsNameGenerated, SpecificProperties) VALUES (1, 1, 0, 'UQ_1', 1, '[]'), (2, 1, 1, 'UQ_Orders', 0, '[]'), (3, 1, 2, 'UQ_Unknown', NULL, '[]');
+            """);
+
+        await PrepareAsync();
+
+        var structure = (await Structures.GetAsync(1))!;
+        Check(structure.Tables[0]);
+
+        // The next save writes it with the other properties.
+        await SaveAsync(Assert.Single(await Repository.GetAllAsync()), structure);
+        Assert.Equal(0L, Read("SELECT COUNT(*) FROM UniqueConstraints WHERE IsNameGenerated IS NOT NULL"));
+        Check((await Structures.GetAsync(1))!.Tables[0]);
+
+        static void Check(ITable table)
+        {
+            Assert.True(Assert.Single(table.PrimaryKey!.SpecificDatabaseObjectProperties).ReplacesName);
+            Assert.Equal([true, false, false], table.UniqueConstraints.Select(constraint => constraint.SpecificDatabaseObjectProperties.Any(property => property.ReplacesName)));
+        }
     }
 
     [Fact]
@@ -555,7 +615,7 @@ public sealed class DatabaseStructureTests : IDisposable
         Assert.Equal([StructureKindEnum.Triggers], changed.Readings.Keys);
         Assert.Equal([TriggerEventEnum.Update, TriggerEventEnum.Insert], same.Views[0].Triggers[0].Events);
         Assert.Equal(2, same.Readings.Count);
-        Assert.Empty(same.Views[0].Triggers[0].SpecificProperties);
+        Assert.Empty(same.Views[0].Triggers[0].SpecificDatabaseObjectProperties);
         Assert.Single(Directory.GetFiles(Folder, "*.bak"));
     }
 
@@ -597,7 +657,7 @@ public sealed class DatabaseStructureTests : IDisposable
         // The database that remains keeps its two tables of details: two indexes, one of a view, and so on.
         Assert.Equal((3L, 3L, 3L, 2L, 2L), (Read("SELECT COUNT(*) FROM Indexes"), Read("SELECT COUNT(*) FROM Triggers"),
             Read("SELECT COUNT(*) FROM UniqueConstraints"), Read("SELECT COUNT(*) FROM CheckConstraints"), Read("SELECT COUNT(*) FROM StructureReadings")));
-        Assert.Equal((2L, 3L), (Read("SELECT COUNT(*) FROM SpecificKinds"), Read("SELECT COUNT(*) FROM SpecificObjects")));
+        Assert.Equal((2L, 3L), (Read("SELECT COUNT(*) FROM SpecificDatabaseObjectReadings"), Read("SELECT COUNT(*) FROM SpecificDatabaseObjects")));
         foreach (var table in new[] { "Perspectives", "PerspectiveTables", "PerspectiveFavoriteColumns", "FavoriteColumns" })
             Assert.Equal(1L, Read($"SELECT COUNT(*) FROM {table}"));
         Assert.Equal(0L, Read("SELECT COUNT(*) FROM sqlite_master WHERE name = 'Schemas'"));

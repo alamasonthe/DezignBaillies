@@ -68,29 +68,29 @@ internal class StructureTextProtection
             function.DependenciesError = Change(function.DependenciesError);
         }
 
-        foreach (var kind in database.SpecificKinds)
-            ChangeSpecificKind(kind);
+        foreach (var reading in database.SpecificDatabaseObjectReadings)
+            ChangeSpecificDatabaseObjects(reading);
     }
 
     private void ChangeTable(TableDto table)
     {
-        ChangeProperties(table.SpecificProperties);
+        ChangeProperties(table.SpecificDatabaseObjectProperties);
         ChangeProperties(table.PrimaryKeyProperties);
         foreach (var column in table.Columns)
         {
             column.DefaultExpression = Change(column.DefaultExpression, StructureKindEnum.ColumnDefaults);
             column.ComputedExpression = Change(column.ComputedExpression, StructureKindEnum.ComputedColumns);
-            ChangeProperties(column.SpecificProperties);
+            ChangeProperties(column.SpecificDatabaseObjectProperties);
         }
         foreach (var constraint in table.CheckConstraints)
         {
             constraint.Expression = Change(constraint.Expression, StructureKindEnum.CheckConstraints);
-            ChangeProperties(constraint.SpecificProperties);
+            ChangeProperties(constraint.SpecificDatabaseObjectProperties);
         }
         foreach (var foreignKey in table.ForeignKeys)
-            ChangeProperties(foreignKey.SpecificProperties);
+            ChangeProperties(foreignKey.SpecificDatabaseObjectProperties);
         foreach (var constraint in table.UniqueConstraints)
-            ChangeProperties(constraint.SpecificProperties);
+            ChangeProperties(constraint.SpecificDatabaseObjectProperties);
         ChangeIndexes(table.Indexes);
         ChangeTriggers(table.Triggers);
     }
@@ -103,7 +103,7 @@ internal class StructureTextProtection
             index.Definition = Change(index.Definition, StructureKindEnum.Indexes);
             foreach (var column in index.Columns)
                 column.Expression = Change(column.Expression, StructureKindEnum.Indexes);
-            ChangeProperties(index.SpecificProperties);
+            ChangeProperties(index.SpecificDatabaseObjectProperties);
         }
     }
 
@@ -112,14 +112,14 @@ internal class StructureTextProtection
         foreach (var trigger in triggers)
         {
             trigger.Definition = Change(trigger.Definition, StructureKindEnum.Triggers);
-            ChangeProperties(trigger.SpecificProperties);
+            ChangeProperties(trigger.SpecificDatabaseObjectProperties);
         }
     }
 
-    private void ChangeSpecificKind(SpecificKindDto kind)
+    private void ChangeSpecificDatabaseObjects(SpecificDatabaseObjectReadingDto reading)
     {
         var isUnread = false;
-        foreach (var item in kind.Objects)
+        foreach (var item in reading.SpecificDatabaseObjects)
         {
             var hadDefinition = item.Definition is not null;
             item.Definition = Change(item.Definition);
@@ -127,19 +127,19 @@ internal class StructureTextProtection
             isUnread |= ChangeValues(item.Properties) || (hadDefinition && item.Definition is null);
         }
 
-        // Each kind has its own reading.
+        // Each type has its own reading.
         if (isUnread)
-            (kind.State, kind.Reason) = (ReadingStateEnum.Partial, AddReason(kind.Reason));
+            (reading.State, reading.Reason) = (ReadingStateEnum.Partial, AddReason(reading.Reason));
     }
 
-    private void ChangeProperties(IList<SpecificPropertyDto> properties)
+    private void ChangeProperties(IList<SpecificDatabaseObjectPropertyDto> properties)
     {
         if (ChangeValues(properties))
-            _unreadParts.Add(StructureKindEnum.SpecificProperties);
+            _unreadParts.Add(StructureKindEnum.SpecificDatabaseObjectProperties);
     }
 
     // All the values, because a module does not have to tell which ones are SQL.
-    private bool ChangeValues(IList<SpecificPropertyDto> properties)
+    private bool ChangeValues(IList<SpecificDatabaseObjectPropertyDto> properties)
     {
         var isUnread = false;
         foreach (var property in properties.Where(property => property.Value is not null))

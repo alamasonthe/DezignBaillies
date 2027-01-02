@@ -6,7 +6,8 @@ namespace DezignBaillies.Application.Comparison;
 public class UnreadPart : IUnreadPart
 {
     public StructureKindEnum Part { get; set; }
-    public ISpecificKind? SpecificKind { get; set; }
+    public string? SpecificDatabaseObjectType { get; set; }
+    public string? SpecificDatabaseObjectTypePluralName { get; set; }
     public required IStructureReading Reference { get; set; }
     public required IStructureReading Compared { get; set; }
     public bool IsReferenceOutdated { get; set; }

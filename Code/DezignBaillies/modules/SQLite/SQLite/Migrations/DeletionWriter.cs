@@ -139,7 +139,7 @@ internal class DeletionWriter(MigrationPlan plan, MigrationScript script, TableW
         var users = indexes.Where(index => !removedIndexes.Contains(index)).Select(index => $"index {SqlText.Quote(index.Name)}")
             .Concat(table.IsInKey(column) ? ["the primary key"] : [])
             .Concat(table.UniqueConstraints.Where(constraint => constraint.Columns.Any(item => SqlText.AreSame(item.Name, column.Name))).Select(_ => "a unique constraint"))
-            .Concat(table.CheckConstraints.Where(constraint => SqlText.Uses(constraint.Expression, column.Name)).Select(_ => "a check constraint"))
+            .Concat(table.CheckConstraints.Where(constraint => SqlText.Uses(constraint.CheckClause, column.Name)).Select(_ => "a check constraint"))
             .Concat(table.ForeignKeys.Where(key => key.ColumnPairs.Any(pair => SqlText.AreSame(pair.SourceColumn.Name, column.Name))).Select(_ => "a foreign key"))
             .Concat(table.Columns.Where(item => SqlText.Uses(item.GenerationExpression, column.Name)).Select(item => $"column {SqlText.Quote(item.Name)}")).Distinct().ToList();
         table.Indexes = table.Indexes.Except(indexes).ToList();

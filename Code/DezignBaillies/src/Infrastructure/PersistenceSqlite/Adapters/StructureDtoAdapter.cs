@@ -45,19 +45,29 @@ internal class StructureDtoAdapter
     }
 
     // The tables and the views must exist first.
-    internal IList<SpecificKindDto> ToSpecificKinds(IDatabaseStructure structure) => structure.SpecificKinds.Select((kind, position) => new SpecificKindDto
+    internal IList<SpecificDatabaseObjectReadingDto> ToSpecificDatabaseObjectReadings(IDatabaseStructure structure)
     {
-        Position = position,
-        Name = kind.Name,
-        PluralName = kind.PluralName,
-        State = kind.Reading.State,
-        Reason = kind.Reading.Reason,
-        Objects = kind.Objects.Select(ToSpecificObject).ToList()
-    }).ToList();
+        var readings = structure.SpecificDatabaseObjectReadings.Select((reading, position) => new SpecificDatabaseObjectReadingDto
+        {
+            Position = position,
+            SpecificDatabaseObjectType = reading.SpecificDatabaseObjectType,
+            SpecificDatabaseObjectTypePluralName = reading.SpecificDatabaseObjectTypePluralName,
+            State = reading.State,
+            Reason = reading.Reason
+        }).ToList();
 
-    private SpecificObjectDto ToSpecificObject(ISpecificObject item, int position)
+        // Without the reading of its type, an object would be lost, so the save must fail.
+        foreach (var item in structure.SpecificDatabaseObjects)
+        {
+            var objects = readings.Single(reading => reading.SpecificDatabaseObjectType == item.SpecificDatabaseObjectType).SpecificDatabaseObjects;
+            objects.Add(ToSpecificDatabaseObject(item, objects.Count));
+        }
+        return readings;
+    }
+
+    private SpecificDatabaseObjectDto ToSpecificDatabaseObject(ISpecificDatabaseObject item, int position)
     {
-        return new SpecificObjectDto
+        return new SpecificDatabaseObjectDto
         {
             Position = position,
             SchemaName = item.SchemaName,
@@ -66,17 +76,18 @@ internal class StructureDtoAdapter
             View = item.View is null ? null : _views[item.View],
             Definition = item.Definition,
             IsDefinitionReadable = item.IsDefinitionReadable,
-            Properties = ToSpecificProperties(item.Properties)
+            Properties = ToSpecificDatabaseObjectProperties(item.Properties)
         };
     }
 
-    private static List<SpecificPropertyDto> ToSpecificProperties(IEnumerable<ISpecificProperty> properties) => properties.Select(property => new SpecificPropertyDto
+    private static List<SpecificDatabaseObjectPropertyDto> ToSpecificDatabaseObjectProperties(IEnumerable<ISpecificDatabaseObjectProperty> properties) => properties.Select(property => new SpecificDatabaseObjectPropertyDto
     {
         Name = property.Name,
         Value = property.Value,
         IsReadable = property.IsReadable,
         IsSql = property.IsSql,
-        IsMinor = property.IsMinor
+        IsMinor = property.IsMinor,
+        ReplacesName = property.ReplacesName
     }).ToList();
 
     private IList<T> ToDependencies<T>(IDependencies? dependencies, params IEnumerable<T> others) where T : DependencyDto, new()
@@ -156,10 +167,8 @@ internal class StructureDtoAdapter
             SchemaName = table.SchemaName,
             Name = table.Name,
             PrimaryKeyName = table.PrimaryKey?.Name,
-            IsPrimaryKeyNameGenerated = table.PrimaryKey?.IsNameGenerated,
-            PrimaryKeyProperties = ToSpecificProperties(table.PrimaryKey?.SpecificProperties ?? []),
-            CreatedFor = table.CreatedFor,
-            SpecificProperties = ToSpecificProperties(table.SpecificProperties),
+            PrimaryKeyProperties = ToSpecificDatabaseObjectProperties(table.PrimaryKey?.SpecificDatabaseObjectProperties ?? []),
+            SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(table.SpecificDatabaseObjectProperties),
             Columns = table.Columns.Select(ToColumn).ToList(),
             CheckConstraints = table.CheckConstraints.Select(ToCheckConstraint).ToList(),
             Triggers = table.Triggers.Select(ToTrigger).ToList()
@@ -189,7 +198,7 @@ internal class StructureDtoAdapter
             IsComputed = column.IsGenerated,
             ComputedExpression = column.GenerationExpression,
             IsAutoIncrement = column.IsAutoIncrement,
-            SpecificProperties = ToSpecificProperties(column.SpecificProperties)
+            SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(column.SpecificDatabaseObjectProperties)
         };
         _columns.Add(column, dto);
         return dto;
@@ -213,7 +222,7 @@ internal class StructureDtoAdapter
             IsFiltered = index.IsFiltered,
             FilterExpression = index.FilterExpression,
             Definition = index.Definition,
-            SpecificProperties = ToSpecificProperties(index.SpecificProperties),
+            SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(index.SpecificDatabaseObjectProperties),
             Columns = index.Columns.Select((item, columnPosition) => new IndexColumnDto
             {
                 Position = columnPosition,
@@ -231,8 +240,7 @@ internal class StructureDtoAdapter
         {
             Position = position,
             Name = constraint.Name,
-            IsNameGenerated = constraint.IsNameGenerated,
-            SpecificProperties = ToSpecificProperties(constraint.SpecificProperties),
+            SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(constraint.SpecificDatabaseObjectProperties),
             Columns = constraint.Columns
                 .Select((column, columnPosition) => new UniqueConstraintColumnDto { Position = columnPosition, Column = _columns[column] })
                 .ToList()
@@ -245,9 +253,8 @@ internal class StructureDtoAdapter
         {
             Position = position,
             Name = constraint.Name,
-            IsNameGenerated = constraint.IsNameGenerated,
-            Expression = constraint.Expression,
-            SpecificProperties = ToSpecificProperties(constraint.SpecificProperties)
+            Expression = constraint.CheckClause,
+            SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(constraint.SpecificDatabaseObjectProperties)
         };
     }
 
@@ -261,7 +268,7 @@ internal class StructureDtoAdapter
             Events = trigger.Events.ToList(),
             IsEnabled = trigger.IsEnabled,
             Definition = trigger.Definition,
-            SpecificProperties = ToSpecificProperties(trigger.SpecificProperties)
+            SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(trigger.SpecificDatabaseObjectProperties)
         };
     }
 
@@ -270,11 +277,10 @@ internal class StructureDtoAdapter
         return new ForeignKeyDto
         {
             Position = position,
-            Name = foreignKey.Name,
-            IsNameGenerated = foreignKey.IsNameGenerated,
-            DeleteAction = foreignKey.DeleteAction,
-            UpdateAction = foreignKey.UpdateAction,
-            SpecificProperties = ToSpecificProperties(foreignKey.SpecificProperties),
+            Name = foreignKey.Name!,
+            DeleteAction = foreignKey.DeleteRule,
+            UpdateAction = foreignKey.UpdateRule,
+            SpecificDatabaseObjectProperties = ToSpecificDatabaseObjectProperties(foreignKey.SpecificDatabaseObjectProperties),
             ReferencedTable = _tables[foreignKey.ReferencedTable],
             ColumnPairs = foreignKey.ColumnPairs.Select((pair, index) => new ForeignKeyColumnDto
             {
