@@ -7,7 +7,7 @@ namespace DezignBaillies.Theming;
 [MarkupExtensionReturnType(typeof(object))]
 public sealed class ThemeResourceExtension : MarkupExtension
 {
-    private static Lazy<ResourceDictionary> DesignResources = new(() => new ThemeResources());
+    private static Lazy<ResourceDictionary> _designResources = new(() => new ThemeResources());
 
     public ThemeResourceExtension(object resourceKey)
     {
@@ -21,7 +21,7 @@ public sealed class ThemeResourceExtension : MarkupExtension
     {
         if (IsInDesignMode(serviceProvider))
         {
-            return DesignResources.Value[ResourceKey]
+            return _designResources.Value[ResourceKey]
                 ?? throw new InvalidOperationException(
                     $"Missing theme resource {ResourceKey}");
         }
