@@ -12,7 +12,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class DatabaseDiagramServiceTests
 {
-    private FeatureCatalog Catalog { get; set; } = new();
+    private ContributionCatalog Catalog { get; set; } = new();
     private IDiagramOptions Options { get; set; } = new DiagramOptions { Marks = [] };
     private IDatabaseStructure Structure { get; set; } = new DatabaseStructure();
 

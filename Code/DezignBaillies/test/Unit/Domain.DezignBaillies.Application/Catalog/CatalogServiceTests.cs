@@ -9,7 +9,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class CatalogServiceTests
 {
-    private FeatureCatalog Catalog { get; set; } = new();
+    private ContributionCatalog Catalog { get; set; } = new();
     private TestLogger Logger { get; set; } = new();
 
     [Fact]

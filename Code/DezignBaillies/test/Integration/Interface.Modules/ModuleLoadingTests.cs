@@ -42,7 +42,7 @@ public class ModuleLoadingTests
     {
         using var provider = new ServiceCollection().Initialize(InterfaceTypeEnum.Wpf).BuildServiceProvider();
         await provider.InitializeModulesAsync();
-        var entry = provider.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses[SQLiteId];
+        var entry = provider.GetRequiredService<IContributionCatalog>().DatabaseAnalyses[SQLiteId];
         Assert.Equal("SQLite 3.x", entry.Module.Name);
         var context = AssemblyLoadContext.GetLoadContext(entry.Instance.GetType().Assembly);
         Assert.NotNull(context);

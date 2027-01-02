@@ -15,7 +15,7 @@ public class DatabaseListViewModelTests
     public async Task LastAnalyzedDatabaseIsFirstWithItsLocalDate()
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
-        var catalog = new FeatureCatalog();
+        var catalog = new ContributionCatalog();
         catalog.DatabaseAnalyses.Add("sqlite", new ContributionCatalogEntry<IDatabaseAnalysis>
         {
             Module = null!,
@@ -61,7 +61,7 @@ public class DatabaseListViewModelTests
         using var analysis = new AnalysisService(structures, new StatusService());
 
         // Without service, the reading fails with a technical error.
-        var list = new DatabaseListViewModel(null!, structures, new DisplayModelRepositoryStub().CreateService(), new FeatureCatalog(), TimeProvider.System, analysis, logger);
+        var list = new DatabaseListViewModel(null!, structures, new DisplayModelRepositoryStub().CreateService(), new ContributionCatalog(), TimeProvider.System, analysis, logger);
         var (databases, error) = await list.LoadAsync();
 
         Assert.Empty(databases);

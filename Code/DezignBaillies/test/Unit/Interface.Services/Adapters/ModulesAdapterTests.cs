@@ -19,7 +19,7 @@ public class ModulesAdapterTests
         working.Contributions.Add(CreateContribution("", null, "Unknown type."));
         var unreadable = CreateModule("", "Unreadable manifest.");
         unreadable.FilePath = Path.Combine("Modules", "Broken", "module.json");
-        var catalog = new FeatureCatalog { Modules = [working, unreadable] };
+        var catalog = new ContributionCatalog { Modules = [working, unreadable] };
 
         var items = new ModulesAdapter(catalog).GetModules();
 
@@ -49,7 +49,7 @@ public class ModulesAdapterTests
         contribution.Status = ContributionLoadStatusEnum.NotCompatible;
         module.Contributions.Add(contribution);
 
-        var item = Assert.Single(new ModulesAdapter(new FeatureCatalog { Modules = [module] }).GetModules());
+        var item = Assert.Single(new ModulesAdapter(new ContributionCatalog { Modules = [module] }).GetModules());
 
         Assert.Equal(ModuleLoadStatusEnum.NotCompatible, item.Status);
         Assert.Empty(item.ErrorMessage);
@@ -60,7 +60,7 @@ public class ModulesAdapterTests
     [Fact]
     public void EmptyCatalogShowsNoModule()
     {
-        Assert.Empty(new ModulesAdapter(new FeatureCatalog()).GetModules());
+        Assert.Empty(new ModulesAdapter(new ContributionCatalog()).GetModules());
     }
 
     private static ModuleStub CreateModule(string name, string? errorMessage)

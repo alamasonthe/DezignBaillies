@@ -15,7 +15,7 @@ public static class DatabaseAdapter
         database.Id is { } id && tableCounts.ContainsKey(id);
 
     public static DatabaseItemViewModel CreateItem(IDatabase database, IDictionary<int, int> tableCounts, IDictionary<int, IDisplayModel> borrowedModels,
-        IFeatureCatalog catalog, TimeProvider time)
+        IContributionCatalog catalog, TimeProvider time)
     {
         var isAnalyzed = IsAnalyzed(database, tableCounts);
         var details = new List<string> { GetSource(database.ConnectionSettings, catalog) };
@@ -59,6 +59,6 @@ public static class DatabaseAdapter
     private static string GetLocalText(DateTimeOffset date, TimeZoneInfo timeZone) =>
         TimeZoneInfo.ConvertTime(date, timeZone).ToString("g", CultureInfo.CurrentCulture);
 
-    private static string GetSource(IConnectionSettings? settings, IFeatureCatalog catalog) =>
+    private static string GetSource(IConnectionSettings? settings, IContributionCatalog catalog) =>
         settings is null ? "No connection" : DatabaseAnalysisAdapter.GetLabel(catalog, settings.ContributionId);
 }

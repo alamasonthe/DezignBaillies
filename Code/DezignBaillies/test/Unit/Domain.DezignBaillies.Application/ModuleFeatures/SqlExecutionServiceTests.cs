@@ -13,7 +13,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class SqlExecutionServiceTests
 {
-    private FeatureCatalog Catalog { get; set; } = new();
+    private ContributionCatalog Catalog { get; set; } = new();
     private TestLogger Logger { get; set; } = new();
     private SqlExecutionService Service { get; set; }
 

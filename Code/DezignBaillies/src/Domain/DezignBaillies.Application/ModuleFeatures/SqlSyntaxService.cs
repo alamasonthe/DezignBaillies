@@ -7,9 +7,9 @@ namespace DezignBaillies.Application.ModuleFeatures;
 
 public class SqlSyntaxService : ISqlSyntaxService
 {
-    private IFeatureCatalog _catalog;
+    private IContributionCatalog _catalog;
 
-    public SqlSyntaxService(IFeatureCatalog catalog)
+    public SqlSyntaxService(IContributionCatalog catalog)
     {
         _catalog = catalog;
     }

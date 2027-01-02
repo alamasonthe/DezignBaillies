@@ -19,7 +19,7 @@ public static class ModulesBootstrap
             modulesPath, provider.GetRequiredService<IInterfaceContext>(),
             type => ActivatorUtilities.CreateInstance(provider, type)));
 
-        services.AddSingleton<IFeatureCatalog, FeatureCatalog>();
+        services.AddSingleton<IContributionCatalog, ContributionCatalog>();
         services.AddSingleton<CatalogService>();
 
         services.AddSingleton<IDatabaseAnalysisService, DatabaseAnalysisService>();

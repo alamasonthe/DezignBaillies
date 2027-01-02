@@ -10,7 +10,7 @@ namespace DezignBaillies.ViewModels.Databases;
 
 /// <summary>Reads the saved databases and makes the rows that every list of databases shows.</summary>
 public class DatabaseListViewModel(IDatabaseService databases, IDatabaseStructureService structures, IDisplayModelService displayModels,
-    IFeatureCatalog catalog, TimeProvider time, AnalysisService analysis, ILogger logger)
+    IContributionCatalog catalog, TimeProvider time, AnalysisService analysis, ILogger logger)
 {
     /// <returns>The databases with the state of their analysis, or no database and the reason of the failure.</returns>
     public async Task<(IList<DatabaseItemViewModel> Databases, string? Error)> LoadAsync()

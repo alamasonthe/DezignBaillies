@@ -9,9 +9,9 @@ namespace DezignBaillies.Application.ModuleFeatures;
 
 public class DatabaseAnalysisService : IDatabaseAnalysisService
 {
-    private IFeatureCatalog _catalog;
+    private IContributionCatalog _catalog;
 
-    public DatabaseAnalysisService(IFeatureCatalog catalog)
+    public DatabaseAnalysisService(IContributionCatalog catalog)
     {
         _catalog = catalog;
     }

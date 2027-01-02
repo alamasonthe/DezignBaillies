@@ -5,9 +5,9 @@ namespace DezignBaillies.Application.ModuleFeatures;
 
 public class DiagramVisualizationService : IDiagramVisualizationService
 {
-    private IFeatureCatalog _catalog;
+    private IContributionCatalog _catalog;
 
-    public DiagramVisualizationService(IFeatureCatalog catalog)
+    public DiagramVisualizationService(IContributionCatalog catalog)
     {
         _catalog = catalog;
     }

@@ -9,7 +9,7 @@ using DezignBaillies.Theming.Services;
 
 namespace DezignBaillies.Services;
 
-public class UserPreferencesService(ISettingsRepository repository, IPathService paths, IFeatureCatalog? catalog = null)
+public class UserPreferencesService(ISettingsRepository repository, IPathService paths, IContributionCatalog? catalog = null)
 {
     private static string ThemeKey { get; set; } = "Theme";
     private static string DatabasePathKey { get; set; } = "DatabasePath";

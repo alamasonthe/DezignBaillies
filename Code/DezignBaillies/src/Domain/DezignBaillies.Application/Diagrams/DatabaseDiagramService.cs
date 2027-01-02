@@ -16,12 +16,12 @@ public class DatabaseDiagramService : IDatabaseDiagramService
         [DiagramColumnMarkEnum.PerspectiveFavorite] = "ShowPerspectiveFavorites"
     };
 
-    private IFeatureCatalog _catalog;
+    private IContributionCatalog _catalog;
     private IDiagramGenerationService _generation;
     private IDiagramVisualizationService _visualization;
     private ISettingsRepository _settings;
 
-    public DatabaseDiagramService(IFeatureCatalog catalog, IDiagramGenerationService generation,
+    public DatabaseDiagramService(IContributionCatalog catalog, IDiagramGenerationService generation,
         IDiagramVisualizationService visualization, ISettingsRepository settings)
     {
         _catalog = catalog;

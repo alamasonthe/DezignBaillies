@@ -7,7 +7,7 @@ using DezignBaillies.Contracts.Sql;
 
 namespace DezignBaillies.Application.ModuleFeatures;
 
-public class SqlExecutionService(IFeatureCatalog catalog, ISqlSyntaxService syntaxes, ILogger logger) : ISqlExecutionService
+public class SqlExecutionService(IContributionCatalog catalog, ISqlSyntaxService syntaxes, ILogger logger) : ISqlExecutionService
 {
     public int MaximumRowCount { get; set; } = 100;
 

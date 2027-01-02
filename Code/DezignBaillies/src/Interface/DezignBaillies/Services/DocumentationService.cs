@@ -11,7 +11,7 @@ using DezignBaillies.Dtos;
 namespace DezignBaillies.Services;
 
 /// <summary>Gathers the documentation of a database, and exports it in the format that the user chooses.</summary>
-public class DocumentationService(IDatabaseDocumentationService documentations, IExportService exports, IPathService paths, IFeatureCatalog catalog, StatusService status)
+public class DocumentationService(IDatabaseDocumentationService documentations, IExportService exports, IPathService paths, IContributionCatalog catalog, StatusService status)
 {
     public IDatabaseDocumentation Create(IDatabase database, IDatabaseStructure structure) => documentations.Create(database,
         database.ConnectionSettings is { } settings ? DatabaseAnalysisAdapter.GetLabel(catalog, settings.ContributionId) : null, structure);

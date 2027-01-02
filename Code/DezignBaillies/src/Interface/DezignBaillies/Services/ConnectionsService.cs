@@ -6,7 +6,7 @@ using DezignBaillies.Dtos;
 
 namespace DezignBaillies.Services;
 
-public class ConnectionsService(IFeatureCatalog catalog, IDatabaseAnalysisService databaseAnalysis)
+public class ConnectionsService(IContributionCatalog catalog, IDatabaseAnalysisService databaseAnalysis)
 {
     public IList<DatabaseAnalysisDto> GetDatabaseAnalyses() => DatabaseAnalysisAdapter.GetDatabaseAnalyses(catalog);
 

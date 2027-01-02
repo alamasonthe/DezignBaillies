@@ -8,10 +8,10 @@ namespace DezignBaillies.Application.Catalog;
 public class CatalogService
 {
     private IModuleProvider _moduleProvider;
-    private IFeatureCatalog _catalog;
+    private IContributionCatalog _catalog;
     private ILogger _logger;
 
-    public CatalogService(IModuleProvider moduleProvider, IFeatureCatalog catalog, ILogger logger)
+    public CatalogService(IModuleProvider moduleProvider, IContributionCatalog catalog, ILogger logger)
     {
         _moduleProvider = moduleProvider;
         _catalog = catalog;

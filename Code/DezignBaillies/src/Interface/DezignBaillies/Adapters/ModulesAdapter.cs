@@ -6,7 +6,7 @@ using DezignBaillies.Dtos;
 
 namespace DezignBaillies.Adapters;
 
-public class ModulesAdapter(IFeatureCatalog catalog)
+public class ModulesAdapter(IContributionCatalog catalog)
 {
     public IList<ModuleDto> GetModules()
     {

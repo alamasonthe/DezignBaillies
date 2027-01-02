@@ -11,7 +11,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class ModuleFeatureServicesTests
 {
-    private FeatureCatalog Catalog { get; set; } = new();
+    private ContributionCatalog Catalog { get; set; } = new();
 
     [Fact]
     public async Task DatabaseAnalysisServiceUsesTheSelectedContribution()

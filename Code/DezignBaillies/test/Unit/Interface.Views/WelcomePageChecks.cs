@@ -67,7 +67,7 @@ internal static class WelcomePageChecks
         AnalysisService analysis, DatabaseDiagramServiceStub diagrams)
     {
         var displayModels = new DisplayModelRepositoryStub().CreateService();
-        return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, structures, displayModels, new FeatureCatalog(), TimeProvider.System, analysis, new LoggerStub()), new ConnectionsService(new FeatureCatalog(), null!),
+        return new SavedDatabasesViewModel(new DatabaseListViewModel(databases, structures, displayModels, new ContributionCatalog(), TimeProvider.System, analysis, new LoggerStub()), new ConnectionsService(new ContributionCatalog(), null!),
             new DatabasesService(databases, databases), analysis, new MessageDialog(), new ConnectionDialog(),
             new WorkspaceSetup { Structures = structures, Diagrams = diagrams }.CreateFactory(analysis));
     }

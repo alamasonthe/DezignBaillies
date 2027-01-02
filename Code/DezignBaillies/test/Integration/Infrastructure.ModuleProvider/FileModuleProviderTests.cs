@@ -22,11 +22,11 @@ public class FileModuleProviderTests
         using var services = CreateServices("Modules");
         await services.InitializeModulesAsync();
 
-        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
+        var module = Assert.Single(services.GetRequiredService<IContributionCatalog>().Modules);
         Assert.Null(module.ErrorMessage);
         Assert.Equal("SQLite 3.x", module.Name);
 
-        var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["sqlite.database-analysis"];
+        var entry = services.GetRequiredService<IContributionCatalog>().DatabaseAnalyses["sqlite.database-analysis"];
         Assert.Equal("SQLiteWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
         var context = AssemblyLoadContext.GetLoadContext(entry.Instance.GetType().Assembly);
         Assert.NotSame(AssemblyLoadContext.Default, context);
@@ -44,7 +44,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("PostgreSQLModule");
         await services.InitializeModulesAsync();
 
-        var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["postgresql.database-analysis"];
+        var entry = services.GetRequiredService<IContributionCatalog>().DatabaseAnalyses["postgresql.database-analysis"];
         Assert.Equal("PostgreSQLWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
 
         // No server listens on this port.
@@ -60,7 +60,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("SqlServerModule");
         await services.InitializeModulesAsync();
 
-        var entry = services.GetRequiredService<IFeatureCatalog>().DatabaseAnalyses["sqlserver.database-analysis"];
+        var entry = services.GetRequiredService<IContributionCatalog>().DatabaseAnalyses["sqlserver.database-analysis"];
         Assert.Equal("SqlServerWPF.DatabaseAnalysis", entry.Instance.GetType().FullName);
 
         // The answer comes from the native library, which searches the instance on this computer.
@@ -76,7 +76,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("DiagramModules");
         await services.InitializeModulesAsync();
 
-        var entry = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["drawio-msagl.diagram-generation"];
+        var entry = services.GetRequiredService<IContributionCatalog>().DiagramGenerators["drawio-msagl.diagram-generation"];
         Assert.Equal(("drawio", "drawio"), (entry.Contribution.DiagramFormat, entry.Contribution.FileExtension));
 
         // Two linked tables make the module load MSAGL from its own folder.
@@ -99,7 +99,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("DiagramModules");
         await services.InitializeModulesAsync();
 
-        var catalog = services.GetRequiredService<IFeatureCatalog>();
+        var catalog = services.GetRequiredService<IContributionCatalog>();
         var viewer = Assert.Single(catalog.DiagramViewers).Value;
         Assert.Equal("drawio-wpf.diagram-visualization", viewer.Contribution.Id);
         Assert.Equal(Assert.Single(catalog.DiagramGenerators).Value.Contribution.DiagramFormat, viewer.Contribution.DiagramFormat);
@@ -118,7 +118,7 @@ public class FileModuleProviderTests
         Assert.NotEmpty(services.GetRequiredService<IDatabaseAnalysisService>()
             .CreateConnectionSettings("all.analysis").ConnectionSettingsJson);
         var diagram = await generation.GenerateDiagramAsync("all.generation", new DiagramContent { Structure = structure }, new DiagramOptions());
-        var generator = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators["all.generation"].Contribution;
+        var generator = services.GetRequiredService<IContributionCatalog>().DiagramGenerators["all.generation"].Contribution;
         Assert.Equal(("test", "txt"), (generator.DiagramFormat, generator.FileExtension));
         Assert.Equal("diagram", await visualization.GetViewerAsync("all.visualization", diagram));
         Assert.Equal(["SELECT"], GetSyntax(services, "all.analysis")!.Keywords);
@@ -142,7 +142,7 @@ public class FileModuleProviderTests
         Assert.DoesNotContain("modules", error);
 
         // Without its syntax, a database stays usable.
-        services.GetRequiredService<IFeatureCatalog>().SqlSyntaxes.Clear();
+        services.GetRequiredService<IContributionCatalog>().SqlSyntaxes.Clear();
         Assert.Null(GetSyntax(services, analysisId));
     }
 
@@ -159,7 +159,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("TestModules/Partial");
         await services.InitializeModulesAsync();
 
-        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
+        var module = Assert.Single(services.GetRequiredService<IContributionCatalog>().Modules);
         Assert.Null(module.ErrorMessage);
         Assert.Equal(12, module.Contributions.Count);
         CheckError(module, "partial.missing-assembly", "'Missing.dll' was not found");
@@ -173,7 +173,7 @@ public class FileModuleProviderTests
         CheckError(module, "partial.missing-extension", "The file extension is missing");
         CheckError(module, "partial.wrong-contract", "does not implement 'IDiagramVisualization'");
 
-        var catalog = services.GetRequiredService<IFeatureCatalog>();
+        var catalog = services.GetRequiredService<IContributionCatalog>();
         Assert.Equal("partial.generation", Assert.Single(catalog.DiagramGenerators.Keys));
         Assert.Equal("partial.visualization", Assert.Single(catalog.DiagramViewers.Keys));
     }
@@ -184,7 +184,7 @@ public class FileModuleProviderTests
         using var services = CreateServices("TestModules");
         await services.InitializeModulesAsync();
 
-        var modules = services.GetRequiredService<IFeatureCatalog>().Modules;
+        var modules = services.GetRequiredService<IContributionCatalog>().Modules;
         Assert.Equal(["AllTypes", "EntryPoints", "Partial", "SQLiteCore", "Unreadable", "WithoutContributions"],
             modules.Select(module => Directory.GetParent(module.FilePath)!.Name));
         Assert.All(modules.Take(4), module => Assert.Equal(ModuleLoadStatusEnum.Loaded, module.Status));
@@ -199,12 +199,12 @@ public class FileModuleProviderTests
         using var services = CreateServices("TestModules/EntryPoints");
         await services.InitializeModulesAsync();
 
-        var generators = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators;
+        var generators = services.GetRequiredService<IContributionCatalog>().DiagramGenerators;
         Assert.Equal(["entry.both", "entry.generic"], generators.Keys.Order());
         Assert.Equal("Integration.WpfDiagramGeneration", generators["entry.both"].Instance.GetType().FullName);
         Assert.Equal("Integration.TestDiagramGeneration", generators["entry.generic"].Instance.GetType().FullName);
 
-        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
+        var module = Assert.Single(services.GetRequiredService<IContributionCatalog>().Modules);
         CheckError(module, "entry.unknown", "Unknown interface type 'Unknown'");
         CheckError(module, "entry.duplicate", "Several entry points use the same interface type");
         CheckError(module, "entry.empty", "list of entry points is missing");
@@ -217,13 +217,13 @@ public class FileModuleProviderTests
         using var services = CreateServices("TestModules/EntryPoints", (InterfaceTypeEnum)999);
         await services.InitializeModulesAsync();
 
-        var generators = services.GetRequiredService<IFeatureCatalog>().DiagramGenerators;
+        var generators = services.GetRequiredService<IContributionCatalog>().DiagramGenerators;
         Assert.Equal(["entry.both", "entry.generic"], generators.Keys.Order());
         Assert.All(generators.Values, entry =>
             Assert.Equal("Integration.TestDiagramGeneration", entry.Instance.GetType().FullName));
 
         // Its assembly does not exist: no error proves that the application did not try to open it.
-        var module = Assert.Single(services.GetRequiredService<IFeatureCatalog>().Modules);
+        var module = Assert.Single(services.GetRequiredService<IContributionCatalog>().Modules);
         var incompatible = Assert.Single(module.Contributions, item => item.Id == "entry.wpf");
         Assert.Equal(ContributionLoadStatusEnum.NotCompatible, incompatible.Status);
         Assert.Null(incompatible.ErrorMessage);

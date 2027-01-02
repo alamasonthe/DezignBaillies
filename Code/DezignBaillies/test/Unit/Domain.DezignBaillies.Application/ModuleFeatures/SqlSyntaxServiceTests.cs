@@ -10,7 +10,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class SqlSyntaxServiceTests
 {
-    private FeatureCatalog Catalog { get; set; } = new();
+    private ContributionCatalog Catalog { get; set; } = new();
     private SqlSyntaxService Service { get; set; }
 
     public SqlSyntaxServiceTests()

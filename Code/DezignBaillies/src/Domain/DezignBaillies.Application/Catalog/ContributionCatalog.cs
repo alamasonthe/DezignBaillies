@@ -4,7 +4,7 @@ using DezignBaillies.Contracts.Modules;
 
 namespace DezignBaillies.Application.Catalog;
 
-public class FeatureCatalog : IFeatureCatalog
+public class ContributionCatalog : IContributionCatalog
 {
     public IList<IModule> Modules { get; set; } = [];
 

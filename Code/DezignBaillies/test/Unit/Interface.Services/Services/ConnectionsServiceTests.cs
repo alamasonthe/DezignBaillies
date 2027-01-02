@@ -14,7 +14,7 @@ namespace Unit;
 [Trait("Nature", "Unit")]
 public class ConnectionsServiceTests
 {
-    private FeatureCatalog Catalog { get; set; } = new();
+    private ContributionCatalog Catalog { get; set; } = new();
     private DatabaseNaming Naming { get; set; } = new([]);
 
     [Fact]

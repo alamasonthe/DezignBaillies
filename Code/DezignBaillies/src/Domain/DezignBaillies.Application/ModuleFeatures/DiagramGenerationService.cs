@@ -7,10 +7,10 @@ namespace DezignBaillies.Application.ModuleFeatures;
 
 public class DiagramGenerationService : IDiagramGenerationService
 {
-    private IFeatureCatalog _catalog;
+    private IContributionCatalog _catalog;
     private ISettingsRepository _settings;
 
-    public DiagramGenerationService(IFeatureCatalog catalog, ISettingsRepository settings)
+    public DiagramGenerationService(IContributionCatalog catalog, ISettingsRepository settings)
     {
         _catalog = catalog;
         _settings = settings;
