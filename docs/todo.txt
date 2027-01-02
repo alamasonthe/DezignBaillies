@@ -1,17 +1,10 @@
 DÉSIGN'BAILLIES : À FAIRE
-Liste du 31 décembre 2026.
+Liste du 1er janvier 2027.
 
 
 À FAIRE EN PREMIER
 
 33. Export de la documentation
-    Un dictionnaire de la base
-    en HTML ou Markdown.
-    Avec son entrée de menu.
-    Avant : revoir la logique d'affichage
-    (ce qui agit sur une base, ce qui est général).
-    Fait : onglet Documentation, fiches,
-    exports HTML et Markdown, réécrits selon le 36.
     Reste : les descriptions.
 
 36. US 1 : architecture hexagonale dans toute l'application
@@ -25,28 +18,8 @@ Liste du 31 décembre 2026.
     et tout ce qui suivra.
     1. Relever les écarts dans tout le code.
        La liste est validée avant toute correction.
-    2. Corriger la documentation, premier cas (FAIT,
-       reste à relire) :
-       des faits dans le domaine, un adapter
-       et des DTO pour l'écran, un seul projet d'export
-       avec un adapter et des DTO par format.
-       Un seul service d'export générique, IExportService :
-       un objet du domaine, un format,
-       le chemin d'un fichier ou d'un dossier.
-       Le projet ExportToFile le réalise. Il recevra
-       les exports des autres objets du domaine.
-       Les réglages et la fenêtre de choix de la base
-       ne regardent plus le disque : IPathService.
-    3. Règle d'architecture plus stricte (FAIT) :
-       DOM-012, le domaine n'utilise que les espaces
-       de noms .NET d'une liste approuvée le 31/12.
-       INT-013, l'interface n'accède ni au disque,
-       ni au réseau, ni à une base de données.
+    2. Relire la documentation, premier cas corrigé.
     4. Corriger les autres sujets, un par un.
-       La comparaison (FAIT) : des faits et des types
-       dans le domaine, les textes dans des adapters
-       et un DTO de l'interface. Les scripts ne relisent
-       plus un titre commun.
     Les tests d'architecture vérifient la règle
     quand c'est possible.
 
@@ -64,11 +37,6 @@ Liste du 31 décembre 2026.
     un mot d'un seul produit reste dans son module.
     Glossaire commencé dans Architecture.md :
     Column, ObjectType, OwnerType.
-    Fait : « Column » partout, plus de « Field » ;
-    ObjectType et OwnerType dans la comparaison ;
-    TRUNCATE (PostgreSQL) hors du domaine ;
-    les parenthèses ajoutées par SQL Server et par
-    PostgreSQL sont retirées dans leur module.
     À définir : « Kind » (StructureKindEnum,
     ISpecificKind, ISqlSpan.Kind, le « Kind »
     des types de PostgreSQL) ; Model et DisplayModel ;
@@ -80,18 +48,19 @@ Liste du 31 décembre 2026.
     Terminé quand chaque nom public du domaine
     est dans le glossaire.
 
+39. Syntaxe des noms (après le 37)
+    Mettre en place ISO/IEC 11179-5
+    (principes de nommage) : l'ordre des mots
+    dans un nom.
+    Par exemple, un suffixe comme Repository
+    est toujours à la fin.
+    Le projet de tests NamingTests vérifie
+    aujourd'hui la sémantique, pas la syntaxe.
+
 38. US 3 : ce qu'une autre interface devrait recopier
     Critère : une interface Blazor doit-elle recopier
     ce code de l'interface WPF ?
     Si oui, il est mal placé.
-    1. Démarrage dans Bootstrap (FAIT) :
-       recherche et rangement des DLL,
-       ordre de démarrage, valeurs par défaut.
-       La publication est rangée comme la compilation
-       et contient les modules. Une compilation des modules
-       va dans le dossier de l'interface WPF : c'est voulu.
-       Règle INT-013 : l'interface n'accède ni au disque,
-       ni au réseau, ni à une base de données.
     2. Règles à mettre dans Application :
        une seule analyse à la fois par base
        et sa dernière erreur ;
@@ -123,22 +92,6 @@ Liste du 31 décembre 2026.
     Charger d'abord ce qu'il faut pour le diagramme,
     puis le reste. Mesurer, puis revoir les index.
 
-1. Fonctions (FAIT)
-   Suivre les tables lues dans les fonctions utilisées
-   par les vues et les procédures.
-
-2. Recherche inverse (FAIT)
-   Pour une table, lister les vues, les procédures
-   et les fonctions qui l'utilisent.
-
-3. Bases enregistrées (FAIT)
-   Accéder depuis le menu à toutes les connexions,
-   même quand une base est ouverte.
-   Les choisir pour les ouvrir.
-   Modifier leurs paramètres, par exemple après
-   un changement de mot de passe.
-   Renommer et retirer une base.
-
 27. Nouvelle connexion
     Montrer la progression de l'analyse,
     sans surcharger l'écran.
@@ -151,33 +104,6 @@ Liste du 31 décembre 2026.
    Ajouter un README.
    Un README et un guide court sont proposés
    dans docs/Github-proposition (à valider).
-
-21 bis. Éléments communs aux trois moteurs (fait)
-        Index, contraintes, triggers, valeurs par défaut,
-        colonnes calculées et actions des liens
-        sont lus et enregistrés.
-
-21 ter. Éléments propres à chaque moteur (fait)
-        1. Table générique et objets SQL Server :
-           séquences, synonymes, types, triggers
-           de la base, partitions (fait).
-        2. Détails propres à SQL Server sur les tables,
-           par exemple les colonnes incluses d'un index
-           (fait).
-        3. PostgreSQL et détails de SQLite (fait).
-
-23. Réglages d'affichage d'une base (fait)
-    Choisis dans la fenêtre de connexion :
-    les siens, ou les mêmes qu'une autre base du même type,
-    par exemple la dev et la prod.
-    Ils contiennent les perspectives, les favoris,
-    la disposition, les types et les champs montrés.
-
-4 bis. Panneau SQL (FAIT)
-   Lire et copier le SQL à côté du diagramme.
-   Régler et masquer les deux panneaux.
-   Colorer le SQL, par module
-   (fait, à essayer).
 
 
 EXPLORATION
@@ -196,45 +122,8 @@ DIAGRAMME
 
 11. Export PNG et PDF
 
-12. Autres formats
-    Par exemple Mermaid.
-
-
-24. Données des tables et des vues (FAIT)
-    Panneau de droite, avec deux onglets :
-    SQL (création de la table) et Data
-    (100 premières lignes).
-    Lecture seule, sur demande.
-    Pour SQL Server, SQLite et PostgreSQL.
-
-
-AFFICHAGE DES CHAMPS
-
-But : alléger le schéma aux parties utiles.
-
-A. Aucun champ (fait)
-   Juste des carrés avec les tables.
-   Les liens entre les tables sont toujours visibles.
-
-B. PK et FK uniquement (fait)
-
-C. Champs favoris, en plus de B (fait)
-   Champs signalés comme principaux,
-   définis par l'utilisateur.
-   Utilisables quel que soit le diagramme.
-
-D. Champs favoris de la perspective uniquement (fait)
-   Définis aussi par l'utilisateur.
-
-E. Champs utilisés (fait)
-   Pour les vues, les procédures...
-   Masquer les champs inutilisés dans le SQL.
-
 
 TECHNIQUE
-
-13. Textes SQL des vues et des procédures (FAIT)
-    Les chiffrer dans la base de l'application.
 
 17. WebView2
     Vérifier le message sur un PC où le runtime est absent.
@@ -254,13 +143,6 @@ TECHNIQUE
     SOL (solution).
     Une seule écriture partout : aujourd'hui
     INT-011 dans la doc, INT_011 dans le code.
-
-
-GIT
-
-19. Fusionner dev dans main (FAIT)
-    Vues, procédures, fonctions, recherche inverse
-    et panneau SQL.
 
 
 OUTILS DE BASE DE DONNÉES
@@ -306,11 +188,6 @@ Aucune modification d'une vraie base sans accord explicite.
 20. Création
     Créer une base, ou son script,
     à partir d'une structure.
-
-22. Migration (FAIT)
-    Produire le script qui fait passer
-    d'une structure à l'autre, pour
-    SQL Server, SQLite et PostgreSQL.
 
 
 À SURVEILLER

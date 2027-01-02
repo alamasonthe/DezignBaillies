@@ -19,7 +19,8 @@ Tous les textes de l’application, y compris les libellés d’accessibilité, 
 - Le mot standard des bases de données prévaut sur toute préférence, par exemple `Column` et non `Field`.
 - Ce qui n’existe que dans un seul produit, par exemple PostgreSQL, reste dans son module. Le domaine ne le connaît pas.
 - Ce qui est standard, par exemple `IsNullable`, est une propriété typée du domaine, pas un texte.
-- Le glossaire est dans `docs/Developpement/Architecture.md`.
+- Le glossaire est dans `docs/Vocabulaire`.
+- Avant de nommer une notion, lire `docs/Vocabulaire/index.md` : il donne les termes, leurs normes et les suffixes.
 
 ## Architecture
 
